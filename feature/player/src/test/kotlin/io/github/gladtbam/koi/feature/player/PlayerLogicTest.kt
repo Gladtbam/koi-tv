@@ -49,13 +49,28 @@ class PlayerLogicTest {
 
     @Test
     fun `按错误代码分类`() {
-        assertEquals(PlaybackErrorKind.NETWORK, playbackErrorKind(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
+        assertEquals(
+            PlaybackErrorKind.NETWORK,
+            playbackErrorKind(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED),
+        )
         assertEquals(PlaybackErrorKind.NETWORK, playbackErrorKind(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
         assertEquals(PlaybackErrorKind.READ, playbackErrorKind(PlaybackException.ERROR_CODE_IO_UNSPECIFIED))
-        assertEquals(PlaybackErrorKind.READ, playbackErrorKind(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE))
-        assertEquals(PlaybackErrorKind.FILE, playbackErrorKind(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED))
-        assertEquals(PlaybackErrorKind.DECODER, playbackErrorKind(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
-        assertEquals(PlaybackErrorKind.AUDIO_OUTPUT, playbackErrorKind(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED))
+        assertEquals(
+            PlaybackErrorKind.READ,
+            playbackErrorKind(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE),
+        )
+        assertEquals(
+            PlaybackErrorKind.FILE,
+            playbackErrorKind(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED),
+        )
+        assertEquals(
+            PlaybackErrorKind.DECODER,
+            playbackErrorKind(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED),
+        )
+        assertEquals(
+            PlaybackErrorKind.AUDIO_OUTPUT,
+            playbackErrorKind(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED),
+        )
         assertEquals(PlaybackErrorKind.UNKNOWN, playbackErrorKind(PlaybackException.ERROR_CODE_UNSPECIFIED))
     }
 
@@ -117,8 +132,18 @@ class PlayerLogicTest {
             0, PlayerTrack.Type.AUDIO, formatId = "1", language = "ja", supported = true, selected = true,
             codec = "ac3", label = "Commentary", channels = 6,
         )
-        val dts = PlayerTrack(1, PlayerTrack.Type.AUDIO, formatId = "2", language = "en", supported = false, selected = false)
-        val ass = PlayerTrack(2, PlayerTrack.Type.TEXT, formatId = "3", language = "zh", supported = true, selected = false, codec = "ass")
+        val dts =
+            PlayerTrack(1, PlayerTrack.Type.AUDIO, formatId = "2", language = "en", supported = false, selected = false)
+        val ass =
+            PlayerTrack(
+                2,
+                PlayerTrack.Type.TEXT,
+                formatId = "3",
+                language = "zh",
+                supported = true,
+                selected = false,
+                codec = "ass",
+            )
         val match = TrackMatch(
             audio = mapOf(TrackMatcher.playerOnlyIndex(0) to ac3, TrackMatcher.playerOnlyIndex(1) to dts),
             subtitles = mapOf(TrackMatcher.playerOnlyIndex(2) to ass),
@@ -162,7 +187,8 @@ class PlayerLogicTest {
 
     @Test
     fun `停在画面上才算暂停，加载、出错和提示睡眠定时时不算`() {
-        val paused = PlayerUiState.Ready(item = MediaItem(id = "i", name = "i", type = MediaType.MOVIE), isBuffering = false)
+        val paused =
+            PlayerUiState.Ready(item = MediaItem(id = "i", name = "i", type = MediaType.MOVIE), isBuffering = false)
         assertTrue(paused.isPaused)
         assertFalse(paused.copy(isPlaying = true).isPaused)
         assertFalse(paused.copy(isBuffering = true).isPaused)
@@ -180,16 +206,30 @@ class PlayerLogicTest {
     @Test
     fun `音轨全都播放不了时才算没有声音`() {
         assertFalse(hasNoPlayableAudio(emptyList()))
-        assertFalse(hasNoPlayableAudio(listOf(AudioOption(audio(1), available = false), AudioOption(audio(2), available = true))))
-        assertTrue(hasNoPlayableAudio(listOf(AudioOption(audio(1), available = false), AudioOption(audio(2), available = false))))
+        assertFalse(
+            hasNoPlayableAudio(
+                listOf(AudioOption(audio(1), available = false), AudioOption(audio(2), available = true)),
+            ),
+        )
+        assertTrue(
+            hasNoPlayableAudio(
+                listOf(AudioOption(audio(1), available = false), AudioOption(audio(2), available = false)),
+            ),
+        )
     }
 
     private fun audio(index: Int) =
         AudioTrack(index, codec = "aac", profile = null, language = null, title = null, channels = 2, isDefault = false)
 
     private fun subtitle(index: Int) = SubtitleTrack(
-        index, codec = "ass", language = null, title = null,
-        isDefault = false, isForced = false, isExternal = false, isHearingImpaired = false,
+        index,
+        codec = "ass",
+        language = null,
+        title = null,
+        isDefault = false,
+        isForced = false,
+        isExternal = false,
+        isHearingImpaired = false,
     )
 
     private fun track(group: Int, type: PlayerTrack.Type, supported: Boolean, selected: Boolean) =

@@ -8,7 +8,11 @@ import org.junit.Test
 
 class SubtitleComparisonTest {
     private val random = Random(7)
-    private val lines = generateSequence(4_000L) { it + random.nextLong(1_200, 7_000) }.takeWhile { it < 1_400_000 }.toList().toLongArray()
+    private val lines =
+        generateSequence(4_000L) { it + random.nextLong(1_200, 7_000) }
+            .takeWhile { it < 1_400_000 }
+            .toList()
+            .toLongArray()
     private val early = lines.map { it - 1_500 }.toLongArray()
     private val reads = mutableListOf<String>()
     private val tracks = mutableMapOf<String, LongArray?>("1:external" to early, "0:3" to lines)
@@ -64,7 +68,9 @@ class SubtitleComparisonTest {
     @Test
     fun `从中间开始播的，往回跳以后重新读前面的`() {
         tracks["1:external"] = early.filter { it > 600_000 }.toLongArray()
-        repeat(3) { assertEquals(SubtitleTiming(1_500), comparison.fit("1:external", listOf("0:3"), 700_000L..1_200_000L)) }
+        repeat(3) {
+            assertEquals(SubtitleTiming(1_500), comparison.fit("1:external", listOf("0:3"), 700_000L..1_200_000L))
+        }
         tracks["1:external"] = early
         assertEquals(SubtitleTiming(1_500), comparison.fit("1:external", listOf("0:3"), 0L..500_000L))
     }

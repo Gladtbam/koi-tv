@@ -99,7 +99,9 @@ fun KoiDrawerScaffold(
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .background(if (value == DrawerValue.Open) MaterialTheme.colorScheme.surface else Color.Transparent)
+                        .background(
+                            if (value == DrawerValue.Open) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        )
                         .then(if (value == DrawerValue.Open) Modifier.blocksPointer() else Modifier)
                         .padding(start = DrawerPaddingStart, end = 8.dp)
                         .padding(vertical = KoiDimens.SafeAreaVertical)

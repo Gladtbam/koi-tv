@@ -115,7 +115,11 @@ internal class FontSelectionLog(
             if (isGeneric(requested)) return
             val resolved = fontName(match.groupValues[4], match.groupValues[6])
             val usage = usages.getOrPut(requested, ::Usage)
-            if (isSubstitute(requested, resolved) || isChosenSubstitute(requested, match.groupValues[4])) usage.substitutes += resolved else usage.own += resolved
+            if (isSubstitute(requested, resolved) || isChosenSubstitute(requested, match.groupValues[4])) {
+                usage.substitutes += resolved
+            } else {
+                usage.own += resolved
+            }
             return
         }
         MISSING_GLYPH.matchEntire(line)?.let { match ->
@@ -145,10 +149,24 @@ internal class FontSelectionLog(
 
     private companion object {
         val SELECTED = Regex("""fontselect: \((.*), (-?\d+), (-?\d+)\) -> (.*), (-?\d+), ([^,]*)""")
-        val MISSING_GLYPH = Regex("""fontselect: failed to find any fallback with glyph 0x([0-9A-Fa-f]+) for font: \((.*), (-?\d+), (-?\d+)\)""")
+        val MISSING_GLYPH =
+            Regex(
+                """fontselect: failed to find any fallback with glyph 0x([0-9A-Fa-f]+) for font: \((.*), (-?\d+), """ +
+                    """(-?\d+)\)""",
+            )
 
         /** Android 系统字体和 Koi 内置字体的 PostScript 名开头（转成小写、去掉符号后）。 */
-        val SUBSTITUTE_PREFIXES = listOf("noto", "roboto", "droidsans", "cutivemono", "sourcesanspro", "comingsoon", "dancingscript", "carroisgothic")
+        val SUBSTITUTE_PREFIXES =
+            listOf(
+                "noto",
+                "roboto",
+                "droidsans",
+                "cutivemono",
+                "sourcesanspro",
+                "comingsoon",
+                "dancingscript",
+                "carroisgothic",
+            )
 
         /** 字幕没写字体或者写的是通用字体族，选到什么都不算替代。 */
         val GENERIC_FAMILIES = setOf("", "sansserif", "serif", "monospace")

@@ -19,7 +19,8 @@ import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.CompletableDeferred
 
-fun item(id: String, type: MediaType = MediaType.MOVIE, name: String = "条目 $id") = MediaItem(id = id, type = type, name = name)
+fun item(id: String, type: MediaType = MediaType.MOVIE, name: String = "条目 $id") =
+    MediaItem(id = id, type = type, name = name)
 
 /** 一次 browse 请求的参数。 */
 data class BrowseRequest(
@@ -93,10 +94,16 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     ): ServerResult<List<BrowseName>> {
         nameRequests += sort to filter
         namesFailure?.let { return ServerResult.Failure(it) }
-        return ServerResult.Success(names ?: itemsFor(filter).map { BrowseName(it.id, it.type, it.name, sortName = null) })
+        return ServerResult.Success(
+            names ?: itemsFor(filter).map { BrowseName(it.id, it.type, it.name, sortName = null) },
+        )
     }
 
-    override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> {
+    override suspend fun filterOptions(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+    ): ServerResult<FilterOptions> {
         optionRequests++
         optionFailures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(options)
@@ -106,7 +113,11 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 
     var facetRequests = 0
 
-    override suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<FacetCount>> {
+    override suspend fun facetCounts(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+    ): ServerResult<List<FacetCount>> {
         facetRequests++
         return facets
     }
@@ -120,15 +131,21 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         return history[startIndex] ?: ServerResult.Success(WatchHistoryPage(emptyList(), nextStart = null))
     }
 
-    override suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>> =
-        upcoming
+    override suspend fun upcomingEpisodes(
+        session: Session,
+        libraryId: String,
+        limit: Int,
+    ): ServerResult<List<UpcomingEpisode>> = upcoming
 
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
         error("媒体库页用不到")
 
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("媒体库页用不到")
-    override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
-        error("媒体库页用不到")
+    override suspend fun latestItems(
+        session: Session,
+        library: MediaLibrary,
+        limit: Int,
+    ): ServerResult<List<MediaItem>> = error("媒体库页用不到")
     override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> = error("媒体库页用不到")
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         error("媒体库页用不到")

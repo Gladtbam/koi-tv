@@ -74,21 +74,27 @@ internal class JellyfinRemoteControl @Inject constructor(
         }
     }
 
-    override suspend fun playingElsewhere(session: Session): ServerResult<List<PlayingElsewhere>> = clients.call(session, TAG) { api ->
-        val body = api.request(HttpMethod.GET, ActiveSessions.PATH).body.decodeToString()
-        val playing = ActiveSessions.playingElsewhere(body, session.userId, api.deviceInfo.id) { it.toUUIDOrNull()?.toString() }
-        ServerResult.Success(playing)
-    }
+    override suspend fun playingElsewhere(session: Session): ServerResult<List<PlayingElsewhere>> =
+        clients.call(session, TAG) { api ->
+            val body = api.request(HttpMethod.GET, ActiveSessions.PATH).body.decodeToString()
+            val playing =
+                ActiveSessions.playingElsewhere(body, session.userId, api.deviceInfo.id) {
+                    it.toUUIDOrNull()?.toString()
+                }
+            ServerResult.Success(playing)
+        }
 
-    override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere): ServerResult<Unit> = clients.call(session, TAG) { api ->
-        api.sessionApi.sendPlaystateCommand(playing.sessionId, PlaystateCommand.STOP)
-        ServerResult.Success(Unit)
-    }
+    override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere): ServerResult<Unit> =
+        clients.call(session, TAG) { api ->
+            api.sessionApi.sendPlaystateCommand(playing.sessionId, PlaystateCommand.STOP)
+            ServerResult.Success(Unit)
+        }
 
-    override suspend fun otherDevices(session: Session): ServerResult<List<OtherDevice>> = clients.call(session, TAG) { api ->
-        val body = api.request(HttpMethod.GET, ActiveSessions.PATH).body.decodeToString()
-        ServerResult.Success(ActiveSessions.otherDevices(body, session.userId, api.deviceInfo.id))
-    }
+    override suspend fun otherDevices(session: Session): ServerResult<List<OtherDevice>> =
+        clients.call(session, TAG) { api ->
+            val body = api.request(HttpMethod.GET, ActiveSessions.PATH).body.decodeToString()
+            ServerResult.Success(ActiveSessions.otherDevices(body, session.userId, api.deviceInfo.id))
+        }
 
     override suspend fun playOn(session: Session, device: OtherDevice, play: RemoteCommand.Play): ServerResult<Unit> =
         clients.call(session, TAG) { api ->
@@ -193,7 +199,11 @@ internal fun GeneralCommand.toServerMessage(userId: String): ServerMessage? {
             RemoteCommand.DisplayMessage(args.argument("Header"), text, args.argument("TimeoutMs")?.toLongOrNull())
         }
         // 发送的人由服务器填，手机改不了
-        else -> InterfaceCommands.parse(name.serialName, isOwn = controllingUserId == userId.toUUIDOrNull(), args::argument)
+        else -> InterfaceCommands.parse(
+            name.serialName,
+            isOwn = controllingUserId == userId.toUUIDOrNull(),
+            args::argument,
+        )
     }
 }
 

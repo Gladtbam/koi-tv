@@ -48,7 +48,8 @@ internal class TrackChoices(
         job?.join()
     }
 
-    private fun PlayingItem.subtitle(index: Int): SubtitleTrack? = version.subtitleTracks.firstOrNull { it.index == index }
+    private fun PlayingItem.subtitle(index: Int): SubtitleTrack? =
+        version.subtitleTracks.firstOrNull { it.index == index }
 
     private fun save(action: suspend () -> Unit) {
         val previous = job

@@ -48,9 +48,10 @@ internal class DlnaHttpServer(
             ServerSocket(0)
         }
         // 不排队，线程都在忙就回应忙；闲下来的线程一会儿后退出
-        val pool = ThreadPoolExecutor(0, MAX_CONNECTIONS, IDLE_THREAD_SECONDS, TimeUnit.SECONDS, SynchronousQueue()) { task ->
-            Thread(task, "Koi:Dlna-conn").apply { isDaemon = true }
-        }
+        val pool =
+            ThreadPoolExecutor(0, MAX_CONNECTIONS, IDLE_THREAD_SECONDS, TimeUnit.SECONDS, SynchronousQueue()) { task ->
+                Thread(task, "Koi:Dlna-conn").apply { isDaemon = true }
+            }
         serverSocket = socket
         workers = pool
         Thread({ acceptLoop(socket, pool) }, "Koi:Dlna-http").apply { isDaemon = true }.start()
@@ -189,7 +190,8 @@ internal class DlnaHttpServer(
         return body
     }
 
-    private fun eventService(request: LanServer.Request): UpnpService? = UpnpService.entries.firstOrNull { it.eventPath == request.path }
+    private fun eventService(request: LanServer.Request): UpnpService? =
+        UpnpService.entries.firstOrNull { it.eventPath == request.path }
 
     private fun subscribe(service: UpnpService, request: LanServer.Request, peer: InetAddress): Response {
         val timeout = EventSubscriptions.timeoutSeconds(request.headers["timeout"])

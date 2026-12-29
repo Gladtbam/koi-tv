@@ -34,7 +34,11 @@ fun episodeNumberText(item: MediaItem): String? {
     return if (numbers.first == numbers.last) {
         stringResource(if (special) R.string.ui_special_number else R.string.ui_episode_number, numbers.first)
     } else {
-        stringResource(if (special) R.string.ui_special_numbers else R.string.ui_episode_numbers, numbers.first, numbers.last)
+        stringResource(
+            if (special) R.string.ui_special_numbers else R.string.ui_episode_numbers,
+            numbers.first,
+            numbers.last,
+        )
     }
 }
 
@@ -116,8 +120,7 @@ fun subtitleTrackText(track: SubtitleTrack): TrackText {
 
 @Composable
 @ReadOnlyComposable
-private fun languageName(code: String?): String? =
-    languageDisplayName(code, LocalConfiguration.current.locales[0])
+private fun languageName(code: String?): String? = languageDisplayName(code, LocalConfiguration.current.locales[0])
 
 /** 画质的名字：原画，或者“1080p · 20 Mbps”这样的上限。 */
 @Composable

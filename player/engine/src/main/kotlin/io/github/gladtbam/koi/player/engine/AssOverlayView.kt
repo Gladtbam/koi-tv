@@ -35,7 +35,8 @@ internal class AssOverlayView(
     private val debugLoadFile: File?,
     private val subtitleDelays: SubtitleDelays,
     private val secondary: SecondarySubtitles,
-) : SurfaceView(context), SurfaceHolder.Callback {
+) : SurfaceView(context),
+    SurfaceHolder.Callback {
 
     @Volatile
     private var renderer: AssOverlayRenderer? = null
@@ -123,13 +124,25 @@ internal class AssOverlayView(
     private fun displayScale(): Float {
         val display = display?.takeIf { renderConfig.fitsDisplay } ?: return 1f
         // 界面的尺寸会随屏幕方向变，显示模式的不会，都取长边
-        val logical = Point().also { @Suppress("DEPRECATION") display.getRealSize(it) }.let { maxOf(it.x, it.y) }
+        val logical = Point().also {
+            @Suppress("DEPRECATION")
+            display.getRealSize(it)
+        }.let { maxOf(it.x, it.y) }
         val physical = display.mode.let { maxOf(it.physicalWidth, it.physicalHeight) }
         return if (logical > 0) (physical.toFloat() / logical).coerceAtLeast(1f) else 1f
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        renderer = AssOverlayRenderer(assHandler, holder.surface, renderConfig, stats, logStats, debugLoadFile, subtitleDelays, secondary)
+        renderer = AssOverlayRenderer(
+            assHandler,
+            holder.surface,
+            renderConfig,
+            stats,
+            logStats,
+            debugLoadFile,
+            subtitleDelays,
+            secondary,
+        )
             .also { it.start() }
         publishBufferedPosition()
     }

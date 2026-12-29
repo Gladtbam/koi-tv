@@ -122,7 +122,8 @@ internal class OverlayFrameStats {
         Log.d(
             tag,
             "frames: presented=$presented unchanged=$unchanged late=$late missed=$missed stale=${stale.get()}; " +
-                "libass: prerendered=$prerendered urgent=$urgent mispredicted=$mispredicted ms ${libassNs.summary()}; " +
+                "libass: prerendered=$prerendered urgent=$urgent mispredicted=$mispredicted ms " +
+                "${libassNs.summary()}; " +
                 "present ms ${presentNs.summary()}; slack ms ${slackNs.summary()}" +
                 (state?.let { "; $it" } ?: ""),
         )

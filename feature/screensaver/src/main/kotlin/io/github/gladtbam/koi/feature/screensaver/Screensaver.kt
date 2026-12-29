@@ -190,7 +190,11 @@ private fun itemDetail(item: MediaItem, withName: Boolean): String? {
         MediaType.SERIES -> stringResource(R.string.screensaver_series)
         else -> null
     }
-    return listOfNotNull(item.name.takeIf { withName }, item.productionYear?.toString(), type).joinToString(" · ").ifEmpty { null }
+    return listOfNotNull(
+        item.name.takeIf { withName },
+        item.productionYear?.toString(),
+        type,
+    ).joinToString(" · ").ifEmpty { null }
 }
 
 /** 还没有图可放：黑底上只有时钟，四个角轮流放。 */

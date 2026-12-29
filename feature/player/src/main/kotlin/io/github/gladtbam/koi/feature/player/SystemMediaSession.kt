@@ -55,7 +55,8 @@ internal class SystemMediaSession(context: Context, commands: SystemMediaCommand
         }
 
     /** 换成 [item]；[seekSeconds] 是系统的“快退”“快进”走几秒，[queue] 决定系统上能不能换到上一个、下一个，投屏时没有。 */
-    fun show(item: MediaItem, seekSeconds: SeekSeconds, queue: PlayQueue? = null) = sessionPlayer.show(item, seekSeconds, queue)
+    fun show(item: MediaItem, seekSeconds: SeekSeconds, queue: PlayQueue? = null) =
+        sessionPlayer.show(item, seekSeconds, queue)
 
     fun release() {
         player = null

@@ -15,6 +15,9 @@ internal object NextEpisodePreload {
     fun isTime(positionMillis: Long, bufferedMillis: Long, durationMillis: Long): Boolean {
         if (durationMillis <= 0) return false
         val left = durationMillis - positionMillis
-        return left <= BEFORE_END_MS && bufferedMillis - positionMillis >= minOf(left - END_TOLERANCE_MS, HEALTHY_BUFFER_MS)
+        return left <= BEFORE_END_MS && bufferedMillis - positionMillis >= minOf(
+            left - END_TOLERANCE_MS,
+            HEALTHY_BUFFER_MS,
+        )
     }
 }

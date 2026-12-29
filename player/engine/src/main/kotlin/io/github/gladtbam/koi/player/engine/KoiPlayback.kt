@@ -78,7 +78,8 @@ class KoiPlayback internal constructor(
         ConnectionMonitor(player, loading.planner).also { it.start() }
     }
 
-    private val decodeWatch = SoftwareDecodeWatch(player, onTooSlow = { onSoftwareDecodeTooSlow?.invoke(it) }).also { it.start() }
+    private val decodeWatch =
+        SoftwareDecodeWatch(player, onTooSlow = { onSoftwareDecodeTooSlow?.invoke(it) }).also { it.start() }
 
     init {
         player.addListener(AudioTrackChanges(audioEffects::relevel))
@@ -162,7 +163,8 @@ class KoiPlayback internal constructor(
         }
 
     /** 停下来缓冲时到了哪一步，见 [BufferingState]；没在缓冲时为 null。在主线程上读。 */
-    fun buffering(): BufferingState? = if (player.playbackState == Player.STATE_BUFFERING) bufferingMeter.state() else null
+    fun buffering(): BufferingState? =
+        if (player.playbackState == Player.STATE_BUFFERING) bufferingMeter.state() else null
 
     /** 换上设置里播放中也能改的几项。在主线程上调用，没变的不动。 */
     fun adjust(adjustments: PlaybackAdjustments) {
@@ -187,7 +189,8 @@ class KoiPlayback internal constructor(
      */
     fun setSubtitleTimings(primary: SubtitleTiming, secondary: SubtitleTiming) {
         val position = player.currentPosition
-        fun laterUs(delay: SubtitleDelay, timing: SubtitleTiming) = timing.delayUsAt(position * 1000) - delay.atUs(position * 1000)
+        fun laterUs(delay: SubtitleDelay, timing: SubtitleTiming) =
+            timing.delayUsAt(position * 1000) - delay.atUs(position * 1000)
         // 第二条还没显示出来的不算
         val laterUs = maxOf(
             laterUs(subtitleDelays.primary, primary),
@@ -206,7 +209,9 @@ class KoiPlayback internal constructor(
      */
     @androidx.annotation.OptIn(UnstableApi::class)
     suspend fun subtitleLinePosition(next: Boolean): Long? {
-        val group = primaryTracks(player.currentTracks).groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected } ?: return null
+        val group = primaryTracks(player.currentTracks).groups.firstOrNull {
+            it.type == C.TRACK_TYPE_TEXT && it.isSelected
+        } ?: return null
         val formatId = group.getTrackFormat(0).id
         val timing = subtitleDelays.primary.timing
         val position = timing.subtitleUsAt(player.currentPosition * 1000) / 1000
@@ -230,9 +235,13 @@ class KoiPlayback internal constructor(
     @androidx.annotation.OptIn(UnstableApi::class)
     suspend fun timingOfEmbedded(): SubtitleTiming? {
         val ids = { tracks: Tracks, selected: Boolean ->
-            tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && (!selected || it.isSelected) }.mapNotNull { it.getTrackFormat(0).id }
+            tracks.groups.filter {
+                it.type == C.TRACK_TYPE_TEXT && (!selected || it.isSelected)
+            }.mapNotNull { it.getTrackFormat(0).id }
         }
-        val shown = ids(primaryTracks(player.currentTracks), true).firstOrNull()?.takeIf(TrackMatcher::isExternal) ?: return null
+        val shown =
+            ids(primaryTracks(player.currentTracks), true).firstOrNull()?.takeIf(TrackMatcher::isExternal)
+                ?: return null
         val embedded = ids(player.currentTracks, false).filterNot(TrackMatcher::isExternal).ifEmpty { return null }
         // 往回跳过的话，后面还有读过的句子，不看
         val window = player.currentPosition - SubtitleComparison.WINDOW_MS..player.bufferedPosition

@@ -51,18 +51,29 @@ internal class KoiTrackSelector(context: Context) : DefaultTrackSelector(context
         rendererMixedMimeTypeAdaptationSupports: IntArray,
         params: Parameters,
     ) {
-        super.selectAllTracks(definitions, mappedTrackInfo, rendererFormatSupports, rendererMixedMimeTypeAdaptationSupports, params)
+        super.selectAllTracks(
+            definitions,
+            mappedTrackInfo,
+            rendererFormatSupports,
+            rendererMixedMimeTypeAdaptationSupports,
+            params,
+        )
         val group = secondaryGroup ?: return
         val renderer = (0 until mappedTrackInfo.rendererCount)
             .firstOrNull { mappedTrackInfo.getRendererType(it) == SECONDARY_TEXT_TRACK_TYPE } ?: return
         // 这个片子里没有这组（换了片子还没来得及改）
-        val exists = (0 until mappedTrackInfo.rendererCount).any { mappedTrackInfo.getTrackGroups(it).indexOf(group) != C.INDEX_UNSET }
+        val exists =
+            (0 until mappedTrackInfo.rendererCount).any {
+                mappedTrackInfo.getTrackGroups(it).indexOf(group) != C.INDEX_UNSET
+            }
         if (!exists) return
         // 同一组轨道不能交给两个渲染器。第一条字幕的覆盖设置在这之后才生效，所以按它算第一条是哪组
         val primaryText = when {
             C.TRACK_TYPE_TEXT in params.disabledTrackTypes -> null
             else -> params.overrides.values.firstOrNull { it.type == C.TRACK_TYPE_TEXT }?.mediaTrackGroup
-                ?: definitions.indices.firstOrNull { mappedTrackInfo.getRendererType(it) == C.TRACK_TYPE_TEXT && definitions[it] != null }
+                ?: definitions.indices.firstOrNull {
+                    mappedTrackInfo.getRendererType(it) == C.TRACK_TYPE_TEXT && definitions[it] != null
+                }
                     ?.let { definitions[it]?.group }
         }
         if (group == primaryText) return

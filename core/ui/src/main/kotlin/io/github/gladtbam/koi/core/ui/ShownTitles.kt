@@ -58,7 +58,11 @@ fun seriesTitle(item: MediaItem): String? {
     val titles = LocalShownTitles.current
     val id = item.seriesId
     val need = titles.need
-    if (item.seriesName == null || id == null || need == null || titles.display != TitleDisplay.ORIGINAL) return item.seriesName
+    if (item.seriesName == null || id == null || need == null ||
+        titles.display != TitleDisplay.ORIGINAL
+    ) {
+        return item.seriesName
+    }
     LaunchedEffect(id, need) { need(id) }
     return titles.seriesTitles[id] ?: item.seriesName
 }
@@ -71,4 +75,8 @@ internal fun addedOriginalTitle(item: MediaItem): String? =
 /** 详情页上片名之外的另一个名字：片名是原名时是译名，否则是原名 [originalTitle]。 */
 @Composable
 fun otherTitle(item: MediaItem, originalTitle: String?): String? =
-    if (LocalShownTitles.current.display == TitleDisplay.ORIGINAL && item.originalTitle != null) item.name else originalTitle
+    if (LocalShownTitles.current.display == TitleDisplay.ORIGINAL && item.originalTitle != null) {
+        item.name
+    } else {
+        originalTitle
+    }

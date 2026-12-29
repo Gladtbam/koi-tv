@@ -72,7 +72,10 @@ private fun SettingsCategories(
             modifier = Modifier
                 .focusMemoryContainer(focusMemory)
                 .returnFocusOnEnter(focusMemory),
-            contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            contentPadding = PaddingValues(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
@@ -96,7 +99,11 @@ private fun SettingsCategories(
                     onClick = { onOpen(category) },
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
-                        .restorableFocus(focusMemory, key = category.name, isDefault = category == SettingsCategory.entries.first()),
+                        .restorableFocus(
+                            focusMemory,
+                            key = category.name,
+                            isDefault = category == SettingsCategory.entries.first(),
+                        ),
                     headlineContent = { Text(stringResource(title)) },
                     supportingContent = {
                         Text(

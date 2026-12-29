@@ -77,22 +77,34 @@ private class RowKeys : LazyListScope {
         keys += key ?: keys.size
     }
 
-    override fun items(count: Int, key: ((index: Int) -> Any)?, contentType: (index: Int) -> Any?, itemContent: @Composable LazyItemScope.(index: Int) -> Unit) {
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+    ) {
         repeat(count) { keys += key?.invoke(it) ?: keys.size }
     }
 
-    override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.(Int) -> Unit) = item(key, contentType) { content(0) }
+    override fun stickyHeader(key: Any?, contentType: Any?, content: @Composable LazyItemScope.(Int) -> Unit) =
+        item(key, contentType) { content(0) }
 }
 
 /** 照样排版，另外记下焦点到了哪一行。没写 key 的行不记。 */
-private class FocusTrackingRows(private val rows: LazyListScope, private val focused: FocusedRow) : LazyListScope by rows {
+private class FocusTrackingRows(private val rows: LazyListScope, private val focused: FocusedRow) :
+    LazyListScope by rows {
 
     override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
         val focused = focused
         rows.item(key, contentType) { Tracked(key, focused) { content() } }
     }
 
-    override fun items(count: Int, key: ((index: Int) -> Any)?, contentType: (index: Int) -> Any?, itemContent: @Composable LazyItemScope.(index: Int) -> Unit) {
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+    ) {
         val focused = focused
         rows.items(count, key, contentType) { index -> Tracked(key?.invoke(index), focused) { itemContent(index) } }
     }

@@ -46,15 +46,16 @@ class SyncPlayTest {
     private val episode1 = SyncPlayQueueItem(itemId = "ep1", playlistItemId = "p1")
     private val episode2 = SyncPlayQueueItem(itemId = "ep2", playlistItemId = "p2")
 
-    private fun queue(
-        reason: SyncPlayQueueReason,
-        index: Int,
-        lastUpdate: Instant,
-        start: Long = 0,
-    ) = SyncPlayQueue(reason, lastUpdate, listOf(episode1, episode2), index, start)
+    private fun queue(reason: SyncPlayQueueReason, index: Int, lastUpdate: Instant, start: Long = 0) =
+        SyncPlayQueue(reason, lastUpdate, listOf(episode1, episode2), index, start)
 
-    private fun command(type: SyncPlayCommandType, emittedAt: Instant, position: Long = 0) =
-        SyncPlayCommand(type, at = emittedAt.plusMillis(500), emittedAt = emittedAt, positionMillis = position, playlistItemId = "p1")
+    private fun command(type: SyncPlayCommandType, emittedAt: Instant, position: Long = 0) = SyncPlayCommand(
+        type,
+        at = emittedAt.plusMillis(500),
+        emittedAt = emittedAt,
+        positionMillis = position,
+        playlistItemId = "p1",
+    )
 
     /** 记下发给服务器的请求；[events] 由测试发出。 */
     private class Service : SyncPlayService {
@@ -88,11 +89,21 @@ class SyncPlayTest {
 
         override suspend fun previousItem(session: Session, playlistItemId: String) = done("previous $playlistItemId")
 
-        override suspend fun buffering(session: Session, at: Instant, positionMillis: Long, isPlaying: Boolean, playlistItemId: String) =
-            done("buffering $playlistItemId")
+        override suspend fun buffering(
+            session: Session,
+            at: Instant,
+            positionMillis: Long,
+            isPlaying: Boolean,
+            playlistItemId: String,
+        ) = done("buffering $playlistItemId")
 
-        override suspend fun ready(session: Session, at: Instant, positionMillis: Long, isPlaying: Boolean, playlistItemId: String) =
-            done("ready $playlistItemId")
+        override suspend fun ready(
+            session: Session,
+            at: Instant,
+            positionMillis: Long,
+            isPlaying: Boolean,
+            playlistItemId: String,
+        ) = done("ready $playlistItemId")
 
         override suspend fun ping(session: Session, pingMillis: Long) = ServerResult.Success(Unit)
 
@@ -123,7 +134,10 @@ class SyncPlayTest {
     private val stored = MutableStateFlow<Session?>(null)
 
     /** 连上服务器（前台、有账号）的 [SyncPlay]。 */
-    private fun TestScope.connected(session: Session? = koi, access: SyncPlayAccess? = SyncPlayAccess.CREATE_AND_JOIN): SyncPlay {
+    private fun TestScope.connected(
+        session: Session? = koi,
+        access: SyncPlayAccess? = SyncPlayAccess.CREATE_AND_JOIN,
+    ): SyncPlay {
         stored.value = session?.copy(syncPlay = access)
         val ready = readySession(flowOf(session)).also { ready = it }
         val syncPlay = SyncPlay(ready, stored, service, backgroundScope, ServerClock(), logs::add)
@@ -230,13 +244,18 @@ class SyncPlayTest {
         runCurrent()
 
         join()
-        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEW_PLAYLIST, 0, joinedAt, start = 129_000)))
+        service.events.emit(
+            SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEW_PLAYLIST, 0, joinedAt, start = 129_000)),
+        )
         runCurrent()
 
         val state = syncPlay.state.value as SyncPlayState.InGroup
         assertEquals(group, state.group)
         assertEquals(episode1, state.queue?.current)
-        assertEquals(listOf(PlaybackRequest(itemId = "ep1", startPositionMillis = 129_000, exactPosition = true)), requests)
+        assertEquals(
+            listOf(PlaybackRequest(itemId = "ep1", startPositionMillis = 129_000, exactPosition = true)),
+            requests,
+        )
     }
 
     @Test
@@ -256,7 +275,9 @@ class SyncPlayTest {
         syncPlay.leaveNow()
         // 服务器还没处理完离开，组就换了
         assertEquals(SyncPlayState.Off, syncPlay.state.value)
-        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEXT_ITEM, 1, joinedAt.plusSeconds(10))))
+        service.events.emit(
+            SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEXT_ITEM, 1, joinedAt.plusSeconds(10))),
+        )
         runCurrent()
         assertEquals(listOf("leave"), service.requests)
         assertEquals(emptyList<PlaybackRequest>(), requests)
@@ -269,10 +290,14 @@ class SyncPlayTest {
         backgroundScope.launch { syncPlay.playRequests.collect { requests += it } }
         runCurrent()
         join()
-        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEXT_ITEM, 1, joinedAt.plusSeconds(10))))
+        service.events.emit(
+            SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEXT_ITEM, 1, joinedAt.plusSeconds(10))),
+        )
         runCurrent()
 
-        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEW_PLAYLIST, 0, joinedAt.plusSeconds(5))))
+        service.events.emit(
+            SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEW_PLAYLIST, 0, joinedAt.plusSeconds(5))),
+        )
         service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.OTHER, 1, joinedAt.plusSeconds(20))))
         runCurrent()
 

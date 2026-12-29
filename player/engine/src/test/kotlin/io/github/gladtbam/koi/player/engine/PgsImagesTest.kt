@@ -7,7 +7,8 @@ import org.junit.Test
 class PgsImagesTest {
 
     private fun section(type: Int, vararg body: Int) =
-        byteArrayOf(type.toByte(), (body.size shr 8).toByte(), body.size.toByte()) + body.map { it.toByte() }.toByteArray()
+        byteArrayOf(type.toByte(), (body.size shr 8).toByte(), body.size.toByte()) +
+            body.map { it.toByte() }.toByteArray()
 
     private fun image(width: Int, height: Int, flags: Int = 0xC0) =
         section(0x15, 0, 1, 0, flags, 0, 0, 40, width shr 8, width, height shr 8, height, 1, 2, 3)

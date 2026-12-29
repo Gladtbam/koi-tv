@@ -1,11 +1,11 @@
 package io.github.gladtbam.koi.player.engine
 
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class DynamicRangeCompressorTest {
 

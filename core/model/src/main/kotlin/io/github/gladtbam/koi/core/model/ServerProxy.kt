@@ -24,8 +24,10 @@ data class ServerProxy(
     val address: String get() = if (':' in host) "[$host]:$port" else "$host:$port"
 
     /** 主机名不在这里解析：系统和 OkHttp 连接时自己会。 */
-    fun toJavaProxy(): Proxy =
-        Proxy(if (type == ProxyType.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS, InetSocketAddress.createUnresolved(host, port))
+    fun toJavaProxy(): Proxy = Proxy(
+        if (type == ProxyType.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS,
+        InetSocketAddress.createUnresolved(host, port),
+    )
 
     /** 不带地址和密码：可能进日志和错误报告。 */
     override fun toString(): String = "ServerProxy($type)"
@@ -79,7 +81,12 @@ class ProxyLogins(private val routes: () -> ServerRoutes) : Authenticator() {
             requestorType == RequestorType.PROXY -> ProxyType.HTTP
             else -> return null
         }
-        val proxy = routes().proxies.firstOrNull { it.type == type && it.host.equals(requestingHost, ignoreCase = true) && it.port == requestingPort }
-        return proxy?.takeIf { it.user.isNotEmpty() }?.let { PasswordAuthentication(it.user, it.password.toCharArray()) }
+        val proxy =
+            routes().proxies.firstOrNull {
+                it.type == type && it.host.equals(requestingHost, ignoreCase = true) && it.port == requestingPort
+            }
+        return proxy?.takeIf { it.user.isNotEmpty() }?.let {
+            PasswordAuthentication(it.user, it.password.toCharArray())
+        }
     }
 }

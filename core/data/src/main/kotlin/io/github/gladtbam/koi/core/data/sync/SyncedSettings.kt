@@ -50,7 +50,13 @@ internal class SyncedSettingsCodec(
         val sorted = settings.playback.copy(languages = languages.copy(understood = languages.understood.toSortedSet()))
         val playback = SyncJson.encodeToJsonElement(PlaybackSettings.serializer(), sorted).jsonObject
         val sections = PLAYBACK_SECTIONS.mapValues { (_, fields) -> JsonObject(playback.filterKeys { it in fields }) }
-        return JsonObject(sections + mapOf(HOME to encodeHome(settings.home), FONTS to encodeFonts(settings.fonts), APPEARANCE to encodeAppearance(settings)))
+        return JsonObject(
+            sections + mapOf(
+                HOME to encodeHome(settings.home),
+                FONTS to encodeFonts(settings.fonts),
+                APPEARANCE to encodeAppearance(settings),
+            ),
+        )
     }
 
     /**
@@ -65,8 +71,12 @@ internal class SyncedSettingsCodec(
             fonts = (content[FONTS] as? JsonObject)?.let { decodeFonts(it, onto.fonts) } ?: onto.fonts,
             theme = appearance?.get(THEME).text()?.takeIf(isKnownTheme) ?: onto.theme,
             themeSwitching = appearance?.let { decodeThemeSwitching(it, onto.themeSwitching) } ?: onto.themeSwitching,
-            posterSize = appearance?.get(POSTER_SIZE).text()?.let { name -> PosterSize.entries.firstOrNull { it.name == name } } ?: onto.posterSize,
-            titleDisplay = appearance?.get(TITLE_DISPLAY).text()?.let { name -> TitleDisplay.entries.firstOrNull { it.name == name } } ?: onto.titleDisplay,
+            posterSize = appearance?.get(POSTER_SIZE).text()?.let { name ->
+                PosterSize.entries.firstOrNull { it.name == name }
+            } ?: onto.posterSize,
+            titleDisplay = appearance?.get(TITLE_DISPLAY).text()?.let { name ->
+                TitleDisplay.entries.firstOrNull { it.name == name }
+            } ?: onto.titleDisplay,
         )
     }
 
@@ -85,7 +95,10 @@ internal class SyncedSettingsCodec(
             screensaverExcluded = layout.screensaverExcluded.toSortedSet(),
         )
         val rows = layout.customRows.associate { it.key to encodeRow(it) }
-        return JsonObject(SyncJson.encodeToJsonElement(HomeLayout.serializer(), sorted).jsonObject + (CUSTOM_ROWS to JsonObject(rows)))
+        return JsonObject(
+            SyncJson.encodeToJsonElement(HomeLayout.serializer(), sorted).jsonObject +
+                (CUSTOM_ROWS to JsonObject(rows)),
+        )
     }
 
     private fun encodeRow(row: CustomHomeRow): JsonElement {
@@ -111,7 +124,9 @@ internal class SyncedSettingsCodec(
 
     private fun decodeHome(content: JsonObject, onto: HomeLayout): HomeLayout {
         val rows = (content[CUSTOM_ROWS] as? JsonObject)?.mapNotNull { (key, row) -> decodeRow(key, row) }
-        return decodeFields(HomeLayout.serializer(), onto, content - CUSTOM_ROWS).copy(customRows = rows ?: onto.customRows).coerced()
+        return decodeFields(HomeLayout.serializer(), onto, content - CUSTOM_ROWS).copy(
+            customRows = rows ?: onto.customRows,
+        ).coerced()
     }
 
     private fun encodeFonts(rules: SubstituteRules) = JsonObject(

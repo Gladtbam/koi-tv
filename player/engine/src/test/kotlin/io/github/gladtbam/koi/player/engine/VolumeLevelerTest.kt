@@ -224,7 +224,8 @@ class VolumeLevelerTest {
 
     @Test
     fun `只有多声道混成立体声才会变轻，Android 12L 起系统混的不会`() {
-        fun loss(channels: Int, maxChannels: Int? = null, sdk: Int = 31, output: Int = 2) = foldLossDb(channels, maxChannels, sdk) { output }
+        fun loss(channels: Int, maxChannels: Int? = null, sdk: Int = 31, output: Int = 2) =
+            foldLossDb(channels, maxChannels, sdk) { output }
         assertEquals(6f, loss(6), 0.1f)
         assertEquals(0f, loss(2))
         assertEquals(0f, loss(6, output = 6))

@@ -86,7 +86,9 @@ fun ServerSelectScreen(
         onEditProxy = onEditProxy,
         modifier = modifier,
     )
-    uiState.untrusted?.let { CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate) }
+    uiState.untrusted?.let {
+        CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate)
+    }
 }
 
 @Composable
@@ -189,7 +191,10 @@ internal fun ServerSelectContent(
                     modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text(text = stringResource(R.string.login_manual_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = stringResource(R.string.login_manual_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     KoiTextField(
                         state = address,
                         label = stringResource(R.string.login_address_label),

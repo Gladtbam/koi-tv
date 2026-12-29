@@ -21,8 +21,14 @@ class RemoteKeysViewModelTest {
     fun `方向键在前，十个数字键合成一行，其他默认的键在后`() {
         val rows = keyRows(emptyMap())
         assertEquals(RemoteKeyBindings.NAVIGATION_KEYS, rows.take(5).map { it.keys.single() })
-        assertEquals(KeyRow(listOf(KeyEvent.KEYCODE_DPAD_CENTER), RemoteAction.PLAY_PAUSE, RemoteAction.SHOW_CONTROLS), rows[0])
-        assertEquals(KeyRow(listOf(KeyEvent.KEYCODE_DPAD_UP), RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD, RemoteAction.NEXT_AUDIO), rows[1])
+        assertEquals(
+            KeyRow(listOf(KeyEvent.KEYCODE_DPAD_CENTER), RemoteAction.PLAY_PAUSE, RemoteAction.SHOW_CONTROLS),
+            rows[0],
+        )
+        assertEquals(
+            KeyRow(listOf(KeyEvent.KEYCODE_DPAD_UP), RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD, RemoteAction.NEXT_AUDIO),
+            rows[1],
+        )
         // 左右键按住是快退快进，没有长按
         assertEquals(KeyRow(listOf(KeyEvent.KEYCODE_DPAD_LEFT), RemoteAction.SCRUB_BACK, null), rows[3])
         assertEquals(KeyRow(RemoteKeyBindings.DIGIT_KEYS, RemoteAction.NONE), rows[5])
@@ -32,9 +38,17 @@ class RemoteKeysViewModelTest {
 
     @Test
     fun `只设了长按的键也列出`() {
-        val long = RemoteKeyBindings.withLongPressAction(emptyMap(), listOf(KeyEvent.KEYCODE_PROG_BLUE), RemoteAction.PLAYBACK_INFO)
+        val long =
+            RemoteKeyBindings.withLongPressAction(
+                emptyMap(),
+                listOf(KeyEvent.KEYCODE_PROG_BLUE),
+                RemoteAction.PLAYBACK_INFO,
+            )
         val rows = keyRows(emptyMap(), long)
-        assertEquals(KeyRow(listOf(KeyEvent.KEYCODE_PROG_BLUE), RemoteAction.NONE, RemoteAction.PLAYBACK_INFO), rows.last())
+        assertEquals(
+            KeyRow(listOf(KeyEvent.KEYCODE_PROG_BLUE), RemoteAction.NONE, RemoteAction.PLAYBACK_INFO),
+            rows.last(),
+        )
     }
 
     @Test
@@ -44,7 +58,10 @@ class RemoteKeysViewModelTest {
             .let { RemoteKeyBindings.withAction(it, listOf(KeyEvent.KEYCODE_MENU), RemoteAction.NONE) }
         val rows = keyRows(overrides)
         assertTrue(rows.none { it.keys.size > 1 })
-        assertEquals(KeyRow(listOf(KeyEvent.KEYCODE_5), RemoteAction.PLAY_PAUSE), rows.first { it.keys == listOf(KeyEvent.KEYCODE_5) })
+        assertEquals(
+            KeyRow(listOf(KeyEvent.KEYCODE_5), RemoteAction.PLAY_PAUSE),
+            rows.first { it.keys == listOf(KeyEvent.KEYCODE_5) },
+        )
         assertEquals(KeyRow(listOf(KeyEvent.KEYCODE_PROG_RED), RemoteAction.NEXT_AUDIO), rows.last())
         assertEquals(RemoteAction.NONE, rows.first { it.keys == listOf(KeyEvent.KEYCODE_MENU) }.action)
     }

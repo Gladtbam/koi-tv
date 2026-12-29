@@ -20,7 +20,8 @@ class DialogueBoosterTest {
         configure(sampleRate = 48_000, channelCount = channels)
     }
 
-    private fun constant(value: Int, channels: Int = 6, frames: Int = 480) = ShortArray(channels * frames) { value.toShort() }
+    private fun constant(value: Int, channels: Int = 6, frames: Int = 480) =
+        ShortArray(channels * frames) { value.toShort() }
 
     private fun decibels(sample: Short, original: Int) = 20 * log10(abs(sample.toFloat()) / original)
 
@@ -44,7 +45,11 @@ class DialogueBoosterTest {
 
     @Test
     fun `中置比其他声道多抬高 3、6、9 分贝`() {
-        for ((level, expected) in listOf(DialogueBoost.LOW to 3f, DialogueBoost.MEDIUM to 6f, DialogueBoost.HIGH to 9f)) {
+        for ((level, expected) in listOf(
+            DialogueBoost.LOW to 3f,
+            DialogueBoost.MEDIUM to 6f,
+            DialogueBoost.HIGH to 9f,
+        )) {
             val samples = constant(4_000)
             booster(level).process(samples, samples.size)
             assertEquals(expected, decibels(samples[2], 4_000) - decibels(samples[0], 4_000), 0.05f)

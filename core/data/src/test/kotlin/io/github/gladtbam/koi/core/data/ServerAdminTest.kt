@@ -36,7 +36,11 @@ class ServerAdminTest {
             return answer
         }
 
-        override suspend fun refreshMetadata(session: Session, item: MediaItem, replaceAll: Boolean): ServerResult<Unit> {
+        override suspend fun refreshMetadata(
+            session: Session,
+            item: MediaItem,
+            replaceAll: Boolean,
+        ): ServerResult<Unit> {
             asked += "refresh ${item.id} $replaceAll"
             return answer
         }

@@ -20,9 +20,18 @@ class ServerConventionsTest {
 
     @Test
     fun `状态码按场合换成失败原因`() {
-        assertEquals(ServerError.INVALID_CREDENTIALS, httpStatusError(401, ServerError.INVALID_CREDENTIALS, ServerError.NOT_A_SERVER))
-        assertEquals(ServerError.NOT_A_SERVER, httpStatusError(404, ServerError.INVALID_CREDENTIALS, ServerError.NOT_A_SERVER))
-        assertEquals(ServerError.UNKNOWN, httpStatusError(500, ServerError.INVALID_CREDENTIALS, ServerError.NOT_A_SERVER))
+        assertEquals(
+            ServerError.INVALID_CREDENTIALS,
+            httpStatusError(401, ServerError.INVALID_CREDENTIALS, ServerError.NOT_A_SERVER),
+        )
+        assertEquals(
+            ServerError.NOT_A_SERVER,
+            httpStatusError(404, ServerError.INVALID_CREDENTIALS, ServerError.NOT_A_SERVER),
+        )
+        assertEquals(
+            ServerError.UNKNOWN,
+            httpStatusError(500, ServerError.INVALID_CREDENTIALS, ServerError.NOT_A_SERVER),
+        )
     }
 
     @Test
@@ -52,7 +61,10 @@ class ServerConventionsTest {
     @Test
     fun `没写端口时再试默认端口`() {
         assertEquals(listOf("http://nas.local", "http://nas.local:8096"), withDefaultPort("http://nas.local"))
-        assertEquals(listOf("https://nas.local/jf", "https://nas.local:8920/jf"), withDefaultPort("https://nas.local/jf"))
+        assertEquals(
+            listOf("https://nas.local/jf", "https://nas.local:8920/jf"),
+            withDefaultPort("https://nas.local/jf"),
+        )
         assertEquals(listOf("http://nas.local:80"), withDefaultPort("http://nas.local:80"))
         assertEquals(listOf("nas.local"), withDefaultPort("nas.local"))
     }
@@ -72,9 +84,15 @@ class ServerConventionsTest {
         assertEquals(AddressCheck.Found("http://nas:1"), check(page, ServerResult.Success("server-1")))
         assertEquals(AddressCheck.OtherServer, check(unreachable, ServerResult.Success("server-2")))
         assertEquals(AddressCheck.OtherServer, check(page, unreachable))
-        assertEquals(AddressCheck.NoAnswer, check(unreachable, ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)))
+        assertEquals(
+            AddressCheck.NoAnswer,
+            check(unreachable, ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)),
+        )
         // 被转到了 https，以后用转过去的地址
-        val moved = checkCandidates("server-1", listOf("http://nas")) { ServerResult.Success(ServerAt("server-1", "https://nas")) }
+        val moved =
+            checkCandidates("server-1", listOf("http://nas")) {
+                ServerResult.Success(ServerAt("server-1", "https://nas"))
+            }
         assertEquals(AddressCheck.Found("https://nas", redirected = true), moved)
     }
 }

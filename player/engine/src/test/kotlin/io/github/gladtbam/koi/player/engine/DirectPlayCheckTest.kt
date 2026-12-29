@@ -18,15 +18,22 @@ class DirectPlayCheckTest {
 
     /** 解得了 H.264 和 8 位 HEVC，解不了 10 位 HEVC；音频除了 WMA 都行。 */
     private val support = object : DecoderSupport {
-        override fun canDecodeVideo(video: VideoStream) = video.codec == "h264" || (video.codec == "hevc" && video.bitDepth == 8)
+        override fun canDecodeVideo(video: VideoStream) =
+            video.codec == "h264" || (video.codec == "hevc" && video.bitDepth == 8)
         override fun canDecodeAudio(codec: String?) = codec != "wmav2"
         override val maxTranscodeWidth = 1920
         override val maxTranscodeHeight = 1080
     }
 
     private fun audio(index: Int, codec: String, channels: Int = 2, external: Boolean = false) = AudioTrack(
-        index, codec = codec, profile = null, language = "jpn", title = null, channels = channels,
-        isDefault = false, isExternal = external,
+        index,
+        codec = codec,
+        profile = null,
+        language = "jpn",
+        title = null,
+        channels = channels,
+        isDefault = false,
+        isExternal = external,
     )
 
     private fun version(
@@ -39,7 +46,15 @@ class DirectPlayCheckTest {
         bitrate: Int? = null,
     ) = MediaVersion(
         id = "v", name = "v", container = container, sizeBytes = null, bitrate = bitrate,
-        video = VideoStream(videoCodec, profile = null, width = width, height = height, bitDepth = bitDepth, frameRate = 23.976f, dynamicRange = DynamicRange.SDR),
+        video = VideoStream(
+            videoCodec,
+            profile = null,
+            width = width,
+            height = height,
+            bitDepth = bitDepth,
+            frameRate = 23.976f,
+            dynamicRange = DynamicRange.SDR,
+        ),
         audioTracks = audio, subtitleTracks = emptyList(), defaultAudioIndex = 1, defaultSubtitleIndex = null,
     )
 
@@ -53,7 +68,10 @@ class DirectPlayCheckTest {
         assertEquals(TranscodeReason.SLOW_DECODING, DirectPlayCheck.reason(version(videoCodec = "vc1"), 1, slow))
         assertTrue(DirectPlayCheck.reencodesVideo(version(videoCodec = "vc1"), slow))
         // 容器也读不了时先说容器
-        assertEquals(TranscodeReason.CONTAINER, DirectPlayCheck.reason(version(container = "rmvb", videoCodec = "vc1"), 1, slow))
+        assertEquals(
+            TranscodeReason.CONTAINER,
+            DirectPlayCheck.reason(version(container = "rmvb", videoCodec = "vc1"), 1, slow),
+        )
         assertEquals(TranscodeReason.VIDEO, DirectPlayCheck.reason(version(bitDepth = 10), 1, slow))
     }
 
@@ -141,7 +159,9 @@ class DirectPlayCheckTest {
             override fun canDecodeVideo(video: VideoStream) = false
             override fun softwareTooSlow(video: VideoStream) = true
         }
-        assertFalse(DirectPlayCheck.transcodeRequest(version(videoCodec = "h264", bitDepth = 10), 1, slowHi10p).allowVideoCopy)
+        assertFalse(
+            DirectPlayCheck.transcodeRequest(version(videoCodec = "h264", bitDepth = 10), 1, slowHi10p).allowVideoCopy,
+        )
         assertTrue(copy.allowVideoCopy)
         assertEquals(1920, transcode.maxWidth)
         assertEquals(20_000_000, transcode.maxBitrate)
@@ -149,7 +169,8 @@ class DirectPlayCheckTest {
 
     @Test
     fun `环绕声优先转成 AC-3，能解的音轨原样转发`() {
-        val surround = DirectPlayCheck.transcodeRequest(version(audio = listOf(audio(1, "truehd", channels = 8))), 1, support)
+        val surround =
+            DirectPlayCheck.transcodeRequest(version(audio = listOf(audio(1, "truehd", channels = 8))), 1, support)
         assertEquals("ac3", surround.audioCodecs.first())
         assertTrue("truehd" in surround.audioCodecs)
 
@@ -182,7 +203,11 @@ class DirectPlayCheckTest {
     fun `视频和无损音轨都原样转发时提高码率上限，给音频留够`() {
         fun request(codec: String, failedVideo: Boolean = false, quality: StreamQuality = StreamQuality.AUTO) =
             DirectPlayCheck.transcodeRequest(
-                version(audio = listOf(audio(1, codec, external = true))), 1, support, failedVideo = failedVideo, quality = quality,
+                version(audio = listOf(audio(1, codec, external = true))),
+                1,
+                support,
+                failedVideo = failedVideo,
+                quality = quality,
             ).maxBitrate
 
         assertEquals(25_000_000, request("flac"))
@@ -195,7 +220,8 @@ class DirectPlayCheckTest {
 
     @Test
     fun `视频原样转发时上限容得下原文件，要重新编码时不提高`() {
-        val remux = version(bitrate = 28_000_000, width = 3840, height = 2160, audio = listOf(audio(1, "ac3", external = true)))
+        val remux =
+            version(bitrate = 28_000_000, width = 3840, height = 2160, audio = listOf(audio(1, "ac3", external = true)))
         val copy = DirectPlayCheck.transcodeRequest(remux, 1, support)
         assertEquals(33_000_000, copy.maxBitrate)
         assertEquals(3840, copy.maxWidth)
@@ -208,7 +234,13 @@ class DirectPlayCheckTest {
         assertEquals(20_000_000, limited.maxBitrate)
         assertEquals(1920, limited.maxWidth)
         // 没超过选的画质，只是换容器
-        val small = DirectPlayCheck.transcodeRequest(version(bitrate = 9_800_000), 1, support, quality = StreamQuality.P1080_10M)
+        val small =
+            DirectPlayCheck.transcodeRequest(
+                version(bitrate = 9_800_000),
+                1,
+                support,
+                quality = StreamQuality.P1080_10M,
+            )
         assertEquals(14_800_000, small.maxBitrate)
     }
 
@@ -234,17 +266,25 @@ class DirectPlayCheckTest {
         assertNull(DirectPlayCheck.reason(big, 1, support, StreamQuality.P1080_20M))
         assertEquals(TranscodeReason.QUALITY, DirectPlayCheck.reason(big, 1, support, StreamQuality.P1080_10M))
         // 设备的原因优先
-        assertEquals(TranscodeReason.VIDEO, DirectPlayCheck.reason(version(bitDepth = 10, bitrate = 1), 1, support, StreamQuality.P720_3M))
+        assertEquals(
+            TranscodeReason.VIDEO,
+            DirectPlayCheck.reason(version(bitDepth = 10, bitrate = 1), 1, support, StreamQuality.P720_3M),
+        )
         // 码率不知道时交给服务器
         assertEquals(TranscodeReason.QUALITY, DirectPlayCheck.reason(version(), 1, support, StreamQuality.P1080_20M))
         // 1920x800 的宽银幕片也算 1080p 以内
-        assertNull(DirectPlayCheck.reason(version(height = 800, bitrate = 8_000_000), 1, support, StreamQuality.P1080_10M))
+        assertNull(
+            DirectPlayCheck.reason(version(height = 800, bitrate = 8_000_000), 1, support, StreamQuality.P1080_10M),
+        )
     }
 
     @Test
     fun `限了画质时尺寸和码率不超过它，无损音轨转成有损的`() {
         val request = DirectPlayCheck.transcodeRequest(
-            version(videoCodec = "h264", audio = listOf(audio(1, "truehd", channels = 8))), 1, support, quality = StreamQuality.P720_3M,
+            version(videoCodec = "h264", audio = listOf(audio(1, "truehd", channels = 8))),
+            1,
+            support,
+            quality = StreamQuality.P720_3M,
         )
         assertEquals(1280, request.maxWidth)
         assertEquals(720, request.maxHeight)
@@ -252,7 +292,13 @@ class DirectPlayCheckTest {
         assertEquals(listOf("h264"), request.videoCodecs)
         assertEquals(listOf("ac3", "eac3", "aac", "opus"), request.audioCodecs)
 
-        val lossy = DirectPlayCheck.transcodeRequest(version(audio = listOf(audio(1, "aac"))), 1, support, quality = StreamQuality.P720_3M)
+        val lossy =
+            DirectPlayCheck.transcodeRequest(
+                version(audio = listOf(audio(1, "aac"))),
+                1,
+                support,
+                quality = StreamQuality.P720_3M,
+            )
         assertTrue("aac" in lossy.audioCodecs)
         assertFalse("flac" in lossy.audioCodecs)
     }
@@ -277,7 +323,10 @@ class DirectPlayCheckTest {
         assertEquals(StreamQuality.P480_1M5, remux.qualityForBandwidth(Bandwidth(1_000_000)))
         // 几个连接加起来够读原文件时不降；不够时，转码的流只能用一个连接读
         assertNull(remux.qualityForBandwidth(Bandwidth(total = 50_000_000, single = 5_000_000)))
-        assertEquals(StreamQuality.P720_3M, remux.qualityForBandwidth(Bandwidth(total = 20_000_000, single = 5_000_000)))
+        assertEquals(
+            StreamQuality.P720_3M,
+            remux.qualityForBandwidth(Bandwidth(total = 20_000_000, single = 5_000_000)),
+        )
         // 720p 4 Mbps 的片子：比它高的档位不列，七成 7 Mbps 时不用降
         val small = version(width = 1280, height = 720, bitrate = 4_000_000)
         assertNull(small.qualityForBandwidth(Bandwidth(10_000_000)))

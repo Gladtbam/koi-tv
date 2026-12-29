@@ -64,7 +64,9 @@ class PlayerActivity : ComponentActivity() {
     lateinit var settings: PlaybackSettingsRepository
 
     private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
-    private val soundLoss by lazy { SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutput) { viewModel?.onSoundLost(it) } }
+    private val soundLoss by lazy {
+        SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutput) { viewModel?.onSoundLost(it) }
+    }
 
     /** 播放页显示出来后才有。 */
     private var viewModel: PlayerViewModel? = null
@@ -135,12 +137,14 @@ class PlayerActivity : ComponentActivity() {
     // Activity 的公开方法，lint 误报：ComponentActivity 的父类给它的实现标了“只给 androidx 用”
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val key = KeyInput(event.keyCode, down = event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled)
+        val key =
+            KeyInput(event.keyCode, down = event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled)
         return viewModel?.childLock?.onKey(key) == true || super.dispatchKeyEvent(event)
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-        viewModel?.childLock?.onTouch(down = event.actionMasked == MotionEvent.ACTION_DOWN) == true || super.dispatchTouchEvent(event)
+        viewModel?.childLock?.onTouch(down = event.actionMasked == MotionEvent.ACTION_DOWN) == true ||
+            super.dispatchTouchEvent(event)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -164,20 +168,18 @@ class PlayerActivity : ComponentActivity() {
         finish()
     }
 
-    private fun decode(json: String): PlaybackRequest? =
-        try {
-            Json.decodeFromString<PlaybackRequest>(json)
-        } catch (_: SerializationException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+    private fun decode(json: String): PlaybackRequest? = try {
+        Json.decodeFromString<PlaybackRequest>(json)
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     companion object {
         private const val EXTRA_REQUEST = "io.github.gladtbam.koi.extra.PLAYBACK_REQUEST"
 
-        fun intent(context: Context, request: PlaybackRequest): Intent =
-            Intent(context, PlayerActivity::class.java)
-                .putExtra(EXTRA_REQUEST, Json.encodeToString(request))
+        fun intent(context: Context, request: PlaybackRequest): Intent = Intent(context, PlayerActivity::class.java)
+            .putExtra(EXTRA_REQUEST, Json.encodeToString(request))
     }
 }

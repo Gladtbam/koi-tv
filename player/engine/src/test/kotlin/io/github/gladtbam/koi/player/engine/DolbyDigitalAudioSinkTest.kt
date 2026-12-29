@@ -92,12 +92,13 @@ class DolbyDigitalAudioSinkTest {
         onVolume = { volumeBoost.volume = it },
     ) { rate, channels -> FakeEncoder(rate, channels).also(encoders::add) }
 
-    private fun pcm(channels: Int, sampleRate: Int = 48_000, encoding: Int = C.ENCODING_PCM_16BIT): Format = Format.Builder()
-        .setSampleMimeType(MimeTypes.AUDIO_RAW)
-        .setChannelCount(channels)
-        .setSampleRate(sampleRate)
-        .setPcmEncoding(encoding)
-        .build()
+    private fun pcm(channels: Int, sampleRate: Int = 48_000, encoding: Int = C.ENCODING_PCM_16BIT): Format =
+        Format.Builder()
+            .setSampleMimeType(MimeTypes.AUDIO_RAW)
+            .setChannelCount(channels)
+            .setSampleRate(sampleRate)
+            .setPcmEncoding(encoding)
+            .build()
 
     private fun configure(format: Format) = sink.configure(AudioSink.AudioSinkConfig.Builder(format).build())
 

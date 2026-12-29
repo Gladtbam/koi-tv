@@ -62,7 +62,8 @@ enum class KoiThemeStyle(val storedValue: String, internal val palette: ThemePal
     }
 }
 
-internal fun colorScheme(palette: ThemePalette): ColorScheme = if (palette.isLight) lightScheme(palette) else darkScheme(palette)
+internal fun colorScheme(palette: ThemePalette): ColorScheme =
+    if (palette.isLight) lightScheme(palette) else darkScheme(palette)
 
 private fun darkScheme(palette: ThemePalette): ColorScheme = darkColorScheme(
     primary = palette.primary,

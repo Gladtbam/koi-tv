@@ -23,7 +23,8 @@ class StorageViewModelTest {
         /** 清除要等它完成。 */
         var gate = CompletableDeferred(Unit)
 
-        override suspend fun usage() = StorageUsage(totalBytes = sizes.values.sum() + 20, freeBytes = 1_000, clearable = sizes)
+        override suspend fun usage() =
+            StorageUsage(totalBytes = sizes.values.sum() + 20, freeBytes = 1_000, clearable = sizes)
 
         override suspend fun clear(kind: StorageKind) {
             cleared += kind

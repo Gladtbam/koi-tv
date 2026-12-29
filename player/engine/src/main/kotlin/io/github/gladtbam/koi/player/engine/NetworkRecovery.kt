@@ -32,7 +32,8 @@ internal class NetworkRecovery(
     /** 每从网络读到一些就调用，参数是字节数。在加载线程上调用。 */
     private val onDownloaded: (Int) -> Unit = {},
     private val now: () -> Long = SystemClock::elapsedRealtime,
-) : DefaultLoadErrorHandlingPolicy(), TransferListener {
+) : DefaultLoadErrorHandlingPolicy(),
+    TransferListener {
 
     @Volatile
     private var started = false
@@ -73,13 +74,12 @@ internal class NetworkRecovery(
     // 播放器攒够这么多次错误就会报错；断网时要一直试，次数由 retryDelay 控制
     override fun getMinimumLoadableRetryCount(dataType: Int): Int = Int.MAX_VALUE
 
-    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
-        retryDelay(
-            defaultDelay = super.getRetryDelayMsFor(loadErrorInfo),
-            trouble = loadErrorInfo.exception.trouble(),
-            errorCount = loadErrorInfo.errorCount,
-            taskId = loadErrorInfo.loadEventInfo.loadTaskId,
-        )
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long = retryDelay(
+        defaultDelay = super.getRetryDelayMsFor(loadErrorInfo),
+        trouble = loadErrorInfo.exception.trouble(),
+        errorCount = loadErrorInfo.errorCount,
+        taskId = loadErrorInfo.loadEventInfo.loadTaskId,
+    )
 
     override fun onLoadTaskConcluded(loadTaskId: Long) {
         lostAt.remove(loadTaskId)
@@ -94,7 +94,11 @@ internal class NetworkRecovery(
         if (!started || trouble != Trouble.DISCONNECTED) {
             // 服务器有回应，已经连上了
             if (trouble != Trouble.DISCONNECTED) _reconnecting.value = false
-            val retries = if (started && trouble == Trouble.SERVER_ERROR) SERVER_ERROR_RETRIES else DEFAULT_MIN_LOADABLE_RETRY_COUNT
+            val retries = if (started && trouble == Trouble.SERVER_ERROR) {
+                SERVER_ERROR_RETRIES
+            } else {
+                DEFAULT_MIN_LOADABLE_RETRY_COUNT
+            }
             val errors = errorCount - (lostAt[taskId] ?: 0)
             return if (starving && errors > retries) C.TIME_UNSET else defaultDelay
         }
@@ -151,7 +155,9 @@ internal class NetworkRecovery(
         }
 
         private fun Throwable.trouble(): Trouble {
-            val error = generateSequence(this) { it.cause }.filterIsInstance<DataSourceException>().firstOrNull() ?: return Trouble.OTHER
+            val error = generateSequence(this) {
+                it.cause
+            }.filterIsInstance<DataSourceException>().firstOrNull() ?: return Trouble.OTHER
             return trouble(error.reason, (error as? HttpDataSource.InvalidResponseCodeException)?.responseCode)
         }
     }

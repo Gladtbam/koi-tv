@@ -42,7 +42,9 @@ fun SubtitleView.applyTextSubtitleStyle(style: TextSubtitleStyle, colors: KoiCol
         TextSubtitleEdge.BACKGROUND, TextSubtitleEdge.NONE -> CaptionStyleCompat.EDGE_TYPE_NONE
     }
     val background = if (style.edge == TextSubtitleEdge.BACKGROUND) colors.subtitleBackground.toArgb() else transparent
-    setStyle(CaptionStyleCompat(text.toArgb(), background, transparent, edgeType, colors.subtitleEdge.toArgb(), typeface))
+    setStyle(
+        CaptionStyleCompat(text.toArgb(), background, transparent, edgeType, colors.subtitleEdge.toArgb(), typeface),
+    )
     setFractionalTextSize(style.size.fraction)
     setBottomPaddingFraction(style.margin.bottom)
 }
@@ -58,7 +60,11 @@ fun rememberSubtitleTypeface(style: TextSubtitleStyle, variant: CjkVariant): Typ
     var loaded by remember { mutableStateOf<Typeface?>(null) }
     val plain = style.font == null && !style.bold
     LaunchedEffect(style.font, style.bold, variant) {
-        loaded = if (plain) null else withContext(Dispatchers.IO) { SubtitleTypefaces.load(context, style.font, style.bold, variant) }
+        loaded = if (plain) {
+            null
+        } else {
+            withContext(Dispatchers.IO) { SubtitleTypefaces.load(context, style.font, style.bold, variant) }
+        }
     }
     return if (plain) bundled else loaded ?: bundled
 }

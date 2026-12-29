@@ -123,7 +123,13 @@ internal fun EpisodeRow(
     ) {
         if (ranges.ranges.isNotEmpty()) {
             val selected by remember(ranges) { derivedStateOf { ranges.rangeAt(current) } }
-            EpisodeRangeRow(ranges.ranges, selected, focusMemory, onSelect = { jump(it.firstIndex) }, onType = { typing = "" })
+            EpisodeRangeRow(
+                ranges.ranges,
+                selected,
+                focusMemory,
+                onSelect = { jump(it.firstIndex) },
+                onType = { typing = "" },
+            )
         }
         FocusRestoringRow(
             modifier = Modifier
@@ -143,7 +149,9 @@ internal fun EpisodeRow(
                     scrollTo = { key ->
                         lastFocused.value = key
                         val index = episodes.indexOfFirst { focusKey(it) == key }
-                        if (rowState.layoutInfo.visibleItemsInfo.none { it.index == index }) rowState.scrollToItem(index)
+                        if (rowState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                            rowState.scrollToItem(index)
+                        }
                     },
                 ),
             state = rowState,

@@ -64,7 +64,8 @@ class Screenshots internal constructor(
 
     /** 新的在前面。 */
     @Synchronized
-    internal fun list(): List<File> = files().sortedWith(compareByDescending<File> { it.lastModified() }.thenByDescending { it.name })
+    internal fun list(): List<File> =
+        files().sortedWith(compareByDescending<File> { it.lastModified() }.thenByDescending { it.name })
 
     /** 叫 [name] 的那张；没有时为 null。只在列出来的里面找，网页上来的名字再怪也读不到别的文件。 */
     internal fun find(name: String): File? = list().firstOrNull { it.name == name }
@@ -86,7 +87,11 @@ class Screenshots internal constructor(
         list().forEachIndexed { index, file ->
             total += file.length()
             // 只有一张时再大也留着
-            if (index > 0 && (index >= MAX_COUNT || total > MAX_TOTAL_BYTES) || file.lastModified() < oldest) file.delete()
+            if ((index > 0 && (index >= MAX_COUNT || total > MAX_TOTAL_BYTES)) ||
+                file.lastModified() < oldest
+            ) {
+                file.delete()
+            }
         }
         _count.value = files().size
     }

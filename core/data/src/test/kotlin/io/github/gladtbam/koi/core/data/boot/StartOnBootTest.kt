@@ -6,7 +6,8 @@ import org.junit.Test
 
 class StartOnBootTest {
 
-    private class FakePlatform(override var receiverEnabled: Boolean = false, override var mayOpen: Boolean = false) : StartOnBootPlatform
+    private class FakePlatform(override var receiverEnabled: Boolean = false, override var mayOpen: Boolean = false) :
+        StartOnBootPlatform
 
     @Test
     fun `默认关闭，系统允许了才算打开`() {

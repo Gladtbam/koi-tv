@@ -132,7 +132,8 @@ class LibraryViewModel @AssistedInject constructor(
 
     val posterSize: StateFlow<PosterSize> = posterSizeSetting.size
 
-    private val homeRow = LibraryHomeRow(viewModelScope, sessionRepository, homeLayouts, parentId, kind, facet, _uiState.map { it.view })
+    private val homeRow =
+        LibraryHomeRow(viewModelScope, sessionRepository, homeLayouts, parentId, kind, facet, _uiState.map { it.view })
     private val viewMemory = LibraryViewMemory(sessionRepository, libraryViews, parentId, facet, opened)
 
     /** 现在列的这些在不在首页上，见 [toggleHomeRow]。 */
@@ -171,11 +172,13 @@ class LibraryViewModel @AssistedInject constructor(
     fun retry() = load()
 
     /** 把现在列的这些加到首页成为一行，或者从首页去掉。[name] 是行的标题。 */
-    fun toggleHomeRow(name: String, listName: String, landscape: Boolean) = homeRow.toggle(name, listName, landscape, _uiState.value.view)
+    fun toggleHomeRow(name: String, listName: String, landscape: Boolean) =
+        homeRow.toggle(name, listName, landscape, _uiState.value.view)
 
     fun selectSort(sort: BrowseSort) = select(_uiState.value.view.copy(sort = sort))
 
-    fun changeFilter(change: (BrowseFilter) -> BrowseFilter) = _uiState.value.view.let { select(it.copy(filter = change(it.filter))) }
+    fun changeFilter(change: (BrowseFilter) -> BrowseFilter) =
+        _uiState.value.view.let { select(it.copy(filter = change(it.filter))) }
 
     /** 换成列表要重新读一遍：海报墙没有请求简介和集数。 */
     fun selectLayout(layout: LibraryLayout) = select(_uiState.value.view.copy(layout = layout))
@@ -340,7 +343,11 @@ class LibraryViewModel @AssistedInject constructor(
         val content = when (val shown = _uiState.value.content) {
             is LibraryContent.Items -> shown
             // 刚建好的媒体库还是空的，打开着等它扫描；筛选后没有的不管，用户多半在改筛选条件
-            LibraryContent.Empty if fromServer && !_uiState.value.filter.isActive -> LibraryContent.Items(emptyList(), totalCount = 0, nextIndex = 0)
+            LibraryContent.Empty if fromServer && !_uiState.value.filter.isActive -> LibraryContent.Items(
+                emptyList(),
+                totalCount = 0,
+                nextIndex = 0,
+            )
             else -> return
         }
         val shownCount = content.nextIndex - content.startIndex
@@ -357,7 +364,9 @@ class LibraryViewModel @AssistedInject constructor(
             when (val result = browse(session, view, start, limit)) {
                 is ServerResult.Success -> {
                     _uiState.update { state ->
-                        if (state.view == view && (state.content is LibraryContent.Items || state.content == LibraryContent.Empty)) {
+                        if (state.view == view &&
+                            (state.content is LibraryContent.Items || state.content == LibraryContent.Empty)
+                        ) {
                             state.copy(content = result.value.toContent(start))
                         } else {
                             state
@@ -413,7 +422,16 @@ class LibraryViewModel @AssistedInject constructor(
     }
 
     private suspend fun browse(session: Session, view: LibraryView, start: Int, limit: Int): ServerResult<ItemPage> =
-        libraryService.browse(session, parentId, kind, view.sort, view.filter.withFacet(), start, limit, details = view.layout == LibraryLayout.LIST)
+        libraryService.browse(
+            session,
+            parentId,
+            kind,
+            view.sort,
+            view.filter.withFacet(),
+            start,
+            limit,
+            details = view.layout == LibraryLayout.LIST,
+        )
 
     private fun BrowseFilter.withFacet(): BrowseFilter = facet?.narrow(this) ?: this
 

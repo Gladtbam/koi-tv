@@ -82,14 +82,26 @@ class EmbyConnectTest {
             ServerResult.Failure(ServerError.NOT_A_SERVER),
             checkServerInfo(emby.copy(productName = "Jellyfin Server", version = "10.11.0"), "https://nas"),
         )
-        assertEquals(ServerResult.Failure(ServerError.NOT_A_SERVER), checkServerInfo(emby.copy(version = null), "https://nas"))
-        assertEquals(ServerResult.Failure(ServerError.NOT_A_SERVER), checkServerInfo(emby.copy(id = " "), "https://nas"))
+        assertEquals(
+            ServerResult.Failure(ServerError.NOT_A_SERVER),
+            checkServerInfo(emby.copy(version = null), "https://nas"),
+        )
+        assertEquals(
+            ServerResult.Failure(ServerError.NOT_A_SERVER),
+            checkServerInfo(emby.copy(id = " "), "https://nas"),
+        )
     }
 
     @Test
     fun `低于 4_8 的版本不支持`() {
-        assertEquals(ServerResult.Failure(ServerError.UNSUPPORTED_VERSION), checkServerInfo(emby.copy(version = "4.7.14.0"), "x"))
-        assertEquals(ServerResult.Failure(ServerError.UNSUPPORTED_VERSION), checkServerInfo(emby.copy(version = "3.9"), "x"))
+        assertEquals(
+            ServerResult.Failure(ServerError.UNSUPPORTED_VERSION),
+            checkServerInfo(emby.copy(version = "4.7.14.0"), "x"),
+        )
+        assertEquals(
+            ServerResult.Failure(ServerError.UNSUPPORTED_VERSION),
+            checkServerInfo(emby.copy(version = "3.9"), "x"),
+        )
         assertTrue(checkServerInfo(emby.copy(version = "4.8.0.0"), "x") is ServerResult.Success)
         assertTrue(checkServerInfo(emby.copy(version = "4.10.3.0"), "x") is ServerResult.Success)
         assertTrue(checkServerInfo(emby.copy(version = "5.0"), "x") is ServerResult.Success)
@@ -129,18 +141,25 @@ class EmbyConnectTest {
     fun `登录请求头带上客户端、设备和令牌，值里的引号、逗号和中文要编码`() {
         val http = EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "abc123", "客厅 \"TV\", 50%"))
         assertEquals(
-            "Emby Client=\"Koi\", Device=\"%E5%AE%A2%E5%8E%85 %22TV%22%2C 50%25\", DeviceId=\"abc123\", Version=\"0.1.0\", Token=\"t0ken\"",
+            "Emby Client=\"Koi\", Device=\"%E5%AE%A2%E5%8E%85 %22TV%22%2C 50%25\", DeviceId=\"abc123\", " +
+                "Version=\"0.1.0\", Token=\"t0ken\"",
             http.authorization("t0ken"),
         )
         assertEquals(
-            "Emby Client=\"Koi\", Device=\"%E5%AE%A2%E5%8E%85 %22TV%22%2C 50%25\", DeviceId=\"abc123\", Version=\"0.1.0\"",
+            "Emby Client=\"Koi\", Device=\"%E5%AE%A2%E5%8E%85 %22TV%22%2C 50%25\", DeviceId=\"abc123\", " +
+                "Version=\"0.1.0\"",
             http.authorization(null),
         )
     }
 
     @Test
     fun `接口地址：值为 null 的参数不发送`() {
-        val url = EmbyHttp.url("https://nas/emby/", "/Users/u1/Items", mapOf("Limit" to 20, "ParentId" to null, "SearchTerm" to "虫师"))
+        val url =
+            EmbyHttp.url(
+                "https://nas/emby/",
+                "/Users/u1/Items",
+                mapOf("Limit" to 20, "ParentId" to null, "SearchTerm" to "虫师"),
+            )
         assertEquals("https://nas/emby/Users/u1/Items?Limit=20&SearchTerm=%E8%99%AB%E5%B8%88", url.toString())
     }
 
@@ -148,8 +167,14 @@ class EmbyConnectTest {
     fun `检查时被转到 https，以后直接用转过去的地址`() {
         val path = "/System/Info/Public"
         assertEquals("http://nas/emby", redirectedBase("http://nas/emby", "http://nas/emby$path", path))
-        assertEquals("https://nas.example.com/emby", redirectedBase("http://nas.example.com/emby", "https://nas.example.com/emby$path", path))
-        assertEquals("https://nas:8920/media/emby", redirectedBase("http://nas/emby", "https://nas:8920/media/emby/system/info/public?x=1", path))
+        assertEquals(
+            "https://nas.example.com/emby",
+            redirectedBase("http://nas.example.com/emby", "https://nas.example.com/emby$path", path),
+        )
+        assertEquals(
+            "https://nas:8920/media/emby",
+            redirectedBase("http://nas/emby", "https://nas:8920/media/emby/system/info/public?x=1", path),
+        )
         // 转到了登录网页之类
         assertEquals("http://nas/emby", redirectedBase("http://nas/emby", "https://nas/login", path))
     }
@@ -213,9 +238,15 @@ class EmbyConnectTest {
         )
         for (refuse in refusals) {
             val nas = behindProxy(refuse)
-            assertEquals(ServerResult.Failure(ServerError.NOT_A_SERVER), authenticator { _, _ -> emptyList() }.connect(nas))
+            assertEquals(
+                ServerResult.Failure(ServerError.NOT_A_SERVER),
+                authenticator { _, _ -> emptyList() }.connect(nas),
+            )
 
-            val headers = KnownServerRoutes(listOf(ServerRoute(listOf(URI(nas).toURL()), listOf(ServerHeader("X-Key", "secret")))))
+            val headers =
+                KnownServerRoutes(
+                    listOf(ServerRoute(listOf(URI(nas).toURL()), listOf(ServerHeader("X-Key", "secret")))),
+                )
             val connected = authenticator(headers).connect(nas)
             assertEquals("bef2", (connected as ServerResult.Success).value.id)
         }

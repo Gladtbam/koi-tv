@@ -27,8 +27,12 @@ class EventSubscriptionsTest {
 
     private fun callback(port: Int = 5000, peer: InetAddress = phone) = EventCallback(peer, port, "/e")
 
-    private fun subscribe(port: Int = 5000, service: UpnpService = UpnpService.AV_TRANSPORT, peer: InetAddress = phone, seconds: Int = 300) =
-        subscriptions.subscribe(service, callback(port, peer), seconds)
+    private fun subscribe(
+        port: Int = 5000,
+        service: UpnpService = UpnpService.AV_TRANSPORT,
+        peer: InetAddress = phone,
+        seconds: Int = 300,
+    ) = subscriptions.subscribe(service, callback(port, peer), seconds)
 
     @Test
     fun `事件只发给订阅的那台设备自己`() {
@@ -37,9 +41,12 @@ class EventSubscriptionsTest {
         assertEquals(EventCallback(phone, 80, "/"), parse("<http://192.168.1.20>"))
         assertEquals(EventCallback(phone, 7, "/b"), parse("<http://10.0.0.1:7/a> <http://192.168.1.20:7/b>"))
         listOf(
-            "", "http://192.168.1.20/a", "<>", "<http://192.168.1.1/a>", "<https://192.168.1.20/a>", "<http://router.lan/a>",
-            "<http://192.168.1.20.evil.com/a>", "<http://192.168.1.20@192.168.1.1/a>", "<http://192.168.1.20:0/a>", "<http://192.168.1.20:70000/a>",
-            "<http://192.168.1.020/a>", "<http://192.168.1.20:5000/a b>", "<http://192.168.1.20:5000/a\r\nX: 1>", "<http://192.168.1.20/${"x".repeat(2000)}>",
+            "", "http://192.168.1.20/a", "<>", "<http://192.168.1.1/a>", "<https://192.168.1.20/a>",
+            "<http://router.lan/a>",
+            "<http://192.168.1.20.evil.com/a>", "<http://192.168.1.20@192.168.1.1/a>", "<http://192.168.1.20:0/a>",
+            "<http://192.168.1.20:70000/a>",
+            "<http://192.168.1.020/a>", "<http://192.168.1.20:5000/a b>", "<http://192.168.1.20:5000/a\r\nX: 1>",
+            "<http://192.168.1.20/${"x".repeat(2000)}>",
         ).forEach { assertNull(it, parse(it)) }
     }
 
@@ -67,7 +74,9 @@ class EventSubscriptionsTest {
         subscriptions.sendInitial(subscription) { emptyMap() }
         sent.clear()
         now += 50_000
-        assertFalse(subscriptions.renew(UpnpService.AV_TRANSPORT, subscription.id, InetAddress.getByName("192.168.1.21"), 60))
+        assertFalse(
+            subscriptions.renew(UpnpService.AV_TRANSPORT, subscription.id, InetAddress.getByName("192.168.1.21"), 60),
+        )
         assertFalse(subscriptions.renew(UpnpService.RENDERING_CONTROL, subscription.id, phone, 60))
         assertTrue(subscriptions.renew(UpnpService.AV_TRANSPORT, subscription.id, phone, 60))
         now += 50_000
@@ -115,19 +124,26 @@ class EventSubscriptionsTest {
         assertEquals(300, EventSubscriptions.timeoutSeconds("Second-300"))
         assertEquals(300, EventSubscriptions.timeoutSeconds(" second-300 "))
         assertEquals(60, EventSubscriptions.timeoutSeconds("Second-1"))
-        listOf(null, "Second-infinite", "infinite", "x", "Second-999999999").forEach { assertEquals(1800, EventSubscriptions.timeoutSeconds(it)) }
+        listOf(null, "Second-infinite", "infinite", "x", "Second-999999999").forEach {
+            assertEquals(1800, EventSubscriptions.timeoutSeconds(it))
+        }
     }
 
     @Test
     fun `发出去的请求`() {
         val request = String(HttpEventSender.request(callback(), mapOf("SEQ" to "0"), "正文".toByteArray()))
-        assertEquals("NOTIFY /e HTTP/1.1\r\nHOST: 192.168.1.20:5000\r\nSEQ: 0\r\nCONTENT-LENGTH: 6\r\nCONNECTION: close\r\n\r\n正文", request)
+        assertEquals(
+            "NOTIFY /e HTTP/1.1\r\nHOST: 192.168.1.20:5000\r\nSEQ: 0\r\nCONTENT-LENGTH: 6\r\nCONNECTION: close\r\n" +
+                "\r\n正文",
+            request,
+        )
     }
 
     /** 接了连接、却不收也不回的设备。 */
-    private fun withStuckDevice(test: (EventCallback) -> Unit) = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
-        test(EventCallback(server.inetAddress, server.localPort, "/e"))
-    }
+    private fun withStuckDevice(test: (EventCallback) -> Unit) =
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            test(EventCallback(server.inetAddress, server.localPort, "/e"))
+        }
 
     /** 收发的缓冲都装不下。 */
     private val huge = ByteArray(32 * 1024 * 1024)

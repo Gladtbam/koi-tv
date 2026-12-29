@@ -27,7 +27,8 @@ class FacetsViewModelTest {
     private val events = PlaybackEvents()
 
     private fun viewModel(shown: Boolean = true) =
-        FacetsViewModel("lib-1", BrowseKind.TV_SHOWS, FakeSessionRepository(), service, events).also { if (shown) showing(it.uiState) }
+        FacetsViewModel("lib-1", BrowseKind.TV_SHOWS, FakeSessionRepository(), service, events)
+            .also { if (shown) showing(it.uiState) }
 
     private fun genre(name: String, count: Int) = FacetCount(TitleFacet(TitleFacet.Kind.GENRE, name, name), count)
     private fun studio(name: String, count: Int) = FacetCount(TitleFacet(TitleFacet.Kind.STUDIO, name, name), count)
@@ -35,7 +36,10 @@ class FacetsViewModelTest {
     @Test
     fun `类型和制作公司分开列`() = runTest {
         service.facets = ServerResult.Success(listOf(genre("喜剧", 2), studio("某公司", 5), genre("动作", 3)))
-        assertEquals(FacetsUiState.Loaded(listOf(genre("喜剧", 2), genre("动作", 3)), listOf(studio("某公司", 5))), viewModel().uiState.value)
+        assertEquals(
+            FacetsUiState.Loaded(listOf(genre("喜剧", 2), genre("动作", 3)), listOf(studio("某公司", 5))),
+            viewModel().uiState.value,
+        )
     }
 
     @Test

@@ -14,7 +14,13 @@ class JumpIndexTest {
     @Test
     fun `每个字母跳到第一次出现的那一项，按跳转栏的顺序排`() {
         val index = buildJumpIndex(
-            listOf(name("b1", "Bocchi"), name("a1", "Akira"), name("b2", "Berserk"), name("n", "86"), name("c", "Clannad")),
+            listOf(
+                name("b1", "Bocchi"),
+                name("a1", "Akira"),
+                name("b2", "Berserk"),
+                name("n", "86"),
+                name("c", "Clannad"),
+            ),
             ::testInitial,
         )
         assertEquals(listOf('#', 'A', 'B', 'C'), index.targets.keys.toList())
@@ -28,7 +34,11 @@ class JumpIndexTest {
     @Test
     fun `有排序名时按排序名算`() {
         val index = buildJumpIndex(
-            listOf(name("m", "The Matrix", sortName = "matrix"), name("s", "阿松", sortName = "a song"), name("x", "Xenia", sortName = " ")),
+            listOf(
+                name("m", "The Matrix", sortName = "matrix"),
+                name("s", "阿松", sortName = "a song"),
+                name("x", "Xenia", sortName = " "),
+            ),
             ::testInitial,
         )
         assertEquals('M', index.letterOf("m"))

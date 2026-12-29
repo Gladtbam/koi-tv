@@ -79,10 +79,19 @@ private fun PackRow(
     val confirm = if (confirming) stringResource(R.string.fonts_delete_confirm) else null
     val size = megabytes(pack.sizeBytes)
     // 按下以后焦点不动，读屏自己不会念开始下载、下到哪了、下好了还是出错
-    val percent = if (state is FontPackState.Downloading) (state.bytes * 100 / state.total.coerceAtLeast(1)).toInt() else 0
+    val percent = if (state is FontPackState.Downloading) {
+        (state.bytes * 100 / state.total.coerceAtLeast(1)).toInt()
+    } else {
+        0
+    }
     val status = when (state) {
         FontPackState.Missing -> null
-        is FontPackState.Downloading -> stringResource(R.string.fonts_pack_downloading, percent, megabytes(state.bytes), size)
+        is FontPackState.Downloading -> stringResource(
+            R.string.fonts_pack_downloading,
+            percent,
+            megabytes(state.bytes),
+            size,
+        )
         is FontPackState.Failed -> packError(state.error)
         FontPackState.Installed -> stringResource(R.string.fonts_pack_installed)
     }
@@ -105,7 +114,9 @@ private fun PackRow(
             .onFocusChanged { if (!it.isFocused) confirming = false }
             .spokenNow(confirm)
             // 取消下载、删掉以后念“按确认键下载”
-            .spokenWhenChanged(spokenProgress(state::class, percent, status ?: stringResource(R.string.fonts_pack_download))),
+            .spokenWhenChanged(
+                spokenProgress(state::class, percent, status ?: stringResource(R.string.fonts_pack_download)),
+            ),
         headlineContent = { Text(stringResource(packName(pack)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(detail) },
         trailingContent = {
@@ -272,7 +283,9 @@ private fun styleChoiceLabel(state: FontsUiState, style: SubtitleFontStyle): Str
 @Composable
 private fun defaultLabel(state: FontsUiState, style: SubtitleFontStyle): String = when (style) {
     SubtitleFontStyle.SANS -> stringResource(R.string.fonts_default_sans)
-    SubtitleFontStyle.SERIF -> stringResource(if (state.serifAvailable) R.string.fonts_default_serif else R.string.fonts_default_serif_missing)
+    SubtitleFontStyle.SERIF -> stringResource(
+        if (state.serifAvailable) R.string.fonts_default_serif else R.string.fonts_default_serif_missing,
+    )
     SubtitleFontStyle.KAI -> stringResource(R.string.fonts_default_kai)
     SubtitleFontStyle.ROUNDED -> stringResource(R.string.fonts_default_rounded)
     SubtitleFontStyle.MONOSPACE -> stringResource(R.string.fonts_default_monospace)
@@ -287,7 +300,9 @@ private fun resolvedLabel(state: FontsUiState, style: SubtitleFontStyle): String
 @Composable
 private fun familyLabel(family: String, state: FontsUiState): String = when {
     family == SubstituteRules.NOTO_SANS_CJK -> stringResource(R.string.fonts_option_noto_sans)
-    state.substituteChoices.none { it.equals(family, ignoreCase = true) } -> stringResource(R.string.fonts_choice_gone, family)
+    state.substituteChoices.none {
+        it.equals(family, ignoreCase = true)
+    } -> stringResource(R.string.fonts_choice_gone, family)
     else -> family
 }
 
@@ -295,8 +310,21 @@ private fun familyLabel(family: String, state: FontsUiState): String = when {
 private fun familySource(family: String, state: FontsUiState): String? = when (family) {
     SubstituteRules.NOTO_SANS_CJK -> stringResource(R.string.fonts_source_bundled)
     SubstituteRules.NOTO_SERIF_CJK ->
-        stringResource(if (state.packs[FontPack.SERIF] == FontPackState.Installed) R.string.fonts_source_pack else R.string.fonts_source_system)
-    else -> if (state.substituteChoices.any { it.equals(family, ignoreCase = true) }) stringResource(R.string.fonts_source_imported) else null
+        stringResource(
+            if (state.packs[FontPack.SERIF] == FontPackState.Installed) {
+                R.string.fonts_source_pack
+            } else {
+                R.string.fonts_source_system
+            },
+        )
+    else -> if (state.substituteChoices.any {
+            it.equals(family, ignoreCase = true)
+        }
+    ) {
+        stringResource(R.string.fonts_source_imported)
+    } else {
+        null
+    }
 }
 
 private const val KEYWORD_SAMPLE = 6

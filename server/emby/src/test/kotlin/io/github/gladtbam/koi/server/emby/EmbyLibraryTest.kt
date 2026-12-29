@@ -74,7 +74,17 @@ class EmbyLibraryTest {
                     Response.Builder()
                         .request(chain.request())
                         .protocol(Protocol.HTTP_1_1)
-                        .code(if (url.encodedPath.substringAfterLast('/') in failingPaths) 500 else statuses[url.encodedPath.substringAfterLast('/')] ?: 200)
+                        .code(
+                            if (url.encodedPath.substringAfterLast('/') in failingPaths) {
+                                500
+                            } else {
+                                statuses[
+                                    url.encodedPath.substringAfterLast(
+                                        '/',
+                                    ),
+                                ] ?: 200
+                            },
+                        )
                         .message("OK")
                         .body(body.toResponseBody("application/json".toMediaType()))
                         .build()
@@ -98,7 +108,10 @@ class EmbyLibraryTest {
     fun `单集列表另外要简介时也带上年份`() = runBlocking {
         service.episodes(session, seriesId = "s1", seasonId = "season1")
 
-        assertEquals(setOf("ProductionYear", "OriginalTitle", "Overview"), requests.single().queryParameter("Fields")!!.split(',').toSet())
+        assertEquals(
+            setOf("ProductionYear", "OriginalTitle", "Overview"),
+            requests.single().queryParameter("Fields")!!.split(',').toSet(),
+        )
     }
 
     @Test
@@ -115,7 +128,13 @@ class EmbyLibraryTest {
     @Test
     fun `筛选条件和排序写进请求`() = runBlocking {
         val filter = BrowseFilter(
-            year = 2023, tags = setOf("治愈", "日常"), studioIds = setOf("7"), only4k = true, status = SeriesStatus.ENDED, officialRating = "TV-14", hasSubtitles = false,
+            year = 2023,
+            tags = setOf("治愈", "日常"),
+            studioIds = setOf("7"),
+            only4k = true,
+            status = SeriesStatus.ENDED,
+            officialRating = "TV-14",
+            hasSubtitles = false,
         )
         service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.LAST_PLAYED, filter, startIndex = 0, limit = 60)
         service.browse(session, "lib", BrowseKind.MOVIES, BrowseSort.RATING, BrowseFilter(), startIndex = 0, limit = 60)
@@ -123,21 +142,36 @@ class EmbyLibraryTest {
         val (filtered, plain) = requests
         assertEquals(
             listOf("2023", "治愈|日常", "7", "true", "Ended", "TV-14", "false"),
-            listOf("Years", "Tags", "StudioIds", "Is4K", "SeriesStatus", "OfficialRatings", "HasSubtitles").map(filtered::queryParameter),
+            listOf("Years", "Tags", "StudioIds", "Is4K", "SeriesStatus", "OfficialRatings", "HasSubtitles")
+                .map(filtered::queryParameter),
         )
         assertEquals("SeriesDatePlayed,SortName", filtered.queryParameter("SortBy"))
         assertEquals("CommunityRating,SortName", plain.queryParameter("SortBy"))
-        for (name in listOf("Is4K", "SeriesStatus", "OfficialRatings", "HasSubtitles")) assertNull(plain.queryParameter(name))
+        for (name in listOf("Is4K", "SeriesStatus", "OfficialRatings", "HasSubtitles")) {
+            assertNull(plain.queryParameter(name))
+        }
     }
 
     @Test
     fun `列表视图另外要简介、评分和集数，海报墙不要`() = runBlocking {
         for (details in listOf(false, true)) {
-            service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(), startIndex = 60, limit = 60, details = details)
+            service.browse(
+                session,
+                "lib",
+                BrowseKind.TV_SHOWS,
+                BrowseSort.NAME,
+                BrowseFilter(),
+                startIndex = 60,
+                limit = 60,
+                details = details,
+            )
         }
 
         assertEquals(
-            listOf("ProductionYear,OriginalTitle", "ProductionYear,OriginalTitle,Overview,CommunityRating,RecursiveItemCount"),
+            listOf(
+                "ProductionYear,OriginalTitle",
+                "ProductionYear,OriginalTitle,Overview,CommunityRating,RecursiveItemCount",
+            ),
             requests.map { it.queryParameter("Fields") },
         )
         assertEquals(listOf("60", "60"), requests.map { it.queryParameter("StartIndex") })
@@ -156,7 +190,15 @@ class EmbyLibraryTest {
 
     @Test
     fun `看同类时列出整个服务器上的电影和剧集`() = runBlocking {
-        service.browse(session, "", BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(genreIds = setOf("4186")), startIndex = 0, limit = 60)
+        service.browse(
+            session,
+            "",
+            BrowseKind.ALL_TITLES,
+            BrowseSort.NAME,
+            BrowseFilter(genreIds = setOf("4186")),
+            startIndex = 0,
+            limit = 60,
+        )
 
         val request = requests.single()
         assertNull(request.queryParameter("ParentId"))
@@ -196,16 +238,25 @@ class EmbyLibraryTest {
             counts.toSet(),
         )
         val request = requests.single()
-        assertEquals(listOf("lib", "Series", "true"), listOf("ParentId", "IncludeItemTypes", "Recursive").map(request::queryParameter))
+        assertEquals(
+            listOf("lib", "Series", "true"),
+            listOf("ParentId", "IncludeItemTypes", "Recursive").map(request::queryParameter),
+        )
     }
 
     @Test
     fun `前面的代理回 401 时不当成令牌失效`() = runBlocking {
         statuses["Genres"] = 401
-        assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), service.filterOptions(session, "lib", BrowseKind.MOVIES))
+        assertEquals(
+            ServerResult.Failure(ServerError.SESSION_EXPIRED),
+            service.filterOptions(session, "lib", BrowseKind.MOVIES),
+        )
         // 谁都能读的公开信息也不让，说明不是服务器回的
         statuses["Public"] = 401
-        assertEquals(ServerResult.Failure(ServerError.UNKNOWN), service.filterOptions(session, "lib", BrowseKind.MOVIES))
+        assertEquals(
+            ServerResult.Failure(ServerError.UNKNOWN),
+            service.filterOptions(session, "lib", BrowseKind.MOVIES),
+        )
     }
 
     @Test
@@ -241,7 +292,10 @@ class EmbyLibraryTest {
         service.personItems(session, "p1", limit = 100)
         val request = requests.single()
         val orders = request.queryParameter("SortBy")!!.split(",").zip(request.queryParameter("SortOrder")!!.split(","))
-        assertEquals(listOf("ProductionYear" to "Descending", "PremiereDate" to "Descending", "SortName" to "Ascending"), orders)
+        assertEquals(
+            listOf("ProductionYear" to "Descending", "PremiereDate" to "Descending", "SortName" to "Ascending"),
+            orders,
+        )
     }
 
     @Test
@@ -288,10 +342,17 @@ class EmbyLibraryTest {
     fun `扫描媒体库、刷新资料，剧集连同各季和各集，图片不替换`() = runBlocking {
         assertEquals(ServerResult.Success(Unit), service.refreshLibraries(session))
         service.refreshMetadata(session, MediaItem(id = "s1", type = MediaType.SERIES, name = "某部剧"), replaceAll = true)
-        service.refreshMetadata(session, MediaItem(id = "m1", type = MediaType.MOVIE, name = "某部电影"), replaceAll = false)
+        service.refreshMetadata(
+            session,
+            MediaItem(id = "m1", type = MediaType.MOVIE, name = "某部电影"),
+            replaceAll = false,
+        )
 
         assertEquals(listOf("POST", "POST", "POST"), methods)
-        assertEquals(listOf("/emby/Library/Refresh", "/emby/Items/s1/Refresh", "/emby/Items/m1/Refresh"), requests.map { it.encodedPath })
+        assertEquals(
+            listOf("/emby/Library/Refresh", "/emby/Items/s1/Refresh", "/emby/Items/m1/Refresh"),
+            requests.map { it.encodedPath },
+        )
         fun parameters(url: HttpUrl) = url.queryParameterNames.associateWith { url.queryParameter(it) }
         assertEquals(
             mapOf(
@@ -309,30 +370,38 @@ class EmbyLibraryTest {
 
     private companion object {
         const val EPISODES = """{"Items":[""" +
-            """{"Id":"e1","Name":"某一集","Type":"Episode","LocationType":"FileSystem","ParentIndexNumber":1,"IndexNumber":1},""" +
+            """{"Id":"e1","Name":"某一集","Type":"Episode","LocationType":"FileSystem","ParentIndexNumber":1,""" +
+            """"IndexNumber":1},""" +
             """{"Name":"TBA","Type":"Episode","LocationType":"Virtual","ParentIndexNumber":1,"IndexNumber":2,""" +
             """"SeasonName":"第 1 季","PremiereDate":"2027-01-10T00:00:00.0000000Z"},""" +
             """{"Name":"TBA","Type":"Episode","LocationType":"Virtual","ParentIndexNumber":1,"IndexNumber":3}]}"""
 
         const val HISTORY = """{"Items":[{"Id":"h1","Name":"某一集","Type":"Episode",""" +
-            """"UserData":{"PlaybackPositionTicks":0,"Played":true,"LastPlayedDate":"2026-12-22T15:08:56.0000000Z"}},""" +
+            """"UserData":{"PlaybackPositionTicks":0,"Played":true,""" +
+            """"LastPlayedDate":"2026-12-22T15:08:56.0000000Z"}},""" +
             """{"Id":"h2","Name":"没放过","Type":"Episode","UserData":{"PlaybackPositionTicks":0,"Played":false}}]}"""
 
-        const val ADDED = """{"Items":[{"Id":"a1","Name":"某一集","Type":"Episode","SeriesId":"s1","DateCreated":"2026-12-22T21:33:55.0000000Z"},""" +
-            """{"Id":"a2","Name":"没有文件","Type":"Episode","LocationType":"Virtual","DateCreated":"2026-12-22T21:33:55.0000000Z"},""" +
-            """{"Id":"a3","Name":"没有时间","Type":"Movie"}]}"""
+        const val ADDED =
+            """{"Items":[{"Id":"a1","Name":"某一集","Type":"Episode","SeriesId":"s1",""" +
+                """"DateCreated":"2026-12-22T21:33:55.0000000Z"},""" +
+                """{"Id":"a2","Name":"没有文件","Type":"Episode","LocationType":"Virtual",""" +
+                """"DateCreated":"2026-12-22T21:33:55.0000000Z"},""" +
+                """{"Id":"a3","Name":"没有时间","Type":"Movie"}]}"""
 
         const val PERSONS = """{"Items":[{"Id":"p1","Name":"某演员","Type":"Person","ImageTags":{"Primary":"t1"}},""" +
             """{"Id":"p2","Name":"某导演","Type":"Person"},{"Id":"p3","Type":"Person"}],"TotalRecordCount":0}"""
 
         const val UPCOMING = """{"Items":[""" +
-            """{"Id":"e2","Name":"TBA","Type":"Episode","LocationType":"Virtual","PremiereDate":"2027-01-10T00:00:00.0000000Z"},""" +
+            """{"Id":"e2","Name":"TBA","Type":"Episode","LocationType":"Virtual",""" +
+            """"PremiereDate":"2027-01-10T00:00:00.0000000Z"},""" +
             """{"Id":"e3","Name":"TBA","Type":"Episode","LocationType":"Virtual"},""" +
-            """{"Id":"e1","Name":"某一集","Type":"Episode","LocationType":"FileSystem","PremiereDate":"2026-12-27T16:00:00.0000000Z"}]}"""
+            """{"Id":"e1","Name":"某一集","Type":"Episode","LocationType":"FileSystem",""" +
+            """"PremiereDate":"2026-12-27T16:00:00.0000000Z"}]}"""
 
         /** 两部剧的类型和制作公司；第一部里“喜剧”写了两遍。 */
         const val TAGGED = """{"Items":[{"Id":"s1","Name":"甲","Type":"Series",""" +
-            """"GenreItems":[{"Name":"喜剧","Id":1},{"Name":"喜剧","Id":1},{"Name":"动作","Id":2}],"Studios":[{"Name":"某公司","Id":1}]},""" +
+            """"GenreItems":[{"Name":"喜剧","Id":1},{"Name":"喜剧","Id":1},{"Name":"动作","Id":2}],""" +
+            """"Studios":[{"Name":"某公司","Id":1}]},""" +
             """{"Id":"s2","Name":"乙","Type":"Series","GenreItems":[{"Name":"喜剧","Id":1}],"Studios":[]}]}"""
 
         const val ITEMS = """{"Items":[{"Id":"m1","Name":"某部电影","Type":"Movie","ProductionYear":2019,""" +

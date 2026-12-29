@@ -10,7 +10,12 @@ import java.nio.charset.CodingErrorAction
  * 认出来的文字编码。[markBytes] 是开头的 BOM 有多少字节，[head] 是解出来的开头一段，用来认格式；
  * [damaged] 是有几个字坏了、解不出来。
  */
-internal class SubtitleEncoding(val charset: Charset, val markBytes: Int, val head: String, val damaged: Boolean = false)
+internal class SubtitleEncoding(
+    val charset: Charset,
+    val markBytes: Int,
+    val head: String,
+    val damaged: Boolean = false,
+)
 
 /**
  * 认出字幕文件的格式和文字编码。播放器只认 UTF-8，网上的字幕常常是 GBK、Big5 或 UTF-16。
@@ -24,7 +29,8 @@ internal object SubtitleText {
         val head = text.take(HEAD_CHARS)
         return when {
             head.contains("[Script Info]", ignoreCase = true) || head.contains("[V4+ Styles]", ignoreCase = true) ||
-                head.contains("[V4 Styles]", ignoreCase = true) -> if (head.contains("[V4 Styles]", ignoreCase = true)) "ssa" else "ass"
+                head.contains("[V4 Styles]", ignoreCase = true) ->
+                if (head.contains("[V4 Styles]", ignoreCase = true)) "ssa" else "ass"
             head.trimStart().startsWith("WEBVTT") -> "vtt"
             SRT_TIME.containsMatchIn(head) -> "srt"
             else -> null
@@ -32,7 +38,8 @@ internal object SubtitleText {
     }
 
     /** 图形字幕 SUP（PGS）每一段都以 PG 开头。 */
-    fun isSup(header: ByteArray): Boolean = header.size >= 2 && header[0] == 'P'.code.toByte() && header[1] == 'G'.code.toByte()
+    fun isSup(header: ByteArray): Boolean =
+        header.size >= 2 && header[0] == 'P'.code.toByte() && header[1] == 'G'.code.toByte()
 
     /** 看着不像文字（二进制文件）时返回 null。 */
     fun detect(file: File): SubtitleEncoding? {
@@ -44,7 +51,9 @@ internal object SubtitleText {
             val (charset, markBytes) = marked ?: (checkNotNull(utf16) to 0)
             return scan(file, charset, markBytes)?.let { SubtitleEncoding(charset, markBytes, it.head, it.broken > 0) }
         }
-        scan(file, Charsets.UTF_8)?.takeIf { it.isMostlyValid }?.let { return SubtitleEncoding(Charsets.UTF_8, 0, it.head, it.broken > 0) }
+        scan(file, Charsets.UTF_8)?.takeIf {
+            it.isMostlyValid
+        }?.let { return SubtitleEncoding(Charsets.UTF_8, 0, it.head, it.broken > 0) }
         val best = LEGACY_CHARSETS
             .mapNotNull { name ->
                 val charset = Charset.forName(name)
@@ -87,13 +96,15 @@ internal object SubtitleText {
          * 几乎都解得出来，就是这种编码：传输时坏了一两个字节、最后一个字被截断，不能因此换成别的编码，整个文件都成乱码。
          * 用错了编码时，解不出来的多得多。
          */
-        val isMostlyValid: Boolean get() = broken == 0 || broken <= maxOf(1, decoded / DECODED_PER_BROKEN) && decoded > broken * MIN_DECODED_PER_BROKEN
+        val isMostlyValid: Boolean get() = broken == 0 ||
+            (broken <= maxOf(1, decoded / DECODED_PER_BROKEN) && decoded > broken * MIN_DECODED_PER_BROKEN)
     }
 
     /** 按 [charset] 从头读到尾。文字里不会有 0，有就不是文字，返回 null。 */
     private fun scan(file: File, charset: Charset, markBytes: Int = 0): Scan? {
         val decoder = charset.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPLACE).onUnmappableCharacter(CodingErrorAction.REPLACE).replaceWith(BROKEN.toString())
+            .onMalformedInput(CodingErrorAction.REPLACE).onUnmappableCharacter(CodingErrorAction.REPLACE)
+            .replaceWith(BROKEN.toString())
         val head = StringBuilder()
         val letters = StringBuilder()
         var decoded = 0

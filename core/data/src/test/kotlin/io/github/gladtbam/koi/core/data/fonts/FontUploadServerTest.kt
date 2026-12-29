@@ -30,7 +30,11 @@ class FontUploadServerTest {
     }
 
     private fun get(path: String, acceptLanguage: String? = null) = request(
-        ("GET $path HTTP/1.1\r\nHost: 192.168.1.20:8790\r\n" + (acceptLanguage?.let { "Accept-Language: $it\r\n" } ?: "") + "\r\n").toByteArray(),
+        (
+            "GET $path HTTP/1.1\r\nHost: 192.168.1.20:8790\r\n" + (
+                acceptLanguage?.let { "Accept-Language: $it\r\n" } ?: ""
+                ) + "\r\n"
+            ).toByteArray(),
     )
 
     private fun post(
@@ -42,16 +46,23 @@ class FontUploadServerTest {
         val boundary = "----b0undary"
         val body = ByteArrayOutputStream().apply {
             files.forEach { (name, bytes) ->
-                write("--$boundary\r\nContent-Disposition: form-data; name=\"fonts\"; filename=\"$name\"\r\n".toByteArray())
+                write(
+                    (
+                        "--$boundary\r\nContent-Disposition: form-data; name=\"fonts\"; " +
+                            "filename=\"$name\"\r\n"
+                        ).toByteArray(),
+                )
                 write("Content-Type: application/octet-stream\r\n\r\n".toByteArray())
                 write(bytes)
                 write("\r\n".toByteArray())
             }
             write("--$boundary--\r\n".toByteArray())
         }.toByteArray()
-        val head = "POST $path HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nContent-Type: multipart/form-data; boundary=$boundary\r\n" +
-            "Content-Length: ${body.size}\r\n" + (if (expectContinue) "Expect: 100-continue\r\n" else "") +
-            (acceptLanguage?.let { "Accept-Language: $it\r\n" } ?: "") + "\r\n"
+        val head =
+            "POST $path HTTP/1.1\r\nHost: 192.168.1.20:8790\r\n" +
+                "Content-Type: multipart/form-data; boundary=$boundary\r\n" +
+                "Content-Length: ${body.size}\r\n" + (if (expectContinue) "Expect: 100-continue\r\n" else "") +
+                (acceptLanguage?.let { "Accept-Language: $it\r\n" } ?: "") + "\r\n"
         return request(head.toByteArray() + body)
     }
 
@@ -90,7 +101,8 @@ class FontUploadServerTest {
 
     @Test
     fun `英文浏览器看到英文结果`() {
-        val response = post("/upload", listOf("x.txt" to "hi".toByteArray()), acceptLanguage = "en-US,en;q=0.9,zh;q=0.8")
+        val response =
+            post("/upload", listOf("x.txt" to "hi".toByteArray()), acceptLanguage = "en-US,en;q=0.9,zh;q=0.8")
         assertTrue(response.contains("<html lang=\"en\">"))
         assertTrue(response.contains("x.txt: not a font file"))
     }
@@ -113,7 +125,12 @@ class FontUploadServerTest {
 
     @Test
     fun `别的网站不能往这里提交，自己的表单可以`() {
-        fun post(origin: String) = request("POST /upload HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nOrigin: $origin\r\nContent-Length: 2\r\n\r\nhi".toByteArray())
+        fun post(origin: String) = request(
+            (
+                "POST /upload HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nOrigin: $origin\r\nContent-Length: 2\r\n\r\n" +
+                    "hi"
+                ).toByteArray(),
+        )
         assertTrue(post("https://evil.example.com").startsWith("HTTP/1.1 403"))
         assertTrue(post("null").startsWith("HTTP/1.1 403"))
         // 来源没问题，接着看内容，这里不是表单
@@ -129,8 +146,10 @@ class FontUploadServerTest {
         assertTrue(open("[fe80::1]:8790").startsWith("HTTP/1.1 200"))
         // 来源和域名对得上也不行
         val post = request(
-            ("POST /upload HTTP/1.1\r\nHost: evil.example.com:8790\r\nOrigin: http://evil.example.com:8790\r\n" +
-                "Content-Length: 2\r\n\r\nhi").toByteArray(),
+            (
+                "POST /upload HTTP/1.1\r\nHost: evil.example.com:8790\r\nOrigin: http://evil.example.com:8790\r\n" +
+                    "Content-Length: 2\r\n\r\nhi"
+                ).toByteArray(),
         )
         assertTrue(post.startsWith("HTTP/1.1 403"))
     }
@@ -156,8 +175,10 @@ class FontUploadServerTest {
     fun `分隔符太长时当作不是表单上传，不抛异常`() {
         val boundary = "a".repeat(201)
         val response = request(
-            "POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=$boundary\r\nContent-Length: 2\r\n\r\nhi"
-                .toByteArray(),
+            (
+                "POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=$boundary\r\n" +
+                    "Content-Length: 2\r\n\r\nhi"
+                ).toByteArray(),
         )
         assertTrue(response.startsWith("HTTP/1.1 400"))
     }
@@ -166,12 +187,14 @@ class FontUploadServerTest {
     fun `存储空间不够时说明原因，不是“上传中断”`() {
         val full = FontUploadServer(store, File(folder.root, "upload")) { 1024 }
         val boundary = "b"
-        val body = "--$boundary\r\nContent-Disposition: form-data; name=\"fonts\"; filename=\"a.ttf\"\r\n\r\nabc\r\n--$boundary--\r\n"
+        val body = "--$boundary\r\nContent-Disposition: form-data; name=\"fonts\"; filename=\"a.ttf\"\r\n\r\nabc\r\n" +
+            "--$boundary--\r\n"
         val out = ByteArrayOutputStream()
         full.handle(
             ByteArrayInputStream(
                 (
-                    "POST /upload HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nContent-Type: multipart/form-data; boundary=$boundary\r\n" +
+                    "POST /upload HTTP/1.1\r\nHost: 192.168.1.20:8790\r\n" +
+                        "Content-Type: multipart/form-data; boundary=$boundary\r\n" +
                         "Accept-Language: zh-CN\r\nContent-Length: ${body.length}\r\n\r\n$body"
                     ).toByteArray(),
             ),
@@ -191,10 +214,18 @@ class FontUploadServerTest {
     @Test
     fun `只理局域网里的设备`() {
         fun lan(address: String) = LanServer.isLanPeer(InetAddress.getByName(address))
-        for (address in listOf("192.168.1.20", "10.0.0.5", "172.20.1.1", "127.0.0.1", "169.254.3.4", "100.101.1.2", "fe80::1", "fd00::1", "::1")) {
+        for (address in listOf(
+            "192.168.1.20", "10.0.0.5", "172.20.1.1", "127.0.0.1", "169.254.3.4", "100.101.1.2", "fe80::1", "fd00::1",
+            "::1",
+        )) {
             assertTrue(address, lan(address))
         }
-        for (address in listOf("8.8.8.8", "100.128.0.1", "2408:8207::1", "2001:db8::1")) assertFalse(address, lan(address))
+        for (address in listOf("8.8.8.8", "100.128.0.1", "2408:8207::1", "2001:db8::1")) {
+            assertFalse(
+                address,
+                lan(address),
+            )
+        }
     }
 
     @Test
@@ -207,8 +238,12 @@ class FontUploadServerTest {
             Socket("127.0.0.1", checkNotNull(server.port)).use { socket ->
                 socket.soTimeout = 5_000
                 val font = testFont("A")
-                val body = "--b\r\nContent-Disposition: form-data; name=\"fonts\"; filename=\"a.ttf\"\r\n\r\n".toByteArray() + font + "\r\n--b--\r\n".toByteArray()
-                val head = "POST /upload HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: multipart/form-data; boundary=b\r\nContent-Length: ${body.size}\r\n\r\n"
+                val body =
+                    "--b\r\nContent-Disposition: form-data; name=\"fonts\"; filename=\"a.ttf\"\r\n\r\n".toByteArray() +
+                        font +
+                        "\r\n--b--\r\n".toByteArray()
+                val head = "POST /upload HTTP/1.1\r\nHost: 127.0.0.1\r\n" +
+                    "Content-Type: multipart/form-data; boundary=b\r\nContent-Length: ${body.size}\r\n\r\n"
                 socket.getOutputStream().run {
                     write(head.toByteArray())
                     write(body, 0, body.size / 2)
@@ -233,5 +268,4 @@ class FontUploadServerTest {
         }
         assertEquals(null, store.fonts.value)
     }
-
 }

@@ -26,14 +26,20 @@ import kotlinx.coroutines.launch
 
 /** 登录之后，当前服务器换了证书或者电视不再信任它的证书时，问用户信不信任。信任后可以重新连了时调用 [onTrusted]。 */
 @Composable
-fun CertificatePrompt(suppressed: Boolean, onTrusted: () -> Unit, viewModel: CertificatePromptViewModel = hiltViewModel()) {
+fun CertificatePrompt(
+    suppressed: Boolean,
+    onTrusted: () -> Unit,
+    viewModel: CertificatePromptViewModel = hiltViewModel(),
+) {
     val certificate by viewModel.certificate.collectAsStateWithLifecycle()
     LifecycleStartEffect(viewModel) {
         viewModel.askAgain()
         onStopOrDispose { }
     }
     if (suppressed) return
-    certificate?.let { CertificateDialog(it, onTrust = { viewModel.trust(it, onTrusted) }, onDismiss = { viewModel.dismiss(it) }) }
+    certificate?.let {
+        CertificateDialog(it, onTrust = { viewModel.trust(it, onTrusted) }, onDismiss = { viewModel.dismiss(it) })
+    }
 }
 
 @HiltViewModel
@@ -47,10 +53,19 @@ class CertificatePromptViewModel @Inject constructor(
     private val dismissed = MutableStateFlow(emptySet<ServerCertificate>())
 
     val certificate: StateFlow<ServerCertificate?> =
-        combine(sessions.activeSession, certificates.rejected, addresses.unusable, dismissed) { session, rejected, unusable, dismissed ->
+        combine(sessions.activeSession, certificates.rejected, addresses.unusable, dismissed) {
+                session,
+                rejected,
+                unusable,
+                dismissed,
+            ->
             val server = session?.server ?: return@combine null
             // 有几个地址时，还有别的能用就不问；都用不了时，哪个地址的证书有问题都要问
-            val asked = if (server.id in unusable) server.allAddresses else listOf(server.baseUrl).filter { addresses.isChecked(server) }
+            val asked = if (server.id in unusable) {
+                server.allAddresses
+            } else {
+                listOf(server.baseUrl).filter { addresses.isChecked(server) }
+            }
             asked.firstNotNullOfOrNull { address -> certificateAt(address, rejected.filterValues { it !in dismissed }) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

@@ -211,7 +211,12 @@ internal abstract class PlaybackKeys(
         when (action) {
             RemoteAction.SCRUB_BACK -> scrub(forward = false, repeatCount)
             RemoteAction.SCRUB_FORWARD -> scrub(forward = true, repeatCount)
-            else -> if (!performHeld(action, repeatCount) && repeatCount == 0 && !performShared(action, keyCode)) performOnce(action, keyCode)
+            else -> if (!performHeld(action, repeatCount) && repeatCount == 0 && !performShared(action, keyCode)) {
+                performOnce(
+                    action,
+                    keyCode,
+                )
+            }
         }
         return true
     }
@@ -224,7 +229,9 @@ internal abstract class PlaybackKeys(
             RemoteAction.PLAY -> showingControls { actions.play() }
             RemoteAction.PAUSE -> showingControls { actions.pause() }
             RemoteAction.SEEK_BACK -> showingControls { scrubber.seekBy(forward = false, seekSeconds().backMillis) }
-            RemoteAction.SEEK_FORWARD -> showingControls { scrubber.seekBy(forward = true, seekSeconds().forwardMillis) }
+            RemoteAction.SEEK_FORWARD -> showingControls {
+                scrubber.seekBy(forward = true, seekSeconds().forwardMillis)
+            }
             RemoteAction.CHAPTER_OR_BIG_STEP_BACK -> chapterOrBigStep(forward = false)
             RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> chapterOrBigStep(forward = true)
             RemoteAction.JUMP_BY_DIGIT ->

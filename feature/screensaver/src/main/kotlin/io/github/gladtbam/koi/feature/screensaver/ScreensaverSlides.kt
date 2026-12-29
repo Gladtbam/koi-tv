@@ -120,10 +120,12 @@ class ScreensaverSlides @Inject constructor(
         }.flatten().distinctBy { it.id }.shuffled()
     }
 
-    private fun ServerResult<List<MediaItem>>.orNone(): List<MediaItem> = (this as? ServerResult.Success)?.value.orEmpty()
+    private fun ServerResult<List<MediaItem>>.orNone(): List<MediaItem> =
+        (this as? ServerResult.Success)?.value.orEmpty()
 
     /** 当前账号的 key；没登录或者上着锁时为 null。 */
-    private suspend fun openAccount(): String? = sessionRepository.activeSession.first()?.key?.takeIf { gate.isOpen(it) }
+    private suspend fun openAccount(): String? =
+        sessionRepository.activeSession.first()?.key?.takeIf { gate.isOpen(it) }
 
     internal companion object {
         /** 取不到图时隔多久再试。 */

@@ -125,7 +125,11 @@ internal val ABOUT_LINKS = listOf(
     AboutLink(SettingsDestination.DEVICE, R.string.settings_device, R.string.settings_device_detail),
     AboutLink(SettingsDestination.STORAGE, R.string.settings_storage, R.string.settings_storage_detail),
     AboutLink(SettingsDestination.TRANSFER, R.string.settings_transfer, R.string.settings_transfer_detail),
-    AboutLink(SettingsDestination.PRIVACY_POLICY, R.string.settings_privacy_policy, R.string.settings_privacy_policy_detail),
+    AboutLink(
+        SettingsDestination.PRIVACY_POLICY,
+        R.string.settings_privacy_policy,
+        R.string.settings_privacy_policy_detail,
+    ),
     AboutLink(SettingsDestination.TERMS, R.string.settings_terms, R.string.settings_terms_detail),
     AboutLink(SettingsDestination.LICENSES, R.string.settings_licenses, R.string.settings_licenses_detail),
 )

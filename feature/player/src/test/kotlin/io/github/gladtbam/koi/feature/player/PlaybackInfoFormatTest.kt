@@ -19,7 +19,10 @@ class PlaybackInfoFormatTest {
             title = "Koi 诊断报告",
             header = listOf(InfoRow("条目", "朝花夕誓")),
             sections = listOf(
-                InfoSection("字幕", listOf(InfoRow("字体", "Arial → NotoSansCJKsc-Regular"), InfoRow("", "微软雅黑 → NotoSansCJKsc-Regular"))),
+                InfoSection(
+                    "字幕",
+                    listOf(InfoRow("字体", "Arial → NotoSansCJKsc-Regular"), InfoRow("", "微软雅黑 → NotoSansCJKsc-Regular")),
+                ),
                 InfoSection("显示", listOf(InfoRow("刷新率", "已切换到 23.976 Hz"))),
             ),
             separator = "：",

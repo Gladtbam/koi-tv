@@ -16,9 +16,7 @@ import kotlinx.coroutines.launch
 
 /** 遥控器按键页：读出和保存和默认不同的按键对应，播放页马上用上。 */
 @HiltViewModel
-class RemoteKeysViewModel @Inject constructor(
-    private val playbackSettings: PlaybackSettingsRepository,
-) : ViewModel() {
+class RemoteKeysViewModel @Inject constructor(private val playbackSettings: PlaybackSettingsRepository) : ViewModel() {
 
     /** 和默认不同的部分，见 [io.github.gladtbam.koi.core.data.PlaybackSettings.remoteKeyBindings]。 */
     val overrides: StateFlow<Map<Int, String>> = playbackSettings.settings
@@ -52,7 +50,11 @@ class RemoteKeysViewModel @Inject constructor(
  * 列表里的一行：一个键，或者按一下和长按都相同的 0–9 十个数字键。
  * [longPress] 为 null 表示这个键没有长按（按一下是按住连续执行的操作），没设长按时是 [RemoteAction.NONE]。
  */
-internal data class KeyRow(val keys: List<Int>, val action: RemoteAction, val longPress: RemoteAction? = RemoteAction.NONE)
+internal data class KeyRow(
+    val keys: List<Int>,
+    val action: RemoteAction,
+    val longPress: RemoteAction? = RemoteAction.NONE,
+)
 
 /**
  * 列出默认有对应的键和自己加的键：方向键和确认键在前，然后是数字键、其他默认的键，最后是自己加的。
@@ -63,7 +65,11 @@ internal fun keyRows(overrides: Map<Int, String>, longPressOverrides: Map<Int, S
     fun rowOf(keys: List<Int>): KeyRow {
         val key = keys.first()
         val press = bindings.press[key]
-        val longPress = if (RemoteKeyBindings.hasLongPress(press)) bindings.longPress[key] ?: RemoteAction.NONE else null
+        val longPress = if (RemoteKeyBindings.hasLongPress(press)) {
+            bindings.longPress[key] ?: RemoteAction.NONE
+        } else {
+            null
+        }
         return KeyRow(keys, press ?: RemoteAction.NONE, longPress)
     }
     val rows = mutableListOf<KeyRow>()
@@ -76,7 +82,9 @@ internal fun keyRows(overrides: Map<Int, String>, longPressOverrides: Map<Int, S
         rows += digitRows
     }
     val listed = RemoteKeyBindings.NAVIGATION_KEYS + digits
-    val others = (RemoteKeyBindings.DEFAULTS.keys + RemoteKeyBindings.LONG_PRESS_DEFAULTS.keys).filter { it !in listed }.distinct()
+    val others =
+        (RemoteKeyBindings.DEFAULTS.keys + RemoteKeyBindings.LONG_PRESS_DEFAULTS.keys).filter { it !in listed }
+            .distinct()
     others.forEach { rows += rowOf(listOf(it)) }
     (overrides.keys + longPressOverrides.keys)
         .map(RemoteKeyBindings::canonical)

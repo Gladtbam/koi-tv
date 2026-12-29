@@ -7,8 +7,4 @@ package io.github.gladtbam.koi.core.telemetry
  * @property environment 正式版为 release，调试版为 debug
  * @property tags 每份报告都带的标签，比如安装包类型和构建的提交号
  */
-data class TelemetryConfig(
-    val dsn: String,
-    val environment: String,
-    val tags: Map<String, String> = emptyMap(),
-)
+data class TelemetryConfig(val dsn: String, val environment: String, val tags: Map<String, String> = emptyMap())

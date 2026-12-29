@@ -24,7 +24,8 @@ class UserDataActionsTest {
     private val results = mutableMapOf<String, ServerError>()
 
     private val library = object : MediaLibraryService by unused() {
-        private fun result(itemId: String) = results[itemId]?.let { ServerResult.Failure(it) } ?: ServerResult.Success(Unit)
+        private fun result(itemId: String) =
+            results[itemId]?.let { ServerResult.Failure(it) } ?: ServerResult.Success(Unit)
 
         override suspend fun setPlayed(session: Session, itemId: String, played: Boolean) = result(itemId)
 
@@ -32,7 +33,8 @@ class UserDataActionsTest {
 
         override suspend fun removeFromResume(session: Session, itemId: String) = result(itemId)
 
-        override suspend fun seasons(session: Session, seriesId: String) = ServerResult.Success(listOf(season(1), season(2)))
+        override suspend fun seasons(session: Session, seriesId: String) =
+            ServerResult.Success(listOf(season(1), season(2)))
 
         override suspend fun episodes(session: Session, seriesId: String, seasonId: String) =
             ServerResult.Success(listOf(episode(1), episode(2), episode(3)))
@@ -51,11 +53,17 @@ class UserDataActionsTest {
         scope.launch { events.userDataChanged.collect { changed += it } }
     }
 
-    private fun season(number: Int) = MediaItem(id = "s$number", type = MediaType.SEASON, name = "", seasonNumber = number)
+    private fun season(number: Int) =
+        MediaItem(id = "s$number", type = MediaType.SEASON, name = "", seasonNumber = number)
 
     private fun episode(number: Int) = MediaItem(
-        id = "s2e$number", type = MediaType.EPISODE, name = "",
-        seriesId = "series", seasonId = "s2", seasonNumber = 2, episodeNumber = number,
+        id = "s2e$number",
+        type = MediaType.EPISODE,
+        name = "",
+        seriesId = "series",
+        seasonId = "s2",
+        seasonNumber = 2,
+        episodeNumber = number,
     )
 
     @Test

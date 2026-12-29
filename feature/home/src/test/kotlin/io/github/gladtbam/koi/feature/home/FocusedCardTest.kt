@@ -32,7 +32,10 @@ class FocusedCardTest {
     fun `卡片没了，焦点给顶上来的那张，最后一张没了给前一张`() {
         val rows = listOf(row("resume", "a", "c"), latest)
         assertEquals("resume" to "c", FocusedCard("resume", 0, "b", 1).replacementIn(rows))
-        assertEquals("resume" to "b", FocusedCard("resume", 0, "c", 2).replacementIn(listOf(row("resume", "a", "b"), latest)))
+        assertEquals(
+            "resume" to "b",
+            FocusedCard("resume", 0, "c", 2).replacementIn(listOf(row("resume", "a", "b"), latest)),
+        )
     }
 
     @Test

@@ -37,7 +37,8 @@ data class MissingEpisodes(
             val idByNumber = seasons.filter { it.seasonNumber != null }.associate { it.seasonNumber to it.id }
             val grouped = episodes.groupBy { episode ->
                 val item = episode.item
-                item.seasonId?.takeIf { it in ids } ?: idByNumber[item.seasonNumber] ?: item.seasonNumber?.let { "$MISSING_SEASON$it" }
+                item.seasonId?.takeIf { it in ids } ?: idByNumber[item.seasonNumber]
+                    ?: item.seasonNumber?.let { "$MISSING_SEASON$it" }
             }
             val missingSeasons = grouped.keys.filterNotNull().filter { it !in ids }.map { id ->
                 val first = grouped.getValue(id).first()
@@ -74,7 +75,10 @@ internal fun episodeEntries(episodes: List<MediaItem>, missing: List<MissingEpis
     if (missing.isEmpty()) return episodes.map { EpisodeEntry(it) }
     val ids = episodes.mapTo(mutableSetOf()) { it.id }
     // 一个文件里有两集时，后一集不算缺失
-    val numbers = episodes.flatMapTo(mutableSetOf()) { episode -> episode.episodeNumbers?.map { episode.seasonNumber to it }.orEmpty() }
+    val numbers =
+        episodes.flatMapTo(mutableSetOf()) { episode ->
+            episode.episodeNumbers?.map { episode.seasonNumber to it }.orEmpty()
+        }
     val waiting = ArrayDeque(
         missing
             .filter { it.item.id !in ids && (it.item.seasonNumber to it.item.episodeNumber) !in numbers }
@@ -93,6 +97,7 @@ internal fun episodeEntries(episodes: List<MediaItem>, missing: List<MissingEpis
     }
 }
 
-private fun MediaItem.isBefore(season: Int?, number: Int): Boolean = seasonNumber == season && episodeNumber.let { it != null && it < number }
+private fun MediaItem.isBefore(season: Int?, number: Int): Boolean =
+    seasonNumber == season && episodeNumber.let { it != null && it < number }
 
 private fun MissingEpisode.toEntry() = EpisodeEntry(item, missing = this)

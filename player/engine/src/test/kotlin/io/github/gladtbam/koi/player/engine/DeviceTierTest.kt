@@ -9,17 +9,26 @@ class DeviceTierTest {
 
     @Test
     fun `2 GB 的 64 位盒子归入低档`() {
-        assertEquals(DeviceTier.LOW, DeviceTier.classify((1.8 * gib).toLong(), isLowRamDevice = false, supports64Bit = true))
+        assertEquals(
+            DeviceTier.LOW,
+            DeviceTier.classify((1.8 * gib).toLong(), isLowRamDevice = false, supports64Bit = true),
+        )
     }
 
     @Test
     fun `3 GB 的 64 位盒子归入中档`() {
-        assertEquals(DeviceTier.MID, DeviceTier.classify((2.8 * gib).toLong(), isLowRamDevice = false, supports64Bit = true))
+        assertEquals(
+            DeviceTier.MID,
+            DeviceTier.classify((2.8 * gib).toLong(), isLowRamDevice = false, supports64Bit = true),
+        )
     }
 
     @Test
     fun `4 GB 的 64 位盒子归入高档`() {
-        assertEquals(DeviceTier.HIGH, DeviceTier.classify((3.7 * gib).toLong(), isLowRamDevice = false, supports64Bit = true))
+        assertEquals(
+            DeviceTier.HIGH,
+            DeviceTier.classify((3.7 * gib).toLong(), isLowRamDevice = false, supports64Bit = true),
+        )
     }
 
     @Test

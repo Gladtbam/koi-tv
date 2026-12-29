@@ -78,11 +78,7 @@ interface AccountGate {
 }
 
 /** 和会话存在一起的账号信息，一次读出来的几项总是对得上的。 */
-internal data class StoredAccounts(
-    val keys: List<String>,
-    val activeKey: String?,
-    val lock: AccountLockSettings,
-) {
+internal data class StoredAccounts(val keys: List<String>, val activeKey: String?, val lock: AccountLockSettings) {
     val needsChoosing: Boolean
         get() = when (activeKey) {
             null -> keys.isNotEmpty()

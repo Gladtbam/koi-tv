@@ -41,7 +41,11 @@ internal fun PicturePanel(
             val selected = size == state.pictureSize
             TrackListItem(
                 headline = stringResource(size.label()),
-                supporting = if (size == PictureSize.TRIM && selected) blackBars.text() else stringResource(size.detail()),
+                supporting = if (size == PictureSize.TRIM && selected) {
+                    blackBars.text()
+                } else {
+                    stringResource(size.detail())
+                },
                 selected = selected,
                 onClick = { onSelectSize(size) },
                 modifier = if (selected) Modifier.focusRequester(selectedFocus) else Modifier,

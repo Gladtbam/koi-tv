@@ -71,11 +71,17 @@ class CollectionIndexTest {
 
         assertEquals(
             ServerResult.Success(
-                listOf(CollectionContents(transformers, listOf("m1", "m2")), CollectionContents(heroes, listOf("m2", "m3"))),
+                listOf(
+                    CollectionContents(transformers, listOf("m1", "m2")),
+                    CollectionContents(heroes, listOf("m2", "m3")),
+                ),
             ),
             index.collectionsContaining(koi, "m2"),
         )
-        assertEquals(ServerResult.Success(listOf(CollectionContents(heroes, listOf("m2", "m3")))), index.collectionsContaining(koi, "m3"))
+        assertEquals(
+            ServerResult.Success(listOf(CollectionContents(heroes, listOf("m2", "m3")))),
+            index.collectionsContaining(koi, "m3"),
+        )
         assertEquals(ServerResult.Success(emptyList<CollectionContents>()), index.collectionsContaining(koi, "m9"))
         assertEquals(1, service.collectionCalls)
         assertEquals(listOf("c1", "c2", "c3"), service.contentCalls.sorted())
@@ -84,7 +90,13 @@ class CollectionIndexTest {
     @Test
     fun `下一部电影是同一个合集里排在后面的，先看小的合集`() = runTest {
         val index = CollectionIndex(service, backgroundScope) { clock }
-        for (id in listOf("m1", "m2", "m3", "m4")) service.items[id] = MediaItem(id = id, type = MediaType.MOVIE, name = id)
+        for (id in listOf("m1", "m2", "m3", "m4")) {
+            service.items[id] = MediaItem(
+                id = id,
+                type = MediaType.MOVIE,
+                name = id,
+            )
+        }
         service.items["s1"] = MediaItem(id = "s1", type = MediaType.SERIES, name = "合集里的剧集")
         service.contents["c1"] = ServerResult.Success(listOf("m1", "m2", "s1", "m3"))
         service.contents["c2"] = ServerResult.Success(listOf("m0", "m1", "m4", "m2", "m3"))
@@ -102,7 +114,9 @@ class CollectionIndexTest {
     @Test
     fun `建索引时不占满对服务器的请求`() = runTest {
         val index = CollectionIndex(service, backgroundScope) { clock }
-        service.collections = ServerResult.Success(List(10) { MediaItem(id = "c$it", type = MediaType.FOLDER, name = "合集 $it") })
+        service.collections = ServerResult.Success(
+            List(10) { MediaItem(id = "c$it", type = MediaType.FOLDER, name = "合集 $it") },
+        )
         service.contentGate = CompletableDeferred()
         val result = async { index.collectionsContaining(koi, "m1") }
         runCurrent()
@@ -178,7 +192,10 @@ class CollectionIndexTest {
         assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), index.collectionsContaining(koi, "m1"))
 
         service.contents["c1"] = ServerResult.Success(listOf("m1"))
-        assertEquals(ServerResult.Success(listOf(CollectionContents(transformers, listOf("m1")))), index.collectionsContaining(koi, "m1"))
+        assertEquals(
+            ServerResult.Success(listOf(CollectionContents(transformers, listOf("m1")))),
+            index.collectionsContaining(koi, "m1"),
+        )
         assertEquals(3, service.collectionCalls)
     }
 
@@ -192,7 +209,10 @@ class CollectionIndexTest {
         clock += CollectionIndex.PARTIAL_CACHE_MS - 1
         assertEquals(ServerResult.Success(emptyList<CollectionContents>()), index.collectionsContaining(koi, "m3"))
         clock += 1
-        assertEquals(ServerResult.Success(listOf(CollectionContents(heroes, listOf("m2", "m3")))), index.collectionsContaining(koi, "m3"))
+        assertEquals(
+            ServerResult.Success(listOf(CollectionContents(heroes, listOf("m2", "m3")))),
+            index.collectionsContaining(koi, "m3"),
+        )
         assertEquals(2, service.collectionCalls)
     }
 

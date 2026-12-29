@@ -40,10 +40,19 @@ internal data class StoredHeaders(
 )
 
 /** 改服务器 [serverId] 的请求头或代理，都没有了就不留。 */
-internal fun StoredSessions.withSettings(serverId: String, transform: (StoredHeaders) -> StoredHeaders): StoredSessions {
+internal fun StoredSessions.withSettings(
+    serverId: String,
+    transform: (StoredHeaders) -> StoredHeaders,
+): StoredSessions {
     val changed = transform(requestHeaders[serverId] ?: StoredHeaders())
     val others = requestHeaders - serverId
-    return copy(requestHeaders = if (changed.headers.isEmpty() && changed.proxy == null) others else others + (serverId to changed))
+    return copy(
+        requestHeaders = if (changed.headers.isEmpty() && changed.proxy == null) {
+            others
+        } else {
+            others + (serverId to changed)
+        },
+    )
 }
 
 /**
@@ -54,7 +63,8 @@ internal fun Map<String, StoredHeaders>.withLogin(proxy: ServerProxy?): Map<Stri
     if (proxy == null) return this
     return mapValues { (_, settings) ->
         val same = settings.proxy?.takeIf {
-            it.type == proxy.type && it.host.equals(proxy.host, ignoreCase = true) && it.port == proxy.port && it.user == proxy.user
+            it.type == proxy.type && it.host.equals(proxy.host, ignoreCase = true) && it.port == proxy.port &&
+                it.user == proxy.user
         }
         if (same == null) settings else settings.copy(proxy = same.copy(password = proxy.password))
     }
@@ -76,8 +86,12 @@ private fun ServerInfo.knownAddresses(): List<String> = (allAddresses + baseUrl)
 internal fun StoredSessions.serverRoutes(): List<ServerRouteTable.Known> {
     fun route(serverId: String, addresses: List<String>): ServerRouteTable.Known {
         // 存之前检查过，这里再查一次：不合法的值会让网络库抛异常，异常信息里带着原文
-        val headers = requestHeaders[serverId]?.headers.orEmpty().filter { HeaderRules.problem(it, type = null) == null }
-        return ServerRouteTable.Known(serverId, ServerRoute(addresses.mapNotNull { serverUrl(it) }, headers, requestHeaders[serverId]?.proxy))
+        val headers =
+            requestHeaders[serverId]?.headers.orEmpty().filter { HeaderRules.problem(it, type = null) == null }
+        return ServerRouteTable.Known(
+            serverId,
+            ServerRoute(addresses.mapNotNull { serverUrl(it) }, headers, requestHeaders[serverId]?.proxy),
+        )
     }
     val servers = sessions.groupBy({ it.server.id }, { it.server.knownAddresses() })
     return servers.map { (id, addresses) -> route(id, addresses.flatten().distinct()) } +
@@ -95,7 +109,11 @@ internal fun ServerInfo.withKnownSettings(sessions: List<Session>): ServerInfo {
     val known = sessions.map { it.server }.filter { it.id == id }
     val knownAddresses = known.firstOrNull { it.addresses.isNotEmpty() }?.addresses
     return copy(
-        addresses = if (addresses.isEmpty() && knownAddresses != null) (knownAddresses + baseUrl).distinct() else addresses,
+        addresses = if (addresses.isEmpty() && knownAddresses != null) {
+            (knownAddresses + baseUrl).distinct()
+        } else {
+            addresses
+        },
         macAddress = macAddress ?: known.firstNotNullOfOrNull { it.macAddress },
         parallelLoading = parallelLoading || known.any { it.parallelLoading },
         fastestAddress = fastestAddress || known.any { it.fastestAddress },
@@ -124,4 +142,8 @@ internal data class StoredPin(val salt: String, val hash: String) {
     }
 }
 
-internal object StoredSessionsSerializer : Serializer<StoredSessions> by StoredJsonSerializer(StoredSessions.serializer(), StoredSessions(), "会话")
+internal object StoredSessionsSerializer : Serializer<StoredSessions> by StoredJsonSerializer(
+    StoredSessions.serializer(),
+    StoredSessions(),
+    "会话",
+)

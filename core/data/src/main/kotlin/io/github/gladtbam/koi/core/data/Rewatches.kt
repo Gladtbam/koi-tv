@@ -52,7 +52,13 @@ class Rewatches internal constructor(
     /** 当前账号重看的各部剧接下来（或者刚看了一半）的那一集的 ID。 */
     @OptIn(ExperimentalCoroutinesApi::class)
     val episodeIds: Flow<Set<String>> = sessions.activeSession.flatMapLatest { session ->
-        if (session == null) flowOf(emptySet()) else store.rewatches(session.key).map { all -> all.mapTo(mutableSetOf()) { it.episodeId } }
+        if (session == null) {
+            flowOf(emptySet())
+        } else {
+            store.rewatches(session.key).map { all ->
+                all.mapTo(mutableSetOf()) { it.episodeId }
+            }
+        }
     }
 
     /** 开始重看 [seriesId]，返回要播放的第一集正片；一集都没有时算 [ServerError.ITEM_NOT_FOUND]。 */
@@ -92,7 +98,9 @@ class Rewatches internal constructor(
 
     /** 重看 [seriesId] 接下来该看的一集，看了一半的就是它；没有在重看、或者已经看到最后时为 null。 */
     suspend fun next(session: Session, seriesId: String): ServerResult<MediaItem?> {
-        val rewatch = store.rewatches(session.key).first().firstOrNull { it.seriesId == seriesId } ?: return ServerResult.Success(null)
+        val rewatch = store.rewatches(session.key).first().firstOrNull {
+            it.seriesId == seriesId
+        } ?: return ServerResult.Success(null)
         if (!rewatch.finished) {
             when (val result = library.itemsByIds(session, listOf(rewatch.episodeId))) {
                 is ServerResult.Success -> result.value.firstOrNull()?.let { return ServerResult.Success(it) }
@@ -121,7 +129,9 @@ class Rewatches internal constructor(
                 val oldest = nowMillis() - RECENT_MS
                 val (recent, old) = shown.partition { (rewatch, _) -> rewatch.watchedAtMillis >= oldest }
                 val others = result.value.filter { it.seriesId !in episodes.keys }
-                ServerResult.Success((recent.map { it.second } + others + old.map { it.second }).distinctBy { it.id }.take(limit))
+                ServerResult.Success(
+                    (recent.map { it.second } + others + old.map { it.second }).distinctBy { it.id }.take(limit),
+                )
             }
         }
     }
@@ -153,7 +163,16 @@ class Rewatches internal constructor(
 
     /** 上一集看完了，或者那一集在服务器上找不到了：找到接下来的一集记下。后面没有了、整部剧都不在了时，重看结束。 */
     private suspend fun locate(session: Session, rewatch: Rewatch): ServerResult<MediaItem?> {
-        val found = if (rewatch.finished) nextRegular(session, rewatch) else library.regularEpisodeAfter(session, rewatch.seriesId, rewatch, orItself = true)
+        val found = if (rewatch.finished) {
+            nextRegular(session, rewatch)
+        } else {
+            library.regularEpisodeAfter(
+                session,
+                rewatch.seriesId,
+                rewatch,
+                orItself = true,
+            )
+        }
         val episode = when {
             found is ServerResult.Success -> found.value
             found is ServerResult.Failure && found.error == ServerError.ITEM_NOT_FOUND -> null
@@ -161,7 +180,13 @@ class Rewatches internal constructor(
         }
         store.update(session.key) { all ->
             // 问服务器的时候又放了别的集：以那个为准
-            all.mapNotNull { if (it == rewatch) episode?.toRewatch(rewatch.seriesId, finished = false, rewatch.watchedAtMillis) else it }
+            all.mapNotNull {
+                if (it == rewatch) {
+                    episode?.toRewatch(rewatch.seriesId, finished = false, rewatch.watchedAtMillis)
+                } else {
+                    it
+                }
+            }
         }
         return ServerResult.Success(episode)
     }

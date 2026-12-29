@@ -54,7 +54,9 @@ fun LocalNetworkPrompt(
         when {
             granted -> onAnswer(true)
             // 弹出过、又不让再解释，就是系统不再问了
-            mayLeave && refusedBefore && !couldExplain && !activity.shouldShowRequestPermissionRationale(permission) -> blocked = true
+            mayLeave && refusedBefore && !couldExplain && !activity.shouldShowRequestPermissionRationale(permission) ->
+                blocked =
+                    true
             else -> onAnswer(false)
         }
     }
@@ -68,7 +70,11 @@ fun LocalNetworkPrompt(
     val detail = stringResource(if (blocked) R.string.ui_local_network_blocked else R.string.ui_local_network_detail)
     PromptDialog(spoken = spokenList(title, detail), onDismiss = { onAnswer(false) }) { initialFocus ->
         Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(text = detail, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
@@ -82,7 +88,11 @@ fun LocalNetworkPrompt(
                 },
                 modifier = Modifier.focusRequester(initialFocus),
             ) {
-                Text(stringResource(if (blocked) R.string.ui_local_network_open_settings else R.string.ui_local_network_continue))
+                Text(
+                    stringResource(
+                        if (blocked) R.string.ui_local_network_open_settings else R.string.ui_local_network_continue,
+                    ),
+                )
             }
             OutlinedButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.ui_local_network_later)) }
         }

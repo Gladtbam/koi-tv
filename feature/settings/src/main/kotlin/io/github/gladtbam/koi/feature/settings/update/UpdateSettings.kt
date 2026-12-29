@@ -106,7 +106,8 @@ internal fun SettingsUpdateDialog(
     LaunchedEffect(state.status, request) {
         val status = state.status
         when {
-            request == UpdateCheckRequest.REQUESTED && status == UpdateStatus.Checking -> onRequestChange(UpdateCheckRequest.CHECKING)
+            request == UpdateCheckRequest.REQUESTED &&
+                status == UpdateStatus.Checking -> onRequestChange(UpdateCheckRequest.CHECKING)
             request == UpdateCheckRequest.CHECKING && status != UpdateStatus.Checking -> {
                 onRequestChange(UpdateCheckRequest.NONE)
                 if (status is UpdateStatus.Available) onOpen(status.update)
@@ -136,22 +137,35 @@ internal fun SettingsUpdateDialog(
 @Composable
 private fun updateStatusText(state: UpdateSettingsState): String {
     val locale = LocalConfiguration.current.locales[0]
-    fun time(millis: Long) = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(millis))
+    fun time(millis: Long) =
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(millis))
     val download = state.download
     if (download is UpdateDownload.Downloading) {
-        return stringResource(R.string.settings_update_downloading, (download.bytes * 100 / download.total.coerceAtLeast(1)).toInt())
+        return stringResource(
+            R.string.settings_update_downloading,
+            (download.bytes * 100 / download.total.coerceAtLeast(1)).toInt(),
+        )
     }
     return when (val status = state.status) {
         UpdateStatus.Unavailable -> stringResource(R.string.settings_update_unavailable)
-        is UpdateStatus.Idle -> status.lastCheckedAt?.let { stringResource(R.string.settings_update_last_checked, time(it)) }
+        is UpdateStatus.Idle -> status.lastCheckedAt?.let {
+            stringResource(R.string.settings_update_last_checked, time(it))
+        }
             ?: stringResource(R.string.settings_update_never_checked)
         UpdateStatus.Checking -> stringResource(R.string.settings_update_checking)
         is UpdateStatus.UpToDate -> stringResource(R.string.settings_update_up_to_date, time(status.checkedAt))
         is UpdateStatus.Available -> if (status.update.channel == UpdateChannel.TEST) {
-            stringResource(R.string.settings_update_available_test, status.update.versionName, status.update.commit.orEmpty())
+            stringResource(
+                R.string.settings_update_available_test,
+                status.update.versionName,
+                status.update.commit.orEmpty(),
+            )
         } else {
             stringResource(R.string.settings_update_available, status.update.versionName)
         }
-        is UpdateStatus.Failed -> stringResource(R.string.settings_update_failed, stringResource(updateErrorText(status.error)))
+        is UpdateStatus.Failed -> stringResource(
+            R.string.settings_update_failed,
+            stringResource(updateErrorText(status.error)),
+        )
     }
 }

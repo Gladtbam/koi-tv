@@ -26,7 +26,8 @@ class AccountGateTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private val server = ServerInfo(id = "s", name = "NAS", version = "10.11", type = ServerType.JELLYFIN, baseUrl = "http://nas")
+    private val server =
+        ServerInfo(id = "s", name = "NAS", version = "10.11", type = ServerType.JELLYFIN, baseUrl = "http://nas")
     private val ming = Session(server, userId = "ming", userName = "小明", accessToken = "t1")
     private val hong = Session(server, userId = "hong", userName = "小红", accessToken = "t2")
 

@@ -16,10 +16,11 @@ class VolumeBoosterTest {
     }
 
     /** 1 kHz 正弦波，[amplitude] 是随时间（秒）变的幅度，满幅为 1。 */
-    private fun sine(seconds: Float, channels: Int = 2, amplitude: (Float) -> Float) = ShortArray((SAMPLE_RATE * seconds).toInt() * channels) { i ->
-        val time = (i / channels).toFloat() / SAMPLE_RATE
-        (sin(2 * PI * 1000 * time) * amplitude(time) * 32767).toInt().toShort()
-    }
+    private fun sine(seconds: Float, channels: Int = 2, amplitude: (Float) -> Float) =
+        ShortArray((SAMPLE_RATE * seconds).toInt() * channels) { i ->
+            val time = (i / channels).toFloat() / SAMPLE_RATE
+            (sin(2 * PI * 1000 * time) * amplitude(time) * 32767).toInt().toShort()
+        }
 
     /** 像播放器那样每次给 [chunk] 个采样。 */
     private fun VolumeBooster.run(samples: ShortArray, chunk: Int = 2_048): ShortArray {
@@ -33,7 +34,8 @@ class VolumeBoosterTest {
     }
 
     private fun peak(samples: ShortArray, from: Float = 0f, to: Float = 1f): Float =
-        samples.asList().subList((samples.size * from).toInt(), (samples.size * to).toInt()).maxOf { abs(it.toInt()) } / 32767f
+        samples.asList().subList((samples.size * from).toInt(), (samples.size * to).toInt()).maxOf { abs(it.toInt()) } /
+            32767f
 
     @Test
     fun `关着时不改动声音`() {

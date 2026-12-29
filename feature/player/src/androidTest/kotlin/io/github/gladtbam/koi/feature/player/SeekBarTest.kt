@@ -57,7 +57,9 @@ class SeekBarTest {
         }
     }
 
-    private val bar get() = screen.compose.run { onNodeWithContentDescription(activity.getString(R.string.player_seek_bar)) }
+    private val bar get() = screen.compose.run {
+        onNodeWithContentDescription(activity.getString(R.string.player_seek_bar))
+    }
 
     @Test
     fun 点哪里跳到哪里_只跳一次() {

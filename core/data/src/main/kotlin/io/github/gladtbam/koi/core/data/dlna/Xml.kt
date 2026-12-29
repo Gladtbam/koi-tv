@@ -96,7 +96,14 @@ internal object XmlReader {
                         skipWhitespace()
                         if (peek() != '>') fail()
                         position++
-                        return XmlElement(localName(qualified), attributes, children, text.toString(), xml, contentStart..<contentEnd)
+                        return XmlElement(
+                            localName(qualified),
+                            attributes,
+                            children,
+                            text.toString(),
+                            xml,
+                            contentStart..<contentEnd,
+                        )
                     }
                     xml.startsWith("<!--", position) -> skipPast("-->")
                     xml.startsWith(CDATA, position) -> {
@@ -141,7 +148,8 @@ internal object XmlReader {
             return xml.substring(start, position)
         }
 
-        private fun Char.isNamePart(): Boolean = isLetterOrDigit() || this == ':' || this == '_' || this == '-' || this == '.'
+        private fun Char.isNamePart(): Boolean =
+            isLetterOrDigit() || this == ':' || this == '_' || this == '-' || this == '.'
 
         private fun localName(qualified: String): String = qualified.substringAfterLast(':')
 
@@ -167,7 +175,8 @@ internal object XmlReader {
                 if (ampersand == end) break
                 output.append(xml, from, ampersand)
                 // 只往后看几个字：谁都能发来满是 & 的内容，每个都找到末尾要很久
-                val semicolon = (ampersand + 1..<minOf(end, ampersand + MAX_ENTITY_LENGTH + 2)).firstOrNull { xml[it] == ';' }
+                val semicolon =
+                    (ampersand + 1..<minOf(end, ampersand + MAX_ENTITY_LENGTH + 2)).firstOrNull { xml[it] == ';' }
                 val decoded = if (semicolon != null) {
                     decode(xml.substring(ampersand + 1, semicolon))
                 } else {

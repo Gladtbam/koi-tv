@@ -25,7 +25,13 @@ internal object Soap {
     fun response(service: UpnpService, action: UpnpAction, values: Map<String, String>): String = envelope {
         append("<u:").append(action.name).append("Response xmlns:u=\"").append(service.type).append("\">")
         action.outputs.forEach { (name, _) ->
-            append('<').append(name).append('>').append(xmlEscape(values.getValue(name))).append("</").append(name).append('>')
+            append('<')
+                .append(name)
+                .append('>')
+                .append(xmlEscape(values.getValue(name)))
+                .append("</")
+                .append(name)
+                .append('>')
         }
         append("</u:").append(action.name).append("Response>")
     }

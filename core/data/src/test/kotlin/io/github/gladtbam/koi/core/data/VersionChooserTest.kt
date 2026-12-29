@@ -22,11 +22,13 @@ import org.junit.Test
 
 class VersionChooserTest {
 
-    private fun version(name: String, height: Int, range: DynamicRange = DynamicRange.SDR, bitrate: Int? = null) = MediaVersion(
-        id = "id-$name", name = name, container = "mkv", sizeBytes = null, bitrate = bitrate,
-        video = VideoStream("hevc", null, height * 16 / 9, height, 10, 24f, range),
-        audioTracks = emptyList(), subtitleTracks = emptyList(), defaultAudioIndex = null, defaultSubtitleIndex = null,
-    )
+    private fun version(name: String, height: Int, range: DynamicRange = DynamicRange.SDR, bitrate: Int? = null) =
+        MediaVersion(
+            id = "id-$name", name = name, container = "mkv", sizeBytes = null, bitrate = bitrate,
+            video = VideoStream("hevc", null, height * 16 / 9, height, 10, 24f, range),
+            audioTracks = emptyList(), subtitleTracks = emptyList(), defaultAudioIndex = null,
+            defaultSubtitleIndex = null,
+        )
 
     private val uhd = version("4K", 2160)
     private val uhdHdr = version("4K HDR", 2160, DynamicRange.HDR10)
@@ -67,11 +69,18 @@ class VersionChooserTest {
         val large = version("4K", 2160, bitrate = 60_000_000)
         val small = version("1080p", 1080, bitrate = 10_000_000)
         val detail = ItemDetail(
-            item = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影"), originalTitle = null, overview = null,
+            item = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影"), originalTitle = null,
+            overview = null,
             genres = emptyList(), officialRating = null, communityRating = null, endYear = null, continuing = false,
             backdrop = null, versions = listOf(large, small),
         )
-        val session = Session(ServerInfo("server-1", "NAS", "12.0.0", ServerType.JELLYFIN, "http://192.168.1.10:8096"), "user-1", "小明", "token")
+        val session =
+            Session(
+                ServerInfo("server-1", "NAS", "12.0.0", ServerType.JELLYFIN, "http://192.168.1.10:8096"),
+                "user-1",
+                "小明",
+                "token",
+            )
         var bandwidth: Bandwidth? = null
         val settings = MutableStateFlow(PlaybackSettings())
         val chooser = VersionChooser(
@@ -126,7 +135,8 @@ class VersionChooserTest {
 
     @Test
     fun `几个版本同名时按分辨率和 HDR 找`() {
-        val versions = listOf(version("第 2 集", 1080), version("第 2 集", 2160), version("第 2 集", 2160, DynamicRange.HDR10))
+        val versions =
+            listOf(version("第 2 集", 1080), version("第 2 集", 2160), version("第 2 集", 2160, DynamicRange.HDR10))
         for (version in versions) assertEquals(version, version.versionTraits().findIn(versions))
     }
 }

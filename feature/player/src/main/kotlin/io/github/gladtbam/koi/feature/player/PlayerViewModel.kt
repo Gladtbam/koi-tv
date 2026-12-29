@@ -124,7 +124,8 @@ class PlayerViewModel @AssistedInject constructor(
     syncPlay: SyncPlay,
     castReceiver: CastReceiver,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
-) : ViewModel(), PlayerActions {
+) : ViewModel(),
+    PlayerActions {
 
     @AssistedFactory
     interface Factory {
@@ -206,12 +207,20 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 播放中能改、马上生效的：字幕时间、声音、速度、画面比例。 */
     private val live = LiveSettings(
-        stage, viewModelScope, applicationScope, playbackSettings, playbackMemory, night,
+        stage,
+        viewModelScope,
+        applicationScope,
+        playbackSettings,
+        playbackMemory,
+        night,
         soundOutput = { playerFactory.soundOutput.value },
-        onNightChanged = { began -> notices.show(if (began) PlayerNotice.NIGHT_BEGAN else PlayerNotice.NIGHT_ENDED, NoticeBoard.LONG_NOTICE_MS) },
+        onNightChanged = { began ->
+            notices.show(if (began) PlayerNotice.NIGHT_BEGAN else PlayerNotice.NIGHT_ENDED, NoticeBoard.LONG_NOTICE_MS)
+        },
     )
     override val adjust: LiveAdjustments get() = live
-    private val offers = SubtitleOffers(stage, viewModelScope, live.subtitles, { playbackSettings.settings.first().alignSubtitles })
+    private val offers =
+        SubtitleOffers(stage, viewModelScope, live.subtitles, { playbackSettings.settings.first().alignSubtitles })
     override val subtitleOffers: SubtitleOfferActions get() = offers
 
     /** 睡眠定时，这次观看内有效，换集也不变。 */
@@ -269,7 +278,8 @@ class PlayerViewModel @AssistedInject constructor(
     )
     private val queue: PlayQueue get() = switcher.queue
 
-    private val reporting: PlaybackReporting = playbackReporting.create(stage, viewModelScope, switcher, ::playbackPosition)
+    private val reporting: PlaybackReporting =
+        playbackReporting.create(stage, viewModelScope, switcher, ::playbackPosition)
 
     /** 第二条字幕放在哪，开始播放时从设置里读。 */
     private var secondaryPosition = PlaybackSettings().secondarySubtitlePosition
@@ -356,8 +366,19 @@ class PlayerViewModel @AssistedInject constructor(
                 exoPlayer?.let { onTracks(it.currentTracks) }
             }
 
-            override fun switchSource(audio: Int?, subtitle: Int, secondary: Int?, onSuccess: () -> Unit, onFailure: ((ServerError) -> Unit)?) =
-                sourceSwitcher.switch(audio, { subtitle }, { secondary }, onSuccess, onFailure = onFailure ?: sourceSwitcher::showError)
+            override fun switchSource(
+                audio: Int?,
+                subtitle: Int,
+                secondary: Int?,
+                onSuccess: () -> Unit,
+                onFailure: ((ServerError) -> Unit)?,
+            ) = sourceSwitcher.switch(
+                audio,
+                { subtitle },
+                { secondary },
+                onSuccess,
+                onFailure = onFailure ?: sourceSwitcher::showError,
+            )
         },
     )
 
@@ -384,8 +405,12 @@ class PlayerViewModel @AssistedInject constructor(
 
             override fun applyAudio(index: Int?) = tracks.applyAudio(index)
 
-            override suspend fun replacePlayer(choice: SourceChoice.Ready, audioIndex: Int?, subtitle: () -> Int?, secondary: () -> Int?) =
-                this@PlayerViewModel.replacePlayer(choice, audioIndex, subtitle, secondary)
+            override suspend fun replacePlayer(
+                choice: SourceChoice.Ready,
+                audioIndex: Int?,
+                subtitle: () -> Int?,
+                secondary: () -> Int?,
+            ) = this@PlayerViewModel.replacePlayer(choice, audioIndex, subtitle, secondary)
 
             override suspend fun expireSession() = this@PlayerViewModel.expireSession()
         },
@@ -444,7 +469,8 @@ class PlayerViewModel @AssistedInject constructor(
 
             override suspend fun softwareDecoding(version: MediaVersion) = sources.softwareDecoding(version)
 
-            override fun switchSource(audioIndex: Int?, onFailure: () -> Unit) = sourceSwitcher.switch(audioIndex) { onFailure() }
+            override fun switchSource(audioIndex: Int?, onFailure: () -> Unit) =
+                sourceSwitcher.switch(audioIndex) { onFailure() }
 
             override fun showError(errorCode: Int) = problems.show(errorCode)
 
@@ -464,7 +490,8 @@ class PlayerViewModel @AssistedInject constructor(
 
             override fun play(request: PlaybackRequest) = switcher.play(request)
 
-            override fun addToQueue(itemIds: List<String>, next: Boolean) = this@PlayerViewModel.addToQueue(itemIds, next)
+            override fun addToQueue(itemIds: List<String>, next: Boolean) =
+                this@PlayerViewModel.addToQueue(itemIds, next)
 
             override fun stop() = finishPlayback()
         },
@@ -496,7 +523,8 @@ class PlayerViewModel @AssistedInject constructor(
             stage.update { it.copy(playbackSpeed = playbackParameters.speed) }
         }
 
-        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = playPause.onPlayWhenReadyChanged(playWhenReady)
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) =
+            playPause.onPlayWhenReadyChanged(playWhenReady)
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             stage.update { it.copy(isPlaying = isPlaying) }
@@ -550,7 +578,8 @@ class PlayerViewModel @AssistedInject constructor(
         onMoved = ::finishPlayback,
     )
 
-    private val soundLossPause = SoundLossPause(viewModelScope, playPause::phase, ::pause, { if (group.following) group.leave() }, notices)
+    private val soundLossPause =
+        SoundLossPause(viewModelScope, playPause::phase, ::pause, { if (group.following) group.leave() }, notices)
 
     /** 跟着一起看的组、组在等有人缓冲好时为 true。 */
     val groupWaiting: StateFlow<Boolean> = group.waiting
@@ -576,11 +605,15 @@ class PlayerViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch { night.settings.collect(live::follow) }
-        viewModelScope.launch { playerFactory.soundOutput.collect { output -> stage.update { it.copy(soundOutput = output) } } }
+        viewModelScope.launch {
+            playerFactory.soundOutput.collect { output -> stage.update { it.copy(soundOutput = output) } }
+        }
         viewModelScope.launch {
             // 出错了要能按“重试”“返回”，播放结束了锁也跟着没了
             stage.ui.collect { state ->
-                val stopped = state is PlayerUiState.Failed || state == PlayerUiState.Finished || (state as? PlayerUiState.Ready)?.error != null
+                val stopped =
+                    state is PlayerUiState.Failed || state == PlayerUiState.Finished ||
+                        (state as? PlayerUiState.Ready)?.error != null
                 if (stopped) childLock.unlock()
             }
         }
@@ -592,7 +625,8 @@ class PlayerViewModel @AssistedInject constructor(
         }
         // 播放结束到页面关掉之间还有一小会儿，这时手机、一起看的组发来的不再接：由应用另开一页来播，
         // 交给马上就没了的这一页，就等于丢了
-        val commands = listOf(group.attach(), viewModelScope.launch { remoteControl.playerCommands().collect(remoteCommands::on) })
+        val commands =
+            listOf(group.attach(), viewModelScope.launch { remoteControl.playerCommands().collect(remoteCommands::on) })
         viewModelScope.launch {
             stage.ui.first { it == PlayerUiState.Finished }
             commands.forEach { it.cancel() }
@@ -693,7 +727,9 @@ class PlayerViewModel @AssistedInject constructor(
         }
         // 设备解不了、服务器当时又请求不到的，重试时再请求一次，不然只会重复同样的错误。
         // 直接播放本来能放、只是断了网或读取出错的，照原样接着播
-        if (!stage.isServerStream && !problems.wasInterrupted && (playing.decodeFailure != null || playing.transcodeError != null)) {
+        if (!stage.isServerStream && !problems.wasInterrupted &&
+            (playing.decodeFailure != null || playing.transcodeError != null)
+        ) {
             playing.forgetTranscodeError()
             stage.update { it.copy(error = null, isBuffering = true) }
             sourceSwitcher.switch(tracks.audio) { problems.show(problems.lastErrorCode) }
@@ -833,14 +869,18 @@ class PlayerViewModel @AssistedInject constructor(
             val prepared = nextItemPreparer.take(session, target.itemId)
             preloadedVideo = prepared?.video
             val recent = prepared?.detail ?: playbackPrefetch.recentDetail(session, target.itemId)
-            when (val result = recent?.let { ServerResult.Success(it) } ?: libraryService.itemDetail(session, target.itemId)) {
+            when (
+                val result = recent?.let { ServerResult.Success(it) }
+                    ?: libraryService.itemDetail(session, target.itemId)
+            ) {
                 is ServerResult.Success -> {
                     val request = if (target.resume) {
                         target.copy(startPositionMillis = result.value.item.resumePositionMillis ?: 0, resume = false)
                     } else {
                         target
                     }
-                    val resumed = itemPreparer.findParts(stage, session, result.value, request, inGroup = group.following)
+                    val resumed =
+                        itemPreparer.findParts(stage, session, result.value, request, inGroup = group.following)
                     if (resumed != request) {
                         measuring.cancel()
                         // 这次的加载到此为止，换成加载那一段
@@ -880,14 +920,12 @@ class PlayerViewModel @AssistedInject constructor(
         return playerFactory.preload(source.url, session.server.baseUrl, source.headers, version.bitrate)
     }
 
-    private suspend fun start(
-        session: Session,
-        detail: ItemDetail,
-        target: PlaybackRequest,
-        bandwidth: Bandwidth?,
-    ) {
+    private suspend fun start(session: Session, detail: ItemDetail, target: PlaybackRequest, bandwidth: Bandwidth?) {
         // 从这时起手机传来的字幕加给这一集
-        subtitleUploads.target = SubtitleUploadServer.Target(SubtitleItem(session.server.id, detail.item.id), uploadTitle(detail.item))
+        subtitleUploads.target = SubtitleUploadServer.Target(
+            SubtitleItem(session.server.id, detail.item.id),
+            uploadTitle(detail.item),
+        )
         val prepared = itemPreparer.prepare(session, detail, target, plans, choices, previous = playing)
         if (prepared == null) {
             onLoadFailed(PlayerError.NoMedia)
@@ -981,10 +1019,16 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /** 见 [SourceSwitcher.Host.replacePlayer]。 */
-    private suspend fun replacePlayer(choice: SourceChoice.Ready, audioIndex: Int?, subtitle: () -> Int?, secondary: () -> Int?) {
+    private suspend fun replacePlayer(
+        choice: SourceChoice.Ready,
+        audioIndex: Int?,
+        subtitle: () -> Int?,
+        secondary: () -> Int?,
+    ) {
         val playing = playing ?: return
         // 换了画质，视频大小可能跟着变
-        val displayTarget = DisplaySwitching.targetFor(playing.version, playbackSettings.settings.first(), plans.currentQuality)
+        val displayTarget =
+            DisplaySwitching.targetFor(playing.version, playbackSettings.settings.first(), plans.currentQuality)
         val paused = playPause.staysPaused
         val position = stage.playback.value?.positionMillis ?: target.startPositionMillis
         // 同一个片子，字体不变：交给新的播放器，不用再下载（重新下载时字体多就要等一两分钟才有字幕）
@@ -1107,7 +1151,10 @@ class PlayerViewModel @AssistedInject constructor(
         if (tracks.groups.isEmpty()) return
         // 设备说解不了文件里的视频：判断时没发现，换成转码；转不了时报错，不能只放声音、没有画面
         if (tracks.hasOnlyUnsupportedVideo()) {
-            rescue.onFailure(DecodeFailure(video = true, audio = false), PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
+            rescue.onFailure(
+                DecodeFailure(video = true, audio = false),
+                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+            )
             return
         }
         // 第二条字幕也被播放器标成选中，认第一条时去掉它

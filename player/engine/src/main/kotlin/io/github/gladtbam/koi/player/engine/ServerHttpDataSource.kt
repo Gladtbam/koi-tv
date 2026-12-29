@@ -42,7 +42,8 @@ internal class ServerHttpDataSource(
     private val refusesThisDevice: Boolean = false,
     /** 要的是文件中间的一段时，服务器必须只给那一段，不能从头给、由这里跳过去。 */
     private val partialOnly: Boolean = false,
-) : BaseDataSource(/* isNetwork = */ true), HttpDataSource {
+) : BaseDataSource(/* isNetwork = */ true),
+    HttpDataSource {
 
     private var dataSpec: DataSpec? = null
 
@@ -153,7 +154,9 @@ internal class ServerHttpDataSource(
             connection.readTimeout = readTimeoutMs
             extraHeaders.forEach(connection::setRequestProperty)
             dataSpec.httpRequestHeaders.forEach(connection::setRequestProperty)
-            HttpUtil.buildRangeRequestHeader(dataSpec.position, dataSpec.length)?.let { connection.setRequestProperty("Range", it) }
+            HttpUtil.buildRangeRequestHeader(dataSpec.position, dataSpec.length)?.let {
+                connection.setRequestProperty("Range", it)
+            }
             connection.setRequestProperty("User-Agent", userAgent)
             connection.setRequestProperty(
                 "Accept-Encoding",
@@ -162,7 +165,11 @@ internal class ServerHttpDataSource(
         }
     }
 
-    private fun statusException(result: ServerConnection, code: Int, dataSpec: DataSpec): HttpDataSource.HttpDataSourceException {
+    private fun statusException(
+        result: ServerConnection,
+        code: Int,
+        dataSpec: DataSpec,
+    ): HttpDataSource.HttpDataSourceException {
         // 别的主机说没登录（比如网盘的链接过期了）和服务器上的账号无关，不能让播放页当成令牌失效
         if (code == HttpURLConnection.HTTP_UNAUTHORIZED && !result.onServer) {
             return HttpDataSource.HttpDataSourceException(
@@ -309,15 +316,23 @@ internal class ServerHttpDataSource(
 
         override fun createDataSource(): HttpDataSource = createDataSource(partialOnly = false)
 
-        fun createDataSource(partialOnly: Boolean): ServerHttpDataSource =
-            ServerHttpDataSource(
-                server, credentials, serverRoutes, userAgent, connectTimeoutMs, readTimeoutMs, refusesThisDevice, partialOnly,
-            ).also { source ->
-                extraHeaders.forEach(source::setRequestProperty)
-                listener?.let(source::addTransferListener)
-            }
+        fun createDataSource(partialOnly: Boolean): ServerHttpDataSource = ServerHttpDataSource(
+            server,
+            credentials,
+            serverRoutes,
+            userAgent,
+            connectTimeoutMs,
+            readTimeoutMs,
+            refusesThisDevice,
+            partialOnly,
+        ).also { source ->
+            extraHeaders.forEach(source::setRequestProperty)
+            listener?.let(source::addTransferListener)
+        }
 
-        override fun setDefaultRequestProperties(defaultRequestProperties: Map<String, String>): HttpDataSource.Factory {
+        override fun setDefaultRequestProperties(
+            defaultRequestProperties: Map<String, String>,
+        ): HttpDataSource.Factory {
             extraHeaders = defaultRequestProperties
             return this
         }

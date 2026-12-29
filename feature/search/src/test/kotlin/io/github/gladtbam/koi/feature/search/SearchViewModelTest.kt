@@ -40,17 +40,16 @@ class SearchViewModelTest {
     private val history = FakeSearchHistoryRepository()
     private val others = FakeOtherAccounts()
 
-    private fun viewModel() =
-        SearchViewModel(
-            sessions,
-            service,
-            DirectIndexBuilder(),
-            history,
-            others,
-            SearchInputServer(File("unused")),
-            playbackEvents,
-            FakeLocalNetworkAccess(),
-        ).also { showing(it.uiState) }
+    private fun viewModel() = SearchViewModel(
+        sessions,
+        service,
+        DirectIndexBuilder(),
+        history,
+        others,
+        SearchInputServer(File("unused")),
+        playbackEvents,
+        FakeLocalNetworkAccess(),
+    ).also { showing(it.uiState) }
 
     private fun name(id: String, name: String, category: SearchCategory = SearchCategory.SERIES) =
         SearchName(id, name, category)
@@ -62,7 +61,9 @@ class SearchViewModelTest {
     }
 
     private fun SearchViewModel.rows(): Map<SearchCategory, List<String>> =
-        (uiState.value.content as SearchContent.Results).rows.associate { row -> row.category to row.items.map { it.id } }
+        (uiState.value.content as SearchContent.Results).rows.associate { row ->
+            row.category to row.items.map { it.id }
+        }
 
     @Test
     fun `拼音首字母找到的排在服务器结果前面，重复的只列一次`() = runTest {
@@ -212,7 +213,10 @@ class SearchViewModelTest {
     @Test
     fun `输入停下来后才搜，各分类同时查，只列有结果的分类`() = runTest {
         service.results["冰海" to SearchCategory.SERIES] = listOf(item("series", MediaType.SERIES))
-        service.results["冰海" to SearchCategory.EPISODES] = listOf(item("ep1", MediaType.EPISODE), item("ep2", MediaType.EPISODE))
+        service.results["冰海" to SearchCategory.EPISODES] = listOf(
+            item("ep1", MediaType.EPISODE),
+            item("ep2", MediaType.EPISODE),
+        )
         val viewModel = viewModel()
 
         viewModel.onQueryChange("  冰海 ")

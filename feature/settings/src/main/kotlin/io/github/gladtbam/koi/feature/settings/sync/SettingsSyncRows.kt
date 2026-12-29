@@ -39,7 +39,9 @@ internal fun SettingsSyncRow(
     val progress = when (uiState.step) {
         SyncStep.TURNING_ON -> stringResource(R.string.settings_sync_turning_on)
         SyncStep.NOT_TURNED_ON ->
-            stringResource(if (uiState.unreachable) R.string.settings_sync_unreachable else R.string.settings_sync_refused)
+            stringResource(
+                if (uiState.unreachable) R.string.settings_sync_unreachable else R.string.settings_sync_refused,
+            )
         else -> null
     }
     SwitchSettingRow(
@@ -63,7 +65,13 @@ internal fun ClearSyncedSettingsRow(uiState: SettingsSyncUiState, onClear: () ->
         uiState.step == SyncStep.CLEARING -> stringResource(R.string.storage_clearing)
         uiState.step == SyncStep.CLEARED -> stringResource(R.string.settings_sync_cleared)
         uiState.step == SyncStep.NOT_CLEARED ->
-            stringResource(if (uiState.unreachable) R.string.settings_sync_clear_unreachable else R.string.settings_sync_clear_refused)
+            stringResource(
+                if (uiState.unreachable) {
+                    R.string.settings_sync_clear_unreachable
+                } else {
+                    R.string.settings_sync_clear_refused
+                },
+            )
         else -> null
     }
     LinkSettingRow(
@@ -87,13 +95,19 @@ internal fun ChooseSettingsDialog(onChoose: (SettingsSide) -> Unit, onDismiss: (
     val body = stringResource(R.string.settings_sync_choose_body)
     PromptDialog(spoken = spokenList(title, body), onDismiss = onDismiss, maxWidth = 760.dp) { initialFocus ->
         Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(text = body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { onChoose(SettingsSide.SERVER) }, modifier = Modifier.focusRequester(initialFocus)) {
                 Text(stringResource(R.string.settings_sync_use_server))
             }
-            OutlinedButton(onClick = { onChoose(SettingsSide.THIS_TV) }) { Text(stringResource(R.string.settings_sync_use_tv)) }
+            OutlinedButton(onClick = { onChoose(SettingsSide.THIS_TV) }) {
+                Text(stringResource(R.string.settings_sync_use_tv))
+            }
         }
     }
 }

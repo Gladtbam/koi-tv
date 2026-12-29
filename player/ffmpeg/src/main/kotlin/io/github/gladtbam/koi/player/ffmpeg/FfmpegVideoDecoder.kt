@@ -25,9 +25,8 @@ class FfmpegVideoDecoderException(message: String, cause: Throwable? = null) : D
  * 画面放在原生内存里，用完由 [FfmpegVideoDecoder] 调 [free]。`ByteBuffer.allocateDirect` 占的是 Java 内存：1080p 一帧约
  * 3 MB，8 帧加上播放缓冲，在每个应用只能用 96 MB 的盒子上就快满了。
  */
-internal class FfmpegVideoOutputBuffer(
-    owner: DecoderOutputBuffer.Owner<VideoDecoderOutputBuffer>,
-) : VideoDecoderOutputBuffer(owner) {
+internal class FfmpegVideoOutputBuffer(owner: DecoderOutputBuffer.Owner<VideoDecoderOutputBuffer>) :
+    VideoDecoderOutputBuffer(owner) {
     /** 解出来的画面尺寸，纹理按它上传。[width] 换成了按像素宽高比算出的显示宽度，播放器按它报告画面大小。 */
     var frameWidth = 0
     var frameHeight = 0
@@ -75,7 +74,8 @@ internal class FfmpegVideoDecoder(
     private val codecName = checkNotNull(codecNameOf(format.sampleMimeType)) { "Unsupported ${format.sampleMimeType}" }
 
     /** 只在解码线程上用。 */
-    private val timestamps = FrameTimestamps(FrameTimestamps.isDecodeOrder(format.sampleMimeType, format.containerMimeType))
+    private val timestamps =
+        FrameTimestamps(FrameTimestamps.isDecodeOrder(format.sampleMimeType, format.containerMimeType))
     private val containerPixelRatio = format.pixelWidthHeightRatio
 
     private val lock = ReentrantLock()
@@ -103,6 +103,7 @@ internal class FfmpegVideoDecoder(
     private var generation = 0
 
     // 以下由解码线程改，在锁里读写
+
     /** FFmpeg 里可能有解好的帧：送进新包后为 true，取帧得到“要更多数据”后为 false。 */
     private var mayHaveFrame = false
 
@@ -319,7 +320,14 @@ internal class FfmpegVideoDecoder(
                 RESULT_INVALID_DATA
             } else {
                 timestamps.onInput(input.timeUs)
-                nativeSendPacket(nativeContext, data, data.limit(), input.timeUs, input.isKeyFrame, timestamps.decodeOrder)
+                nativeSendPacket(
+                    nativeContext,
+                    data,
+                    data.limit(),
+                    input.timeUs,
+                    input.isKeyFrame,
+                    timestamps.decodeOrder,
+                )
             }
         }
         var inputReleased = true

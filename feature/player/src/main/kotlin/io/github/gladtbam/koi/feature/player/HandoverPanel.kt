@@ -44,15 +44,29 @@ internal fun HandoverPanel(handover: HandoverActions, recorded: Boolean, modifie
             ActionListItem(
                 onClick = {},
                 // 焦点在这里等着，找到了哪些由它念
-                modifier = Modifier.focusRequester(focus).spokenWhenChanged(status ?: spokenList(*devices.map { it.name }.toTypedArray())),
+                modifier = Modifier.focusRequester(focus).spokenWhenChanged(
+                    status ?: spokenList(*devices.map { it.name }.toTypedArray()),
+                ),
                 headlineContent = { HandoverText(stringResource(R.string.player_handover_from_here)) },
                 supportingContent = {
-                    HandoverText(stringResource(if (recorded) R.string.player_handover_from_here_detail else R.string.player_handover_unrecorded))
+                    HandoverText(
+                        stringResource(
+                            if (recorded) {
+                                R.string.player_handover_from_here_detail
+                            } else {
+                                R.string.player_handover_unrecorded
+                            },
+                        ),
+                    )
                 },
             )
         }
         items(devices, key = { it.sessionId }) { device ->
-            DeviceItem(device, moving = device.sessionId == state.target?.sessionId, onClick = { handover.moveTo(device) })
+            DeviceItem(
+                device,
+                moving = device.sessionId == state.target?.sessionId,
+                onClick = { handover.moveTo(device) },
+            )
         }
         if (status != null) {
             item(key = "status") {

@@ -65,7 +65,11 @@ class ProxyInput(val type: ProxyType, val address: String, val user: String, val
      */
     fun toProxy(current: ServerProxy?): ServerProxy? {
         val untouched = current != null && password.isEmpty() && user.trim() == current.user
-        val pasted = if (untouched) ServerProxy.parse(type, address, user = "", password = "")?.takeIf { it.user.isNotEmpty() } else null
+        val pasted = if (untouched) {
+            ServerProxy.parse(type, address, user = "", password = "")?.takeIf { it.user.isNotEmpty() }
+        } else {
+            null
+        }
         val proxy = pasted ?: ServerProxy.parse(type, address, user, password) ?: return null
         val keepsPassword = proxy.password.isEmpty() && current != null &&
             proxy.user.isNotEmpty() && proxy.user == current.user && proxy.host.equals(current.host, ignoreCase = true)
@@ -116,7 +120,9 @@ fun ProxyPage(
     // 保存后换成实际存下的，清除后清空
     LaunchedEffect(state.saved, state.loaded) { if (state.loaded) showSaved() }
     // 只换了密码时存下的看起来没有变，粘贴的地址里的密码也不能留在页面上
-    LaunchedEffect(state.result) { if (state.result?.kind == ProxyEdit.Kind.SAVED || state.result?.kind == ProxyEdit.Kind.TESTING) showSaved() }
+    LaunchedEffect(state.result) {
+        if (state.result?.kind == ProxyEdit.Kind.SAVED || state.result?.kind == ProxyEdit.Kind.TESTING) showSaved()
+    }
     val save = { onSave(ProxyInput(type, address.text.toString(), user.text.toString(), password.text.toString())) }
 
     val title = stringResource(R.string.ui_proxy_title)
@@ -178,7 +184,11 @@ fun ProxyPage(
                         state = password,
                         label = stringResource(R.string.ui_proxy_password),
                         placeholder = stringResource(
-                            if (state.saved?.hasPassword == true) R.string.ui_proxy_password_kept else R.string.ui_proxy_optional,
+                            if (state.saved?.hasPassword == true) {
+                                R.string.ui_proxy_password_kept
+                            } else {
+                                R.string.ui_proxy_optional
+                            },
                         ),
                         secure = true,
                         imeAction = ImeAction.Done,
@@ -191,7 +201,10 @@ fun ProxyPage(
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(
                                 onClick = save,
-                                modifier = Modifier.focusRequester(saveButton).restorableFocus(focusMemory, key = "save"),
+                                modifier = Modifier.focusRequester(saveButton).restorableFocus(
+                                    focusMemory,
+                                    key = "save",
+                                ),
                             ) {
                                 Text(stringResource(R.string.ui_proxy_save))
                             }

@@ -88,7 +88,10 @@ interface LoginProxy {
 
 /** 知道现在怎么连哪些地址：保存着的服务器由 [SessionFile] 放进来，正在添加的由登录页给出。 */
 @Singleton
-internal class ServerRouteTable @Inject constructor() : ServerRoutes, LoginHeaders, LoginProxy {
+internal class ServerRouteTable @Inject constructor() :
+    ServerRoutes,
+    LoginHeaders,
+    LoginProxy {
 
     /** 保存着的一台服务器。 */
     class Known(val serverId: String, val route: ServerRoute)
@@ -144,12 +147,14 @@ internal class ServerRouteTable @Inject constructor() : ServerRoutes, LoginHeade
         if (url != null) connectingProxy = connectingProxy?.let { ConnectingProxy(url.host, it.proxy) }
     }
 
-    override fun isFor(address: String): Boolean = serverUrl(address)?.let { url -> synchronized(lock) { connecting?.isServer(url) } } ?: false
+    override fun isFor(address: String): Boolean =
+        serverUrl(address)?.let { url -> synchronized(lock) { connecting?.isServer(url) } } ?: false
 
     override fun connectWithout(address: String?) = connecting(address?.let(::serverUrl), emptyList(), _proxy.value)
 
     override fun isNewAddress(server: ServerInfo): Boolean {
-        val route = synchronized(lock) { known.orEmpty().firstOrNull { it.serverId == server.id }?.route } ?: return false
+        val route =
+            synchronized(lock) { known.orEmpty().firstOrNull { it.serverId == server.id }?.route } ?: return false
         return serverUrl(server.baseUrl)?.let(route::isServer) != true
     }
 
@@ -185,7 +190,11 @@ internal class ServerRouteTable @Inject constructor() : ServerRoutes, LoginHeade
         val route = synchronized(lock) { known.orEmpty().firstOrNull { it.serverId == serverId }?.route }
         val url = route?.let { serverUrl(address, defaultScheme = if (it.httpsOnly) "https" else "http") }
         if (url == null) return connect()
-        connecting(url, if (route.httpsOnly && url.protocol != "https") emptyList() else route.headers, route.withAddress(url).proxyTo(url))
+        connecting(
+            url,
+            if (route.httpsOnly && url.protocol != "https") emptyList() else route.headers,
+            route.withAddress(url).proxyTo(url),
+        )
         return try {
             connect()
         } finally {

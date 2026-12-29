@@ -15,7 +15,9 @@ import kotlinx.serialization.json.intOrNull
 internal class ServerSettings(values: Map<String, String>) {
 
     val content: JsonObject = JsonObject(
-        SyncedSettingsCodec.SECTIONS.mapNotNull { section -> values[PREFIX + section]?.let(::parse)?.let { section to it } }.toMap(),
+        SyncedSettingsCodec.SECTIONS.mapNotNull { section ->
+            values[PREFIX + section]?.let(::parse)?.let { section to it }
+        }.toMap(),
     )
 
     /** Koi 在服务器上什么都没存，不算读不懂的。 */
@@ -32,7 +34,8 @@ internal class ServerSettings(values: Map<String, String>) {
         // 最近写过的排在后面，太多时去掉最久没写的
         val latest = (writers - tv + (tv to JsonPrimitive(writes))).entries.toList().takeLast(MAX_WRITERS)
         val updated = JsonObject(sync + (WRITERS to JsonObject(latest.associate { it.toPair() })))
-        return sections.entries.associate { (section, value) -> PREFIX + section to value.toString() } + (SYNC to updated.toString())
+        return sections.entries.associate { (section, value) -> PREFIX + section to value.toString() } +
+            (SYNC to updated.toString())
     }
 
     private fun parse(text: String): JsonObject? = try {

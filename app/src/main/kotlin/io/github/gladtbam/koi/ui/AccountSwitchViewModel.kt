@@ -28,10 +28,8 @@ data class SwitchableAccount(
 
 /** 左侧导航最上面的账号和它的面板。换账号只改会话，应用会随之回到新账号的首页。 */
 @HiltViewModel
-class AccountSwitchViewModel @Inject constructor(
-    sessionRepository: SessionRepository,
-    private val gate: AccountGate,
-) : ViewModel() {
+class AccountSwitchViewModel @Inject constructor(sessionRepository: SessionRepository, private val gate: AccountGate) :
+    ViewModel() {
 
     /** 已保存的账号；只有一个时没有可换的，为空，导航里不显示账号。 */
     val accounts: StateFlow<List<SwitchableAccount>> = combine(

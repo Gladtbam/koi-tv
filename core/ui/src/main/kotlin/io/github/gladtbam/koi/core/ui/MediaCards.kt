@@ -77,7 +77,9 @@ fun PosterCard(
         subtitle = item.cardSubtitle(includeEpisodeName = false),
         state = spokenList(
             if (isNew) stringResource(R.string.ui_spoken_new) else null,
-            item.unplayedCount?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ui_spoken_unplayed, it, it) } ?: progressText(item),
+            item.unplayedCount?.takeIf {
+                it > 0
+            }?.let { pluralStringResource(R.plurals.ui_spoken_unplayed, it, it) } ?: progressText(item),
         ),
         onClick = onClick,
         onLongClick = onLongClick,
@@ -121,7 +123,12 @@ fun ThumbCard(
 
 /** 剧集页里的单集卡片：标题是集名，不重复剧名。 */
 @Composable
-fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
+fun EpisodeCard(
+    item: MediaItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+) {
     val number = episodeNumberText(item)
     val runtime = item.runTimeMillis?.let { durationText(it) }
     CardWithCaption(
@@ -231,7 +238,16 @@ private fun CardWithCaption(
         Card(
             onClick = onClick,
             onLongClick = onLongClick,
-            modifier = (if (fillWidth) modifier.fillMaxWidth().aspectRatio(width / height) else modifier.size(width, height))
+            modifier = (
+                if (fillWidth) {
+                    modifier.fillMaxWidth().aspectRatio(width / height)
+                } else {
+                    modifier.size(
+                        width,
+                        height,
+                    )
+                }
+                )
                 .spokenAs(spoken),
             shape = CardDefaults.shape(CardShape),
             colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -285,7 +301,11 @@ internal fun MediaImage(image: ItemImage?, fallbackText: String, modifier: Modif
 
 /** 看到哪儿的细进度条，贴在卡片或图片底边。不在图片上时，[track] 用 progressTrack。 */
 @Composable
-fun WatchProgressBar(progress: Float, modifier: Modifier = Modifier, track: Color = KoiTheme.colors.imageProgressTrack) {
+fun WatchProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    track: Color = KoiTheme.colors.imageProgressTrack,
+) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -331,7 +351,9 @@ internal fun progressText(item: MediaItem): String? =
 /** 卡片副标题：单集显示季和集（横版卡片再加集名），其他显示年份，设置里选了时再加原名。 */
 @Composable
 internal fun MediaItem.cardSubtitle(includeEpisodeName: Boolean): String? {
-    if (type != MediaType.EPISODE) return joinWithDot(listOfNotNull(productionYear?.toString(), addedOriginalTitle(this))).ifEmpty { null }
+    if (type != MediaType.EPISODE) {
+        return joinWithDot(listOfNotNull(productionYear?.toString(), addedOriginalTitle(this))).ifEmpty { null }
+    }
     val code = episodeCode(this)
     return when {
         !includeEpisodeName -> code

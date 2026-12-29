@@ -47,7 +47,10 @@ internal object GroupSync {
      * 已经晚了：直接播，位置按晚了多久往后推，差得多才跳。
      */
     fun unpause(millisUntil: Long, targetMillis: Long, localMillis: Long): UnpausePlan = if (millisUntil > 0) {
-        UnpausePlan(seekTo = targetMillis.takeIf { localMillis - it > SEEK_TOLERANCE_MS }, playAfterMillis = millisUntil)
+        UnpausePlan(
+            seekTo = targetMillis.takeIf { localMillis - it > SEEK_TOLERANCE_MS },
+            playAfterMillis = millisUntil,
+        )
     } else {
         val expected = targetMillis - millisUntil
         UnpausePlan(seekTo = expected.takeIf { abs(it - localMillis) > SEEK_TOLERANCE_MS }, playAfterMillis = 0)
@@ -245,7 +248,8 @@ internal class GroupFollower(
         commandJob?.cancel()
         when (command.type) {
             SyncPlayCommandType.UNPAUSE -> {
-                val plan = GroupSync.unpause(syncPlay.clock.millisUntil(command.at), command.positionMillis, p.currentPosition)
+                val plan =
+                    GroupSync.unpause(syncPlay.clock.millisUntil(command.at), command.positionMillis, p.currentPosition)
                 plan.seekTo?.let(p::seekTo)
                 if (plan.playAfterMillis <= 0) {
                     p.play()
@@ -259,7 +263,9 @@ internal class GroupFollower(
             }
             SyncPlayCommandType.PAUSE -> {
                 p.pause()
-                if (abs(p.currentPosition - command.positionMillis) > GroupSync.SEEK_TOLERANCE_MS) p.seekTo(command.positionMillis)
+                if (abs(p.currentPosition - command.positionMillis) > GroupSync.SEEK_TOLERANCE_MS) {
+                    p.seekTo(command.positionMillis)
+                }
             }
             SyncPlayCommandType.SEEK -> {
                 p.pause()

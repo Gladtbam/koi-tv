@@ -207,7 +207,9 @@ private fun mediaBadges(state: DetailUiState.Playable): List<String> {
     return listOfNotNull(
         version.video?.let { resolutionLabel(it) },
         version.video?.let { dynamicRangeLabel(it.dynamicRange) },
-        audio?.let { listOfNotNull(audioFormatLabel(it.codec, it.profile), channelsLabel(it.channels)).joinToString(" ") }
+        audio?.let {
+            listOfNotNull(audioFormatLabel(it.codec, it.profile), channelsLabel(it.channels)).joinToString(" ")
+        }
             ?.ifEmpty { null },
         styled?.let { stringResource(R.string.detail_styled_subtitles, subtitleFormatLabel(it.codec).orEmpty()) },
     )

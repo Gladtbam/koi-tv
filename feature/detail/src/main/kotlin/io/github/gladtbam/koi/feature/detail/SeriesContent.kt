@@ -101,7 +101,12 @@ internal fun SeriesContent(
                                 .restorableFocus(focusMemory, "play", isDefault = true),
                         ) {
                             // 没有集号时用的是片名，可能是一整个文件名
-                            Text(label, modifier = Modifier.widthIn(max = 360.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                label,
+                                modifier = Modifier.widthIn(max = 360.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                     RewatchButton(
@@ -132,7 +137,10 @@ internal fun SeriesContent(
             // 只有一季时不用选季
             if (state.shownSeasons.size > 1) {
                 item(key = "seasons") {
-                    FocusRestoringRow(contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal), spacing = 12.dp) {
+                    FocusRestoringRow(
+                        contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal),
+                        spacing = 12.dp,
+                    ) {
                         items(state.shownSeasons, key = { it.id }) { season ->
                             FilterChip(
                                 selected = season.id == state.selectedSeasonId,
@@ -147,7 +155,11 @@ internal fun SeriesContent(
                                             season.id == state.selectedSeasonId,
                                     )
                                     .onFocusChanged {
-                                        if (it.isFocused) focusedSeason = season else if (focusedSeason?.id == season.id) focusedSeason = null
+                                        if (it.isFocused) {
+                                            focusedSeason = season
+                                        } else if (focusedSeason?.id == season.id) {
+                                            focusedSeason = null
+                                        }
                                     },
                             ) { Text(seasonChipText(season)) }
                         }

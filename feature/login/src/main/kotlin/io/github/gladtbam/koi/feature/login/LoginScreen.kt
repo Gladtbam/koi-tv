@@ -115,7 +115,12 @@ internal fun LoginContent(
                 style = MaterialTheme.typography.headlineMedium,
             )
             Text(
-                text = stringResource(R.string.login_server_summary, server.baseUrl, server.type.productName, server.version),
+                text = stringResource(
+                    R.string.login_server_summary,
+                    server.baseUrl,
+                    server.type.productName,
+                    server.version,
+                ),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

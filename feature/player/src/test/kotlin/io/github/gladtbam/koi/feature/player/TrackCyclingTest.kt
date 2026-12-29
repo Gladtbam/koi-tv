@@ -10,14 +10,28 @@ class TrackCyclingTest {
 
     private fun subtitle(index: Int, available: Boolean = true) = SubtitleOption(
         SubtitleTrack(
-            index, codec = "ass", language = null, title = null,
-            isDefault = false, isForced = false, isExternal = false, isHearingImpaired = false,
+            index,
+            codec = "ass",
+            language = null,
+            title = null,
+            isDefault = false,
+            isForced = false,
+            isExternal = false,
+            isHearingImpaired = false,
         ),
         available,
     )
 
     private fun audio(index: Int, available: Boolean = true) = AudioOption(
-        AudioTrack(index, codec = "aac", profile = null, language = null, title = null, channels = 2, isDefault = false),
+        AudioTrack(
+            index,
+            codec = "aac",
+            profile = null,
+            language = null,
+            title = null,
+            channels = 2,
+            isDefault = false,
+        ),
         available,
     )
 

@@ -60,7 +60,8 @@ class FilterPanelTest {
         show()
         // 右下角：条件只有几行，排不到这里
         with(screen) {
-            val corner = Offset(compose.activity.window.decorView.width - 60f, compose.activity.window.decorView.height - 60f)
+            val corner =
+                Offset(compose.activity.window.decorView.width - 60f, compose.activity.window.decorView.height - 60f)
             drag(corner, corner)
         }
         assertTrue(open)
@@ -72,7 +73,12 @@ class FilterPanelTest {
         show()
         // 看没看过、收藏、类型
         screen.press(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)
-        screen.press(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)
+        screen.press(
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_CENTER,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_CENTER,
+        )
         assertEquals(setOf("1", "2"), chosen.genreIds)
     }
 

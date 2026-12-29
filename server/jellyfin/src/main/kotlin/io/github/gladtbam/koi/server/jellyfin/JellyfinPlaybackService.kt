@@ -73,9 +73,7 @@ import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 private const val SUBTITLES_OFF = -1
 
 @Singleton
-internal class JellyfinPlaybackService @Inject constructor(
-    private val clients: JellyfinClients,
-) : PlaybackService {
+internal class JellyfinPlaybackService @Inject constructor(private val clients: JellyfinClients) : PlaybackService {
 
     override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource =
         directPlaySource(session.server.baseUrl, itemId, version, clients.authorizationHeader(session))
@@ -94,7 +92,14 @@ internal class JellyfinPlaybackService @Inject constructor(
         val response = ask(allowFmp4 = request.allowAudioCopy).let {
             if (reencodesAudioInFmp4(version, request, it)) ask(allowFmp4 = false) else it
         }
-        transcodeSource(session.server.baseUrl, itemId, version, request, response, clients.authorizationHeader(session))
+        transcodeSource(
+            session.server.baseUrl,
+            itemId,
+            version,
+            request,
+            response,
+            clients.authorizationHeader(session),
+        )
     }
 
     override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> =
@@ -151,7 +156,9 @@ internal class JellyfinPlaybackService @Inject constructor(
         language: String,
     ): ServerResult<List<RemoteSubtitle>> = clients.call(session, TAG, notFound = ServerError.ITEM_NOT_FOUND) { api ->
         forbiddenAsNotAllowed {
-            val results = api.subtitleApi.searchRemoteSubtitles(itemId = subtitleTarget(itemId, version), language = language).content
+            val results =
+                api.subtitleApi
+                    .searchRemoteSubtitles(itemId = subtitleTarget(itemId, version), language = language).content
             ServerResult.Success(results.mapNotNull { it.toRemoteSubtitle() })
         }
     }
@@ -204,7 +211,8 @@ internal class JellyfinPlaybackService @Inject constructor(
         clients.call(session, TAG) { api ->
             try {
                 // SDK 1.9 没有封装这个接口；字符串请求体按 text/plain 发送
-                val document = api.post<ClientLogDocumentResponseDto>("/ClientLog/Document", requestBody = report).content
+                val document =
+                    api.post<ClientLogDocumentResponseDto>("/ClientLog/Document", requestBody = report).content
                 ServerResult.Success(document.fileName)
             } catch (e: InvalidStatusException) {
                 // 服务器设置里关掉了“允许客户端上传日志”
@@ -241,7 +249,11 @@ internal class JellyfinPlaybackService @Inject constructor(
 
     override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> =
         clients.call(session, TAG, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val response = api.userDataApi.getItemUserData(itemId = UUID.fromString(itemId), userId = UUID.fromString(session.userId))
+            val response =
+                api.userDataApi.getItemUserData(
+                    itemId = UUID.fromString(itemId),
+                    userId = UUID.fromString(session.userId),
+                )
             val played = response.content.lastPlayedDate?.atZone(ZoneId.systemDefault())?.toInstant()
             ServerResult.Success(played?.onLocalClock(response.getHeader("Date")))
         }
@@ -440,13 +452,19 @@ internal fun transcodePlaybackInfo(
  * 5.1 声道 24 位的 FLAC 有 3.6 Mbps，总码率上限 20 Mbps 时音频最多 3.5 Mbps，就会重新编码。
  * 重新编码的音频在 fMP4 里开头的时间戳是负数，Media3 播不了，要改用 TS。
  */
-internal fun reencodesAudioInFmp4(version: MediaVersion, request: TranscodeRequest, response: PlaybackInfoResponse): Boolean {
+internal fun reencodesAudioInFmp4(
+    version: MediaVersion,
+    request: TranscodeRequest,
+    response: PlaybackInfoResponse,
+): Boolean {
     val source = response.mediaSources.firstOrNull { it.id == version.id } ?: response.mediaSources.firstOrNull()
     val url = source?.transcodingUrl ?: return false
     fun parameter(name: String) = ServerTranscodeReasons.parameter(url, name)
     if (parameter("SegmentContainer") != "mp4") return false
     val index = request.audioIndex ?: source.defaultAudioStreamIndex
-    val audio = source.mediaStreams.orEmpty().firstOrNull { it.type == MediaStreamType.AUDIO && it.index == index } ?: return true
+    val audio = source.mediaStreams.orEmpty().firstOrNull {
+        it.type == MediaStreamType.AUDIO && it.index == index
+    } ?: return true
     // 能原样复制时，服务器只留下原来的编码
     if (!parameter("AudioCodec").equals(audio.codec, ignoreCase = true)) return true
     val maxChannels = parameter("TranscodingMaxAudioChannels")?.toIntOrNull()
@@ -490,14 +508,20 @@ internal fun transcodeSource(
             method = if (source.supportsDirectStream) KoiPlayMethod.DIRECT_STREAM else KoiPlayMethod.TRANSCODE,
             // HLS 流服务器总是标为转码，原样复制了什么要看地址里的原因
             remux = source.supportsDirectStream ||
-                (request.allowVideoCopy && request.allowAudioCopy && ServerTranscodeReasons.copiesBoth(ServerTranscodeReasons.fromUrl(path))),
+                (
+                    request.allowVideoCopy && request.allowAudioCopy &&
+                        ServerTranscodeReasons.copiesBoth(ServerTranscodeReasons.fromUrl(path))
+                    ),
             playSessionId = response.playSessionId,
             audioIndex = request.audioIndex ?: source.defaultAudioStreamIndex ?: version.defaultAudioIndex,
             fonts = if (!hasAss) {
                 emptyList()
             } else {
                 version.attachments.filter { it.isFont }.map {
-                    FontAttachment(url = "$base/Videos/$itemId/$sourceId/Attachments/${it.index}", fileName = it.fileName)
+                    FontAttachment(
+                        url = "$base/Videos/$itemId/$sourceId/Attachments/${it.index}",
+                        fileName = it.fileName,
+                    )
                 }
             },
         ),
@@ -515,4 +539,3 @@ internal fun MediaSegmentType.toSegmentType(): SegmentType? = when (this) {
     MediaSegmentType.COMMERCIAL -> SegmentType.COMMERCIAL
     MediaSegmentType.UNKNOWN -> null
 }
-

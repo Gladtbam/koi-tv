@@ -39,7 +39,8 @@ fun AccountAvatar(userName: String, image: ItemImage?, size: Dp, modifier: Modif
         Text(
             text = initialOf(userName),
             // 字的大小跟着圆走，不跟文字样式
-            style = LocalTextStyle.current.copy(fontSize = with(LocalDensity.current) { (size * INITIAL_SHARE).toSp() }),
+            style = LocalTextStyle.current
+                .copy(fontSize = with(LocalDensity.current) { (size * INITIAL_SHARE).toSp() }),
             fontWeight = FontWeight.Medium,
             maxLines = 1,
         )

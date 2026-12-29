@@ -44,13 +44,12 @@ object BundledFonts {
      * 系统直接映射安装包里的字体文件，不复制，也不全部读进内存。
      * 读不出来时用系统的无衬线字体。只有常规字重，要粗体时由系统合成。
      */
-    fun notoSansCjk(context: Context, variant: CjkVariant = defaultVariant()): Typeface =
-        typefaces.getOrPut(variant) {
-            Typeface.Builder(context.assets, NOTO_SANS_CJK_ASSET)
-                .setTtcIndex(variant.faceIndex)
-                .setFallback("sans-serif")
-                .build()
-        }
+    fun notoSansCjk(context: Context, variant: CjkVariant = defaultVariant()): Typeface = typefaces.getOrPut(variant) {
+        Typeface.Builder(context.assets, NOTO_SANS_CJK_ASSET)
+            .setTtcIndex(variant.faceIndex)
+            .setFallback("sans-serif")
+            .build()
+    }
 
     /** 不是中日韩语言时用简体字形。 */
     fun variantFor(locale: Locale): CjkVariant = cjkVariantOrNull(locale) ?: CjkVariant.SC

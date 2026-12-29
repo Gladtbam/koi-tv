@@ -46,7 +46,10 @@ class FilterOptionsTest {
             studios = listOf(Studio("s2", "另一家")),
             officialRatings = listOf("R"),
         )
-        assertEquals(BrowseFilter(PlayedFilter.UNPLAYED, favoritesOnly = true), others.withoutMissing(filter, BrowseKind.MOVIES))
+        assertEquals(
+            BrowseFilter(PlayedFilter.UNPLAYED, favoritesOnly = true),
+            others.withoutMissing(filter, BrowseKind.MOVIES),
+        )
     }
 
     @Test
@@ -59,7 +62,10 @@ class FilterOptionsTest {
     fun `年份没有了季度也去掉，季度只用在剧集库`() {
         val quarter = BrowseFilter(year = 2023, quarter = PremiereQuarter.SPRING)
         assertEquals(BrowseFilter(), FilterOptions(years = listOf(2024)).withoutMissing(quarter, BrowseKind.TV_SHOWS))
-        assertEquals(BrowseFilter(year = 2023), FilterOptions(years = listOf(2023)).withoutMissing(quarter, BrowseKind.MOVIES))
+        assertEquals(
+            BrowseFilter(year = 2023),
+            FilterOptions(years = listOf(2023)).withoutMissing(quarter, BrowseKind.MOVIES),
+        )
         assertEquals(quarter.copy(year = 2022), quarter.withYear(2022))
         assertEquals(BrowseFilter(), quarter.withYear(null))
     }

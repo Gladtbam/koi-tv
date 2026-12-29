@@ -40,7 +40,13 @@ class PointerTest {
 
     @Test
     fun 点一下只执行点中的_焦点跟过去() {
-        screen.show { Column { Item("甲"); Item("乙"); Item("丙") } }
+        screen.show {
+            Column {
+                Item("甲")
+                Item("乙")
+                Item("丙")
+            }
+        }
         screen.tap("乙")
         assertEquals(listOf("乙"), done)
         // 遥控器从点的地方接着用
@@ -52,14 +58,24 @@ class PointerTest {
 
     @Test
     fun 按住算长按_不再算点() {
-        screen.show { Column { Item("甲"); Item("乙") } }
+        screen.show {
+            Column {
+                Item("甲")
+                Item("乙")
+            }
+        }
         screen.longPress("乙")
         assertEquals(listOf("长按乙"), done)
     }
 
     @Test
     fun 停用的点了没有反应() {
-        screen.show { Column { Item("甲"); Item("乙", enabled = false) } }
+        screen.show {
+            Column {
+                Item("甲")
+                Item("乙", enabled = false)
+            }
+        }
         screen.tap("乙")
         screen.longPress("乙")
         assertEquals(emptyList<String>(), done)
@@ -86,14 +102,24 @@ class PointerTest {
 
     @Test
     fun 移到别的控件上才松开的不算点() {
-        screen.show { Column { Item("甲"); Item("乙") } }
+        screen.show {
+            Column {
+                Item("甲")
+                Item("乙")
+            }
+        }
         with(screen) { drag(node("甲").at(0.5f, 0.5f), node("乙").at(0.5f, 0.5f)) }
         assertEquals(emptyList<String>(), done)
     }
 
     @Test
     fun 鼠标右键什么都不做_焦点还在() {
-        screen.show { Column { Item("甲"); Item("乙") } }
+        screen.show {
+            Column {
+                Item("甲")
+                Item("乙")
+            }
+        }
         screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
         screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
         screen.assertFocused("乙")
@@ -107,7 +133,11 @@ class PointerTest {
         var open by mutableStateOf(true)
         screen.show {
             Box(Modifier.fillMaxSize()) {
-                Column { Item("甲"); Item("乙"); Item("丙") }
+                Column {
+                    Item("甲")
+                    Item("乙")
+                    Item("丙")
+                }
                 if (open) {
                     Box(Modifier.fillMaxSize().testTag("外面").pointerTap { open = false })
                     Box(Modifier.size(200.dp, 400.dp).testTag("面板").blocksPointer().align(Alignment.TopStart))

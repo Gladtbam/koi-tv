@@ -24,7 +24,12 @@ import org.junit.Test
 class NextUpTest {
 
     private fun episode(series: String, number: Int, id: String = "$series$number") = MediaItem(
-        id = id, type = MediaType.EPISODE, name = "第 $number 集", seriesId = series, seasonNumber = 1, episodeNumber = number,
+        id = id,
+        type = MediaType.EPISODE,
+        name = "第 $number 集",
+        seriesId = series,
+        seasonNumber = 1,
+        episodeNumber = number,
     )
 
     private val library = object : MediaLibraryService by unused() {
@@ -40,13 +45,21 @@ class NextUpTest {
     private val sessions = FakeSessionRepository()
     private val events = PlaybackEvents()
     private val scope = CoroutineScope(Dispatchers.Unconfined)
-    private val nextUp = NextUp(store, Rewatches(FakeRewatchRepository(), sessions, library, events, scope) { 0 }, sessions, events, scope)
+    private val nextUp =
+        NextUp(
+            store,
+            Rewatches(FakeRewatchRepository(), sessions, library, events, scope) { 0 },
+            sessions,
+            events,
+            scope,
+        )
 
     private fun server(vararg episodes: MediaItem) {
         library.nextUp = ServerResult.Success(episodes.toList())
     }
 
-    private suspend fun ids(limit: Int = 12) = (nextUp.get(testSession, limit) as ServerResult.Success).value.map { it.id }
+    private suspend fun ids(limit: Int = 12) =
+        (nextUp.get(testSession, limit) as ServerResult.Success).value.map { it.id }
 
     private fun dropped() = store.accounts.value[testSession.key].orEmpty().map { it.seriesId }
 

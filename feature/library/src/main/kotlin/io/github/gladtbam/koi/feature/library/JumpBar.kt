@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.feature.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,8 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -44,12 +44,7 @@ private val JumpSlotMaxHeight = 28.dp
  * 从网格往右移进来时，焦点落在这个字母上。按确认键跳到这个字母开头的第一项。
  */
 @Composable
-internal fun JumpBar(
-    index: JumpIndex,
-    currentLetter: Char?,
-    onJump: (Char) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun JumpBar(index: JumpIndex, currentLetter: Char?, onJump: (Char) -> Unit, modifier: Modifier = Modifier) {
     val letters = index.targets.keys.toList()
     val requesters = remember(letters) { letters.associateWith { FocusRequester() } }
     val density = LocalDensity.current
@@ -84,13 +79,7 @@ internal fun JumpBar(
  * 字按自己的高度居中画，超出格子也不会被裁掉。获得焦点时和其他按钮一样反色、放大。
  */
 @Composable
-private fun JumpSlot(
-    letter: Char,
-    current: Boolean,
-    height: Dp,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun JumpSlot(letter: Char, current: Boolean, height: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Box(

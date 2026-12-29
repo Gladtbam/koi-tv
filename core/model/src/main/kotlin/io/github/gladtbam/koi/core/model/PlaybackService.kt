@@ -124,7 +124,8 @@ data class PlaybackSource(
 ) {
     // 请求头里有令牌，不能出现在日志里
     override fun toString(): String =
-        "PlaybackSource(method=$method, remux=$remux, url=$url, headers=${headers.keys}, externalSubtitles=$externalSubtitles, " +
+        "PlaybackSource(method=$method, remux=$remux, url=$url, headers=${headers.keys}, " +
+            "externalSubtitles=$externalSubtitles, " +
             "audioIndex=$audioIndex, fonts=${fonts.size})"
 }
 

@@ -51,7 +51,11 @@ fun Modifier.onPointerActivity(onActivity: () -> Unit): Modifier = pointerInput(
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (event.type == PointerEventType.Scroll || event.changes.any { it.pressed || it.previousPressed }) onActivity()
+            if (event.type == PointerEventType.Scroll ||
+                event.changes.any { it.pressed || it.previousPressed }
+            ) {
+                onActivity()
+            }
         }
     }
 }
@@ -79,7 +83,11 @@ fun PointerRoot(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
                 } else {
                     Modifier.pointerInput(root) {
                         awaitEachGesture {
-                            handleTap { at -> position[0]?.let { root.semanticsOwner.unmergedRootSemanticsNode.targetAt(it.localToRoot(at)) } }
+                            handleTap { at ->
+                                position[0]?.let {
+                                    root.semanticsOwner.unmergedRootSemanticsNode.targetAt(it.localToRoot(at))
+                                }
+                            }
                         }
                     }
                 },
@@ -90,7 +98,11 @@ fun PointerRoot(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
 
 /** 弹窗都用它：弹窗是单独的窗口，要自己隐藏系统栏、接鼠标和触摸。 */
 @Composable
-fun KoiDialog(onDismissRequest: () -> Unit, properties: DialogProperties = DialogProperties(), content: @Composable () -> Unit) {
+fun KoiDialog(
+    onDismissRequest: () -> Unit,
+    properties: DialogProperties = DialogProperties(),
+    content: @Composable () -> Unit,
+) {
     Dialog(onDismissRequest, properties) {
         HideSystemBarsInDialog()
         PointerRoot(content = content)
@@ -117,7 +129,11 @@ private suspend fun AwaitPointerEventScope.handleTap(find: (Offset) -> Semantics
     // 按下以后页面可能变了，按现在的来；移到别的控件上才松开的不算
     val released = find(up.position)?.takeIf { it.id == target.id && !it.isDisabled } ?: return
     val pointerTarget = released.config.getOrNull(PointerTargetKey)
-    val click = if (pointerTarget != null) pointerTarget.action else released.config.getOrNull(SemanticsActions.OnClick)?.action
+    val click = if (pointerTarget != null) {
+        pointerTarget.action
+    } else {
+        released.config.getOrNull(SemanticsActions.OnClick)?.action
+    }
     if (click == null) return
     released.requestFocus()
     click()
@@ -133,7 +149,9 @@ private val SemanticsNode.isDisabled: Boolean get() = SemanticsProperties.Disabl
 
 /** 焦点先到点的地方，之后用遥控器就从这里开始。 */
 private fun SemanticsNode.requestFocus() {
-    val request = generateSequence(this) { it.parent }.firstNotNullOfOrNull { it.config.getOrNull(SemanticsActions.RequestFocus)?.action } ?: return
+    val request = generateSequence(this) {
+        it.parent
+    }.firstNotNullOfOrNull { it.config.getOrNull(SemanticsActions.RequestFocus)?.action } ?: return
     PointerFocus.isMoving = true
     try {
         // 焦点从外面进来时，Compose 的 focusRestorer 会把它改到上次那一项；已经在里面了就不会，所以再请求一次
@@ -156,8 +174,9 @@ private fun View.findWindow(): Window? {
 }
 
 /** 弹窗的是打开它的那个页面。 */
-internal fun View.findActivity(): Activity? =
-    generateSequence(context) { (it as? ContextWrapper)?.baseContext }.firstNotNullOfOrNull { context: Context -> context as? Activity }
+internal fun View.findActivity(): Activity? = generateSequence(context) {
+    (it as? ContextWrapper)?.baseContext
+}.firstNotNullOfOrNull { context: Context -> context as? Activity }
 
 private fun Window.dragWithMouse() {
     val current = callback ?: return
@@ -187,7 +206,8 @@ private class MouseAsTouch(private val callback: Window.Callback) : Window.Callb
     override fun onPointerCaptureChanged(hasCapture: Boolean) = callback.onPointerCaptureChanged(hasCapture)
 }
 
-private const val OTHER_BUTTONS = MotionEvent.BUTTON_SECONDARY or MotionEvent.BUTTON_TERTIARY or MotionEvent.BUTTON_BACK or MotionEvent.BUTTON_FORWARD
+private const val OTHER_BUTTONS =
+    MotionEvent.BUTTON_SECONDARY or MotionEvent.BUTTON_TERTIARY or MotionEvent.BUTTON_BACK or MotionEvent.BUTTON_FORWARD
 
 private fun MotionEvent.toTouch(): MotionEvent {
     val properties = Array(pointerCount) { index ->

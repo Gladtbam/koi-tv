@@ -65,13 +65,23 @@ class ImportedFontsTest {
             listOf(RejectedFont("notes.txt", FontRejection.NOT_A_FONT)),
             store.import("notes.txt", upload("hello".toByteArray())).rejected,
         )
-        assertEquals(listOf("noext"), store.import("noext", upload(testFont("No Extension"))).imported.map { it.fileName })
+        assertEquals(
+            listOf("noext"),
+            store.import("noext", upload(testFont("No Extension"))).imported.map { it.fileName },
+        )
     }
 
     @Test
     fun `解出来的内容太多时后面的不再解`() {
         val padded = testFont("A") + ByteArray(3_000)
-        val file = zip(Charsets.UTF_8, "a.ttf" to padded, "x/b.ttf" to testFont("B") + ByteArray(3_000), "c.ttf" to testFont("C"), "d.ttf" to testFont("D"))
+        val file =
+            zip(
+                Charsets.UTF_8,
+                "a.ttf" to padded,
+                "x/b.ttf" to testFont("B") + ByteArray(3_000),
+                "c.ttf" to testFont("C"),
+                "d.ttf" to testFont("D"),
+            )
         val small = ImportedFonts(fontDir, File(folder.root, ".staging"), maxZipBytes = 4_000)
         val report = small.import("pack.zip", file)
         assertEquals(listOf("a.ttf", "b.ttf"), report.imported.map { it.fileName })
@@ -100,7 +110,10 @@ class ImportedFontsTest {
         val report = store.import("字体包.zip", file)
         assertEquals(listOf("方正兰亭黑.TTF"), report.imported.map { it.fileName })
         assertEquals(
-            listOf(RejectedFont("web.woff", FontRejection.UNSUPPORTED_FORMAT), RejectedFont("坏的.otf", FontRejection.NOT_A_FONT)),
+            listOf(
+                RejectedFont("web.woff", FontRejection.UNSUPPORTED_FORMAT),
+                RejectedFont("坏的.otf", FontRejection.NOT_A_FONT),
+            ),
             report.rejected,
         )
         assertTrue(File(fontDir, "方正兰亭黑.TTF").exists())
@@ -109,7 +122,10 @@ class ImportedFontsTest {
     @Test
     fun `没有字体的压缩包`() {
         val file = zip(Charsets.UTF_8, "readme.txt" to "hi".toByteArray())
-        assertEquals(listOf(RejectedFont("pack.zip", FontRejection.NOT_A_FONT)), store.import("pack.zip", file).rejected)
+        assertEquals(
+            listOf(RejectedFont("pack.zip", FontRejection.NOT_A_FONT)),
+            store.import("pack.zip", file).rejected,
+        )
     }
 
     @Test

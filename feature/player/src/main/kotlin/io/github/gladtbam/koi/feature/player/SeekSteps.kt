@@ -44,8 +44,11 @@ internal object SeekSteps {
     }
 
     /** 进度条宽 [width]，点在 [x] 处是哪个位置。 */
-    fun positionAt(x: Float, width: Int, durationMillis: Long): Long =
-        if (width <= 0) 0 else (durationMillis * (x / width).coerceIn(0f, 1f).toDouble()).toLong().coerceAtMost(lastPosition(durationMillis))
+    fun positionAt(x: Float, width: Int, durationMillis: Long): Long = if (width <= 0) {
+        0
+    } else {
+        (durationMillis * (x / width).coerceIn(0f, 1f).toDouble()).toLong().coerceAtMost(lastPosition(durationMillis))
+    }
 
     private fun lastPosition(durationMillis: Long): Long = (durationMillis - END_MARGIN_MS).coerceAtLeast(0)
 }

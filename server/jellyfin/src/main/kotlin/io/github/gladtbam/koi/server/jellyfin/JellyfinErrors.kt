@@ -62,7 +62,11 @@ internal fun ApiClientException.toServerError(
     is SecureConnectionException -> ServerError.SECURE_CONNECTION_FAILED
     is TimeoutException -> ServerError.UNREACHABLE
     // 返回的不是预期的 JSON：连接时说明这个地址上不是 Jellyfin，登录后是服务器返回的数据不对
-    is InvalidContentException -> if (notFound == ServerError.NOT_A_SERVER) ServerError.NOT_A_SERVER else ServerError.UNKNOWN
+    is InvalidContentException -> if (notFound == ServerError.NOT_A_SERVER) {
+        ServerError.NOT_A_SERVER
+    } else {
+        ServerError.UNKNOWN
+    }
     // 其余是网络层错误，例如连接被拒绝、域名解析失败
     else -> ServerError.UNREACHABLE
 }
@@ -81,7 +85,11 @@ internal fun List<RecommendedServerIssue>.toServerError(): ServerError {
             RecommendedServerIssue.MissingVersion,
             -> ServerError.NOT_A_SERVER
             is RecommendedServerIssue.MissingSystemInfo -> when (val cause = issue.throwable) {
-                is InvalidStatusException -> if (isRefusedBeforeServer(cause.status)) ServerError.NOT_A_SERVER else cause.toServerError()
+                is InvalidStatusException -> if (isRefusedBeforeServer(cause.status)) {
+                    ServerError.NOT_A_SERVER
+                } else {
+                    cause.toServerError()
+                }
                 is ApiClientException -> cause.toServerError()
                 else -> ServerError.UNREACHABLE
             }

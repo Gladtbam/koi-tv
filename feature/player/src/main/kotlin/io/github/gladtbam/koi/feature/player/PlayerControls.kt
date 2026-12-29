@@ -226,7 +226,9 @@ internal fun PlayerControls(
                                 .focusRestorer(playFocus)
                                 .focusGroup()
                                 .onPreviewKeyEvent { event ->
-                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && rows.isNotEmpty()) {
+                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown &&
+                                        rows.isNotEmpty()
+                                    ) {
                                         onRowChange(rows.first())
                                         true
                                     } else {
@@ -254,25 +256,59 @@ internal fun PlayerControls(
                                 OsdButton(KoiIcons.SkipNext, stringResource(label), onNextEpisode)
                             }
                             Spacer(modifier = Modifier.weight(1f))
-                            OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), { onOpenPanel(SidePanel.Subtitles) })
-                            OsdButton(KoiIcons.VolumeUp, stringResource(R.string.player_audio), { onOpenPanel(SidePanel.Audio) })
+                            OsdButton(
+                                KoiIcons.Subtitles,
+                                stringResource(R.string.player_subtitles),
+                                { onOpenPanel(SidePanel.Subtitles) },
+                            )
+                            OsdButton(
+                                KoiIcons.VolumeUp,
+                                stringResource(R.string.player_audio),
+                                { onOpenPanel(SidePanel.Audio) },
+                            )
                             if (state.qualityOptions.size > 1) {
-                                OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), { onOpenPanel(SidePanel.Quality) })
+                                OsdButton(
+                                    KoiIcons.HighQuality,
+                                    stringResource(R.string.player_quality),
+                                    { onOpenPanel(SidePanel.Quality) },
+                                )
                             }
-                            OsdButton(KoiIcons.AspectRatio, stringResource(R.string.player_picture), { onOpenPanel(SidePanel.Picture) })
-                            OsdButton(KoiIcons.Speed, stringResource(R.string.player_speed), { onOpenPanel(SidePanel.Speed) })
-                            OsdButton(KoiIcons.Bedtime, stringResource(R.string.player_sleep_timer), { onOpenPanel(SidePanel.SleepTimer) })
+                            OsdButton(
+                                KoiIcons.AspectRatio,
+                                stringResource(R.string.player_picture),
+                                { onOpenPanel(SidePanel.Picture) },
+                            )
+                            OsdButton(
+                                KoiIcons.Speed,
+                                stringResource(R.string.player_speed),
+                                { onOpenPanel(SidePanel.Speed) },
+                            )
+                            OsdButton(
+                                KoiIcons.Bedtime,
+                                stringResource(R.string.player_sleep_timer),
+                                { onOpenPanel(SidePanel.SleepTimer) },
+                            )
                             OsdButton(
                                 label = stringResource(R.string.player_jump_to_time),
                                 onClick = { onOpenPanel(SidePanel.JumpToTime) },
                                 // 数字比图标更看得出是输入时间
-                                content = { iconSize, _ -> IconNumber(JUMP_ICON_TEXT, fontSize = iconSize * JUMP_TEXT_SCALE) },
+                                content = { iconSize, _ ->
+                                    IconNumber(JUMP_ICON_TEXT, fontSize = iconSize * JUMP_TEXT_SCALE)
+                                },
                             )
                             if (state.chapters.isNotEmpty()) {
-                                OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), { onRowChange(OsdRow.CHAPTERS) })
+                                OsdButton(
+                                    KoiIcons.Toc,
+                                    stringResource(R.string.player_chapters),
+                                    { onRowChange(OsdRow.CHAPTERS) },
+                                )
                             }
                             OsdButton(KoiIcons.Info, stringResource(R.string.player_info), onOpenInfo)
-                            OsdButton(KoiIcons.MoreHoriz, stringResource(R.string.player_more), { onOpenPanel(SidePanel.More) })
+                            OsdButton(
+                                KoiIcons.MoreHoriz,
+                                stringResource(R.string.player_more),
+                                { onOpenPanel(SidePanel.More) },
+                            )
                         }
                     }
                 },
@@ -374,7 +410,11 @@ internal fun OsdButton(
     KoiIcon(icon = icon, contentDescription = null, filled = focused, modifier = Modifier.size(iconSize))
     if (number != null) {
         // 箭头那个圆的圆心比图标的中心低一点
-        IconNumber(number.toString(), fontSize = iconSize * NUMBER_SCALE, modifier = Modifier.offset(y = iconSize * NUMBER_OFFSET))
+        IconNumber(
+            number.toString(),
+            fontSize = iconSize * NUMBER_SCALE,
+            modifier = Modifier.offset(y = iconSize * NUMBER_OFFSET),
+        )
     }
 }
 
@@ -440,7 +480,8 @@ private fun IconNumber(text: String, fontSize: Dp, modifier: Modifier = Modifier
 /** 按内容的实际大小画在自己位置的下方、水平居中，但对外报告大小为 0，不占布局。 */
 private fun Modifier.zeroSizeBelow(): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(
-        constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = Constraints.Infinity),
+        constraints
+            .copy(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = Constraints.Infinity),
     )
     layout(0, 0) { placeable.place(-placeable.width / 2, 0) }
 }
@@ -477,7 +518,11 @@ internal fun ScrubPreview(
     Column(
         modifier = Modifier
             .then(
-                if (trickplay != null || chapterImage != null) Modifier.width(PREVIEW_WIDTH) else Modifier.widthIn(max = PREVIEW_WIDTH),
+                if (trickplay != null || chapterImage != null) {
+                    Modifier.width(PREVIEW_WIDTH)
+                } else {
+                    Modifier.widthIn(max = PREVIEW_WIDTH)
+                },
             )
             .background(KoiTheme.colors.playerPanel, MaterialTheme.shapes.small)
             .padding(6.dp),
@@ -496,7 +541,12 @@ internal fun ScrubPreview(
                     .background(KoiTheme.colors.videoBackground),
             ) {
                 thumbnail?.let {
-                    Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    Image(
+                        bitmap = it,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             }
         } else if (chapterImage != null) {

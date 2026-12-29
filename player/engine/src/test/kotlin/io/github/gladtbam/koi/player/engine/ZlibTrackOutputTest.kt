@@ -5,11 +5,11 @@ import androidx.media3.common.DataReader
 import androidx.media3.common.Format
 import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.extractor.TrackOutput
+import java.io.ByteArrayOutputStream
+import java.util.zip.Deflater
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.util.zip.Deflater
 
 class ZlibTrackOutputTest {
 
@@ -67,7 +67,8 @@ class ZlibTrackOutputTest {
     }
 
     /** 和真实的 PGS 一样有大段重复，压缩后小很多。 */
-    private fun pgsLike(seed: Int, size: Int) = ByteArray(size) { i -> if (i % 97 == 0) seed.toByte() else (i / 500).toByte() }
+    private fun pgsLike(seed: Int, size: Int) =
+        ByteArray(size) { i -> if (i % 97 == 0) seed.toByte() else (i / 500).toByte() }
 
     /** 按 MatroskaExtractor 的方式写入：反复调用直到写完一个样本。 */
     private fun TrackOutput.writeAll(bytes: ByteArray, chunk: Int) {

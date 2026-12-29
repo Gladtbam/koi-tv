@@ -27,30 +27,31 @@ private const val FALLBACK_WIDTH_PX = 480
 /** 全应用共用的图片加载器，缓存大小和画质按设备档位调整。 */
 internal object KoiImageLoader {
 
-    fun create(context: Context, tier: DeviceTier, tls: ServerTls, routes: ServerRoutes): ImageLoader = ImageLoader.Builder(context)
-        .components {
-            add(ItemImageMapper())
-            add(
-                OkHttpNetworkFetcherFactory(
-                    callFactory = { OkHttpClient.Builder().forServer(tls, routes).build() },
-                ),
-            )
-        }
-        .memoryCache {
-            MemoryCache.Builder()
-                .maxSizePercent(context, tier.memoryCachePercent)
-                .build()
-        }
-        .diskCache {
-            DiskCache.Builder()
-                .directory(context.cacheDir.resolve("image_cache").toOkioPath())
-                .maxSizeBytes(DISK_CACHE_BYTES)
-                .build()
-        }
-        // 低档设备不做淡入动画，用 RGB565 解码，图片占用的内存减半
-        .crossfade(tier != DeviceTier.LOW)
-        .allowRgb565(tier == DeviceTier.LOW)
-        .build()
+    fun create(context: Context, tier: DeviceTier, tls: ServerTls, routes: ServerRoutes): ImageLoader =
+        ImageLoader.Builder(context)
+            .components {
+                add(ItemImageMapper())
+                add(
+                    OkHttpNetworkFetcherFactory(
+                        callFactory = { OkHttpClient.Builder().forServer(tls, routes).build() },
+                    ),
+                )
+            }
+            .memoryCache {
+                MemoryCache.Builder()
+                    .maxSizePercent(context, tier.memoryCachePercent)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(context.cacheDir.resolve("image_cache").toOkioPath())
+                    .maxSizeBytes(DISK_CACHE_BYTES)
+                    .build()
+            }
+            // 低档设备不做淡入动画，用 RGB565 解码，图片占用的内存减半
+            .crossfade(tier != DeviceTier.LOW)
+            .allowRgb565(tier == DeviceTier.LOW)
+            .build()
 
     /** 占应用可用内存的比例。 */
     private val DeviceTier.memoryCachePercent: Double

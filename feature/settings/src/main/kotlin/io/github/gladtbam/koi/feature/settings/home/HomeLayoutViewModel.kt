@@ -46,7 +46,11 @@ internal data class SidebarLibraryItem(val id: String, val name: String, val sho
 internal enum class HomeRowAction { TOGGLE, MOVE_UP, MOVE_DOWN, MOVE_TOP, MOVE_BOTTOM, RENAME, REMOVE }
 
 internal val HomeRowItem.actions: List<HomeRowAction>
-    get() = if (kind == HomeRowKind.CUSTOM) HomeRowAction.entries else HomeRowAction.entries - HomeRowAction.RENAME - HomeRowAction.REMOVE
+    get() = if (kind == HomeRowKind.CUSTOM) {
+        HomeRowAction.entries
+    } else {
+        HomeRowAction.entries - HomeRowAction.RENAME - HomeRowAction.REMOVE
+    }
 
 internal sealed interface HomeLayoutUiState {
     data object Loading : HomeLayoutUiState

@@ -106,14 +106,23 @@ class RefreshRateMatcherTest {
     @Test
     fun `不按帧率换时保持现在的刷新率，没有这样的模式就不换`() {
         assertEquals(RefreshRateChoice.Switch(hz60), pickFor(DisplayTarget(null, 1920, 1080), uhd60))
-        assertEquals(RefreshRateChoice.NoMatchingMode, pickFor(DisplayTarget(null, 3840, 2160), hz60, listOf(hz60, uhd24)))
+        assertEquals(
+            RefreshRateChoice.NoMatchingMode,
+            pickFor(DisplayTarget(null, 3840, 2160), hz60, listOf(hz60, uhd24)),
+        )
     }
 
     @Test
     fun `要的分辨率里没有合适的刷新率时留在现在的分辨率`() {
-        assertEquals(RefreshRateChoice.Switch(uhd24), pickFor(DisplayTarget(23.976f, 1920, 1080), uhd60, listOf(uhd60, uhd24, hz60)))
+        assertEquals(
+            RefreshRateChoice.Switch(uhd24),
+            pickFor(DisplayTarget(23.976f, 1920, 1080), uhd60, listOf(uhd60, uhd24, hz60)),
+        )
         // 哪个分辨率都没有合适的刷新率，分辨率对上就行
-        assertEquals(RefreshRateChoice.Switch(hz60), pickFor(DisplayTarget(23.976f, 1920, 1080), uhd60, listOf(uhd60, hz60)))
+        assertEquals(
+            RefreshRateChoice.Switch(hz60),
+            pickFor(DisplayTarget(23.976f, 1920, 1080), uhd60, listOf(uhd60, hz60)),
+        )
     }
 
     @Test

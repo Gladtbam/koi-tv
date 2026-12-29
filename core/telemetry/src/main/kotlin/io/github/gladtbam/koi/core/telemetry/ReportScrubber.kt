@@ -19,24 +19,32 @@ internal object ReportScrubber {
 
     /** `api_key=…`、`X-Emby-Token: …`、`Token="…"`、`DeviceId="…"`，以及 JSON 里的 `"AccessToken":"…"` 这类。 */
     private val SECRET = Regex(
-        """(?i)\b(api_?key|access_?token|x-emby-token|x-mediabrowser-token|token|password|pw|device_?id|play_?session_?id)("?\s*[=:]\s*)("?)[^\s"&,;]+""",
+        """(?i)\b(api_?key|access_?token|x-emby-token|x-mediabrowser-token|token|password|pw|device_?id|play_?sessi""" +
+            """on_?id)("?\s*[=:]\s*)("?)[^\s"&,;]+""",
     )
 
     /** 解析 JSON 出错时异常信息会附上一段原文，里面可能有令牌、用户名和片名，整段去掉。 */
     private val JSON_INPUT = Regex("""(?is)(JSON input:).*""")
 
     /** 异常信息里出现主机名的几种写法，比如 `Unable to resolve host "example.org"`、`connect to example.org/…`。 */
-    private val HOST_PHRASE = Regex("""(?i)\b(resolve host |connect to |hostname |host )"?([A-Za-z0-9.-]+\.[A-Za-z]{2,}|\[[0-9A-Fa-f:]+])"?""")
+    private val HOST_PHRASE =
+        Regex(
+            """(?i)\b(resolve host |connect to |hostname |host )"?([A-Za-z0-9.-]+\.[A-Za-z]{2,}|\[[0-9A-Fa-f:]+])"?""",
+        )
 
     /** 局域网里的主机名常常只有一段，比如 `nas`。后面跟着引号、`/`、`:` 或固定的说法时才算，免得碰到普通的单词。 */
     private val SHORT_HOST_PHRASE = Regex(
-        """(?i)\b(resolve host ")[^"\s]+(?=")|\b(connect to )[A-Za-z0-9_-]+(?=[/:]\S)|\b(hostname )\S+(?= not verified)""",
+        """(?i)\b(resolve host ")[^"\s]+(?=")|\b(connect to )[A-Za-z0-9_-]+(?=[/:]\S)|\b(hostname )\S+(?= not """ +
+            """verified)""",
     )
 
     private val IPV4 = Regex("""(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?![\d.])""")
 
     /** IPv6 地址，比如 `/2408:8207::5`；至少两个冒号，至少一个数字。 */
-    private val IPV6 = Regex("""(?<![\w:.])(?=[0-9A-Fa-f:]*[0-9A-Fa-f])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%\w+)?(?![\w:.])""")
+    private val IPV6 =
+        Regex(
+            """(?<![\w:.])(?=[0-9A-Fa-f:]*[0-9A-Fa-f])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%\w+)?(?![\w:.])""",
+        )
 
     /** 绝对路径里媒体库和存储卡的部分可能带片名；应用自己和系统的目录留着。 */
     private const val NOT_MEDIA_ROOT = """(?!(?:data|system|system_ext|apex|vendor|product|odm|proc|dev|sys)/)"""
@@ -54,11 +62,13 @@ internal object ReportScrubber {
     private val MEDIA_PATH = Regex(
         """(?<![\w.:/]|\.apk!)/$NOT_MEDIA_ROOT[^\s"':,;()]+/[^\s"':,;()]+(?:[ ()]+[^\s"':,;()]*/[^\s"':,;()]*)*""",
     )
+
     /**
      * 应用的安装目录，两段随机字符每次安装都不同，留着能认出是同一台设备：`/data/app/~~x==/包名-y==/lib/…`，
      * 装在扩展存储上时是 `/mnt/expand/编号/app/…`。
      */
-    private val INSTALL_PATH = Regex("""/(?:data|mnt/expand/[^/\s]+)/app/(?:~~[^/\s]+/)?([A-Za-z0-9_.]+)-[^/\s]+(?=/)""")
+    private val INSTALL_PATH =
+        Regex("""/(?:data|mnt/expand/[^/\s]+)/app/(?:~~[^/\s]+/)?([A-Za-z0-9_.]+)-[^/\s]+(?=/)""")
     private val WINDOWS_PATH = Regex("""\b[A-Za-z]:\\[^\s"':,;]+""")
 
     /**
@@ -125,7 +135,9 @@ internal object ReportScrubber {
             val scrubbed = if (key == THREAD_TAG) threadName(value, appPackage) else text(value)
             event.setTag(key, scrubbed.orEmpty())
         }
-        event.extras?.toMap()?.forEach { (key, value) -> if (value is String) event.setExtra(key, text(value).orEmpty()) }
+        event.extras?.toMap()?.forEach { (key, value) ->
+            if (value is String) event.setExtra(key, text(value).orEmpty())
+        }
         // Sentry 默认把随机的安装编号当作用户和设备的编号，Koi 不需要认出是哪台设备
         event.user = null
         event.contexts.device?.let { device ->

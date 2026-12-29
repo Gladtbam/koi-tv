@@ -48,7 +48,10 @@ class FakeLoginHeaders : LoginHeaders {
 
     override fun isFor(address: String): Boolean {
         val (to, headers) = sentTo.lastOrNull() ?: return false
-        return headers.isNotEmpty() && isSameServer(serverUrl(to ?: return false) ?: return false, serverUrl(address) ?: return false)
+        return headers.isNotEmpty() && isSameServer(
+            serverUrl(to ?: return false) ?: return false,
+            serverUrl(address) ?: return false,
+        )
     }
 
     override fun connectWithout(address: String?) {
@@ -64,7 +67,8 @@ class FakeLoginHeaders : LoginHeaders {
 class FakeCustomHeaders : CustomHeaders {
     val stored = MutableStateFlow(emptyMap<String, List<ServerHeader>>())
 
-    override fun headerNames(serverId: String): Flow<List<String>> = stored.map { headers -> headers[serverId].orEmpty().map { it.name } }
+    override fun headerNames(serverId: String): Flow<List<String>> =
+        stored.map { headers -> headers[serverId].orEmpty().map { it.name } }
 
     override suspend fun putHeader(serverId: String, header: ServerHeader) =
         stored.update { it + (serverId to it[serverId].orEmpty().with(header)) }

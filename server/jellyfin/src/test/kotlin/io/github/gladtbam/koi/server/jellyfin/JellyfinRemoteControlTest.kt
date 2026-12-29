@@ -97,10 +97,17 @@ class JellyfinRemoteControlTest {
         )
 
         assertEquals(
-            ServerChange.LibraryChanged(added = true, changedIds = setOf(a.toString(), b.toString()), libraryIds = setOf(a.toString())),
+            ServerChange.LibraryChanged(
+                added = true,
+                changedIds = setOf(a.toString(), b.toString()),
+                libraryIds = setOf(a.toString()),
+            ),
             LibraryChangedMessage(data = update, messageId = a).toServerMessage(a.toString()),
         )
-        assertEquals(ServerChange.UserDataChanged, UserDataChangedMessage(data = null, messageId = a).toServerMessage(a.toString()))
+        assertEquals(
+            ServerChange.UserDataChanged,
+            UserDataChangedMessage(data = null, messageId = a).toServerMessage(a.toString()),
+        )
         assertNull(LibraryChangedMessage(data = null, messageId = a).toServerMessage(a.toString()))
     }
 
@@ -121,11 +128,13 @@ class JellyfinRemoteControlTest {
         val user = UUID.randomUUID()
         assertEquals(
             RemoteCommand.SetAudioStream(2),
-            GeneralCommand(GeneralCommandType.SET_AUDIO_STREAM_INDEX, user, mapOf("Index" to "2")).toServerMessage(a.toString()),
+            GeneralCommand(GeneralCommandType.SET_AUDIO_STREAM_INDEX, user, mapOf("Index" to "2"))
+                .toServerMessage(a.toString()),
         )
         assertEquals(
             RemoteCommand.SetSubtitleStream(-1),
-            GeneralCommand(GeneralCommandType.SET_SUBTITLE_STREAM_INDEX, user, mapOf("index" to "-1")).toServerMessage(a.toString()),
+            GeneralCommand(GeneralCommandType.SET_SUBTITLE_STREAM_INDEX, user, mapOf("index" to "-1"))
+                .toServerMessage(a.toString()),
         )
         assertEquals(
             RemoteCommand.DisplayMessage("提醒", "开饭了", 5_000),
@@ -135,13 +144,19 @@ class JellyfinRemoteControlTest {
                 mapOf("Header" to "提醒", "Text" to "开饭了", "TimeoutMs" to "5000"),
             ).toServerMessage(a.toString()),
         )
-        assertNull(GeneralCommand(GeneralCommandType.DISPLAY_MESSAGE, user, mapOf("Header" to "空")).toServerMessage(a.toString()))
+        assertNull(
+            GeneralCommand(GeneralCommandType.DISPLAY_MESSAGE, user, mapOf("Header" to "空"))
+                .toServerMessage(a.toString()),
+        )
         assertNull(GeneralCommand(GeneralCommandType.VOLUME_UP, user, emptyMap()).toServerMessage(a.toString()))
     }
 
     @Test
     fun `操作界面的指令都声明了`() {
-        assertEquals(InterfaceCommands.NAMES, SUPPORTED_COMMANDS.map { it.serialName }.toSet().intersect(InterfaceCommands.NAMES))
+        assertEquals(
+            InterfaceCommands.NAMES,
+            SUPPORTED_COMMANDS.map { it.serialName }.toSet().intersect(InterfaceCommands.NAMES),
+        )
         assertEquals(
             InterfaceCommand.Press(RemoteButton.UP),
             GeneralCommand(GeneralCommandType.MOVE_UP, a, emptyMap()).toServerMessage(a.toString()),
@@ -165,12 +180,19 @@ class JellyfinRemoteControlTest {
             override fun getAcceptedIssuers() = emptyArray<X509Certificate>()
         }
         val tls = object : ServerTls {
-            override val socketFactory = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory
+            override val socketFactory =
+                SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory
             override val trustManager = trust
             override val hostnameVerifier = HostnameVerifier { _, _ -> false }
         }
         val socket = JellyfinSocket(api.clients, tls, KnownServerRoutes(emptyList()))
-        val session = Session(ServerInfo("server", "家里", "12.4.0", ServerType.JELLYFIN, "http://nas"), UUID.randomUUID().toString(), "koi", "token")
+        val session =
+            Session(
+                ServerInfo("server", "家里", "12.4.0", ServerType.JELLYFIN, "http://nas"),
+                UUID.randomUUID().toString(),
+                "koi",
+                "token",
+            )
         val play = RemoteCommand.Play(
             itemIds = listOf(a.toString(), "认不出的", b.toString()),
             startPositionMillis = 754_000,
@@ -178,7 +200,10 @@ class JellyfinRemoteControlTest {
             audioStreamIndex = 1,
             subtitleStreamIndex = -1,
         )
-        val result = runBlocking { JellyfinRemoteControl(api.clients, socket).playOn(session, OtherDevice("phone", "Pixel 9", null), play) }
+        val result =
+            runBlocking {
+                JellyfinRemoteControl(api.clients, socket).playOn(session, OtherDevice("phone", "Pixel 9", null), play)
+            }
         assertEquals(ServerResult.Success(Unit), result)
         val query = "audioStreamIndex=1&itemIds=$a&itemIds=$b&mediaSourceId=src&playCommand=PlayNow&startIndex=0" +
             "&startPositionTicks=7540000000&subtitleStreamIndex=-1"

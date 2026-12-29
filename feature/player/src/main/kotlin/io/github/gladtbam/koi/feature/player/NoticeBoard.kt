@@ -10,10 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** 画面上只显示一会儿的提示，以及手机发来的消息：到时间自己收起，后来的换掉前面的。[showNotice] 把提示放进界面状态。 */
-internal class NoticeBoard(
-    private val scope: CoroutineScope,
-    private val showNotice: (PlayerNotice?) -> Unit,
-) {
+internal class NoticeBoard(private val scope: CoroutineScope, private val showNotice: (PlayerNotice?) -> Unit) {
     private val _message = MutableStateFlow<RemoteMessage?>(null)
 
     /** 手机发来的消息；没有时为 null。 */

@@ -30,7 +30,8 @@ class SubtitleFilesTest {
     private val store by lazy { LocalSubtitles(folder.newFolder("store"), io = EmptyCoroutineContext) }
     private val item = SubtitleItem(testSession.server.id, "e1")
     private val chinese = subtitleTrack(3, "chi")
-    private val stage = stage().apply { playing = playing(version = mediaVersion(listOf(audioTrack(1, "jpn")), listOf(chinese))) }
+    private val stage =
+        stage().apply { playing = playing(version = mediaVersion(listOf(audioTrack(1, "jpn")), listOf(chinese))) }
     private val playing: PlayingItem get() = stage.playing!!
     private val done = mutableListOf<String>()
 
@@ -57,7 +58,13 @@ class SubtitleFilesTest {
             done += "重新对应"
         }
 
-        override fun switchSource(audio: Int?, subtitle: Int, secondary: Int?, onSuccess: () -> Unit, onFailure: ((ServerError) -> Unit)?) {
+        override fun switchSource(
+            audio: Int?,
+            subtitle: Int,
+            secondary: Int?,
+            onSuccess: () -> Unit,
+            onFailure: ((ServerError) -> Unit)?,
+        ) {
             done += "重放 $audio $subtitle $secondary"
             fail = onFailure
         }
@@ -67,7 +74,14 @@ class SubtitleFilesTest {
         stage,
         this,
         store,
-        RemoteSubtitleFetcher(this, object : PlaybackService by unused() {}, FakeLibrary(), object : PlaybackPrefetch by unused() {}, {}, {}) { _, _ -> },
+        RemoteSubtitleFetcher(
+            this,
+            object : PlaybackService by unused() {},
+            FakeLibrary(),
+            object : PlaybackPrefetch by unused() {},
+            {},
+            {},
+        ) { _, _ -> },
         TrackChoices(FakePlaybackMemoryRepository(), store, this),
         NoticeBoard(this) {},
         host,

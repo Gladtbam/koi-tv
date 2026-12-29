@@ -53,10 +53,15 @@ internal class ExoSteppedPlayer(private val player: ExoPlayer, private val advan
 class FrameStepper internal constructor(private val advancer: FrameAdvancer, private val player: SteppedPlayer) {
 
     /** 画面上这一帧的时间；还没出画面时为 null。 */
-    val shownMillis: Flow<Long?> = advancer.shown.map { frame -> frame?.let { it.timeUs / 1000 } }.distinctUntilChanged()
+    val shownMillis: Flow<Long?> =
+        advancer.shown.map { frame -> frame?.let { it.timeUs / 1000 } }.distinctUntilChanged()
 
     /** 画面比播放器的位置靠前时，画面在哪；没有时为 null，照播放器的位置。 */
-    val aheadMillis: Long? get() = if (advancer.positionUs == null) null else advancer.shown.value?.let { it.timeUs / 1000 }
+    val aheadMillis: Long? get() = if (advancer.positionUs == null) {
+        null
+    } else {
+        advancer.shown.value?.let { it.timeUs / 1000 }
+    }
 
     suspend fun step(forward: Boolean): FrameStepResult {
         val settle = FrameAdvancer.Settle()
@@ -106,13 +111,19 @@ class FrameStepper internal constructor(private val advancer: FrameAdvancer, pri
     }
 
     private suspend fun stepBackTo(previousUs: Long, frame: ShownFrame): FrameStepResult =
-        if (seek(previousUs / 1000) { it.timeUs < frame.timeUs } != null) FrameStepResult.SHOWN else FrameStepResult.FAILED
+        if (seek(previousUs / 1000) { it.timeUs < frame.timeUs } != null) {
+            FrameStepResult.SHOWN
+        } else {
+            FrameStepResult.FAILED
+        }
 
     /** 跳到 [positionMillis]，等 [wanted] 的一帧出来；一直没有时返回 null。 */
     private suspend fun seek(positionMillis: Long, wanted: (ShownFrame) -> Boolean = { true }): ShownFrame? {
         val serial = advancer.shown.value?.serial ?: 0
         seekPlayer(positionMillis)
-        return withTimeoutOrNull(SEEK_TIMEOUT_MS) { advancer.shown.first { it != null && it.serial > serial && wanted(it) } }
+        return withTimeoutOrNull(SEEK_TIMEOUT_MS) {
+            advancer.shown.first { it != null && it.serial > serial && wanted(it) }
+        }
     }
 
     /**
@@ -130,7 +141,8 @@ class FrameStepper internal constructor(private val advancer: FrameAdvancer, pri
         }
     }
 
-    private suspend fun <T> CompletableDeferred<T>.awaitOrNull(timeoutMillis: Long): T? = withTimeoutOrNull(timeoutMillis) { await() }
+    private suspend fun <T> CompletableDeferred<T>.awaitOrNull(timeoutMillis: Long): T? =
+        withTimeoutOrNull(timeoutMillis) { await() }
 
     private companion object {
         /** 播放线程忙着初始化解码器时，消息也要等一会儿；[FrameAdvancer] 自己最多等 1.5 秒。 */

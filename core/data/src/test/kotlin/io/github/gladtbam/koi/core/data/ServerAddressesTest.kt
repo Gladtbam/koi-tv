@@ -77,12 +77,18 @@ class ServerAddressesTest {
     private val localNetwork = FakeLocalNetworkAccess()
 
     private fun TestScope.repository() = SessionStores(
-        DataStoreFactory.create(StoredSessionsSerializer, scope = backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
+        DataStoreFactory.create(
+            StoredSessionsSerializer,
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "sessions.json") },
+        ),
         headers,
     )
 
     private fun TestScope.addresses(repository: SessionStores) =
-        DefaultServerAddresses(repository, repository, network, certificates, { sent += it }, { currentTime }, {}, localNetwork, headers)
+        DefaultServerAddresses(repository, repository, network, certificates, {
+            sent += it
+        }, { currentTime }, {}, localNetwork, headers)
 
     private suspend fun SessionStores.current() = activeSession.first()?.server?.baseUrl
 
@@ -282,7 +288,10 @@ class ServerAddressesTest {
         val certificate = testCertificate("nas.example.com:443")
         network.onConnect = { certificates.reject(certificate) }
         network.connectResult = ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)
-        assertEquals(AddAddressResult.Failed(ServerError.SECURE_CONNECTION_FAILED, null, certificate), addresses.add(server, WAN))
+        assertEquals(
+            AddAddressResult.Failed(ServerError.SECURE_CONNECTION_FAILED, null, certificate),
+            addresses.add(server, WAN),
+        )
     }
 
     @Test
@@ -339,7 +348,10 @@ class ServerAddressesTest {
         }
         val saved = repository.activeSession.first()!!.server
         assertEquals("http://nas.local:8096", saved.baseUrl)
-        assertEquals(List(2) { listOf(LAN, WAN, "http://nas.local:8096") }, repository.sessions.first().map { it.server.addresses })
+        assertEquals(
+            List(2) { listOf(LAN, WAN, "http://nas.local:8096") },
+            repository.sessions.first().map { it.server.addresses },
+        )
         // 另一个账号正在用的地址不变
         assertEquals(LAN, repository.sessions.first().first { it.key == xiaoming.key }.server.baseUrl)
     }

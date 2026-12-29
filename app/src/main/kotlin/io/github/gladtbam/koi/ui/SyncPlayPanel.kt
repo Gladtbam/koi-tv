@@ -50,7 +50,11 @@ fun SyncPlayPanel(viewModel: SyncPlayViewModel, onDismiss: () -> Unit) {
         inGroup != null -> stringResource(
             R.string.syncplay_in_group,
             inGroup.group.name,
-            pluralStringResource(R.plurals.syncplay_member_count, inGroup.group.participants.size, inGroup.group.participants.size),
+            pluralStringResource(
+                R.plurals.syncplay_member_count,
+                inGroup.group.participants.size,
+                inGroup.group.participants.size,
+            ),
             inGroup.group.participants.joinToString(stringResource(R.string.syncplay_name_separator)),
         )
         groups is GroupList.Loading -> stringResource(R.string.syncplay_loading)
@@ -74,7 +78,11 @@ fun SyncPlayPanel(viewModel: SyncPlayViewModel, onDismiss: () -> Unit) {
             (option as? SyncPlayOption.Join)?.group?.let { group ->
                 joinWithDot(
                     listOf(
-                        pluralStringResource(R.plurals.syncplay_member_count, group.participants.size, group.participants.size),
+                        pluralStringResource(
+                            R.plurals.syncplay_member_count,
+                            group.participants.size,
+                            group.participants.size,
+                        ),
                         stringResource(group.state.label()),
                     ),
                 )

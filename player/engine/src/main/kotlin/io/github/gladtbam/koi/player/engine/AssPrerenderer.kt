@@ -233,7 +233,10 @@ internal class AssPrerenderer(
         if (next - base > config.lookaheadUs) return C.TIME_UNSET
         // 字幕要读到这一帧对应的字幕时间；字幕提前显示时要读得更远
         val buffered = bufferedPositionUs()
-        val delayUs = subtitleDelays.primary.atUs(next).let { if (secondary.isActive) minOf(it, subtitleDelays.secondary.atUs(next)) else it }
+        val delayUs =
+            subtitleDelays.primary.atUs(next).let {
+                if (secondary.isActive) minOf(it, subtitleDelays.secondary.atUs(next)) else it
+            }
         if (buffered == C.TIME_UNSET || next - delayUs > buffered) return C.TIME_UNSET
         if (queue.bytes >= config.maxQueueBytes || queue.size >= MAX_QUEUED_FRAMES) return C.TIME_UNSET
         return next
@@ -267,7 +270,8 @@ internal class AssPrerenderer(
         return place(primary, second, frameHeight)
     }
 
-    private fun subtitleMillis(ptsUs: Long, delay: SubtitleDelay): Long = Math.floorDiv(ptsUs - delay.atUs(ptsUs), 1000L)
+    private fun subtitleMillis(ptsUs: Long, delay: SubtitleDelay): Long =
+        Math.floorDiv(ptsUs - delay.atUs(ptsUs), 1000L)
 
     /** 第一条字幕（libass-android 选中的那条），引用交给调用方。 */
     private fun renderPrimary(timeMs: Long, frameWidth: Int, frameHeight: Int): SubtitleFrame {
@@ -303,11 +307,15 @@ internal class AssPrerenderer(
     }
 
     /** 去掉 [track] 里大得离谱的句子再画。拿着 libass 的锁做完这两步，中间不会又读进来新的句子。 */
-    private fun renderChecked(render: AssRender, oversized: OversizedSubtitles, track: AssTrack?, timeMs: Long): AssFrame? =
-        assHandler.ass.lock.withLock {
-            oversized.clear(track)
-            render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
-        }
+    private fun renderChecked(
+        render: AssRender,
+        oversized: OversizedSubtitles,
+        track: AssTrack?,
+        timeMs: Long,
+    ): AssFrame? = assHandler.ass.lock.withLock {
+        oversized.clear(track)
+        render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
+    }
 
     /**
      * 第二条字幕是 ASS 时用第二个 libass 渲染器画，引用交给调用方。外挂字幕选中后才读，读到之前是空帧。
@@ -371,8 +379,16 @@ internal class AssPrerenderer(
         } else {
             val composed = SubtitleFrame.compose(
                 listOf(
-                    SubtitleFrame.Part(primary, pixels(shifts.primaryTop, frameHeight), pixels(shifts.primaryBottom, frameHeight)),
-                    SubtitleFrame.Part(second, pixels(shifts.secondaryTop, frameHeight), pixels(shifts.secondaryBottom, frameHeight)),
+                    SubtitleFrame.Part(
+                        primary,
+                        pixels(shifts.primaryTop, frameHeight),
+                        pixels(shifts.primaryBottom, frameHeight),
+                    ),
+                    SubtitleFrame.Part(
+                        second,
+                        pixels(shifts.secondaryTop, frameHeight),
+                        pixels(shifts.secondaryBottom, frameHeight),
+                    ),
                 ),
                 libass,
             )
@@ -405,7 +421,14 @@ internal class AssPrerenderer(
     /** 画布尺寸，画面有一部分被裁掉时还有画面伸出画布多少，以及对白放大多少。 */
     private fun setFrame(render: AssRender, frameWidth: Int, frameHeight: Int) {
         render.setFrameSize(frameWidth, frameHeight)
-        if (secondary.pictureCropped) AssRendererSettings.setCrop(render, frameWidth, frameHeight, secondary.pictureCrop)
+        if (secondary.pictureCropped) {
+            AssRendererSettings.setCrop(
+                render,
+                frameWidth,
+                frameHeight,
+                secondary.pictureCrop,
+            )
+        }
         if (secondary.dialogueScaled) AssRendererSettings.setDialogueScale(render, secondary.dialogueScale)
     }
 
@@ -469,7 +492,12 @@ internal class AssPrerenderer(
 
     private fun onLevelChangedLocked() {
         stats.level = levels.level
-        if (logLevels) Log.d(TAG, "Subtitle level -> ${levels.level} (scale=${levels.scale}, halfRate=${levels.halfRate})")
+        if (logLevels) {
+            Log.d(
+                TAG,
+                "Subtitle level -> ${levels.level} (scale=${levels.scale}, halfRate=${levels.halfRate})",
+            )
+        }
     }
 
     /** 实际的帧时间和预测的相差多少以内算同一帧。字幕的起止时间一般对在两帧正中间，四分之一帧的误差不会算错。 */

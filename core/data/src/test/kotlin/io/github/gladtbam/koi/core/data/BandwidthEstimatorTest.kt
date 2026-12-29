@@ -77,18 +77,30 @@ class BandwidthEstimatorTest {
             RemoteFile("${session.server.baseUrl}/Playback/BitrateTest?size=$sizeBytes", mapOf("Authorization" to "t"))
         override suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>> = error("没用到")
         override fun fallbackFontFile(session: Session, name: String): RemoteFile = error("没用到")
-        override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource = error("没用到")
-        override suspend fun transcodeSource(session: Session, itemId: String, version: MediaVersion, request: TranscodeRequest) =
+        override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource =
             error("没用到")
+        override suspend fun transcodeSource(
+            session: Session,
+            itemId: String,
+            version: MediaVersion,
+            request: TranscodeRequest,
+        ) = error("没用到")
         override suspend fun account(session: Session): ServerResult<AccountInfo> = error("没用到")
         override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> = error("没用到")
         override suspend fun reportStart(session: Session, report: PlaybackReport): ServerResult<Unit> = error("没用到")
         override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> = error("没用到")
         override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> = error("没用到")
-        override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> = error("没用到")
-        override suspend fun trickplay(session: Session, itemId: String): ServerResult<List<TrickplayInfo>> = error("没用到")
-        override suspend fun trickplayTile(session: Session, itemId: String, mediaSourceId: String, width: Int, index: Int) =
+        override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =
             error("没用到")
+        override suspend fun trickplay(session: Session, itemId: String): ServerResult<List<TrickplayInfo>> =
+            error("没用到")
+        override suspend fun trickplayTile(
+            session: Session,
+            itemId: String,
+            mediaSourceId: String,
+            width: Int,
+            index: Int,
+        ) = error("没用到")
         override suspend fun searchRemoteSubtitles(
             session: Session,
             itemId: String,
@@ -168,7 +180,9 @@ class BandwidthEstimatorTest {
         // 后一半里几乎没收到数据时用整段的平均
         assertEquals(
             8_000_800L,
-            BandwidthEstimator.steadyBitsPerSecond(listOf(ProbeProgress(400_000_000, 1_000_000), ProbeProgress(1_000_000_000, 1_000_100))),
+            BandwidthEstimator.steadyBitsPerSecond(
+                listOf(ProbeProgress(400_000_000, 1_000_000), ProbeProgress(1_000_000_000, 1_000_100)),
+            ),
         )
     }
 
@@ -226,7 +240,10 @@ class BandwidthEstimatorTest {
     fun `一个连接就足够快时不再量几个连接的`() = runTest {
         val network = FakeNetwork(bitsPerSecond = 400_000_000)
         val session = session()
-        assertAbout(400_000_000, estimator(network).estimate(session.copy(server = session.server.copy(parallelLoading = true))))
+        assertAbout(
+            400_000_000,
+            estimator(network).estimate(session.copy(server = session.server.copy(parallelLoading = true))),
+        )
         assertEquals(1, network.requested.size)
     }
 }

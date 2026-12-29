@@ -57,7 +57,15 @@ internal fun SubtitleSearchPanel(
     val locale = LocalConfiguration.current.locales[0]
     val phase = search?.phase ?: RemoteSubtitlePhase.Searching
     val results = search?.results.orEmpty()
-    val found = if (phase == RemoteSubtitlePhase.Done && results.isNotEmpty()) pluralStringResource(R.plurals.player_subtitle_found, results.size, results.size) else null
+    val found = if (phase == RemoteSubtitlePhase.Done && results.isNotEmpty()) {
+        pluralStringResource(
+            R.plurals.player_subtitle_found,
+            results.size,
+            results.size,
+        )
+    } else {
+        null
+    }
 
     PanelColumn(stringResource(R.string.player_subtitle_search_title), modifier) {
         item(key = "title") { SectionTitle(stringResource(R.string.player_subtitle_search_title)) }
@@ -96,11 +104,7 @@ internal fun SubtitleSearchPanel(
 
 /** 搜索语言的列表，选了就按它重新搜。返回键回到在线字幕面板。 */
 @Composable
-internal fun SubtitleLanguagePanel(
-    selected: String?,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun SubtitleLanguagePanel(selected: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val selectedFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -127,19 +131,34 @@ private fun StatusRow(phase: RemoteSubtitlePhase, onRetry: () -> Unit) {
     val (headline, supporting) = when (phase) {
         RemoteSubtitlePhase.Searching -> stringResource(R.string.player_subtitle_searching) to null
         RemoteSubtitlePhase.Done ->
-            stringResource(R.string.player_subtitle_search_empty) to stringResource(R.string.player_subtitle_search_empty_detail)
+            stringResource(R.string.player_subtitle_search_empty) to stringResource(
+                R.string.player_subtitle_search_empty_detail,
+            )
         is RemoteSubtitlePhase.SearchFailed ->
-            stringResource(R.string.player_subtitle_search_failed) to stringResource(phase.error.remoteSubtitleMessage())
-        is RemoteSubtitlePhase.Downloading -> stringResource(R.string.player_subtitle_downloading) to phase.subtitle.name
+            stringResource(R.string.player_subtitle_search_failed) to stringResource(
+                phase.error.remoteSubtitleMessage(),
+            )
+        is RemoteSubtitlePhase.Downloading -> stringResource(R.string.player_subtitle_downloading) to
+            phase.subtitle.name
         is RemoteSubtitlePhase.Waiting -> stringResource(R.string.player_subtitle_waiting) to phase.subtitle.name
         is RemoteSubtitlePhase.DownloadFailed ->
-            stringResource(R.string.player_subtitle_download_failed) to stringResource(phase.error.remoteSubtitleMessage())
+            stringResource(R.string.player_subtitle_download_failed) to stringResource(
+                phase.error.remoteSubtitleMessage(),
+            )
         RemoteSubtitlePhase.NotAppeared ->
-            stringResource(R.string.player_subtitle_not_appeared) to stringResource(R.string.player_subtitle_not_appeared_detail)
+            stringResource(R.string.player_subtitle_not_appeared) to stringResource(
+                R.string.player_subtitle_not_appeared_detail,
+            )
         is RemoteSubtitlePhase.SwitchFailed ->
-            stringResource(R.string.player_subtitle_switch_failed) to stringResource(phase.error.remoteSubtitleMessage())
+            stringResource(R.string.player_subtitle_switch_failed) to stringResource(
+                phase.error.remoteSubtitleMessage(),
+            )
     }
-    val spoken = Modifier.spokenNow(spokenList(headline, supporting), if (phase == RemoteSubtitlePhase.Searching) LOADING_SPEECH_DELAY_MS else 300)
+    val spoken =
+        Modifier.spokenNow(
+            spokenList(headline, supporting),
+            if (phase == RemoteSubtitlePhase.Searching) LOADING_SPEECH_DELAY_MS else 300,
+        )
     if (phase is RemoteSubtitlePhase.SearchFailed) {
         // 搜索失败时这一行可以按，重新搜
         ActionListItem(
@@ -156,7 +175,11 @@ private fun StatusRow(phase: RemoteSubtitlePhase, onRetry: () -> Unit) {
         ) {
             Text(text = headline, style = MaterialTheme.typography.titleMedium)
             supporting?.let {
-                Text(text = it, style = MaterialTheme.typography.bodyMedium, color = KoiTheme.colors.playerTextSecondary)
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = KoiTheme.colors.playerTextSecondary,
+                )
             }
         }
     }
@@ -169,7 +192,13 @@ private fun ResultItem(subtitle: RemoteSubtitle, locale: Locale, onClick: () -> 
         subtitle.provider?.takeIf { it.isNotBlank() }?.let(::add)
         subtitle.format?.takeIf { it.isNotBlank() }?.let { add(it.uppercase(Locale.ROOT)) }
         subtitle.downloadCount?.takeIf { it > 0 }?.let { count ->
-            add(pluralStringResource(R.plurals.player_subtitle_downloads, count, NumberFormat.getIntegerInstance(locale).format(count)))
+            add(
+                pluralStringResource(
+                    R.plurals.player_subtitle_downloads,
+                    count,
+                    NumberFormat.getIntegerInstance(locale).format(count),
+                ),
+            )
         }
         subtitle.rating?.takeIf { it > 0f }?.let {
             add(stringResource(R.string.player_subtitle_rating, String.format(locale, "%.1f", it)))

@@ -27,7 +27,9 @@ class TextSubtitleStyleViewModel @Inject constructor(
     val fonts: StateFlow<List<String>?> = fontChoices.families.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun update(transform: (TextSubtitleStyle) -> TextSubtitleStyle) {
-        viewModelScope.launch { playbackSettings.update { it.copy(textSubtitleStyle = transform(it.textSubtitleStyle)) } }
+        viewModelScope.launch {
+            playbackSettings.update { it.copy(textSubtitleStyle = transform(it.textSubtitleStyle)) }
+        }
     }
 
     fun reset() = update { TextSubtitleStyle() }

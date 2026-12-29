@@ -49,11 +49,16 @@ internal class PlayPause(
         get() {
             val player = player() ?: return false
             if (isHolding() && !group.following) return !startPaused
-            return player.playWhenReady && player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
+            return player.playWhenReady && player.playbackState != Player.STATE_IDLE &&
+                player.playbackState != Player.STATE_ENDED
         }
 
     val phase: PlayingPhase
-        get() = playingPhase(player(), wantsToPlay || heldForNow || group.waiting.value, failed = stage.ready?.error != null)
+        get() = playingPhase(
+            player(),
+            wantsToPlay || heldForNow || group.waiting.value,
+            failed = stage.ready?.error != null,
+        )
 
     /** 新的播放器能不能马上开始播放：跟着一起看的组时先不播，缓冲好了等组让大家一起开始。 */
     val startsRightAway: Boolean get() = !isHolding() && !group.following && !startPaused
@@ -74,7 +79,8 @@ internal class PlayPause(
             return
         }
         pausedAt?.takeIf { !player.playWhenReady }?.let { pausedAt ->
-            ResumeRewind.afterPause(player.currentPosition, elapsedRealtime() - pausedAt, resumeRewindSeconds)?.let(player::seekTo)
+            ResumeRewind.afterPause(player.currentPosition, elapsedRealtime() - pausedAt, resumeRewindSeconds)
+                ?.let(player::seekTo)
         }
         player.play()
     }

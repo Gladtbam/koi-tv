@@ -81,8 +81,13 @@ internal object SubtitleFonts {
                     SYSTEM_FONT_DIRS + FontDirs.imported(context).path + FontDirs.packs(context).path +
                     listOfNotNull(fallbackFontDir?.path),
                 cacheDir = File(context.cacheDir, "fontconfig").apply { mkdirs() }.path,
-                fallbackFamilies = (expand(rules.styles[SubtitleFontStyle.SANS], variant) + fallbackFamilies(variant)).distinct(),
-                rejectGlobs = if (hasBundledFont) SYSTEM_FONT_DIRS.map { "$it/$SYSTEM_DUPLICATE_FONTS" } else emptyList(),
+                fallbackFamilies = (expand(rules.styles[SubtitleFontStyle.SANS], variant) + fallbackFamilies(variant))
+                    .distinct(),
+                rejectGlobs = if (hasBundledFont) {
+                    SYSTEM_FONT_DIRS.map { "$it/$SYSTEM_DUPLICATE_FONTS" }
+                } else {
+                    emptyList()
+                },
                 styleFamilies = styleFamilies(rules, variant),
                 fontFamilies = rules.fonts.mapValues { (_, family) -> expand(family, variant) },
             )
@@ -211,11 +216,22 @@ internal object SubtitleFonts {
      * 字幕要的字体名和 [value] 比较成立（[compare] 是 contains 或 eq），且不包含 [excludes] 时，在它后面加上
      * [families]。libass 按顺序找，原字体在就用原字体，不在就用第一个找得到的替代字体，都找不到时才用 sans-serif。
      */
-    private fun StringBuilder.appendSubstitution(compare: String, value: String, families: List<String>, excludes: List<String>) {
+    private fun StringBuilder.appendSubstitution(
+        compare: String,
+        value: String,
+        families: List<String>,
+        excludes: List<String>,
+    ) {
         appendLine("  <match target=\"pattern\">")
-        appendLine("    <test qual=\"first\" name=\"family\" compare=\"$compare\"><string>${value.escapeXml()}</string></test>")
+        appendLine(
+            "    <test qual=\"first\" name=\"family\" compare=\"$compare\"><string>${value.escapeXml()}</string>" +
+                "</test>",
+        )
         excludes.forEach { exclude ->
-            appendLine("    <test qual=\"first\" name=\"family\" compare=\"not_contains\"><string>${exclude.escapeXml()}</string></test>")
+            appendLine(
+                "    <test qual=\"first\" name=\"family\" compare=\"not_contains\"><string>" +
+                    "${exclude.escapeXml()}</string></test>",
+            )
         }
         appendLine("    <edit name=\"family\" mode=\"append\">")
         families.forEach { appendLine("      <string>${it.escapeXml()}</string>") }
@@ -224,7 +240,6 @@ internal object SubtitleFonts {
     }
 
     /** XML 里不能有控制字符，有一个整份配置就都读不出来；字体名可能来自导入的字体文件。 */
-    private fun String.escapeXml(): String =
-        filterNot { it.isISOControl() || it == '\uFFFE' || it == '\uFFFF' }
-            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    private fun String.escapeXml(): String = filterNot { it.isISOControl() || it == '\uFFFE' || it == '\uFFFF' }
+        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }

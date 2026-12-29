@@ -25,7 +25,12 @@ class NightTimeTest {
 
     @Test
     fun `平时就更暗、已经开着夜间模式的保持平时的`() {
-        val darker = on.copy(pictureBrightnessPercent = 40, nightMode = true, nightSchedule = on.nightSchedule.copy(nightMode = false))
+        val darker =
+            on.copy(
+                pictureBrightnessPercent = 40,
+                nightMode = true,
+                nightSchedule = on.nightSchedule.copy(nightMode = false),
+            )
         assertEquals(darker, night.applied(darker))
         assertTrue(night.active)
     }

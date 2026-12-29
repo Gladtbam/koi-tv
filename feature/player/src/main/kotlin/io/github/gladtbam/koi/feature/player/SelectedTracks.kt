@@ -55,7 +55,11 @@ internal class SelectedTracks(
     val secondary: Int? get() = if (applied) stage.ready?.selectedSecondarySubtitle else wanted.secondary
 
     /** 选的音轨，放不了时、还没读出文件里的轨道时也算。 */
-    val chosenAudio: Int? get() = if (applied) stage.ready?.selectedAudio ?: wanted.audio else wanted.audio ?: stage.ready?.selectedAudio
+    val chosenAudio: Int? get() = if (applied) {
+        stage.ready?.selectedAudio ?: wanted.audio
+    } else {
+        wanted.audio ?: stage.ready?.selectedAudio
+    }
 
     /** 下一个播放器用这几条。 */
     fun want(audio: Int?, subtitle: Int?, secondary: Int?) {
@@ -77,7 +81,11 @@ internal class SelectedTracks(
     /** 播放器读出了轨道，或者选中的变了。[tracks] 里第二条字幕不能标成选中。 */
     fun onTracks(tracks: List<PlayerTrack>) {
         val version = stage.playing?.version ?: return
-        val layout = if (stage.isServerStream) TrackLayout.ServerStream(stage.source?.audioIndex) else TrackLayout.OriginalFile
+        val layout = if (stage.isServerStream) {
+            TrackLayout.ServerStream(stage.source?.audioIndex)
+        } else {
+            TrackLayout.OriginalFile
+        }
         match = TrackMatcher.match(version, tracks, layout)
         if (!applied) {
             applied = true
@@ -95,7 +103,10 @@ internal class SelectedTracks(
             )
         }
         val after = stage.ready
-        val subtitleChanged = before?.selectedSubtitle != after?.selectedSubtitle || isAnother(before?.shownSubtitle, after?.shownSubtitle)
+        val subtitleChanged = before?.selectedSubtitle != after?.selectedSubtitle || isAnother(
+            before?.shownSubtitle,
+            after?.shownSubtitle,
+        )
         if (subtitleChanged || before?.selectedAudio != after?.selectedAudio) onChanged(subtitleChanged)
     }
 
@@ -103,7 +114,8 @@ internal class SelectedTracks(
         get() = subtitleOptions.firstOrNull { it.track.index == selectedSubtitle }?.track
 
     /** 服务器上多了、少了字幕后，同一个序号可能是另一条了。 */
-    private fun isAnother(before: SubtitleTrack?, after: SubtitleTrack?) = before != null && after != null && before != after
+    private fun isAnother(before: SubtitleTrack?, after: SubtitleTrack?) =
+        before != null && after != null && before != after
 
     fun audioOptions(version: MediaVersion): List<AudioOption> =
         audioOptions(version, match, stage.isServerStream, canSwitchViaServer())

@@ -42,7 +42,11 @@ class CardMenuTest {
         val half = CardMenuTarget(started, inHistory = true).actions()
         assertEquals(1, half.count { it == CardAction.MARK_PLAYED })
         assertEquals(1, half.count { it == CardAction.MARK_UNPLAYED })
-        assertEquals(1, CardMenuTarget(started.copy(played = true), inHistory = true).actions().count { it == CardAction.MARK_UNPLAYED })
+        assertEquals(
+            1,
+            CardMenuTarget(started.copy(played = true), inHistory = true).actions()
+                .count { it == CardAction.MARK_UNPLAYED },
+        )
         assertEquals(0, CardMenuTarget(started).actions().count { it == CardAction.MARK_UNPLAYED })
     }
 
@@ -57,9 +61,16 @@ class CardMenuTest {
     fun `“接下来”里的可以不再列出这部剧，正在重看的只有停止重看`() {
         val next = item(MediaType.EPISODE).copy(seriesId = "series")
         assertEquals(CardAction.DROP_SERIES, CardMenuTarget(next, inNextUp = true).actions().last())
-        assertEquals(CardAction.STOP_REWATCHING, CardMenuTarget(next, inNextUp = true, rewatching = true).actions().last())
+        assertEquals(
+            CardAction.STOP_REWATCHING,
+            CardMenuTarget(next, inNextUp = true, rewatching = true).actions().last(),
+        )
         assertEquals(CardAction.OPEN_SERIES, CardMenuTarget(next).actions().last())
-        assertEquals(0, CardMenuTarget(next.copy(seriesId = null), inNextUp = true).actions().count { it == CardAction.DROP_SERIES })
+        assertEquals(
+            0,
+            CardMenuTarget(next.copy(seriesId = null), inNextUp = true).actions()
+                .count { it == CardAction.DROP_SERIES },
+        )
     }
 
     @Test

@@ -41,7 +41,8 @@ internal class DialogueBooster {
             otherGain = approach(otherGain, otherTarget)
             for (c in 0 until channels) {
                 val sample = samples[base + c]
-                samples[base + c] = if (c == CENTER) softClip(sample * centerGain) else (sample * otherGain).toInt().toShort()
+                samples[base + c] =
+                    if (c == CENTER) softClip(sample * centerGain) else (sample * otherGain).toInt().toShort()
             }
         }
     }
@@ -64,7 +65,12 @@ internal class DialogueBooster {
         private fun decibels(value: Float): Float = 10f.pow(value / 20)
 
         // 中置比其他声道多 3、6、9 dB
-        private val CENTER_GAINS = mapOf(DialogueBoost.LOW to decibels(3f), DialogueBoost.MEDIUM to decibels(5f), DialogueBoost.HIGH to decibels(6f))
+        private val CENTER_GAINS =
+            mapOf(
+                DialogueBoost.LOW to decibels(3f),
+                DialogueBoost.MEDIUM to decibels(5f),
+                DialogueBoost.HIGH to decibels(6f),
+            )
         private val OTHER_GAINS = mapOf(DialogueBoost.MEDIUM to decibels(-1f), DialogueBoost.HIGH to decibels(-3f))
 
         private fun centerTarget(level: DialogueBoost) = CENTER_GAINS[level] ?: 1f

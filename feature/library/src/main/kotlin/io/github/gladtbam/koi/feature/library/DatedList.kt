@@ -68,10 +68,15 @@ internal fun DatedItemRow(
         onLongClick = onLongClick,
         modifier = modifier,
         headlineContent = { Text(workTitle(item), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = supporting.ifEmpty { null }?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        supportingContent = supporting.ifEmpty { null }?.let {
+            { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        },
         leadingContent = (item.thumb ?: item.backdrop)?.let { image ->
             {
-                NetworkImage(image, modifier = Modifier.size(ThumbWidth, ThumbHeight).clip(MaterialTheme.shapes.extraSmall))
+                NetworkImage(
+                    image,
+                    modifier = Modifier.size(ThumbWidth, ThumbHeight).clip(MaterialTheme.shapes.extraSmall),
+                )
             }
         },
         trailingContent = trailing?.let { { Text(it) } },

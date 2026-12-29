@@ -266,7 +266,11 @@ fun SidePanelDialog(title: String, onDismiss: () -> Unit, dimBehind: Boolean = t
         Box(modifier = Modifier.fillMaxSize().pointerTap(onDismiss), contentAlignment = Alignment.CenterEnd) {
             AnimatedVisibility(
                 visibleState = visible,
-                enter = if (LocalInterfaceEffects.current.animations) slideInHorizontally { it / 3 } + fadeIn() else EnterTransition.None,
+                enter = if (LocalInterfaceEffects.current.animations) {
+                    slideInHorizontally { it / 3 } + fadeIn()
+                } else {
+                    EnterTransition.None
+                },
             ) {
                 Box(
                     modifier = Modifier

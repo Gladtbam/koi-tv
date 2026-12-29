@@ -47,7 +47,9 @@ enum class SubtitleFontStyle(
     ;
 
     fun matches(fontName: String): Boolean =
-        keywords.any { fontName.contains(it, ignoreCase = true) } && excludes.none { fontName.contains(it, ignoreCase = true) }
+        keywords.any { fontName.contains(it, ignoreCase = true) } && excludes.none {
+            fontName.contains(it, ignoreCase = true)
+        }
 
     companion object {
         /** 一个名字同时像几种风格时，排在前面的算数。 */
@@ -68,7 +70,8 @@ data class SubstituteRules(
     val fonts: Map<String, String> = emptyMap(),
 ) {
     /** 给 [fontName] 单独指定的替代字体，字体名不区分大小写。 */
-    fun forFont(fontName: String): String? = fonts.entries.firstOrNull { it.key.equals(fontName, ignoreCase = true) }?.value
+    fun forFont(fontName: String): String? =
+        fonts.entries.firstOrNull { it.key.equals(fontName, ignoreCase = true) }?.value
 
     companion object {
         /** 内置的 Noto Sans CJK，各字形的字体名是 "Noto Sans CJK SC" 等。 */

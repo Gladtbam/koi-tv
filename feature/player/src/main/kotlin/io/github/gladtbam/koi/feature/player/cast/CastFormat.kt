@@ -10,8 +10,13 @@ import androidx.media3.common.util.UnstableApi
  */
 internal object CastFormat {
     private val HLS_MIME_TYPES = setOf(
-        "application/vnd.apple.mpegurl", "application/x-mpegurl", "application/mpegurl", "audio/mpegurl", "audio/x-mpegurl",
-        "video/x-mpegurl", "video/m3u8",
+        "application/vnd.apple.mpegurl",
+        "application/x-mpegurl",
+        "application/mpegurl",
+        "audio/mpegurl",
+        "audio/x-mpegurl",
+        "video/x-mpegurl",
+        "video/m3u8",
     )
 
     fun isHls(url: String, mimeType: String?): Boolean =

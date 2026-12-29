@@ -106,7 +106,10 @@ internal fun WatchHistoryContent(
                     )
                 }
                 when (uiState) {
-                    WatchHistoryUiState.Loading -> StatusMessage(text = stringResource(R.string.library_loading), loading = true)
+                    WatchHistoryUiState.Loading -> StatusMessage(
+                        text = stringResource(R.string.library_loading),
+                        loading = true,
+                    )
                     is WatchHistoryUiState.Error -> StatusMessage(
                         text = stringResource(uiState.error.loadErrorMessage()),
                         primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),
@@ -114,7 +117,9 @@ internal fun WatchHistoryContent(
                     is WatchHistoryUiState.Loaded -> if (uiState.days.isEmpty()) {
                         StatusMessage(text = stringResource(R.string.library_history_empty))
                     } else {
-                        HistoryList(uiState, onLoadMore, onRetryLoadMore, onOpenItem, onItemMenu) { focusedBackdrop = it }
+                        HistoryList(uiState, onLoadMore, onRetryLoadMore, onOpenItem, onItemMenu) {
+                            focusedBackdrop = it
+                        }
                     }
                 }
             }
@@ -140,7 +145,12 @@ private fun HistoryList(
     val ids = remember(state.days) { state.days.flatMap { day -> day.items.map { it.item.id } } }
     var focusedIndex by remember { mutableIntStateOf(0) }
     var focusedId by remember { mutableStateOf<String?>(null) }
-    KeepFocusedInPlace(listState, keys = remember(state.days) { state.days.flatMap { day -> listOf(dayKey(day.date)) + day.items.map { it.item.id } } }) {
+    KeepFocusedInPlace(
+        listState,
+        keys = remember(state.days) {
+            state.days.flatMap { day -> listOf(dayKey(day.date)) + day.items.map { it.item.id } }
+        },
+    ) {
         focusedId
     }
     LazyColumn(
@@ -209,7 +219,12 @@ private fun HistoryList(
 private const val LOAD_MORE_WITHIN = 10
 
 @Composable
-private fun HistoryRow(watched: WatchedItem, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HistoryRow(
+    watched: WatchedItem,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val item = watched.item
     val time = remember(watched.lastPlayed) { clockFormat(context).format(Date.from(watched.lastPlayed)) }
@@ -220,7 +235,8 @@ private fun HistoryRow(watched: WatchedItem, onClick: () -> Unit, onLongClick: (
                 episodeCode(item),
                 item.name.takeIf { item.seriesName != null && it.isNotBlank() },
                 item.productionYear?.toString().takeIf { item.type == MediaType.MOVIE },
-                item.resumePositionMillis?.let { stringResource(R.string.library_history_watched_to, positionText(it)) },
+                item.resumePositionMillis
+                    ?.let { stringResource(R.string.library_history_watched_to, positionText(it)) },
             ),
         ),
         trailing = time,
@@ -247,8 +263,13 @@ private fun WatchHistoryPreview() {
     val today = LocalDate.of(2026, 12, 22)
     fun episode(id: Int, resume: Long? = null) = WatchedItem(
         item = MediaItem(
-            "$id", MediaType.EPISODE, "第 $id 话",
-            seriesName = "某部剧", seasonNumber = 1, episodeNumber = id, resumePositionMillis = resume,
+            "$id",
+            MediaType.EPISODE,
+            "第 $id 话",
+            seriesName = "某部剧",
+            seasonNumber = 1,
+            episodeNumber = id,
+            resumePositionMillis = resume,
         ),
         lastPlayed = Instant.parse("2026-12-22T12:00:00Z"),
     )
@@ -256,7 +277,10 @@ private fun WatchHistoryPreview() {
         WatchHistoryContent(
             uiState = WatchHistoryUiState.Loaded(
                 today,
-                listOf(WatchedDay(today, listOf(episode(3, resume = 754_000), episode(2))), WatchedDay(today.minusDays(1), listOf(episode(1)))),
+                listOf(
+                    WatchedDay(today, listOf(episode(3, resume = 754_000), episode(2))),
+                    WatchedDay(today.minusDays(1), listOf(episode(1))),
+                ),
             ),
             onRetry = {},
             onLoadMore = {},

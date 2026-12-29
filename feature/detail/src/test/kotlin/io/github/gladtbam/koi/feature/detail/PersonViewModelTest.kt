@@ -26,7 +26,8 @@ class PersonViewModelTest {
     private val sessions = FakeSessionRepository()
     private val playbackEvents = PlaybackEvents()
 
-    private fun viewModel(personId: String = "p1") = PersonViewModel(personId, sessions, service, playbackEvents).also { showing(it.uiState) }
+    private fun viewModel(personId: String = "p1") =
+        PersonViewModel(personId, sessions, service, playbackEvents).also { showing(it.uiState) }
 
     private val person = PersonDetail(
         id = "p1",
@@ -38,7 +39,8 @@ class PersonViewModelTest {
         image = null,
     )
 
-    private fun item(id: String, type: MediaType, played: Boolean = false) = MediaItem(id = id, type = type, name = id, played = played)
+    private fun item(id: String, type: MediaType, played: Boolean = false) =
+        MediaItem(id = id, type = type, name = id, played = played)
 
     private fun PersonViewModel.loaded() = uiState.value as PersonUiState.Loaded
 

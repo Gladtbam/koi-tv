@@ -24,7 +24,8 @@ class ConnectionViewModelTest {
     private class FakeTest : ConnectionTest {
         override val server: Flow<ServerInfo?> = flowOf(xiaoming.server)
         val runs = mutableListOf<Channel<ConnectionResult>>()
-        override fun run(): Flow<ConnectionResult> = Channel<ConnectionResult>(Channel.UNLIMITED).also { runs += it }.consumeAsFlow()
+        override fun run(): Flow<ConnectionResult> =
+            Channel<ConnectionResult>(Channel.UNLIMITED).also { runs += it }.consumeAsFlow()
     }
 
     private val test = FakeTest()

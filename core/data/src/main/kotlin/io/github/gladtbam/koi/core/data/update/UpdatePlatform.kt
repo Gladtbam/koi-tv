@@ -91,11 +91,10 @@ internal object GitHubHttp : UpdateHttp {
 
     override fun open(url: String): InputStream = connect(url).openDownload()
 
-    private fun connect(url: String): HttpURLConnection =
-        httpConnection(url).apply {
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-        }
+    private fun connect(url: String): HttpURLConnection = httpConnection(url).apply {
+        setRequestProperty("Accept", "application/vnd.github+json")
+        setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+    }
 
     /** InputStream.readNBytes 要 Android 13，这里自己读。 */
     private fun InputStream.readNBytesCompat(limit: Int): ByteArray {
@@ -189,7 +188,10 @@ internal object ApkVerifier {
 
     private fun PackageManager.archiveInfo(path: String): PackageInfo? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of((archiveFlags or PackageManager.GET_META_DATA).toLong()))
+            getPackageArchiveInfo(
+                path,
+                PackageManager.PackageInfoFlags.of((archiveFlags or PackageManager.GET_META_DATA).toLong()),
+            )
         } else {
             @Suppress("DEPRECATION")
             getPackageArchiveInfo(path, archiveFlags or PackageManager.GET_META_DATA)
@@ -197,7 +199,10 @@ internal object ApkVerifier {
 
     private fun PackageManager.installedInfo(packageName: String): PackageInfo =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getPackageInfo(packageName, PackageManager.PackageInfoFlags.of((signatureFlags or PackageManager.GET_META_DATA).toLong()))
+            getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of((signatureFlags or PackageManager.GET_META_DATA).toLong()),
+            )
         } else {
             @Suppress("DEPRECATION")
             getPackageInfo(packageName, signatureFlags or PackageManager.GET_META_DATA)
@@ -217,28 +222,30 @@ internal object ApkVerifier {
     private const val EDITION_KEY = "io.github.gladtbam.koi.EDITION"
     private const val COMMIT_TIME_KEY = "io.github.gladtbam.koi.COMMIT_TIME"
 
-    private fun PackageInfo.longVersion(): Long =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) longVersionCode else @Suppress("DEPRECATION") versionCode.toLong()
+    private fun PackageInfo.longVersion(): Long = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        longVersionCode
+    } else {
+        @Suppress("DEPRECATION")
+        versionCode.toLong()
+    }
 
     /** 现在给安装包签名的证书。 */
-    private fun PackageInfo.currentSigners(): Set<String> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            signingInfo?.apkContentsSigners.digests()
-        } else {
-            @Suppress("DEPRECATION")
-            signatures.digests()
-        }
+    private fun PackageInfo.currentSigners(): Set<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        signingInfo?.apkContentsSigners.digests()
+    } else {
+        @Suppress("DEPRECATION")
+        signatures.digests()
+    }
 
     /** 安装包认可的证书：现在的签名证书，加上轮换签名时证明过的旧证书。 */
-    private fun PackageInfo.acceptedSigners(): Set<String> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val info = signingInfo ?: return emptySet()
-            val history = if (info.hasMultipleSigners()) null else info.signingCertificateHistory
-            info.apkContentsSigners.digests() + history.digests()
-        } else {
-            @Suppress("DEPRECATION")
-            signatures.digests()
-        }
+    private fun PackageInfo.acceptedSigners(): Set<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val info = signingInfo ?: return emptySet()
+        val history = if (info.hasMultipleSigners()) null else info.signingCertificateHistory
+        info.apkContentsSigners.digests() + history.digests()
+    } else {
+        @Suppress("DEPRECATION")
+        signatures.digests()
+    }
 
     private fun Array<Signature>?.digests(): Set<String> = orEmpty().mapTo(HashSet()) { signature ->
         MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -258,6 +265,7 @@ internal object ApkInstaller {
     /** 打不开安装界面时抛 [IOException]。 */
     fun install(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(context, context.packageName + UpdateFileProvider.AUTHORITY_SUFFIX, file)
+
         // 先用只有安装界面认的那个；ACTION_VIEW 可能还有文件管理器之类的应用能打开，系统会让用户选一个
         @Suppress("DEPRECATION")
         val actions = listOf(Intent.ACTION_INSTALL_PACKAGE, Intent.ACTION_VIEW)
@@ -266,7 +274,8 @@ internal object ApkInstaller {
                 .setDataAndType(uri, APK_TYPE)
                 // 放在自己的任务里，系统结束 Koi 时安装界面还在；上次留下没关的安装界面不接着用，里面可能是旧的安装包
                 .addFlags(
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TASK,
                 )
             try {
                 context.startActivity(intent)

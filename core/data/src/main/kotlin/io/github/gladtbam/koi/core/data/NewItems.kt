@@ -23,7 +23,10 @@ class NewItems internal constructor(
     private val nowMillis: () -> Long,
 ) {
     @Inject
-    constructor(service: MediaLibraryService, visits: LibraryVisitRepository) : this(service, visits, System::currentTimeMillis)
+    constructor(
+        service: MediaLibraryService,
+        visits: LibraryVisitRepository,
+    ) : this(service, visits, System::currentTimeMillis)
 
     /** 新入库的电影和单集的 ID，单集所在的剧和季也算在里面。没读到时为 null。 */
     suspend fun get(session: Session): Set<String>? {
@@ -92,14 +95,23 @@ interface LibraryVisitRepository {
 internal data class StoredLibraryVisits(val accounts: Map<String, List<LibraryVisit>> = emptyMap())
 
 internal object StoredLibraryVisitsSerializer :
-    Serializer<StoredLibraryVisits> by StoredJsonSerializer(StoredLibraryVisits.serializer(), StoredLibraryVisits(), "最近几次打开")
+    Serializer<StoredLibraryVisits> by StoredJsonSerializer(
+        StoredLibraryVisits.serializer(),
+        StoredLibraryVisits(),
+        "最近几次打开",
+    )
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件。 */
-internal class DataStoreLibraryVisitRepository(private val dataStore: DataStore<StoredLibraryVisits>) : LibraryVisitRepository {
+internal class DataStoreLibraryVisitRepository(private val dataStore: DataStore<StoredLibraryVisits>) :
+    LibraryVisitRepository {
 
-    override suspend fun update(accountKey: String, transform: (List<LibraryVisit>) -> List<LibraryVisit>): List<LibraryVisit> =
-        dataStore.updateData { StoredLibraryVisits(it.accounts + (accountKey to transform(it.accounts[accountKey].orEmpty()))) }
-            .accounts.getValue(accountKey)
+    override suspend fun update(
+        accountKey: String,
+        transform: (List<LibraryVisit>) -> List<LibraryVisit>,
+    ): List<LibraryVisit> = dataStore.updateData {
+        StoredLibraryVisits(it.accounts + (accountKey to transform(it.accounts[accountKey].orEmpty())))
+    }
+        .accounts.getValue(accountKey)
 
     override suspend fun clear(accountKey: String) {
         dataStore.updateData { StoredLibraryVisits(it.accounts - accountKey) }

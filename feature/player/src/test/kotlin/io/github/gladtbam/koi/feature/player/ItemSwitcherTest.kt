@@ -65,7 +65,13 @@ class ItemSwitcherTest {
         val settings = FakePlaybackSettingsRepository(PlaybackSettings(autoPlayNext = autoPlay))
         val upNext = UpNext(backgroundScope, library, settings) { _, _ -> ServerResult.Success(null) }
         val queue = ids.toList().takeIf { it.size > 1 }.orEmpty()
-        switcher = ItemSwitcher(PlaybackRequest(itemId = ids.first(), queue = queue, recorded = recorded), backgroundScope, library, upNext, host)
+        switcher = ItemSwitcher(
+            PlaybackRequest(itemId = ids.first(), queue = queue, recorded = recorded),
+            backgroundScope,
+            library,
+            upNext,
+            host,
+        )
         started(item)
     }
 
@@ -170,7 +176,10 @@ class ItemSwitcherTest {
 
     @Test
     fun `转来的队列里也有后面的段时，不放两遍`() = runTest {
-        parts = FilmParts(itemDetail(movie("cd1")), listOf(FilmPart("cd2", null, null, null), FilmPart("cd3", null, null, null)))
+        parts = FilmParts(
+            itemDetail(movie("cd1")),
+            listOf(FilmPart("cd2", null, null, null), FilmPart("cd3", null, null, null)),
+        )
         start("cd2", "cd3", "other", item = movie("cd2"))
         switcher.next()
         expect("release cd2", "load cd3")
@@ -249,7 +258,10 @@ class ItemSwitcherTest {
         started(started)
         // 撤销跳过要回到原来的位置
         switcher.undoSkip(PlaybackRequest(itemId = "e1", startPositionMillis = 5_000, exactPosition = true))
-        assertEquals(PlaybackRequest(itemId = "e1", startPositionMillis = 5_000, exactPosition = true, recorded = false), loaded.last())
+        assertEquals(
+            PlaybackRequest(itemId = "e1", startPositionMillis = 5_000, exactPosition = true, recorded = false),
+            loaded.last(),
+        )
         switcher.play(PlaybackRequest(itemId = "film", startPositionMillis = 7_000))
         assertEquals(PlaybackRequest(itemId = "film", startPositionMillis = 7_000), loaded.last())
         started(episode("film"))
@@ -302,7 +314,10 @@ class ItemSwitcherTest {
 
     @Test
     fun `播完了还在找下一项时又按上一集、下一集，没有可换的就退出，不停在最后一帧`() = runTest {
-        for (press in listOf<Pair<() -> Unit, PlayerNotice>>({ switcher.next() } to PlayerNotice.NO_NEXT, { switcher.previous() } to PlayerNotice.NO_PREVIOUS)) {
+        for (press in listOf<Pair<() -> Unit, PlayerNotice>>(
+            { switcher.next() } to PlayerNotice.NO_NEXT,
+            { switcher.previous() } to PlayerNotice.NO_PREVIOUS,
+        )) {
             val answer = CompletableDeferred<ServerResult<MediaItem?>>()
             library.nextEpisode = { answer.await() }
             library.previousEpisode = { ServerResult.Success(null) }

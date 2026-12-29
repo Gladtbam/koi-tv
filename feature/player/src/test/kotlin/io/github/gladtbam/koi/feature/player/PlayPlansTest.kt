@@ -33,7 +33,8 @@ class PlayPlansTest {
     private val measured = Bandwidth(total = 50_000_000)
     private val recent = Bandwidth(total = 5_000_000)
 
-    private fun TestScope.plans() = PlayPlans(stage, this, settings, memory, RecentBandwidth { recent }, { measured }, { denied += it })
+    private fun TestScope.plans() =
+        PlayPlans(stage, this, settings, memory, RecentBandwidth { recent }, { measured }, { denied += it })
 
     private fun session(permissions: PlaybackPermissions?) = testSession.copy(permissions = permissions)
 

@@ -56,7 +56,10 @@ internal suspend fun MediaLibraryService.markPlayedUpTo(
         number != null && other != null && other in 1..<number && !season.played
     }
     // 服务器会把播出时间在这一季中间的特别篇也列进来
-    val upTo = episodes.take(index + 1).filter { !it.played && (it.seasonNumber == episode.seasonNumber || it.id == episode.id) }
+    val upTo =
+        episodes.take(index + 1).filter {
+            !it.played && (it.seasonNumber == episode.seasonNumber || it.id == episode.id)
+        }
 
     val permits = Semaphore(CONCURRENCY)
     val failure = AtomicReference<ServerResult.Failure?>()

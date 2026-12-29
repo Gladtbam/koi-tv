@@ -68,13 +68,14 @@ void destroy(VideoDecoder* decoder) {
     delete decoder;
 }
 
-VideoDecoder* toDecoder(jlong handle) { return reinterpret_cast<VideoDecoder*>(handle); }
+VideoDecoder* toDecoder(jlong handle) {
+    return reinterpret_cast<VideoDecoder*>(handle);
+}
 
 // 只处理 4:2:0 三平面、8–14 位的格式，H.264、HEVC 等解出来的就是这些
 bool isSupported(const AVPixFmtDescriptor* desc) {
     if (desc == nullptr || desc->nb_components != 3) return false;
-    const uint64_t excluded =
-            AV_PIX_FMT_FLAG_HWACCEL | AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL | AV_PIX_FMT_FLAG_BE;
+    const uint64_t excluded = AV_PIX_FMT_FLAG_HWACCEL | AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL | AV_PIX_FMT_FLAG_BE;
     if ((desc->flags & excluded) != 0 || (desc->flags & AV_PIX_FMT_FLAG_PLANAR) == 0) return false;
     if (desc->log2_chroma_w != 1 || desc->log2_chroma_h != 1) return false;
     const int depth = desc->comp[0].depth;
@@ -113,12 +114,11 @@ void convertRow(const uint16_t* src, uint8_t* dst, int width, int shift, const u
 }
 
 // phase 让三个平面用错开的抖动图案，彼此不叠在一起
-void copyPlane(const uint8_t* src, int srcStride, uint8_t* dst, int dstStride, int width, int height,
-               int depth, int phase) {
+void copyPlane(
+        const uint8_t* src, int srcStride, uint8_t* dst, int dstStride, int width, int height, int depth, int phase) {
     if (depth == 8) {
         for (int y = 0; y < height; y++) {
-            memcpy(dst + static_cast<ptrdiff_t>(y) * dstStride, src + static_cast<ptrdiff_t>(y) * srcStride,
-                   width);
+            memcpy(dst + static_cast<ptrdiff_t>(y) * dstStride, src + static_cast<ptrdiff_t>(y) * srcStride, width);
         }
         return;
     }
@@ -132,7 +132,7 @@ void copyPlane(const uint8_t* src, int srcStride, uint8_t* dst, int dstStride, i
             dither[k] = static_cast<uint16_t>(shift <= 4 ? value >> (4 - shift) : value << (shift - 4));
         }
         convertRow(reinterpret_cast<const uint16_t*>(src + static_cast<ptrdiff_t>(y) * srcStride),
-                   dst + static_cast<ptrdiff_t>(y) * dstStride, width, shift, dither);
+                dst + static_cast<ptrdiff_t>(y) * dstStride, width, shift, dither);
     }
 }
 
@@ -184,9 +184,8 @@ JNIEXPORT jlong JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDec
     return reinterpret_cast<jlong>(decoder);
 }
 
-JNIEXPORT jint JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDecoder_nativeSendPacket(
-        JNIEnv* env, jobject, jlong handle, jobject data, jint size, jlong timeUs, jboolean keyFrame,
-        jboolean decodeOrder) {
+JNIEXPORT jint JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDecoder_nativeSendPacket(JNIEnv* env,
+        jobject, jlong handle, jobject data, jint size, jlong timeUs, jboolean keyFrame, jboolean decodeOrder) {
     VideoDecoder* decoder = toDecoder(handle);
     AVPacket* packet = decoder->packet;
     packet->data = static_cast<uint8_t*>(env->GetDirectBufferAddress(data));
@@ -264,7 +263,7 @@ JNIEXPORT jint JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDeco
     const int64_t uvLength = static_cast<int64_t>(uvStride) * uvHeight;
     uint8_t* dst = static_cast<uint8_t*>(env->GetDirectBufferAddress(output));
     if (dst == nullptr || yStride < width || uvStride < uvWidth ||
-        env->GetDirectBufferCapacity(output) < yLength + 2 * uvLength) {
+            env->GetDirectBufferCapacity(output) < yLength + 2 * uvLength) {
         LOGE("Output buffer too small for %dx%d", width, height);
         av_frame_unref(frame);
         return kResultError;
@@ -272,8 +271,7 @@ JNIEXPORT jint JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDeco
     const int depth = desc->comp[0].depth;
     copyPlane(frame->data[0], frame->linesize[0], dst, yStride, width, height, depth, 0);
     copyPlane(frame->data[1], frame->linesize[1], dst + yLength, uvStride, uvWidth, uvHeight, depth, 1);
-    copyPlane(frame->data[2], frame->linesize[2], dst + yLength + uvLength, uvStride, uvWidth, uvHeight,
-              depth, 2);
+    copyPlane(frame->data[2], frame->linesize[2], dst + yLength + uvLength, uvStride, uvWidth, uvHeight, depth, 2);
     av_frame_unref(frame);
     decoder->frameDescriptor = nullptr;
     return kResultOk;

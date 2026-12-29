@@ -139,7 +139,9 @@ internal class KoiMatroskaExtractor(
         if (nestedSeekHead == null) return
         when (id) {
             MatroskaIds.SEEK -> nestedSeekHead.endEntry()
-            MatroskaIds.SEEK_HEAD -> if (nestedSeekHead.endSeekHead(fileLength)) declareCuesAtNestedSeekHead(nestedSeekHead)
+            MatroskaIds.SEEK_HEAD -> if (nestedSeekHead.endSeekHead(fileLength)) {
+                declareCuesAtNestedSeekHead(nestedSeekHead)
+            }
         }
     }
 
@@ -147,7 +149,11 @@ internal class KoiMatroskaExtractor(
     private fun declareCuesAtNestedSeekHead(nested: NestedSeekHead) {
         val cuesId = ByteBuffer.allocate(Int.SIZE_BYTES).putInt(MatroskaIds.CUES).array()
         super.startMasterElement(MatroskaIds.SEEK, nested.segmentPosition, 0)
-        super.binaryElement(MatroskaIds.SEEK_ID, cuesId.size, DefaultExtractorInput(ByteArrayDataReader(cuesId), 0, cuesId.size.toLong()))
+        super.binaryElement(
+            MatroskaIds.SEEK_ID,
+            cuesId.size,
+            DefaultExtractorInput(ByteArrayDataReader(cuesId), 0, cuesId.size.toLong()),
+        )
         super.integerElement(MatroskaIds.SEEK_POSITION, nested.position - nested.segmentPosition)
         super.endMasterElement(MatroskaIds.SEEK)
     }
@@ -231,10 +237,8 @@ internal class KoiMatroskaExtractor(
     }
 
     /** 给要解压的轨道换上 [ZlibTrackOutput]。 */
-    private class ZlibExtractorOutput(
-        val delegate: ExtractorOutput,
-        private val zlibTracks: Set<Int>,
-    ) : ExtractorOutput by delegate {
+    private class ZlibExtractorOutput(val delegate: ExtractorOutput, private val zlibTracks: Set<Int>) :
+        ExtractorOutput by delegate {
         override fun track(id: Int, type: Int): TrackOutput {
             val output = delegate.track(id, type)
             if (id !in zlibTracks) return output
@@ -269,7 +273,8 @@ internal class KoiMatroskaExtractor(
                     for (index in extractors.indices) {
                         if (extractors[index] is MatroskaExtractor) {
                             val nested = NestedSeekHead()
-                            val matroska = KoiMatroskaExtractor(subtitleParserFactory, assHandler, fonts, nestedSeekHead = nested)
+                            val matroska =
+                                KoiMatroskaExtractor(subtitleParserFactory, assHandler, fonts, nestedSeekHead = nested)
                             extractors[index] = NestedSeekHeadExtractor(matroska, nested, matroska::declareNoCues)
                         }
                     }

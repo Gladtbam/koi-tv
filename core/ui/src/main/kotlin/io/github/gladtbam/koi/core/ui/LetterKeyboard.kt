@@ -70,15 +70,33 @@ fun LetterKeyboard(onKey: (LetterKey) -> Unit, focusMemory: FocusMemory, modifie
                         width = keySize,
                         height = keySize,
                         onClick = { onKey(LetterKey.Type(char)) },
-                        modifier = Modifier.restorableFocus(focusMemory, key = "$KEY_PREFIX$char", isDefault = char == 'a'),
+                        modifier = Modifier.restorableFocus(
+                            focusMemory,
+                            key = "$KEY_PREFIX$char",
+                            isDefault = char == 'a',
+                        ),
                     )
                 }
             }
         }
         val actionWidth = keySize * 2 + KeyGap
         Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-            ActionKey(stringResource(R.string.ui_key_space), LetterKey.Type(' '), actionWidth, keySize, onKey, focusMemory)
-            ActionKey(stringResource(R.string.ui_key_delete), LetterKey.Delete, actionWidth, keySize, onKey, focusMemory)
+            ActionKey(
+                stringResource(R.string.ui_key_space),
+                LetterKey.Type(' '),
+                actionWidth,
+                keySize,
+                onKey,
+                focusMemory,
+            )
+            ActionKey(
+                stringResource(R.string.ui_key_delete),
+                LetterKey.Delete,
+                actionWidth,
+                keySize,
+                onKey,
+                focusMemory,
+            )
             ActionKey(stringResource(R.string.ui_key_clear), LetterKey.Clear, actionWidth, keySize, onKey, focusMemory)
         }
     }
@@ -109,7 +127,14 @@ private fun ActionKey(
 )
 
 @Composable
-private fun Key(label: String, width: Dp, height: Dp, onClick: () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
+private fun Key(
+    label: String,
+    width: Dp,
+    height: Dp,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    small: Boolean = false,
+) {
     Surface(
         onClick = onClick,
         modifier = modifier.size(width, height),
@@ -117,7 +142,11 @@ private fun Key(label: String, width: Dp, height: Dp, onClick: () -> Unit, modif
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
         Box(modifier = Modifier.size(width, height), contentAlignment = Alignment.Center) {
-            Text(text = label, style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(
+                text = label,
+                style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+            )
         }
     }
 }

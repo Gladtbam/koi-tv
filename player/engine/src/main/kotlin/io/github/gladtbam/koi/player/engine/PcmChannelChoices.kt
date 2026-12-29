@@ -25,12 +25,16 @@ fun maxPcmChannels(context: Context): Int {
         val attributes = AudioAttributes.DEFAULT.getPlatformAudioAttributes()
         return maxOf(STEREO, audio.getDirectProfilesForAttributes(attributes).pcmChannels() ?: STEREO)
     }
-    return maxPcmChannels(audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { soundOutput(it).kind to it.pcmChannels() })
+    return maxPcmChannels(
+        audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { soundOutput(it).kind to it.pcmChannels() },
+    )
 }
 
 /** 接着的几个设备 [devices]（各自能输出几个声道，不知道时为 null）里，出声的多半是哪个：接了蓝牙、USB 或耳机时声音会去那里。 */
 internal fun maxPcmChannels(devices: List<Pair<SoundOutputKind, Int?>>): Int {
-    val active = ACTIVE_FIRST.firstNotNullOfOrNull { kinds -> devices.filter { it.first in kinds }.ifEmpty { null } } ?: devices
+    val active = ACTIVE_FIRST.firstNotNullOfOrNull { kinds ->
+        devices.filter { it.first in kinds }.ifEmpty { null }
+    } ?: devices
     return maxOf(STEREO, active.mapNotNull { it.second }.maxOrNull() ?: STEREO)
 }
 
@@ -62,4 +66,5 @@ private val ACTIVE_FIRST = listOf(
 
 /** 和 AudioFormat 的值相同；它的几个常量是后来的系统才加上的。 */
 @OptIn(UnstableApi::class)
-private val PCM_ENCODINGS = setOf(C.ENCODING_PCM_8BIT, C.ENCODING_PCM_16BIT, C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT)
+private val PCM_ENCODINGS =
+    setOf(C.ENCODING_PCM_8BIT, C.ENCODING_PCM_16BIT, C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT)

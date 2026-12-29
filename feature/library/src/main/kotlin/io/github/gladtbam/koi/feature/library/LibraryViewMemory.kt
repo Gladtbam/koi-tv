@@ -36,6 +36,8 @@ internal class LibraryViewMemory(
     suspend fun remember(chosen: LibraryView) {
         if (!isLibrary && parentId.isNotEmpty()) return
         val session = sessions.activeSession.first() ?: return
-        withContext(NonCancellable) { libraryViews.remember(session.key, parentId, if (isLibrary) chosen else LibraryView(layout = chosen.layout)) }
+        withContext(NonCancellable) {
+            libraryViews.remember(session.key, parentId, if (isLibrary) chosen else LibraryView(layout = chosen.layout))
+        }
     }
 }

@@ -71,7 +71,9 @@ internal fun AboutPanel(
     PanelColumn(
         title = title,
         modifier = modifier,
-        state = rememberLazyListState(initialFirstVisibleItemIndex = if (opened < 0) 0 else opened + maxOf(paragraphs.size, 1)),
+        state = rememberLazyListState(
+            initialFirstVisibleItemIndex = if (opened < 0) 0 else opened + maxOf(paragraphs.size, 1),
+        ),
     ) {
         item(key = "title") {
             val name = item.name.takeIf { item.type == MediaType.EPISODE }
@@ -128,7 +130,11 @@ internal fun PersonWorksPanel(modifier: Modifier = Modifier, viewModel: AboutVie
             viewModel.openPerson(person)
         })
         items(works, key = { "work/${it.id}" }) { work ->
-            WorkItem(work, state.openWork?.takeIf { it.id == work.id }?.overview, onClick = { viewModel.toggleWork(work) })
+            WorkItem(
+                work,
+                state.openWork?.takeIf { it.id == work.id }?.overview,
+                onClick = { viewModel.toggleWork(work) },
+            )
         }
     }
 }
@@ -137,11 +143,18 @@ internal fun PersonWorksPanel(modifier: Modifier = Modifier, viewModel: AboutVie
 private fun LazyListScope.statusItem(content: Loadable<List<*>>, empty: Int, onRetry: () -> Unit) {
     if (content == Loadable.Failed) {
         item(key = "failed") {
-            ActionListItem(onClick = onRetry, headlineContent = { PanelText(stringResource(R.string.player_about_failed), maxLines = 2) })
+            ActionListItem(
+                onClick = onRetry,
+                headlineContent = { PanelText(stringResource(R.string.player_about_failed), maxLines = 2) },
+            )
         }
         return
     }
-    val text = if (content is Loadable.Loaded) empty.takeIf { content.value.isEmpty() } else R.string.player_about_loading
+    val text = if (content is Loadable.Loaded) {
+        empty.takeIf { content.value.isEmpty() }
+    } else {
+        R.string.player_about_loading
+    }
     if (text != null) {
         item(key = "status") {
             Text(
@@ -167,7 +180,11 @@ private fun PersonItem(member: CastMember, onClick: () -> Unit, modifier: Modifi
 
 @Composable
 private fun WorkItem(work: MediaItem, overview: Loadable<String>?, onClick: () -> Unit) {
-    val about = if (work.type == MediaType.EPISODE) listOfNotNull(episodeCode(work), work.name) else listOfNotNull(work.productionYear?.toString())
+    val about = if (work.type == MediaType.EPISODE) {
+        listOfNotNull(episodeCode(work), work.name)
+    } else {
+        listOfNotNull(work.productionYear?.toString())
+    }
     val expanded = when (overview) {
         null -> null
         Loadable.Loading -> stringResource(R.string.player_about_loading)

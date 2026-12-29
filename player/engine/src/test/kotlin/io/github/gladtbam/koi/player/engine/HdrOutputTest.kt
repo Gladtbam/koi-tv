@@ -13,8 +13,12 @@ import org.junit.Test
 
 class HdrOutputTest {
 
-    private fun choose(mode: HdrVideoMode, display: Boolean = false, decoder: Boolean = false, server: Boolean = false) =
-        HdrOutput.choose(mode, displaySupportsHdr = display, decoderConverts = decoder, serverAllowed = server)
+    private fun choose(
+        mode: HdrVideoMode,
+        display: Boolean = false,
+        decoder: Boolean = false,
+        server: Boolean = false,
+    ) = HdrOutput.choose(mode, displaySupportsHdr = display, decoderConverts = decoder, serverAllowed = server)
 
     @Test
     fun `自动时只在电视不支持 HDR、解码器又能转时在本机转，不麻烦服务器`() {
@@ -30,14 +34,20 @@ class HdrOutputTest {
 
     @Test
     fun `在本机转时不看电视，解码器不能转就交给服务器，没有权限时原样播放`() {
-        assertEquals(HdrOutput.SDR_ON_DEVICE, choose(HdrVideoMode.SDR_ON_DEVICE, display = true, decoder = true, server = true))
+        assertEquals(
+            HdrOutput.SDR_ON_DEVICE,
+            choose(HdrVideoMode.SDR_ON_DEVICE, display = true, decoder = true, server = true),
+        )
         assertEquals(HdrOutput.SDR_ON_SERVER, choose(HdrVideoMode.SDR_ON_DEVICE, server = true))
         assertEquals(HdrOutput.ORIGINAL, choose(HdrVideoMode.SDR_ON_DEVICE))
     }
 
     @Test
     fun `选了服务器但账号没有权限时当作自动`() {
-        assertEquals(HdrOutput.SDR_ON_SERVER, choose(HdrVideoMode.SDR_ON_SERVER, display = true, decoder = true, server = true))
+        assertEquals(
+            HdrOutput.SDR_ON_SERVER,
+            choose(HdrVideoMode.SDR_ON_SERVER, display = true, decoder = true, server = true),
+        )
         assertEquals(HdrOutput.SDR_ON_DEVICE, choose(HdrVideoMode.SDR_ON_SERVER, decoder = true))
         assertEquals(HdrOutput.ORIGINAL, choose(HdrVideoMode.SDR_ON_SERVER, display = true, decoder = true))
     }
@@ -47,7 +57,10 @@ class HdrOutputTest {
     @Test
     fun `每个解码器只问一次，Android 12 之前不问`() {
         var asked = 0
-        val support = ToneMappingSupport(sdkInt = 31) { asked++; true }
+        val support = ToneMappingSupport(sdkInt = 31) {
+            asked++
+            true
+        }
         assertNull(support.known(query))
         assertTrue(support.supports(query))
         assertTrue(support.supports(query))
@@ -56,7 +69,10 @@ class HdrOutputTest {
         support.supports(query.copy(hlg = true))
         assertEquals(2, asked)
 
-        val old = ToneMappingSupport(sdkInt = 30) { asked++; true }
+        val old = ToneMappingSupport(sdkInt = 30) {
+            asked++
+            true
+        }
         assertFalse(old.supports(query))
         assertEquals(2, asked)
     }
@@ -88,7 +104,9 @@ class HdrOutputTest {
         .setSampleMimeType(MimeTypes.VIDEO_H265)
         .setWidth(3840)
         .setHeight(2160)
-        .setColorInfo(ColorInfo.Builder().setColorSpace(C.COLOR_SPACE_BT2020).setColorTransfer(C.COLOR_TRANSFER_ST2084).build())
+        .setColorInfo(
+            ColorInfo.Builder().setColorSpace(C.COLOR_SPACE_BT2020).setColorTransfer(C.COLOR_TRANSFER_ST2084).build(),
+        )
         .build()
     private val decoder = DecoderInfo(query.decoder, DecoderKind.HARDWARE)
 

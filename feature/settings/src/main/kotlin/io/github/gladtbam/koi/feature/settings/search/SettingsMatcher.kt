@@ -16,7 +16,13 @@ internal class IndexedSetting(
 internal fun List<SettingEntry>.index(resources: Resources): List<IndexedSetting> = map { entry ->
     val title = resources.getString(entry.title)
     val detail = entry.detail?.let(resources::getString)
-    IndexedSetting(entry, title, detail, NameInitials.abbreviationOf(title), NameInitials.abbreviationOf(detail.orEmpty()))
+    IndexedSetting(
+        entry,
+        title,
+        detail,
+        NameInitials.abbreviationOf(title),
+        NameInitials.abbreviationOf(detail.orEmpty()),
+    )
 }
 
 /** 按输入的文字找设置。不分大小写，空格和标点不管：“hdr视频”找得到“HDR 视频”。 */

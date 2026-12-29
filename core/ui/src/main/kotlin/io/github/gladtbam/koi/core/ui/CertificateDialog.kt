@@ -29,7 +29,11 @@ fun CertificateDialog(certificate: ServerCertificate, onTrust: () -> Unit, onDis
     RefuseRemoteInput()
     val changed = certificate.replacesTrusted
     val title = stringResource(if (changed) R.string.ui_certificate_changed_title else R.string.ui_certificate_title)
-    val body = stringResource(if (changed) R.string.ui_certificate_changed_body else R.string.ui_certificate_body, certificate.endpoint)
+    val body =
+        stringResource(
+            if (changed) R.string.ui_certificate_changed_body else R.string.ui_certificate_body,
+            certificate.endpoint,
+        )
     PromptDialog(spoken = spokenList(title, body), onDismiss = onDismiss, maxWidth = 760.dp) { initialFocus ->
         Text(
             title,

@@ -25,7 +25,8 @@ class EmbyClientSettingsTest {
 
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
         createContext("/") { exchange ->
-            received += "${exchange.requestMethod} ${exchange.requestURI} ${exchange.requestHeaders.getFirst("X-Emby-Token")}"
+            received += "${exchange.requestMethod} ${exchange.requestURI} " +
+                "${exchange.requestHeaders.getFirst("X-Emby-Token")}"
             val body = exchange.requestBody.readBytes().decodeToString()
             if (exchange.requestMethod == "POST") stored = body
             val bytes = if (exchange.requestMethod == "POST") ByteArray(0) else stored.toByteArray()
@@ -41,8 +42,17 @@ class EmbyClientSettingsTest {
     fun tearDown() = server.stop(0)
 
     private val session = Session(
-        server = ServerInfo("bef2", "Emby", "4.10.3.0", ServerType.EMBY, "http://127.0.0.1:${server.address.port}/emby"),
-        userId = "u1", userName = "koi", accessToken = "token",
+        server = ServerInfo(
+            "bef2",
+            "Emby",
+            "4.10.3.0",
+            ServerType.EMBY,
+            "http://127.0.0.1:${server.address.port}/emb" +
+                "y",
+        ),
+        userId = "u1",
+        userName = "koi",
+        accessToken = "token",
     )
     private val settings = EmbyClientSettings(EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "dev1", "TV")))
 
@@ -55,7 +65,10 @@ class EmbyClientSettingsTest {
             Json.parseToJsonElement("""{"CustomPrefs":{"koi.fonts":"思源宋体"},"SortOrder":"Ascending","Client":"koi"}"""),
             Json.parseToJsonElement(stored),
         )
-        assertEquals(mapOf("koi.fonts" to "思源宋体"), (settings.read(session) as ServerResult.Success<ClientSettings>).value.values)
+        assertEquals(
+            mapOf("koi.fonts" to "思源宋体"),
+            (settings.read(session) as ServerResult.Success<ClientSettings>).value.values,
+        )
         assertEquals(
             listOf("GET", "POST", "GET").map { "$it /emby/DisplayPreferences/koi?userId=u1&client=koi token" },
             received,

@@ -37,7 +37,12 @@ fun CardRow(
             overflow = TextOverflow.Ellipsis,
         )
         FocusRestoringRow(
-            contentPadding = PaddingValues(start = startPadding, end = KoiDimens.SafeAreaHorizontal, top = 8.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(
+                start = startPadding,
+                end = KoiDimens.SafeAreaHorizontal,
+                top = 8.dp,
+                bottom = 8.dp,
+            ),
             state = state,
             content = content,
         )

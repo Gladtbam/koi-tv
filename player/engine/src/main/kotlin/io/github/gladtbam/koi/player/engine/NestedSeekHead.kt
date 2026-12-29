@@ -62,7 +62,8 @@ internal class NestedSeekHead {
      * 或者位置超出了文件（没下载完整）时不跟，免得原来能播的文件反而播不了。
      */
     fun endSeekHead(fileLength: Long): Boolean {
-        val follow = !cuesListed && fileLength != C.LENGTH_UNSET.toLong() && other in segmentPosition + 1 until fileLength
+        val follow =
+            !cuesListed && fileLength != C.LENGTH_UNSET.toLong() && other in segmentPosition + 1 until fileLength
         position = if (follow) other else C.INDEX_UNSET.toLong()
         return follow
     }
@@ -85,7 +86,11 @@ internal class NestedSeekHead {
                 input.peekFully(header, 0, header.size)
                 val seekHead = EbmlElements(header).next(allowTruncated = true) ?: return null
                 val end = seekHead.start + seekHead.size
-                if (seekHead.id != MatroskaIds.SEEK_HEAD || seekHead.size > MAX_SEEK_HEAD_BYTES || end > available) return null
+                if (seekHead.id != MatroskaIds.SEEK_HEAD || seekHead.size > MAX_SEEK_HEAD_BYTES ||
+                    end > available
+                ) {
+                    return null
+                }
                 val bytes = ByteArray(end.toInt())
                 input.resetPeekPosition()
                 input.peekFully(bytes, 0, bytes.size)
@@ -132,7 +137,11 @@ internal object MatroskaIds {
 }
 
 /** 依次读 [data] 里从 [position] 到 [end] 的 EBML 元素。 */
-internal class EbmlElements(private val data: ByteArray, private var position: Int = 0, private val end: Int = data.size) {
+internal class EbmlElements(
+    private val data: ByteArray,
+    private var position: Int = 0,
+    private val end: Int = data.size,
+) {
 
     /** 内容从 [start] 开始，长 [size] 字节。 */
     class Element(val id: Int, val start: Int, val size: Long)
@@ -153,7 +162,10 @@ internal class EbmlElements(private val data: ByteArray, private var position: I
 
     fun integer(element: Element): Long {
         var value = 0L
-        for (index in element.start until element.start + element.size.toInt()) value = value shl 8 or (data[index].toLong() and 0xFF)
+        for (index in element.start until element.start + element.size.toInt()) {
+            value =
+                value shl 8 or (data[index].toLong() and 0xFF)
+        }
         return value
     }
 

@@ -144,7 +144,10 @@ internal fun BoxScope.Hints(overlays: PlayerOverlays, content: @Composable Colum
         modifier = when {
             // 面板占着右边，提示放在左边剩下的地方
             overlays.panel != null ->
-                Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = KoiDimens.SafeAreaVertical, end = SidePanelWidth)
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(
+                    top = KoiDimens.SafeAreaVertical,
+                    end = SidePanelWidth,
+                )
             overlays.controls -> Modifier.align(Alignment.Center)
             else -> Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical)
         },

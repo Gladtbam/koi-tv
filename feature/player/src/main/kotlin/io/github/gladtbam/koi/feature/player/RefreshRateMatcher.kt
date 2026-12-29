@@ -78,7 +78,11 @@ internal object RefreshRateMatcher {
         if (currentMatch?.quality == Quality.EXACT) return RefreshRateChoice.AlreadyMatching
         val best = best(frameRate, modes.filter { it.width == current.width && it.height == current.height })
         return when {
-            best == null -> if (currentMatch != null) RefreshRateChoice.AlreadyMatching else RefreshRateChoice.NoMatchingMode
+            best == null -> if (currentMatch != null) {
+                RefreshRateChoice.AlreadyMatching
+            } else {
+                RefreshRateChoice.NoMatchingMode
+            }
             best.mode.id == current.id -> RefreshRateChoice.AlreadyMatching
             // 只有差一点的模式可选，现在的也差一点，不值得黑屏换一次
             best.quality == Quality.NEAR && currentMatch != null -> RefreshRateChoice.AlreadyMatching
@@ -122,8 +126,11 @@ internal object OutputResolution {
     fun choose(target: DisplayTarget, current: DisplayModeSpec, modes: List<DisplayModeSpec>): DisplayModeSpec? {
         val width = target.width?.takeIf { it > 0 } ?: return null
         val height = target.height?.takeIf { it > 0 } ?: return null
-        val sizes = modes.filter { it.height >= MIN_HEIGHT && abs(shape(it) - shape(current)) <= SHAPE_TOLERANCE }.sortedBy { it.height }
-        val chosen = sizes.firstOrNull { width <= it.width * OVERSIZE && height <= it.height * OVERSIZE } ?: sizes.lastOrNull()
+        val sizes =
+            modes.filter { it.height >= MIN_HEIGHT && abs(shape(it) - shape(current)) <= SHAPE_TOLERANCE }
+                .sortedBy { it.height }
+        val chosen =
+            sizes.firstOrNull { width <= it.width * OVERSIZE && height <= it.height * OVERSIZE } ?: sizes.lastOrNull()
         return chosen?.takeUnless { it.width == current.width && it.height == current.height }
     }
 

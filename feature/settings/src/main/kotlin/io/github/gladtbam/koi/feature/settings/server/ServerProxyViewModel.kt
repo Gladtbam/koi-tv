@@ -47,8 +47,9 @@ class ServerProxyViewModel @Inject constructor(
     private val saved = sessions.activeSession.map { it?.server?.id }.distinctUntilChanged()
         .flatMapLatest { serverId -> if (serverId == null) flowOf(null) else proxies.proxy(serverId) }
 
-    val uiState: StateFlow<ProxyUiState> = combine(saved, result) { proxy, result -> ProxyUiState(proxy?.toSaved(), loaded = true, result) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ProxyUiState())
+    val uiState: StateFlow<ProxyUiState> =
+        combine(saved, result) { proxy, result -> ProxyUiState(proxy?.toSaved(), loaded = true, result) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, ProxyUiState())
 
     val serverName: StateFlow<String> = sessions.activeSession.map { it?.server?.name.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
@@ -64,7 +65,13 @@ class ServerProxyViewModel @Inject constructor(
         show(ProxyEdit.Kind.TESTING)
         val address = server.proxiedAddress()
         localNetwork.request(address)
-        show(if (authenticator.connect(address) is ServerResult.Success) ProxyEdit.Kind.CONNECTED else ProxyEdit.Kind.UNREACHABLE)
+        show(
+            if (authenticator.connect(address) is ServerResult.Success) {
+                ProxyEdit.Kind.CONNECTED
+            } else {
+                ProxyEdit.Kind.UNREACHABLE
+            },
+        )
     }
 
     fun remove() = replaceJob {
@@ -74,7 +81,8 @@ class ServerProxyViewModel @Inject constructor(
 
     /** 现在用着的可能是不走代理的局域网地址，试要走代理的那个。 */
     private fun ServerInfo.proxiedAddress(): String =
-        (listOf(baseUrl) + allAddresses).firstOrNull { address -> serverUrl(address)?.let(routes::proxyFor) != null } ?: baseUrl
+        (listOf(baseUrl) + allAddresses).firstOrNull { address -> serverUrl(address)?.let(routes::proxyFor) != null }
+            ?: baseUrl
 
     private fun show(kind: ProxyEdit.Kind) {
         result.value = ProxyEdit(kind)

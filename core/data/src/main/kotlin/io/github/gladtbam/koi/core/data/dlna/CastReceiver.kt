@@ -49,7 +49,13 @@ class CastReceiver internal constructor(
     /** 充当接收端，一直到取消。 */
     private val service: suspend () -> Unit,
 ) {
-    private constructor(settings: PlaybackSettingsRepository, gate: AccountGate, localNetwork: LocalNetworkAccess, context: Context, renderer: CastRenderer) :
+    private constructor(
+        settings: PlaybackSettingsRepository,
+        gate: AccountGate,
+        localNetwork: LocalNetworkAccess,
+        context: Context,
+        renderer: CastRenderer,
+    ) :
         this(
             settings.settings.map { it.castReceiver },
             gate.state,

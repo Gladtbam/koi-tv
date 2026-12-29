@@ -14,7 +14,8 @@ import androidx.media3.extractor.text.SubtitleParser
  * 内存不够却当作读文件出错；片子里的字幕和视频一起读，坏一张图整部片就放不了。
  */
 @OptIn(UnstableApi::class)
-internal class GuardedSubtitleParser(private val delegate: SubtitleParser, private val isPgs: Boolean) : SubtitleParser by delegate {
+internal class GuardedSubtitleParser(private val delegate: SubtitleParser, private val isPgs: Boolean) :
+    SubtitleParser by delegate {
 
     override fun parse(
         data: ByteArray,
@@ -60,7 +61,8 @@ internal object PgsImages {
             if (size > end - body) return true
             val isFirst = size >= IMAGE_HEADER && data[body + FLAGS_OFFSET].toInt() and FLAG_FIRST != 0
             if (data[position].toInt() == SECTION_IMAGE && isFirst) {
-                val pixels = data.unsignedShort(body + WIDTH_OFFSET).toLong() * data.unsignedShort(body + WIDTH_OFFSET + 2)
+                val pixels = data.unsignedShort(body + WIDTH_OFFSET)
+                    .toLong() * data.unsignedShort(body + WIDTH_OFFSET + 2)
                 if (pixels > MAX_PIXELS) return false
             }
             position = body + size
@@ -68,5 +70,6 @@ internal object PgsImages {
         return true
     }
 
-    private fun ByteArray.unsignedShort(at: Int): Int = (this[at].toInt() and 0xFF shl 8) or (this[at + 1].toInt() and 0xFF)
+    private fun ByteArray.unsignedShort(at: Int): Int =
+        (this[at].toInt() and 0xFF shl 8) or (this[at + 1].toInt() and 0xFF)
 }

@@ -26,10 +26,7 @@ internal enum class ApprovalAnswer { APPROVED, UNKNOWN_CODE, UNAUTHORIZED, UNREA
  * 不用 SDK 的 authorizeQuickConnect：SDK 把每个请求的完整地址写进日志，代码就在地址里。
  */
 @Singleton
-internal class QuickConnectApproval(
-    private val clients: JellyfinClients,
-    private val http: OkHttpClient,
-) {
+internal class QuickConnectApproval(private val clients: JellyfinClients, private val http: OkHttpClient) {
     @Inject
     constructor(clients: JellyfinClients, tls: ServerTls, routes: ServerRoutes) : this(
         clients,
@@ -38,7 +35,12 @@ internal class QuickConnectApproval(
 
     suspend fun send(session: Session, code: String): ApprovalAnswer = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url(clients.client(session).createUrl(PATH, queryParameters = mapOf("code" to code, "userId" to session.userId)))
+            .url(
+                clients.client(session).createUrl(
+                    PATH,
+                    queryParameters = mapOf("code" to code, "userId" to session.userId),
+                ),
+            )
             .header("Authorization", clients.authorizationHeader(session))
             .post(ByteArray(0).toRequestBody())
             .build()

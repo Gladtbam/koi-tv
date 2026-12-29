@@ -49,10 +49,16 @@ class ScreensaverSettingsViewModelTest {
     @Test
     fun `列出有电影和剧集的媒体库，去掉的记在这个账号下`() {
         val viewModel = viewModel()
-        assertEquals(listOf("anime" to true, "movies" to true), viewModel.uiState.value.libraries?.map { it.id to it.used })
+        assertEquals(
+            listOf("anime" to true, "movies" to true),
+            viewModel.uiState.value.libraries?.map { it.id to it.used },
+        )
 
         viewModel.setLibraryUsed("movies", false)
-        assertEquals(listOf("anime" to true, "movies" to false), viewModel.uiState.value.libraries?.map { it.id to it.used })
+        assertEquals(
+            listOf("anime" to true, "movies" to false),
+            viewModel.uiState.value.libraries?.map { it.id to it.used },
+        )
         assertEquals(mapOf(xiaoming.key to HomeLayout(screensaverExcluded = setOf("movies"))), layouts.layouts.value)
 
         viewModel.setLibraryUsed("movies", true)

@@ -30,7 +30,9 @@ class ServerClock(private val now: () -> Instant = Instant::now) {
         val toServer = millisBetween(sent, reading.requestReceived)
         val fromServer = millisBetween(received, reading.responseSent)
         val offset = (toServer + fromServer) / 2
-        val delay = (millisBetween(sent, received) - millisBetween(reading.requestReceived, reading.responseSent)).coerceAtLeast(0)
+        val delay =
+            (millisBetween(sent, received) - millisBetween(reading.requestReceived, reading.responseSent))
+                .coerceAtLeast(0)
         samples.addLast(Sample(offset, delay))
         while (samples.size > MAX_SAMPLES) samples.removeFirst()
     }

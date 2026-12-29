@@ -121,15 +121,20 @@ internal class RoutingServerAuthenticator @Inject constructor(
         }
     }
 
-    override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = servers.of(server.type).checkAddress(server, address)
+    override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck =
+        servers.of(server.type).checkAddress(server, address)
 
-    override suspend fun authenticateByName(server: ServerInfo, username: String, password: String): ServerResult<Session> =
-        servers.of(server.type).authenticateByName(server, username, password)
+    override suspend fun authenticateByName(
+        server: ServerInfo,
+        username: String,
+        password: String,
+    ): ServerResult<Session> = servers.of(server.type).authenticateByName(server, username, password)
 
     override suspend fun isQuickConnectEnabled(server: ServerInfo): Boolean =
         servers.of(server.type).isQuickConnectEnabled(server)
 
-    override fun quickConnect(server: ServerInfo): Flow<QuickConnectState> = servers.of(server.type).quickConnect(server)
+    override fun quickConnect(server: ServerInfo): Flow<QuickConnectState> =
+        servers.of(server.type).quickConnect(server)
 
     override suspend fun approveQuickConnect(session: Session, code: String): ServerResult<Boolean> =
         servers.of(session.server.type).approveQuickConnect(session, code)
@@ -158,13 +163,17 @@ internal class RoutingMediaLibraryService @Inject constructor(
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> =
         of(session).resumeItems(session, limit)
 
-    override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = of(session).nextUp(session, limit)
+    override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> =
+        of(session).nextUp(session, limit)
 
     override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> =
         of(session).suggestions(session, limit)
 
-    override suspend fun randomBackdrops(session: Session, limit: Int, libraryId: String?): ServerResult<List<MediaItem>> =
-        of(session).randomBackdrops(session, limit, libraryId)
+    override suspend fun randomBackdrops(
+        session: Session,
+        limit: Int,
+        libraryId: String?,
+    ): ServerResult<List<MediaItem>> = of(session).randomBackdrops(session, limit, libraryId)
 
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> =
         of(session).favorites(session, limit)
@@ -197,14 +206,23 @@ internal class RoutingMediaLibraryService @Inject constructor(
         filter: BrowseFilter,
     ): ServerResult<List<BrowseName>> = of(session).browseNames(session, parentId, kind, sort, filter)
 
-    override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> =
-        of(session).filterOptions(session, parentId, kind)
+    override suspend fun filterOptions(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+    ): ServerResult<FilterOptions> = of(session).filterOptions(session, parentId, kind)
 
-    override suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<FacetCount>> =
-        of(session).facetCounts(session, parentId, kind)
+    override suspend fun facetCounts(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+    ): ServerResult<List<FacetCount>> = of(session).facetCounts(session, parentId, kind)
 
-    override suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>> =
-        of(session).upcomingEpisodes(session, libraryId, limit)
+    override suspend fun upcomingEpisodes(
+        session: Session,
+        libraryId: String,
+        limit: Int,
+    ): ServerResult<List<UpcomingEpisode>> = of(session).upcomingEpisodes(session, libraryId, limit)
 
     override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> =
         of(session).watchHistory(session, startIndex, limit)
@@ -212,8 +230,11 @@ internal class RoutingMediaLibraryService @Inject constructor(
     override suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>> =
         of(session).recentlyAdded(session, limit)
 
-    override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
-        of(session).latestItems(session, library, limit)
+    override suspend fun latestItems(
+        session: Session,
+        library: MediaLibrary,
+        limit: Int,
+    ): ServerResult<List<MediaItem>> = of(session).latestItems(session, library, limit)
 
     override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> =
         of(session).itemDetail(session, itemId)
@@ -233,8 +254,11 @@ internal class RoutingMediaLibraryService @Inject constructor(
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         of(session).nextEpisode(session, seriesId, episodeId)
 
-    override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
-        of(session).previousEpisode(session, seriesId, episodeId)
+    override suspend fun previousEpisode(
+        session: Session,
+        seriesId: String,
+        episodeId: String,
+    ): ServerResult<MediaItem?> = of(session).previousEpisode(session, seriesId, episodeId)
 
     override suspend fun search(
         session: Session,
@@ -246,7 +270,8 @@ internal class RoutingMediaLibraryService @Inject constructor(
     override suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>> =
         of(session).searchPeople(session, query, limit)
 
-    override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = of(session).searchNames(session)
+    override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> =
+        of(session).searchNames(session)
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
         of(session).itemsByIds(session, ids)
@@ -271,7 +296,8 @@ internal class RoutingMediaLibraryService @Inject constructor(
     override suspend fun additionalParts(session: Session, itemId: String): ServerResult<List<FilmPart>> =
         of(session).additionalParts(session, itemId)
 
-    override suspend fun deleteItem(session: Session, itemId: String): ServerResult<Unit> = of(session).deleteItem(session, itemId)
+    override suspend fun deleteItem(session: Session, itemId: String): ServerResult<Unit> =
+        of(session).deleteItem(session, itemId)
 
     override suspend fun deletePaths(session: Session, itemId: String): ServerResult<List<String>> =
         of(session).deletePaths(session, itemId)
@@ -300,11 +326,14 @@ internal class RoutingPlaybackService @Inject constructor(
 
     override suspend fun account(session: Session): ServerResult<AccountInfo> = of(session).account(session)
 
-    override suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>> = of(session).fallbackFonts(session)
+    override suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>> =
+        of(session).fallbackFonts(session)
 
-    override fun fallbackFontFile(session: Session, name: String): RemoteFile = of(session).fallbackFontFile(session, name)
+    override fun fallbackFontFile(session: Session, name: String): RemoteFile =
+        of(session).fallbackFontFile(session, name)
 
-    override fun bitrateTestFile(session: Session, sizeBytes: Int): RemoteFile = of(session).bitrateTestFile(session, sizeBytes)
+    override fun bitrateTestFile(session: Session, sizeBytes: Int): RemoteFile =
+        of(session).bitrateTestFile(session, sizeBytes)
 
     override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> =
         of(session).stopTranscode(session, playSessionId)
@@ -363,11 +392,13 @@ internal class RoutingRemoteControlService @Inject constructor(
 
     override suspend fun playingElsewhere(session: Session) = of(session).playingElsewhere(session)
 
-    override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere) = of(session).stopElsewhere(session, playing)
+    override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere) =
+        of(session).stopElsewhere(session, playing)
 
     override suspend fun otherDevices(session: Session) = of(session).otherDevices(session)
 
-    override suspend fun playOn(session: Session, device: OtherDevice, play: RemoteCommand.Play) = of(session).playOn(session, device, play)
+    override suspend fun playOn(session: Session, device: OtherDevice, play: RemoteCommand.Play) =
+        of(session).playOn(session, device, play)
 }
 
 @Singleton
@@ -393,16 +424,27 @@ internal class RoutingSyncPlayService @Inject constructor(
 
     override suspend fun seek(session: Session, positionMillis: Long) = of(session).seek(session, positionMillis)
 
-    override suspend fun nextItem(session: Session, playlistItemId: String) = of(session).nextItem(session, playlistItemId)
+    override suspend fun nextItem(session: Session, playlistItemId: String) =
+        of(session).nextItem(session, playlistItemId)
 
     override suspend fun previousItem(session: Session, playlistItemId: String) =
         of(session).previousItem(session, playlistItemId)
 
-    override suspend fun buffering(session: Session, at: Instant, positionMillis: Long, isPlaying: Boolean, playlistItemId: String) =
-        of(session).buffering(session, at, positionMillis, isPlaying, playlistItemId)
+    override suspend fun buffering(
+        session: Session,
+        at: Instant,
+        positionMillis: Long,
+        isPlaying: Boolean,
+        playlistItemId: String,
+    ) = of(session).buffering(session, at, positionMillis, isPlaying, playlistItemId)
 
-    override suspend fun ready(session: Session, at: Instant, positionMillis: Long, isPlaying: Boolean, playlistItemId: String) =
-        of(session).ready(session, at, positionMillis, isPlaying, playlistItemId)
+    override suspend fun ready(
+        session: Session,
+        at: Instant,
+        positionMillis: Long,
+        isPlaying: Boolean,
+        playlistItemId: String,
+    ) = of(session).ready(session, at, positionMillis, isPlaying, playlistItemId)
 
     override suspend fun ping(session: Session, pingMillis: Long) = of(session).ping(session, pingMillis)
 

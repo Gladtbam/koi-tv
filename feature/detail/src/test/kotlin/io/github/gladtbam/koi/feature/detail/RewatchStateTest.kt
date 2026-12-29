@@ -8,14 +8,23 @@ import org.junit.Test
 
 class RewatchStateTest {
 
-    private fun season(number: Int?, left: Int?) =
-        MediaItem(id = "s$number", type = MediaType.SEASON, name = "季", seasonNumber = number, unplayedCount = left, played = left == 0)
-
-    private fun episodes(watched: Int, left: Int) = EpisodeList.Loaded(
-        List(watched + left) { MediaItem(id = "e$it", type = MediaType.EPISODE, name = "集", seasonNumber = 1, played = it < watched) },
+    private fun season(number: Int?, left: Int?) = MediaItem(
+        id = "s$number",
+        type = MediaType.SEASON,
+        name = "季",
+        seasonNumber = number,
+        unplayedCount = left,
+        played = left == 0,
     )
 
-    private fun watched(vararg seasons: MediaItem, episodes: EpisodeList = EpisodeList.Loading) = isWatchedOnce(seasons.toList(), episodes)
+    private fun episodes(watched: Int, left: Int) = EpisodeList.Loaded(
+        List(watched + left) {
+            MediaItem(id = "e$it", type = MediaType.EPISODE, name = "集", seasonNumber = 1, played = it < watched)
+        },
+    )
+
+    private fun watched(vararg seasons: MediaItem, episodes: EpisodeList = EpisodeList.Loading) =
+        isWatchedOnce(seasons.toList(), episodes)
 
     @Test
     fun `正片都看过了就能重看，特别篇不管`() {

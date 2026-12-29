@@ -8,7 +8,10 @@ class ThisDeviceTest {
 
     @Test
     fun `指向这台设备自己的地址，怎么写都认得出`() {
-        for (host in listOf("localhost", "127.0.0.1", "127.9.9.9", "0.0.0.0", "[::1]", "[0:0:0:0:0:0:0:1]", "[::]", "[::ffff:7f00:1]", "[::ffff:127.0.0.1]")) {
+        for (host in listOf(
+            "localhost", "127.0.0.1", "127.9.9.9", "0.0.0.0", "[::1]", "[0:0:0:0:0:0:0:1]", "[::]", "[::ffff:7f00:1]",
+            "[::ffff:127.0.0.1]",
+        )) {
             assertTrue(host, pointsToThisDevice(host))
         }
     }

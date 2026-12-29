@@ -18,7 +18,11 @@ class DataStoreSearchHistoryRepositoryTest {
     private fun file() = File(tmp.root, "search_history.json")
 
     private fun TestScope.repository() = DataStoreSearchHistoryRepository(
-        DataStoreFactory.create(serializer = StoredSearchHistorySerializer, scope = backgroundScope, produceFile = { file() }),
+        DataStoreFactory.create(
+            serializer = StoredSearchHistorySerializer,
+            scope = backgroundScope,
+            produceFile = { file() },
+        ),
     )
 
     @Test

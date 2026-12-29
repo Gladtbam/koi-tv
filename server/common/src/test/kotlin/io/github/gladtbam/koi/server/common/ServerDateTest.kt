@@ -11,8 +11,14 @@ class ServerDateTest {
 
     @Test
     fun `电视的时钟慢或快时，换算成电视上的时刻`() {
-        assertEquals(Instant.parse("2026-12-25T00:50:00Z"), played.onLocalClock(serverNow, now = Instant.parse("2026-12-25T01:20:00Z")))
-        assertEquals(Instant.parse("2026-12-25T03:00:00Z"), played.onLocalClock(serverNow, now = Instant.parse("2026-12-25T03:30:00Z")))
+        assertEquals(
+            Instant.parse("2026-12-25T00:50:00Z"),
+            played.onLocalClock(serverNow, now = Instant.parse("2026-12-25T01:20:00Z")),
+        )
+        assertEquals(
+            Instant.parse("2026-12-25T03:00:00Z"),
+            played.onLocalClock(serverNow, now = Instant.parse("2026-12-25T03:30:00Z")),
+        )
     }
 
     @Test

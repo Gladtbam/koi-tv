@@ -71,7 +71,10 @@ internal object SpeakerTones {
         for (frame in 0 until sounding) {
             val sample = if (speaker == Speaker.SUBWOOFER) bass(frame) else noise.next()
             val value = (sample * fade(frame, sounding)).coerceIn(-1.0, 1.0)
-            buffer.putShort(HEADER_BYTES + (lead + frame) * frameBytes + channel * BYTES_PER_SAMPLE, (value * Short.MAX_VALUE).toInt().toShort())
+            buffer.putShort(
+                HEADER_BYTES + (lead + frame) * frameBytes + channel * BYTES_PER_SAMPLE,
+                (value * Short.MAX_VALUE).toInt().toShort(),
+            )
         }
         return buffer.array()
     }

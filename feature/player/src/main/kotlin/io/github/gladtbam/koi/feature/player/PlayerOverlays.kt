@@ -200,7 +200,8 @@ internal class Scrubber(private val player: Player, private val onSeek: (positio
     }
 
     /** 从正在播的位置后退或前进 [stepMillis]，马上跳。 */
-    fun seekBy(forward: Boolean, stepMillis: Long) = seekTo(SeekSteps.target(player.currentPosition, stepMillis, forward, duration))
+    fun seekBy(forward: Boolean, stepMillis: Long) =
+        seekTo(SeekSteps.target(player.currentPosition, stepMillis, forward, duration))
 
     /** 后退或前进一大步，见 [SeekSteps.bigStepMillis]。 */
     fun bigStep(forward: Boolean) = seekBy(forward, SeekSteps.bigStepMillis(duration))

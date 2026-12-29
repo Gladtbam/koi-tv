@@ -87,7 +87,8 @@ internal class ChannelDownmixer(private val outputChannels: Int) {
         const val STEREO_GAIN = 0.5f
 
         /** 混成 5.1 时归到环绕的倍数：立体声里的那一份，去掉环绕自己压低的 3 dB。 */
-        fun surroundGain(channel: Channel, left: Boolean): Float = (if (left) channel.left else channel.right) / MINUS_3_DB
+        fun surroundGain(channel: Channel, left: Boolean): Float =
+            (if (left) channel.left else channel.right) / MINUS_3_DB
 
         /**
          * 各种声道数的排列。声音大多由 FFmpeg 解码，按它的顺序；和 Android 的只差 6.1（后中置和左右环绕的先后不同）。

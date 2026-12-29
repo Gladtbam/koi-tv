@@ -37,8 +37,10 @@ object BlurHash {
         }
 
         // 余弦值只和坐标、分量序号有关，先算好，避免在像素循环里重复计算
-        val cosX = FloatArray(width * componentsX) { cos(PI * (it / componentsX) * (it % componentsX) / width).toFloat() }
-        val cosY = FloatArray(height * componentsY) { cos(PI * (it / componentsY) * (it % componentsY) / height).toFloat() }
+        val cosX =
+            FloatArray(width * componentsX) { cos(PI * (it / componentsX) * (it % componentsX) / width).toFloat() }
+        val cosY =
+            FloatArray(height * componentsY) { cos(PI * (it / componentsY) * (it % componentsY) / height).toFloat() }
 
         val pixels = IntArray(width * height)
         for (y in 0 until height) {

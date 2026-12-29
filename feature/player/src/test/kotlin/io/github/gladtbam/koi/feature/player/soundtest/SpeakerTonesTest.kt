@@ -20,16 +20,32 @@ class SpeakerTonesTest {
         // Android 的 5.1 是左、右、中置、低音炮、左环绕、右环绕；7.1 的第 5、6 个是后置，第 7、8 个才是环绕
         val expected = mapOf(
             2 to listOf(Speaker.LEFT, Speaker.RIGHT),
-            6 to listOf(Speaker.LEFT, Speaker.RIGHT, Speaker.CENTER, Speaker.SUBWOOFER, Speaker.LEFT_SURROUND, Speaker.RIGHT_SURROUND),
+            6 to listOf(
+                Speaker.LEFT,
+                Speaker.RIGHT,
+                Speaker.CENTER,
+                Speaker.SUBWOOFER,
+                Speaker.LEFT_SURROUND,
+                Speaker.RIGHT_SURROUND,
+            ),
             8 to listOf(
-                Speaker.LEFT, Speaker.RIGHT, Speaker.CENTER, Speaker.SUBWOOFER,
-                Speaker.LEFT_BACK, Speaker.RIGHT_BACK, Speaker.LEFT_SURROUND, Speaker.RIGHT_SURROUND,
+                Speaker.LEFT,
+                Speaker.RIGHT,
+                Speaker.CENTER,
+                Speaker.SUBWOOFER,
+                Speaker.LEFT_BACK,
+                Speaker.RIGHT_BACK,
+                Speaker.LEFT_SURROUND,
+                Speaker.RIGHT_SURROUND,
             ),
         )
         expected.forEach { (channels, order) ->
             assertEquals(order.toSet(), speakersOf(channels).toSet())
             order.forEachIndexed { index, speaker ->
-                val sounding = samples(SpeakerTones.wav(speaker, channels), channels).map { channel -> channel.any { it != 0.toShort() } }
+                val sounding =
+                    samples(SpeakerTones.wav(speaker, channels), channels).map { channel ->
+                        channel.any { it != 0.toShort() }
+                    }
                 assertEquals("$channels 声道的 $speaker", List(channels) { it == index }, sounding)
             }
         }
@@ -38,7 +54,14 @@ class SpeakerTonesTest {
     @Test
     fun `依次播放从左边绕一圈，低音炮最后`() {
         assertEquals(
-            listOf(Speaker.LEFT, Speaker.CENTER, Speaker.RIGHT, Speaker.RIGHT_SURROUND, Speaker.LEFT_SURROUND, Speaker.SUBWOOFER),
+            listOf(
+                Speaker.LEFT,
+                Speaker.CENTER,
+                Speaker.RIGHT,
+                Speaker.RIGHT_SURROUND,
+                Speaker.LEFT_SURROUND,
+                Speaker.SUBWOOFER,
+            ),
             speakersOf(6),
         )
     }

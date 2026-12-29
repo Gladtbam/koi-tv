@@ -68,7 +68,10 @@ class PlaybackProblemsTest {
     @Test
     fun `断网和读取出错不报告，重试时照原样接着播`() = runTest {
         val problems = problems()
-        for (code in listOf(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_UNSPECIFIED)) {
+        for (code in listOf(
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        )) {
             problems.show(code)
             assertTrue(problems.wasInterrupted)
             assertEquals(code, problems.lastErrorCode)

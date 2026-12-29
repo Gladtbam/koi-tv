@@ -15,7 +15,8 @@ internal class CustomHeaders(private val routes: ServerRoutes) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val server = chain.call().request().url
         val request = chain.request()
-        return chain.proceed(request.with(routes.headersFor(server.toUrl(), request.url.toUrl()))).withoutProxyChallenge()
+        return chain.proceed(request.with(routes.headersFor(server.toUrl(), request.url.toUrl())))
+            .withoutProxyChallenge()
     }
 }
 

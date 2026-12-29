@@ -48,7 +48,12 @@ class UpcomingViewModelTest {
 
     @Test
     fun `没有 ID 的单集各算一集，按下打开整部剧`() {
-        val first = UpcomingEpisode(MediaItem("", MediaType.EPISODE, "TBA", seriesId = "s1", seasonNumber = 3, episodeNumber = 1), today, false)
+        val first =
+            UpcomingEpisode(
+                MediaItem("", MediaType.EPISODE, "TBA", seriesId = "s1", seasonNumber = 3, episodeNumber = 1),
+                today,
+                false,
+            )
         val second = first.copy(item = first.item.copy(episodeNumber = 2))
         val otherSeries = first.copy(item = first.item.copy(seriesId = "s2"))
 

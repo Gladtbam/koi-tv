@@ -41,13 +41,20 @@ class FilmParts(private val film: ItemDetail, private val others: List<FilmPart>
         val plain = film.item.copy(resumePositionMillis = null, progress = null)
         add(plain.copy(part = PartNumber(plain.id, 1, count)))
         others.forEachIndexed { index, part ->
-            add(plain.copy(id = part.id, runTimeMillis = part.runTimeMillis, part = PartNumber(plain.id, index + 2, count)))
+            add(
+                plain.copy(
+                    id = part.id,
+                    runTimeMillis = part.runTimeMillis,
+                    part = PartNumber(plain.id, index + 2, count),
+                ),
+            )
         }
     }
 
     operator fun contains(itemId: String): Boolean = items.any { it.id == itemId }
 
-    fun next(itemId: String): MediaItem? = items.getOrNull(items.indexOfFirst { it.id == itemId }.takeIf { it >= 0 }?.plus(1) ?: -1)
+    fun next(itemId: String): MediaItem? =
+        items.getOrNull(items.indexOfFirst { it.id == itemId }.takeIf { it >= 0 }?.plus(1) ?: -1)
 
     fun previous(itemId: String): MediaItem? = items.getOrNull(items.indexOfFirst { it.id == itemId } - 1)
 
@@ -63,16 +70,24 @@ class FilmParts(private val film: ItemDetail, private val others: List<FilmPart>
     /** 某一段的详情 [detail] 换上整部片的片名、图片和第几段。 */
     fun present(detail: ItemDetail): ItemDetail {
         val item = items.firstOrNull { it.id == detail.item.id } ?: return detail
-        return detail.copy(item = item.copy(runTimeMillis = detail.item.runTimeMillis ?: item.runTimeMillis), overview = film.overview)
+        return detail.copy(
+            item = item.copy(runTimeMillis = detail.item.runTimeMillis ?: item.runTimeMillis),
+            overview = film.overview,
+        )
     }
 
     /** 接着上次看时，上次可能看到了后面的某一段：最近播放过的是哪段就从哪段接着放。从头放时不变。 */
     fun resume(request: PlaybackRequest): PlaybackRequest {
         if (request.startPositionMillis <= 0 || request.exactPosition) return request
-        val latest = others.filter { it.lastPlayed != null }.maxByOrNull { it.lastPlayed ?: Instant.MIN } ?: return request
+        val latest =
+            others.filter { it.lastPlayed != null }.maxByOrNull { it.lastPlayed ?: Instant.MIN } ?: return request
         if (film.lastPlayed != null && latest.lastPlayed?.isAfter(film.lastPlayed) != true) return request
         // 音轨和字幕的序号是第一段这个文件的，别的段不一定对得上，照记住的偏好选
-        return PlaybackRequest(itemId = latest.id, startPositionMillis = latest.resumePositionMillis ?: 0, recorded = request.recorded)
+        return PlaybackRequest(
+            itemId = latest.id,
+            startPositionMillis = latest.resumePositionMillis ?: 0,
+            recorded = request.recorded,
+        )
     }
 
     /** 放到第 [positionMillis] 时该向服务器报告哪个位置。 */

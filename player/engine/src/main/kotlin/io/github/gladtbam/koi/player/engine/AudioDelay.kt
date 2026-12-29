@@ -32,10 +32,7 @@ internal class AudioDelay(private val output: StateFlow<SoundOutput>) {
  * 不会报出片头之前的负数位置。声音要延后时位置往前报，画面开头会跳过 d 这一小段。
  */
 @OptIn(UnstableApi::class)
-internal class DelayedAudioSink(
-    sink: AudioSink,
-    private val delay: AudioDelay,
-) : ForwardingAudioSink(sink) {
+internal class DelayedAudioSink(sink: AudioSink, private val delay: AudioDelay) : ForwardingAudioSink(sink) {
 
     /** 这次开始播放或跳转后，第一段声音的时间；还没有声音时为 [C.TIME_UNSET]。 */
     private var firstBufferTimeUs = C.TIME_UNSET

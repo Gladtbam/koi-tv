@@ -26,12 +26,13 @@ class DownloadMirrorTest {
     private var clock = 0L
     private val requests = MirroredRequests({ mirror }, { _, _ -> }, { clock })
 
-    private fun run(failing: (String) -> Boolean, address: String = url): String = requests.run(address) { target, viaMirror ->
-        requested += target
-        assertEquals(target != address, viaMirror)
-        if (failing(target)) throw IOException("连不上")
-        target
-    }
+    private fun run(failing: (String) -> Boolean, address: String = url): String =
+        requests.run(address) { target, viaMirror ->
+            requested += target
+            assertEquals(target != address, viaMirror)
+            if (failing(target)) throw IOException("连不上")
+            target
+        }
 
     @Test
     fun `整理填的镜像地址`() {
@@ -39,7 +40,16 @@ class DownloadMirrorTest {
         assertEquals("https://gh.example.com", normalizeMirrorAddress("HTTPS://gh.example.com"))
         assertEquals("http://192.168.1.10:8080/proxy", normalizeMirrorAddress("http://192.168.1.10:8080/proxy//"))
         assertEquals("https://gh.example.com", normalizeMirrorAddress("https://gh.example.com/https://github.com/"))
-        for (text in listOf("", "  ", "https://", "ftp://gh.example.com", "gh example", "https://a:b@gh.example.com", "https://gh.example.com/?u=", ":8080")) {
+        for (text in listOf(
+            "",
+            "  ",
+            "https://",
+            "ftp://gh.example.com",
+            "gh example",
+            "https://a:b@gh.example.com",
+            "https://gh.example.com/?u=",
+            ":8080",
+        )) {
             assertNull(text, normalizeMirrorAddress(text))
         }
     }
@@ -95,8 +105,10 @@ class DownloadMirrorTest {
         }
     }
 
-    private suspend fun download(target: File, open: (String) -> InputStream): DownloadCheck =
-        requests.download(url, { requested += it; open(it) }, target, content.size.toLong(), sha256) {}
+    private suspend fun download(target: File, open: (String) -> InputStream): DownloadCheck = requests.download(url, {
+        requested += it
+        open(it)
+    }, target, content.size.toLong(), sha256) {}
 
     @Test
     fun `直接下载太慢时换成镜像从头下`() = runTest {
@@ -159,7 +171,10 @@ class DownloadMirrorTest {
                 }
             }
         }
-        assertEquals(DownloadCheck.OK, requests.download(url, open, File(folder.root, "a.apk"), big.size.toLong(), sha) {})
+        assertEquals(
+            DownloadCheck.OK,
+            requests.download(url, open, File(folder.root, "a.apk"), big.size.toLong(), sha) {},
+        )
         assertEquals(listOf(url), requested)
     }
 }

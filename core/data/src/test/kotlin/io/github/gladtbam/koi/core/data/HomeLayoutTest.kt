@@ -69,34 +69,56 @@ class HomeLayoutTest {
     @Test
     fun `上下移动和移到两头`() {
         val up = HomeLayout().withRowMoved("favorites", defaults, 1)
-        assertEquals(listOf("resume", "favorites", "next-up", "suggestions", "latest-a", "latest-b"), up.order(defaults))
+        assertEquals(
+            listOf("resume", "favorites", "next-up", "suggestions", "latest-a", "latest-b"),
+            up.order(defaults),
+        )
 
         val down = up.withRowMoved("resume", defaults, 1)
-        assertEquals(listOf("favorites", "resume", "next-up", "suggestions", "latest-a", "latest-b"), down.order(defaults))
+        assertEquals(
+            listOf("favorites", "resume", "next-up", "suggestions", "latest-a", "latest-b"),
+            down.order(defaults),
+        )
 
         val bottom = down.withRowMoved("favorites", defaults, Int.MAX_VALUE)
-        assertEquals(listOf("resume", "next-up", "suggestions", "latest-a", "latest-b", "favorites"), bottom.order(defaults))
+        assertEquals(
+            listOf("resume", "next-up", "suggestions", "latest-a", "latest-b", "favorites"),
+            bottom.order(defaults),
+        )
 
         val top = bottom.withRowMoved("latest-b", defaults, -1)
-        assertEquals(listOf("latest-b", "resume", "next-up", "suggestions", "latest-a", "favorites"), top.order(defaults))
+        assertEquals(
+            listOf("latest-b", "resume", "next-up", "suggestions", "latest-a", "favorites"),
+            top.order(defaults),
+        )
     }
 
     @Test
     fun `移动一行时，这台电视上现在没有的行还在原来的地方`() {
-        val layout = HomeLayout(rowOrder = listOf("custom-newer", "latest-b", "latest-hidden", "custom-newest", "resume", "next-up"))
+        val layout =
+            HomeLayout(
+                rowOrder = listOf("custom-newer", "latest-b", "latest-hidden", "custom-newest", "resume", "next-up"),
+            )
         val moved = layout.withRowMoved("resume", defaults, 0)
         assertEquals(
-            listOf("custom-newer", "resume", "latest-b", "latest-hidden", "custom-newest", "next-up", "favorites", "suggestions", "latest-a"),
+            listOf(
+                "custom-newer", "resume", "latest-b", "latest-hidden", "custom-newest", "next-up", "favorites",
+                "suggestions", "latest-a",
+            ),
             moved.rowOrder,
         )
-        assertEquals(listOf("resume", "latest-b", "next-up", "favorites", "suggestions", "latest-a"), moved.order(defaults))
+        assertEquals(
+            listOf("resume", "latest-b", "next-up", "favorites", "suggestions", "latest-a"),
+            moved.order(defaults),
+        )
         // 自己去掉的不留
         assertFalse("resume" in moved.withoutCustomRow("resume").rowOrder)
     }
 
     @Test
     fun `自己加的行排在最后，可以调顺序，去掉后不留设置`() {
-        val mystery = CustomHomeRow("", "悬疑", BrowseKind.ALL_TITLES, facet = TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
+        val mystery =
+            CustomHomeRow("", "悬疑", BrowseKind.ALL_TITLES, facet = TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
         val series = CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)
         val added = HomeLayout().withCustomRow(mystery).withCustomRow(series)
         val keys = HomeRowKeys.defaults(emptyList(), added.customRows)
@@ -128,17 +150,32 @@ class HomeLayoutTest {
 
     @Test
     fun `同一个媒体库用不同的筛选能加好几行，照各自的筛选列，可以改名`() {
-        fun row(name: String, vararg genres: String, sort: BrowseSort = BrowseSort.NAME) =
-            CustomHomeRow("lib", name, BrowseKind.TV_SHOWS, view = HomeRowView(sort, BrowseFilter(genreIds = genres.toSet())))
+        fun row(name: String, vararg genres: String, sort: BrowseSort = BrowseSort.NAME) = CustomHomeRow(
+            "lib",
+            name,
+            BrowseKind.TV_SHOWS,
+            view = HomeRowView(sort, BrowseFilter(genreIds = genres.toSet())),
+        )
         val mystery = row("悬疑", "1", "2")
-        val layout = HomeLayout().withCustomRow(mystery).withCustomRow(row("评分", "1", "2", sort = BrowseSort.RATING)).withCustomRow(row("治愈", "3"))
+        val layout =
+            HomeLayout()
+                .withCustomRow(mystery)
+                .withCustomRow(row("评分", "1", "2", sort = BrowseSort.RATING))
+                .withCustomRow(row("治愈", "3"))
         assertEquals(3, layout.customRows.map { it.key }.distinct().size)
         // 选的先后不同还是同一行
         assertTrue(layout.hasCustomRow(row("", "2", "1").key))
         assertFalse(layout.hasCustomRow(HomeRowKeys.custom("lib", null)))
         assertEquals(BrowseSort.RATING to setOf("1", "2"), layout.customRows[1].let { it.sort to it.filter.genreIds })
         // 列某一类时，另外选的加在这一类上
-        val studio = CustomHomeRow("lib", "", BrowseKind.TV_SHOWS, facet = TitleFacet(TitleFacet.Kind.STUDIO, "9", "9"), view = HomeRowView(filter = BrowseFilter(genreIds = setOf("1"))))
+        val studio =
+            CustomHomeRow(
+                "lib",
+                "",
+                BrowseKind.TV_SHOWS,
+                facet = TitleFacet(TitleFacet.Kind.STUDIO, "9", "9"),
+                view = HomeRowView(filter = BrowseFilter(genreIds = setOf("1"))),
+            )
         assertEquals(BrowseFilter(genreIds = setOf("1"), studioIds = setOf("9")), studio.filter)
         assertEquals(BrowseSort.NAME, studio.sort)
 
@@ -196,5 +233,4 @@ class HomeLayoutTest {
         assertEquals(500, HomeLayout(customRows = rows(9_000)).coerced().customRows.size)
         assertEquals(listOf("b", "a"), HomeLayout(rowOrder = listOf("b", "b")).order(listOf("a", "a", "b")))
     }
-
 }

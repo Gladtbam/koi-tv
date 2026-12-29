@@ -10,11 +10,21 @@ import org.junit.Test
 class FilmPartsTest {
 
     private val t0 = Instant.parse("2026-12-25T10:00:00Z")
-    private val film = MediaItem(id = "cd1", type = MediaType.MOVIE, name = "大决战", runTimeMillis = 100_000, resumePositionMillis = 89_000, progress = 0.89f)
+    private val film =
+        MediaItem(
+            id = "cd1",
+            type = MediaType.MOVIE,
+            name = "大决战",
+            runTimeMillis = 100_000,
+            resumePositionMillis = 89_000,
+            progress = 0.89f,
+        )
 
-    private fun parts(filmPlayed: Instant? = t0, vararg others: FilmPart) = FilmParts(detail(film, lastPlayed = filmPlayed), others.toList())
+    private fun parts(filmPlayed: Instant? = t0, vararg others: FilmPart) =
+        FilmParts(detail(film, lastPlayed = filmPlayed), others.toList())
 
-    private fun part(id: String, position: Long? = null, played: Instant? = null) = FilmPart(id, 200_000, position, played)
+    private fun part(id: String, position: Long? = null, played: Instant? = null) =
+        FilmPart(id, 200_000, position, played)
 
     private val three = parts(t0, part("cd2"), part("cd3"))
 
@@ -53,7 +63,10 @@ class FilmPartsTest {
 
     @Test
     fun `详情换上片名和第几段，时长还是这一段自己的`() {
-        val shown = three.present(detail(MediaItem(id = "cd2", type = MediaType.VIDEO, name = "大决战-cd2", runTimeMillis = 201_000)))
+        val shown =
+            three.present(
+                detail(MediaItem(id = "cd2", type = MediaType.VIDEO, name = "大决战-cd2", runTimeMillis = 201_000)),
+            )
         assertEquals("大决战", shown.item.name)
         assertEquals(MediaType.MOVIE, shown.item.type)
         assertEquals(201_000L, shown.item.runTimeMillis)

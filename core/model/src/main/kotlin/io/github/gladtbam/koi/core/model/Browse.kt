@@ -106,9 +106,11 @@ internal object AnyOfSerializer : KSerializer<Set<String>> {
 
     override val descriptor = PrimitiveSerialDescriptor("io.github.gladtbam.koi.AnyOf", PrimitiveKind.STRING)
 
-    override fun serialize(encoder: Encoder, value: Set<String>) = encoder.encodeString(value.sorted().joinToString(SEPARATOR.toString()))
+    override fun serialize(encoder: Encoder, value: Set<String>) =
+        encoder.encodeString(value.sorted().joinToString(SEPARATOR.toString()))
 
-    override fun deserialize(decoder: Decoder): Set<String> = decoder.decodeString().split(SEPARATOR).filterTo(LinkedHashSet()) { it.isNotEmpty() }
+    override fun deserialize(decoder: Decoder): Set<String> =
+        decoder.decodeString().split(SEPARATOR).filterTo(LinkedHashSet()) { it.isNotEmpty() }
 }
 
 /** 媒体库里出现过的一种类型（服务器上叫 Genre），比如“喜剧”。 */
@@ -135,12 +137,11 @@ data class TitleFacet(val kind: Kind, val id: String, val name: String) {
 
     companion object {
         /** 依次是类型、公司、标签。标签常把类型又写一遍，和前面重名的去掉。 */
-        fun of(genres: List<Genre>, studios: List<Studio>, tags: List<String>): List<TitleFacet> =
-            (
-                genres.map { TitleFacet(Kind.GENRE, it.id, it.name) } +
-                    studios.map { TitleFacet(Kind.STUDIO, it.id, it.name) } +
-                    tags.map { TitleFacet(Kind.TAG, it, it) }
-                ).filter { it.name.isNotBlank() }.distinctBy { it.name.lowercase() }.distinctBy { it.kind to it.id }
+        fun of(genres: List<Genre>, studios: List<Studio>, tags: List<String>): List<TitleFacet> = (
+            genres.map { TitleFacet(Kind.GENRE, it.id, it.name) } +
+                studios.map { TitleFacet(Kind.STUDIO, it.id, it.name) } +
+                tags.map { TitleFacet(Kind.TAG, it, it) }
+            ).filter { it.name.isNotBlank() }.distinctBy { it.name.lowercase() }.distinctBy { it.kind to it.id }
     }
 }
 
@@ -172,8 +173,12 @@ data class FilterOptions(
     ).copy(
         genreIds = filter.genreIds.filterTo(LinkedHashSet()) { id -> genres.any { it.id == id } },
         // 只有大小写不同的，服务器只列其中一个，每次不一定是同一个
-        tags = filter.tags.filterTo(LinkedHashSet()) { tag -> tags.isEmpty() || tags.any { it.equals(tag, ignoreCase = true) } },
-        studioIds = filter.studioIds.filterTo(LinkedHashSet()) { id -> studios.isEmpty() || studios.any { it.id == id } },
+        tags = filter.tags.filterTo(LinkedHashSet()) { tag ->
+            tags.isEmpty() || tags.any { it.equals(tag, ignoreCase = true) }
+        },
+        studioIds = filter.studioIds.filterTo(LinkedHashSet()) { id ->
+            studios.isEmpty() || studios.any { it.id == id }
+        },
         only4k = filter.only4k && supports4k,
         status = filter.status?.takeIf { kind == BrowseKind.TV_SHOWS },
         officialRating = filter.officialRating?.takeIf { rating ->

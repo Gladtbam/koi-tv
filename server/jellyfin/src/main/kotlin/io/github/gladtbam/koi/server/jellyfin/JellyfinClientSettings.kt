@@ -17,15 +17,25 @@ private const val TAG = "JellyfinSettings"
  * 不用 SDK 的 `DisplayPreferencesDto`：它的 CustomPrefs 之外的字段会按 SDK 的理解重写一遍，以后服务器加的字段就丢了。
  */
 @Singleton
-internal class JellyfinClientSettings @Inject constructor(private val clients: JellyfinClients) : ClientSettingsService {
+internal class JellyfinClientSettings @Inject constructor(private val clients: JellyfinClients) :
+    ClientSettingsService {
 
     override suspend fun read(session: Session): ServerResult<ClientSettings> = clients.call(session, TAG) { api ->
-        val response = api.request(HttpMethod.GET, DisplayPreferences.PATH, queryParameters = DisplayPreferences.query(session.userId))
+        val response =
+            api.request(
+                HttpMethod.GET,
+                DisplayPreferences.PATH,
+                queryParameters = DisplayPreferences.query(session.userId),
+            )
         DisplayPreferences.parse(response.body.decodeToString())?.let { ServerResult.Success(it) }
             ?: ServerResult.Failure(ServerError.UNKNOWN)
     }
 
-    override suspend fun save(session: Session, read: ClientSettings, changes: Map<String, String?>): ServerResult<Unit> {
+    override suspend fun save(
+        session: Session,
+        read: ClientSettings,
+        changes: Map<String, String?>,
+    ): ServerResult<Unit> {
         val body = DisplayPreferences.edit(read.raw, changes) ?: return ServerResult.Failure(ServerError.UNKNOWN)
         return clients.call(session, TAG) { api ->
             api.request(

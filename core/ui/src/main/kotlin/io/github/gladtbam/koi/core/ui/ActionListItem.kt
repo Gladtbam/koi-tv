@@ -86,7 +86,9 @@ fun ActionListItem(
                 if (supportingContent != null) Dimmed(typography.bodySmall, supportingContent)
             }
             if (trailingContent != null) {
-                Box(modifier = Modifier.padding(start = 8.dp)) { ProvideTextStyle(typography.labelLarge, trailingContent) }
+                Box(modifier = Modifier.padding(start = 8.dp)) {
+                    ProvideTextStyle(typography.labelLarge, trailingContent)
+                }
             }
         }
     }

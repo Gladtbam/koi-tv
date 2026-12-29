@@ -30,7 +30,11 @@ internal class DataStoreSessionRepository(private val file: SessionFile) : Sessi
                 nickname = previous?.nickname ?: stored.expiredNames[session.key],
                 server = session.server.withKnownSettings(stored.sessions),
             )
-            val sessions = if (previous == null) stored.sessions + saved else stored.sessions.map { if (it.key == saved.key) saved else it }
+            val sessions = if (previous == null) {
+                stored.sessions + saved
+            } else {
+                stored.sessions.map { if (it.key == saved.key) saved else it }
+            }
             stored.copy(
                 sessions = sessions,
                 activeKey = session.key,
@@ -56,7 +60,11 @@ internal class DataStoreSessionRepository(private val file: SessionFile) : Sessi
         val headers = file.routes.entered(server) ?: saved?.headers?.ifEmpty { null } ?: file.routes.sentTo(server)
         val allowed = headers.filter { HeaderRules.problem(it, server.type) == null }
         val proxy = file.routes.enteredProxy(server) ?: saved?.proxy ?: file.routes.usedBy(server)
-        return if (allowed.isEmpty() && proxy == null) emptyMap() else mapOf(server.id to StoredHeaders(allowed, proxy = proxy))
+        return if (allowed.isEmpty() && proxy == null) {
+            emptyMap()
+        } else {
+            mapOf(server.id to StoredHeaders(allowed, proxy = proxy))
+        }
     }
 
     override suspend fun update(key: String, transform: (Session) -> Session) {
@@ -105,7 +113,11 @@ internal class DataStoreSessionRepository(private val file: SessionFile) : Sessi
                     name == null -> stored.expiredNames
                     else -> stored.expiredNames + (key to name)
                 },
-                requestHeaders = if (expired) stored.headersWithAddresses(key) else stored.requestHeaders.forServers(remaining),
+                requestHeaders = if (expired) {
+                    stored.headersWithAddresses(key)
+                } else {
+                    stored.requestHeaders.forServers(remaining)
+                },
                 addressSpeeds = stored.addressSpeeds.forServers(remaining),
             )
         }

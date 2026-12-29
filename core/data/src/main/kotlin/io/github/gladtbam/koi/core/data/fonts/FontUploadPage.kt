@@ -34,7 +34,9 @@ internal object FontUploadPage {
             }
             if (report.rejected.isNotEmpty()) {
                 append("<h2>${text.notImported}</h2><ul>")
-                report.rejected.forEach { append("<li>${escape(it.name)}${text.labelSeparator}${text.reason(it.reason)}</li>") }
+                report.rejected.forEach {
+                    append("<li>${escape(it.name)}${text.labelSeparator}${text.reason(it.reason)}</li>")
+                }
                 append("</ul>")
             }
             if (report.imported.isEmpty() && report.rejected.isEmpty()) append("<p>${text.noFiles}</p>")
@@ -90,8 +92,9 @@ internal sealed class PageText {
 
     data object English : PageText() {
         override val title = "Import fonts to Koi"
-        override val formIntro = "Pick font files (TTF, OTF, TTC) or a fansub group&#39;s zip font pack. You can pick several at once. " +
-            "They take effect the next time playback starts."
+        override val formIntro =
+            "Pick font files (TTF, OTF, TTC) or a fansub group&#39;s zip font pack. You can pick several at once. " +
+                "They take effect the next time playback starts."
         override val upload = "Upload"
         override val notImported = "Not imported"
         override val noFiles = "No files received."
@@ -99,7 +102,8 @@ internal sealed class PageText {
         override val labelSeparator = ": "
         override val tooLarge = "Files too large: up to 512 MB per upload, 256 MB per file and 64 MB per font."
         override fun imported(count: Int) = if (count == 1) "Imported 1 font" else "Imported $count fonts"
-        override fun onTv(count: Int) = if (count == 1) "1 font imported on the TV" else "$count fonts imported on the TV"
+        override fun onTv(count: Int) =
+            if (count == 1) "1 font imported on the TV" else "$count fonts imported on the TV"
         override fun fontLabel(name: String, faces: Int, size: String) =
             if (faces > 1) "$name ($faces faces, $size)" else "$name ($size)"
         override fun reason(reason: FontRejection) = when (reason) {

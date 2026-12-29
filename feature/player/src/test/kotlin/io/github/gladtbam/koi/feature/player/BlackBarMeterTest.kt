@@ -22,7 +22,13 @@ class BlackBarMeterTest {
         val row = index / width
         val column = index % width
         val inside = row in top until height - bottom && column in left until width - right
-        val value = if (inside) luma(row, column) else if (noise && index % 7 == 0) 12 else 0
+        val value = if (inside) {
+            luma(row, column)
+        } else if (noise && index % 7 == 0) {
+            12
+        } else {
+            0
+        }
         (0xff shl 24) or (value shl 16) or (value shl 8) or value
     }
 
@@ -90,7 +96,8 @@ class BlackBarMeterTest {
     @Test
     fun `黑边里有内嵌字幕时不裁到字幕`() {
         look(frame(top = 34, bottom = 34), times = 3)
-        val subtitled = frame(top = 34, bottom = 10) { row, column -> if (row < height - 34 || column in 60..100) 200 else 0 }
+        val subtitled =
+            frame(top = 34, bottom = 10) { row, column -> if (row < height - 34 || column in 60..100) 200 else 0 }
         assertBars(0f, 10f / 270, look(subtitled))
     }
 

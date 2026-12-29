@@ -72,8 +72,13 @@ internal class SubtitleOffers(
     private fun shownExternal(playing: PlayingItem): SubtitleTrack? {
         val ready = stage.ready ?: return null
         if (ready.error != null || ready.subtitleOffer != null) return null
-        if (playing.subtitleTimedByHand || playing.subtitleTimings.settled || playing.subtitleOffersLeft <= 0) return null
-        return playing.version.subtitleTracks.firstOrNull { it.index == ready.selectedSubtitle }?.takeIf { it.isExternal }
+        if (playing.subtitleTimedByHand || playing.subtitleTimings.settled ||
+            playing.subtitleOffersLeft <= 0
+        ) {
+            return null
+        }
+        return playing.version.subtitleTracks.firstOrNull { it.index == ready.selectedSubtitle }
+            ?.takeIf { it.isExternal }
     }
 
     private fun offer(playing: PlayingItem, offer: SubtitleOffer) {

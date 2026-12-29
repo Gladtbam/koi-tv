@@ -23,7 +23,12 @@ internal object BitmapSubtitleLayout {
     data class Placement(val left: Float, val top: Float, val width: Float, val height: Float)
 
     /** 由图片的像素尺寸和它占画布的比例，算出画布的像素尺寸；比例无效时返回 null。 */
-    fun canvasSize(bitmapWidth: Int, bitmapHeight: Int, widthFraction: Float, heightFraction: Float): Pair<Float, Float>? {
+    fun canvasSize(
+        bitmapWidth: Int,
+        bitmapHeight: Int,
+        widthFraction: Float,
+        heightFraction: Float,
+    ): Pair<Float, Float>? {
         if (bitmapWidth <= 0 || bitmapHeight <= 0 || widthFraction <= 0f || heightFraction <= 0f) return null
         return bitmapWidth / widthFraction to bitmapHeight / heightFraction
     }
@@ -33,7 +38,13 @@ internal object BitmapSubtitleLayout {
         width >= MIN_HD_WIDTH && abs(width / height - SIXTEEN_NINE) < ASPECT_TOLERANCE
 
     /** 把画布按比例放进 [viewWidth]×[viewHeight] 的字幕层，居中，换算 [placement]。 */
-    fun fit(placement: Placement, canvasWidth: Float, canvasHeight: Float, viewWidth: Float, viewHeight: Float): Placement {
+    fun fit(
+        placement: Placement,
+        canvasWidth: Float,
+        canvasHeight: Float,
+        viewWidth: Float,
+        viewHeight: Float,
+    ): Placement {
         val scale = min(viewWidth / canvasWidth, viewHeight / canvasHeight)
         val fittedWidth = canvasWidth * scale
         val fittedHeight = canvasHeight * scale

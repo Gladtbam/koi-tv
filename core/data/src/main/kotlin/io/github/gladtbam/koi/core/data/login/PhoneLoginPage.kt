@@ -91,13 +91,20 @@ internal object PhoneLoginPage {
     )
 
     /** 第 [line] 行的请求头不能用。不照抄那一行：里面可能有值。 */
-    fun wrongHeader(lang: PageLanguage, address: String, headerNames: List<String>, username: String, line: Int): String = form(
+    fun wrongHeader(
+        lang: PageLanguage,
+        address: String,
+        headerNames: List<String>,
+        username: String,
+        line: Int,
+    ): String = form(
         lang,
         address,
         headerNames,
         username,
         lang.pick(
-            "Custom header $line can't be used. Enter each one as \"Name: value\". Koi sets headers such as Host and Range itself.",
+            "Custom header $line can't be used. Enter each one as \"Name: value\". Koi sets headers such as Host and " +
+                "Range itself.",
             "第 $line 行的自定义请求头无法使用。请按“名称: 值”的格式填写；Host、Range 等由 Koi 自动设置，不能填写。",
             "第 $line 行的自訂請求標頭無法使用。請按「名稱: 值」的格式填寫；Host、Range 等由 Koi 自動設定，不能填寫。",
         ),
@@ -140,7 +147,8 @@ internal object PhoneLoginPage {
             headerNames,
             username,
             lang.pick(
-                "The server's HTTPS certificate can't be verified. Choose on the TV whether to trust it, then submit again.",
+                "The server's HTTPS certificate can't be verified. Choose on the TV whether to trust it, " +
+                    "then submit again.",
                 "服务器的 HTTPS 证书无法验证。请在电视上选择是否信任，然后重新提交。",
                 "伺服器的 HTTPS 憑證無法驗證。請在電視上選擇是否信任，然後重新提交。",
             ),

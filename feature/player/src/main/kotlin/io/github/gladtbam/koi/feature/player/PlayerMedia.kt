@@ -48,9 +48,8 @@ internal fun Tracks.hasOnlyUnsupportedVideo(): Boolean {
 }
 
 /** 视频地址返回了 401。 */
-internal fun PlaybackException.isUnauthorized(): Boolean =
-    generateSequence<Throwable>(this) { it.cause }
-        .any { it is HttpDataSource.InvalidResponseCodeException && it.responseCode == HTTP_UNAUTHORIZED }
+internal fun PlaybackException.isUnauthorized(): Boolean = generateSequence<Throwable>(this) { it.cause }
+    .any { it is HttpDataSource.InvalidResponseCodeException && it.responseCode == HTTP_UNAUTHORIZED }
 
 /** 上传网页上写的片名。和界面语言无关：看网页的是手机，语言跟着手机的浏览器走。 */
 internal fun uploadTitle(item: MediaItem): String {
@@ -58,7 +57,10 @@ internal fun uploadTitle(item: MediaItem): String {
     val season = item.seasonNumber
     val episodes = item.episodeNumbers
     val code = if (season != null && episodes != null) {
-        listOf(episodes.first, episodes.last).distinct().joinToString("-", prefix = String.format(Locale.ROOT, "S%02d", season)) {
+        listOf(episodes.first, episodes.last).distinct().joinToString(
+            "-",
+            prefix = String.format(Locale.ROOT, "S%02d", season),
+        ) {
             String.format(Locale.ROOT, "E%02d", it)
         }
     } else {

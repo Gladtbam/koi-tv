@@ -24,7 +24,9 @@ class TrackChoicesTest {
     val folder = TemporaryFolder()
 
     private val memory = FakePlaybackMemoryRepository()
-    private val store by lazy { LocalSubtitles(File(folder.root, "subtitles"), { Long.MAX_VALUE }, EmptyCoroutineContext) }
+    private val store by lazy {
+        LocalSubtitles(File(folder.root, "subtitles"), { Long.MAX_VALUE }, EmptyCoroutineContext)
+    }
     private val chinese = subtitleTrack(3, "chi")
     private val english = subtitleTrack(4, "eng")
     private val japanese = audioTrack(1, "jpn")

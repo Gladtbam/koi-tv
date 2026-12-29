@@ -102,7 +102,13 @@ internal class ConnectionMonitor(
     }
 
     override fun run() {
-        planner.update(player.currentPosition, player.bufferedPosition, player.playbackParameters.speed, player.isLoading, now())
+        planner.update(
+            player.currentPosition,
+            player.bufferedPosition,
+            player.playbackParameters.speed,
+            player.isLoading,
+            now(),
+        )
         handler.postDelayed(this, INTERVAL_MS)
     }
 

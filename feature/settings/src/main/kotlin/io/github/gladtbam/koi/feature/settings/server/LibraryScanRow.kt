@@ -52,7 +52,11 @@ internal fun LibraryScanRow(
     val body = stringResource(R.string.settings_scan_confirm_body)
     PromptDialog(spoken = spokenList(title, body), onDismiss = { asking = false }) { initialFocus ->
         Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(text = body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(

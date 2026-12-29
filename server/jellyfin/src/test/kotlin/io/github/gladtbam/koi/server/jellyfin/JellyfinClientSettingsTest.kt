@@ -19,7 +19,9 @@ class JellyfinClientSettingsTest {
     private val settings = JellyfinClientSettings(api.clients)
     private val session = Session(
         server = ServerInfo("server", "NAS", "10.11.0", ServerType.JELLYFIN, "http://nas"),
-        userId = "00000000-0000-0000-0000-000000000099", userName = "koi", accessToken = "token",
+        userId = "00000000-0000-0000-0000-000000000099",
+        userName = "koi",
+        accessToken = "token",
     )
 
     @Test
@@ -27,13 +29,18 @@ class JellyfinClientSettingsTest {
         val read = (settings.read(session) as ServerResult.Success<ClientSettings>).value
         assertEquals(mapOf("koi.home" to "{}"), read.values)
 
-        assertEquals(ServerResult.Success(Unit), settings.save(session, read, mapOf("koi.home" to null, "koi.fonts" to "1")))
+        assertEquals(
+            ServerResult.Success(Unit),
+            settings.save(session, read, mapOf("koi.home" to null, "koi.fonts" to "1")),
+        )
         val query = "client=koi&userId=00000000-0000-0000-0000-000000000099"
         assertEquals(listOf("GET /DisplayPreferences/koi $query", "POST /DisplayPreferences/koi $query"), api.requests)
         val sent = api.bodies.last() as FileInfo
         assertEquals("application/json", sent.mediaType)
         assertEquals(
-            Json.parseToJsonElement("""{"SortBy":"SortName","CustomPrefs":{"tvhome":null,"koi.fonts":"1"},"Client":"koi"}"""),
+            Json.parseToJsonElement(
+                """{"SortBy":"SortName","CustomPrefs":{"tvhome":null,"koi.fonts":"1"},"Client":"koi"}""",
+            ),
             Json.parseToJsonElement(sent.content.decodeToString()),
         )
     }

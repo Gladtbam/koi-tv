@@ -338,7 +338,12 @@ private fun ChapterImage(
                 thumbnail = loadThumbnail(TrickplayGrid.thumbnailIndex(trickplay, chapter.startMillis))
             }
             thumbnail?.let {
-                Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Image(
+                    bitmap = it,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
         else -> Text(

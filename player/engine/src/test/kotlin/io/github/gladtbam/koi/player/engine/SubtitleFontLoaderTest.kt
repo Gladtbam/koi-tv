@@ -28,10 +28,11 @@ class SubtitleFontLoaderTest {
             add("b.ttf", ByteArray(4))
         }.snapshot()
         val downloaded = Collections.synchronizedList(mutableListOf<String>())
-        val loader = SubtitleFontLoader(listOf(font("a.ttf"), font("b.ttf"), font("c.ttf")), carried, playbackFonts) { url ->
-            downloaded += url
-            ByteArray(5)
-        }
+        val loader =
+            SubtitleFontLoader(listOf(font("a.ttf"), font("b.ttf"), font("c.ttf")), carried, playbackFonts) { url ->
+                downloaded += url
+                ByteArray(5)
+            }
 
         loader.start()
 

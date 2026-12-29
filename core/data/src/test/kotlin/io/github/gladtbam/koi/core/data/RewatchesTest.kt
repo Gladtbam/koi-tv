@@ -50,18 +50,28 @@ class RewatchesTest {
 
         override suspend fun nextUp(session: Session, limit: Int) = result { nextUp }
 
-        override suspend fun itemsByIds(session: Session, ids: List<String>) = result { series.values.flatten().filter { it.id in ids } }
+        override suspend fun itemsByIds(session: Session, ids: List<String>) =
+            result { series.values.flatten().filter { it.id in ids } }
 
         override suspend fun seasons(session: Session, seriesId: String) = result {
             series[seriesId]?.map { it.seasonNumber }?.distinct()?.map { number ->
-                MediaItem(id = "$seriesId-$number", type = MediaType.SEASON, name = "第 $number 季", seasonNumber = number)
+                MediaItem(
+                    id = "$seriesId-$number",
+                    type = MediaType.SEASON,
+                    name = "第 $number 季",
+                    seasonNumber = number,
+                )
             }
         }
 
         override suspend fun episodes(session: Session, seriesId: String, seasonId: String) =
             result { series[seriesId]?.filter { "$seriesId-${it.seasonNumber}" == seasonId } }
 
-        override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> {
+        override suspend fun nextEpisode(
+            session: Session,
+            seriesId: String,
+            episodeId: String,
+        ): ServerResult<MediaItem?> {
             error?.let { return ServerResult.Failure(it) }
             val all = series[seriesId] ?: return ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
             val index = all.indexOfFirst { it.id == episodeId }
@@ -83,7 +93,8 @@ class RewatchesTest {
 
     private suspend fun stored() = store.rewatches(testSession.key).first()
 
-    private suspend fun next(series: String = "a") = (rewatches.next(testSession, series) as ServerResult.Success).value?.id
+    private suspend fun next(series: String = "a") =
+        (rewatches.next(testSession, series) as ServerResult.Success).value?.id
 
     private suspend fun nextUp() = (rewatches.nextUp(testSession, 12) as ServerResult.Success).value.map { it.id }
 
@@ -209,7 +220,9 @@ class RewatchesTest {
         rewatches.start("a")
         assertEquals(listOf("a-1-1", "b-5-1"), nextUp())
 
-        library.series["a"] = library.series.getValue("a").map { if (it.id == "a-1-1") it.copy(resumePositionMillis = 60_000) else it }
+        library.series["a"] = library.series.getValue("a").map {
+            if (it.id == "a-1-1") it.copy(resumePositionMillis = 60_000) else it
+        }
         assertEquals(listOf("b-5-1"), nextUp())
     }
 

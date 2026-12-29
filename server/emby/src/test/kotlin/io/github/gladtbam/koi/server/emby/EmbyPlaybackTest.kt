@@ -25,8 +25,14 @@ class EmbyPlaybackTest {
     private val headers = mapOf("X-Emby-Token" to "secret-token")
 
     private fun subtitle(index: Int, codec: String, external: Boolean) = SubtitleTrack(
-        index = index, codec = codec, language = "chi", title = null,
-        isDefault = false, isForced = false, isExternal = external, isHearingImpaired = false,
+        index = index,
+        codec = codec,
+        language = "chi",
+        title = null,
+        isDefault = false,
+        isForced = false,
+        isExternal = external,
+        isHearingImpaired = false,
     )
 
     private val version = MediaVersion(
@@ -144,7 +150,9 @@ class EmbyPlaybackTest {
     fun `没有 ASS 字幕时不下载字体`() {
         val noAss = version.copy(subtitleTracks = listOf(subtitle(3, "subrip", external = true)))
         val response = PlaybackInfoResponseDto(
-            mediaSources = listOf(MediaSourceDto(id = "mediasource_417", transcodingUrl = "/videos/417/master.m3u8?a=1")),
+            mediaSources = listOf(
+                MediaSourceDto(id = "mediasource_417", transcodingUrl = "/videos/417/master.m3u8?a=1"),
+            ),
             playSessionId = "ps1",
         )
         val source = (transcodeSource(base, "417", noAss, request, response, headers) as ServerResult.Success).value
@@ -161,7 +169,10 @@ class EmbyPlaybackTest {
                 "417",
                 version,
                 request,
-                PlaybackInfoResponseDto(mediaSources = listOf(MediaSourceDto(id = "mediasource_417", transcodingUrl = url)), playSessionId = "ps1"),
+                PlaybackInfoResponseDto(
+                    mediaSources = listOf(MediaSourceDto(id = "mediasource_417", transcodingUrl = url)),
+                    playSessionId = "ps1",
+                ),
                 headers,
             ) as ServerResult.Success
             ).value.remux
@@ -177,12 +188,22 @@ class EmbyPlaybackTest {
         )
         assertEquals(
             ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE),
-            transcodeSource(base, "417", version, request, PlaybackInfoResponseDto(errorCode = "NoCompatibleStream"), headers),
+            transcodeSource(
+                base,
+                "417",
+                version,
+                request,
+                PlaybackInfoResponseDto(errorCode = "NoCompatibleStream"),
+                headers,
+            ),
         )
         assertEquals(
             ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE),
             transcodeSource(
-                base, "417", version, request,
+                base,
+                "417",
+                version,
+                request,
                 PlaybackInfoResponseDto(mediaSources = listOf(MediaSourceDto(id = "mediasource_417"))),
                 headers,
             ),
@@ -249,7 +270,10 @@ class EmbyPlaybackTest {
             ),
             results.mapNotNull { it.toRemoteSubtitle() },
         )
-        assertEquals(7, EmbyJson.decodeFromString(SubtitleDownloadResultDto.serializer(), """{"NewIndex":7}""").newIndex)
+        assertEquals(
+            7,
+            EmbyJson.decodeFromString(SubtitleDownloadResultDto.serializer(), """{"NewIndex":7}""").newIndex,
+        )
         assertEquals(null, EmbyJson.decodeFromString(SubtitleDownloadResultDto.serializer(), "{}").newIndex)
     }
 
@@ -257,8 +281,16 @@ class EmbyPlaybackTest {
     fun `进度报告的字段名首字母大写，不发送空字段`() {
         val json = EmbyJson.encodeToString(
             PlaybackProgressDto.serializer(),
-            PlaybackProgressDto(itemId = "417", mediaSourceId = "mediasource_417", playSessionId = "ps1", positionTicks = 10),
+            PlaybackProgressDto(
+                itemId = "417",
+                mediaSourceId = "mediasource_417",
+                playSessionId = "ps1",
+                positionTicks = 10,
+            ),
         )
-        assertEquals("""{"ItemId":"417","MediaSourceId":"mediasource_417","PlaySessionId":"ps1","PositionTicks":10}""", json)
+        assertEquals(
+            """{"ItemId":"417","MediaSourceId":"mediasource_417","PlaySessionId":"ps1","PositionTicks":10}""",
+            json,
+        )
     }
 }

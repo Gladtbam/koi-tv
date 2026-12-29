@@ -57,7 +57,8 @@ internal class DisplaySwitching(
         job?.cancel()
         job = scope.launch {
             _request.value = request
-            val result = withTimeoutOrNull(TIMEOUT_MS) { request.result.await() } ?: FrameRateSwitch.NotApplied(refreshRate = null)
+            val result = withTimeoutOrNull(TIMEOUT_MS) { request.result.await() }
+                ?: FrameRateSwitch.NotApplied(refreshRate = null)
             holding = false
             onSettled(result.takeIf { target != null })
         }
@@ -72,7 +73,9 @@ internal class DisplaySwitching(
             // 选了较低的画质时，服务器转出来的画面不超过它的上限
             val size = version.video?.takeIf { settings.matchResolution }
             val target = DisplayTarget(
-                frameRate = version.video?.frameRate?.takeIf { settings.autoFrameRate && it in RefreshRateMatcher.FRAME_RATE_RANGE },
+                frameRate = version.video?.frameRate?.takeIf {
+                    settings.autoFrameRate && it in RefreshRateMatcher.FRAME_RATE_RANGE
+                },
                 width = size?.width?.let { minOf(it, quality.maxWidth ?: it) },
                 height = size?.height?.let { minOf(it, quality.maxHeight ?: it) },
             )

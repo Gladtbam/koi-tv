@@ -74,14 +74,16 @@ internal class JellyfinSyncPlayService @Inject constructor(
     private val socket: JellyfinSocket,
 ) : SyncPlayService {
 
-    override suspend fun groups(session: Session): ServerResult<List<SyncPlayGroup>> = clients.call(session, TAG) { api ->
-        ServerResult.Success(api.syncPlayApi.syncPlayGetGroups().content.map { it.toGroup() })
-    }
+    override suspend fun groups(session: Session): ServerResult<List<SyncPlayGroup>> =
+        clients.call(session, TAG) { api ->
+            ServerResult.Success(api.syncPlayApi.syncPlayGetGroups().content.map { it.toGroup() })
+        }
 
-    override suspend fun createGroup(session: Session, name: String): ServerResult<Unit> = clients.call(session, TAG) { api ->
-        api.syncPlayApi.syncPlayCreateGroup(NewGroupRequestDto(groupName = name))
-        ServerResult.Success(Unit)
-    }
+    override suspend fun createGroup(session: Session, name: String): ServerResult<Unit> =
+        clients.call(session, TAG) { api ->
+            api.syncPlayApi.syncPlayCreateGroup(NewGroupRequestDto(groupName = name))
+            ServerResult.Success(Unit)
+        }
 
     override suspend fun joinGroup(session: Session, groupId: String): ServerResult<Unit> = request(session) {
         syncPlayJoinGroup(JoinGroupRequestDto(groupId = UUID.fromString(groupId)))
@@ -176,10 +178,13 @@ internal class JellyfinSyncPlayService @Inject constructor(
         syncPlaySetIgnoreWait(IgnoreWaitRequestDto(ignoreWait = ignore))
     }
 
-    override suspend fun serverClock(session: Session): ServerResult<ServerClockReading> = clients.call(session, TAG) { api ->
-        val time = api.systemApi.getUtcTime().content
-        ServerResult.Success(ServerClockReading(time.requestReceptionTime.toInstant(), time.responseTransmissionTime.toInstant()))
-    }
+    override suspend fun serverClock(session: Session): ServerResult<ServerClockReading> =
+        clients.call(session, TAG) { api ->
+            val time = api.systemApi.getUtcTime().content
+            ServerResult.Success(
+                ServerClockReading(time.requestReceptionTime.toInstant(), time.responseTransmissionTime.toInstant()),
+            )
+        }
 
     override fun events(session: Session): Flow<SyncPlayEvent> {
         // 一个收集者按收到的顺序处理：“已加入”要在播放列表之前，状态要和指令保持先后

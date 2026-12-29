@@ -50,7 +50,6 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import java.util.Locale
 import kotlin.math.absoluteValue
 
-
 /**
  * 右侧的字幕面板。选了马上生效，面板不收起，返回键收起。
  * 显示字幕时最上面一行调字幕延迟：左键提前，右键延后，确认键恢复；下一行校正越播越偏的字幕。下面可以再选第二条字幕。
@@ -75,12 +74,21 @@ internal fun SubtitlePanel(
     val look = state.subtitleLook
     // 大小只对 libass 画的 ASS 起作用，第二条是 ASS 时也算
     val styled = state.subtitleOptions.any {
-        (it.track.index == state.selectedSubtitle || it.track.index == state.selectedSecondarySubtitle) && isStyledSubtitle(it.track.codec)
+        (it.track.index == state.selectedSubtitle || it.track.index == state.selectedSecondarySubtitle) &&
+            isStyledSubtitle(it.track.codec)
     }
     // 当前字幕前面有标题、字幕时间、越播越偏、大小（ASS 才有）、亮度、关闭字幕几行
-    val listState = rememberPanelListState((if (styled) 6 else 5) + state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle })
+    val listState =
+        rememberPanelListState(
+            (if (styled) 6 else 5) + state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle },
+        )
 
-    PanelColumn(stringResource(R.string.player_subtitles), modifier, listState, onFocusedRowGone = { if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus() }) {
+    PanelColumn(
+        stringResource(R.string.player_subtitles),
+        modifier,
+        listState,
+        onFocusedRowGone = { if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus() },
+    ) {
         item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
         if (state.selectedSubtitle != null) {
             item(key = "subtitle-delay") {
@@ -93,18 +101,29 @@ internal fun SubtitlePanel(
                             else -> R.string.player_subtitle_delay_hint_reset
                         },
                     ),
-                    value = stringResource(R.string.player_delay_value, formatSubtitleDelay(state.subtitleTiming.delayMillis)),
-                    onAdjust = { direction, repeats -> onSubtitleDelayChange { it + direction * subtitleDelayStep(repeats) } },
+                    value = stringResource(
+                        R.string.player_delay_value,
+                        formatSubtitleDelay(state.subtitleTiming.delayMillis),
+                    ),
+                    onAdjust = { direction, repeats ->
+                        onSubtitleDelayChange { it + direction * subtitleDelayStep(repeats) }
+                    },
                     onReset = { onSubtitleDelayChange { 0 } },
                 )
             }
-            item(key = "subtitle-drift") { SubtitleDriftItem(state.subtitleTiming, state.subtitleAlignment, onAlignSubtitles) }
+            item(key = "subtitle-drift") {
+                SubtitleDriftItem(state.subtitleTiming, state.subtitleAlignment, onAlignSubtitles)
+            }
             if (styled) {
                 item(key = "subtitle-size") {
                     AdjustItem(
                         title = stringResource(R.string.player_subtitle_size),
                         hint = stringResource(
-                            if (look.assSizePercent == SubtitleLook.DEFAULT_PERCENT) R.string.player_subtitle_size_hint else R.string.player_subtitle_size_hint_reset,
+                            if (look.assSizePercent == SubtitleLook.DEFAULT_PERCENT) {
+                                R.string.player_subtitle_size_hint
+                            } else {
+                                R.string.player_subtitle_size_hint_reset
+                            },
                         ),
                         value = stringResource(R.string.player_percent_value, look.assSizePercent),
                         onAdjust = { direction, _ -> onSubtitleLookChange { it.resized(direction) } },
@@ -219,9 +238,15 @@ internal fun AudioPanel(
     val unavailable = stringResource(R.string.player_track_unavailable)
     val viaServer = stringResource(R.string.player_track_via_server)
     // 当前音轨前面有标题一行
-    val listState = rememberPanelListState(1 + state.audioOptions.indexOfFirst { it.track.index == state.selectedAudio })
+    val listState =
+        rememberPanelListState(1 + state.audioOptions.indexOfFirst { it.track.index == state.selectedAudio })
 
-    PanelColumn(stringResource(R.string.player_audio), modifier, listState, onFocusedRowGone = { if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus() }) {
+    PanelColumn(
+        stringResource(R.string.player_audio),
+        modifier,
+        listState,
+        onFocusedRowGone = { if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus() },
+    ) {
         item(key = "audio-title") { SectionTitle(stringResource(R.string.player_audio)) }
         itemsIndexed(state.audioOptions, key = { _, it -> "audio/${it.track.index}" }) { index, option ->
             val selected = state.selectedAudio == option.track.index
@@ -296,7 +321,13 @@ internal fun AudioPanel(
             item(key = "dialogue-boost") {
                 AdjustItem(
                     title = stringResource(R.string.player_dialogue_boost),
-                    hint = stringResource(if (passthrough) R.string.player_dialogue_boost_passthrough else R.string.player_dialogue_boost_hint),
+                    hint = stringResource(
+                        if (passthrough) {
+                            R.string.player_dialogue_boost_passthrough
+                        } else {
+                            R.string.player_dialogue_boost_hint
+                        },
+                    ),
                     value = dialogueBoostText(state.dialogueBoost),
                     onAdjust = { direction, _ ->
                         val levels = DialogueBoost.entries
@@ -311,7 +342,13 @@ internal fun AudioPanel(
             AudioSwitchItem(
                 checked = state.volumeLeveling,
                 title = stringResource(R.string.player_volume_leveling),
-                hint = stringResource(if (passthrough) R.string.player_volume_leveling_passthrough else R.string.player_volume_leveling_hint),
+                hint = stringResource(
+                    if (passthrough) {
+                        R.string.player_volume_leveling_passthrough
+                    } else {
+                        R.string.player_volume_leveling_hint
+                    },
+                ),
                 onChange = onVolumeLevelingChange,
             )
         }
@@ -382,7 +419,8 @@ private fun OptionItem(
 ) {
     TrackListItem(
         headline = text.headline,
-        supporting = joinWithDot(listOfNotNull(text.supporting, if (available) noteLabel else unavailableLabel)).ifEmpty { null },
+        supporting = joinWithDot(listOfNotNull(text.supporting, if (available) noteLabel else unavailableLabel))
+            .ifEmpty { null },
         selected = selected,
         onClick = onClick,
         enabled = available,

@@ -31,7 +31,8 @@ class SettingsResetTest {
     private val changed = CHANGED_PLAYBACK_SETTINGS
     private val json = Json { encodeDefaults = true }
 
-    private fun fields(settings: PlaybackSettings) = json.encodeToJsonElement(PlaybackSettings.serializer(), settings).jsonObject
+    private fun fields(settings: PlaybackSettings) =
+        json.encodeToJsonElement(PlaybackSettings.serializer(), settings).jsonObject
 
     @Test
     fun `每一项播放设置都定了属于哪一组`() {
@@ -53,7 +54,8 @@ class SettingsResetTest {
 
     @Test
     fun `音轨和字幕的语言跟着各自那一页`() {
-        val chosen = LanguagePreference(audio = "ja", subtitle = "zh-Hans", hideOtherSubtitles = true, understood = setOf("zh"))
+        val chosen =
+            LanguagePreference(audio = "ja", subtitle = "zh-Hans", hideOtherSubtitles = true, understood = setOf("zh"))
         val settings = PlaybackSettings(languages = chosen)
         assertEquals(chosen.copy(audio = null), settings.reset(setOf(SettingsGroup.AUDIO)).languages)
         assertEquals(LanguagePreference(audio = "ja"), settings.reset(setOf(SettingsGroup.SUBTITLES)).languages)
@@ -66,7 +68,8 @@ class SettingsResetTest {
         assertEquals(PlaybackSettings(slowSoftwareDecoding = changed.slowSoftwareDecoding), reset)
     }
 
-    private class Platform(override var receiverEnabled: Boolean = true, override var mayOpen: Boolean = true) : StartOnBootPlatform
+    private class Platform(override var receiverEnabled: Boolean = true, override var mayOpen: Boolean = true) :
+        StartOnBootPlatform
 
     private class Layouts : HomeLayoutRepository by unused() {
         val stored = MutableStateFlow(emptyMap<String, HomeLayout>())
@@ -85,7 +88,8 @@ class SettingsResetTest {
         }
     }
 
-    private val server = ServerInfo(id = "s", name = "家里", version = "1", baseUrl = "http://s", type = ServerType.JELLYFIN)
+    private val server =
+        ServerInfo(id = "s", name = "家里", version = "1", baseUrl = "http://s", type = ServerType.JELLYFIN)
     private val xiaoming = Session(server = server, userId = "u1", userName = "小明", accessToken = "t1")
     private val xiaohong = Session(server = server, userId = "u2", userName = "小红", accessToken = "t2")
 

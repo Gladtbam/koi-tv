@@ -22,7 +22,8 @@ class TextSubtitleStyleViewModelTest {
 
     @Test
     fun `默认是标准字号、黑色描边的白字，改一项只动那一项`() {
-        val viewModel = TextSubtitleStyleViewModel(playbackSettings, SubtitleFontChoices(flowOf(listOf("Noto Sans CJK"))))
+        val viewModel =
+            TextSubtitleStyleViewModel(playbackSettings, SubtitleFontChoices(flowOf(listOf("Noto Sans CJK"))))
         assertEquals(TextSubtitleStyle(), viewModel.style.value)
         viewModel.update { it.copy(size = TextSubtitleSize.LARGE) }
         viewModel.update { it.copy(color = TextSubtitleColor.YELLOW) }
@@ -33,7 +34,8 @@ class TextSubtitleStyleViewModelTest {
 
     @Test
     fun `恢复默认`() {
-        val viewModel = TextSubtitleStyleViewModel(playbackSettings, SubtitleFontChoices(flowOf(listOf("Noto Sans CJK"))))
+        val viewModel =
+            TextSubtitleStyleViewModel(playbackSettings, SubtitleFontChoices(flowOf(listOf("Noto Sans CJK"))))
         viewModel.update { it.copy(edge = TextSubtitleEdge.BACKGROUND) }
         viewModel.reset()
         assertEquals(TextSubtitleStyle(), playbackSettings.current.textSubtitleStyle)

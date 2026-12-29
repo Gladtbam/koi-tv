@@ -18,7 +18,8 @@ internal data class EventCallback(val address: InetAddress, val port: Int, val p
         private const val MAX_LENGTH = 1024
 
         /** 只有 http，主机只能写 IPv4 地址；后面的部分不能有空白和控制字符，不然能往请求里塞别的内容。 */
-        private val URL = Regex("""http://(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?(/[\x21-\x7E]*)?""", RegexOption.IGNORE_CASE)
+        private val URL =
+            Regex("""http://(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?(/[\x21-\x7E]*)?""", RegexOption.IGNORE_CASE)
 
         /**
          * `CALLBACK` 头里第一个能用的地址；没有时返回 null。
@@ -74,7 +75,12 @@ internal class EventSubscriptions(
         removeExpired()
         // 应用重新打开后又订阅，原来的没退订：换掉，不然几次就满了
         subscriptions.removeAll { it.service == service && it.callback == callback }
-        if (subscriptions.size >= MAX_TOTAL || subscriptions.count { it.callback.address == callback.address } >= MAX_PER_DEVICE) return null
+        if (subscriptions.size >= MAX_TOTAL || subscriptions.count {
+                it.callback.address == callback.address
+            } >= MAX_PER_DEVICE
+        ) {
+            return null
+        }
         return Subscription("uuid:${newId()}", service, callback).also {
             it.expiresAt = elapsedMillis() + timeoutSeconds * 1000L
             subscriptions += it
@@ -154,7 +160,13 @@ internal class EventSubscriptions(
         append(XML_DECLARATION)
         append("<e:propertyset xmlns:e=\"urn:schemas-upnp-org:event-1-0\">")
         values.forEach { (name, value) ->
-            append("<e:property><").append(name).append('>').append(xmlEscape(value)).append("</").append(name).append("></e:property>")
+            append("<e:property><")
+                .append(name)
+                .append('>')
+                .append(xmlEscape(value))
+                .append("</")
+                .append(name)
+                .append("></e:property>")
         }
         append("</e:propertyset>")
     }.toByteArray()
@@ -181,15 +193,17 @@ internal class EventSubscriptions(
  * 写数据没有超时可设：对方接了连接却一直不收，写就一直等着。所以每个事件从头到尾限时 [deadlineMillis]，
  * 到时间、或者 [close] 时直接断开。
  */
-internal class HttpEventSender(private val deadlineMillis: Long = 5_000) : EventSender, Closeable {
+internal class HttpEventSender(private val deadlineMillis: Long = 5_000) :
+    EventSender,
+    Closeable {
     private val sockets: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     private var closed = false
 
-    private val watchdog = ScheduledThreadPoolExecutor(1) { Thread(it, "Koi:Dlna-event").apply { isDaemon = true } }.apply {
-        removeOnCancelPolicy = true
-    }
+    private val watchdog =
+        ScheduledThreadPoolExecutor(1) { Thread(it, "Koi:Dlna-event").apply { isDaemon = true } }
+            .apply { removeOnCancelPolicy = true }
 
     override fun send(callback: EventCallback, headers: Map<String, String>, body: ByteArray): Boolean {
         val socket = Socket()

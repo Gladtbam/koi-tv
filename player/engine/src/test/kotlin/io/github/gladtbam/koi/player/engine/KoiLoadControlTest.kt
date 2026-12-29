@@ -54,7 +54,8 @@ class KoiLoadControlTest {
         private val ahead get() = (read - apart).coerceAtLeast(now) - now
 
         private fun parameters(ahead: Int) = LoadControl.Parameters(
-            player, timeline, MediaSource.MediaPeriodId(timeline.getUidOfPeriod(0)), now * C.MICROS_PER_SECOND, ahead * C.MICROS_PER_SECOND,
+            player, timeline, MediaSource.MediaPeriodId(timeline.getUidOfPeriod(0)), now * C.MICROS_PER_SECOND,
+            ahead * C.MICROS_PER_SECOND,
             1f, true, false, C.TIME_UNSET, C.TIME_UNSET,
         )
 
@@ -101,9 +102,17 @@ class KoiLoadControlTest {
             StuckPlayerException(type, 4_000),
             PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK,
         ).decodeFailure()
-        assertEquals(DecodeFailure(video = false, audio = false), stuck(StuckPlayerException.STUCK_BUFFERING_NOT_LOADING))
+        assertEquals(
+            DecodeFailure(video = false, audio = false),
+            stuck(StuckPlayerException.STUCK_BUFFERING_NOT_LOADING),
+        )
         assertNull(stuck(StuckPlayerException.STUCK_PLAYING_NO_PROGRESS))
-        assertNull(ExoPlaybackException.createForUnexpected(IllegalStateException(), PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK).decodeFailure())
+        assertNull(
+            ExoPlaybackException.createForUnexpected(
+                IllegalStateException(),
+                PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK,
+            ).decodeFailure(),
+        )
     }
 
     @Test

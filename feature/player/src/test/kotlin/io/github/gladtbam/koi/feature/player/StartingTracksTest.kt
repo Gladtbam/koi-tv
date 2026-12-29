@@ -23,7 +23,8 @@ class StartingTracksTest {
         .copy(defaultAudioIndex = 1, defaultSubtitleIndex = 3)
 
     /** 从手机传来的两条，都标着中文。 */
-    private val uploaded = listOf(LocalSubtitle(1, "a.zh-Hans.ass", "ass", File("a")), LocalSubtitle(2, "b.zh-Hans.ass", "ass", File("b")))
+    private val uploaded =
+        listOf(LocalSubtitle(1, "a.zh-Hans.ass", "ass", File("a")), LocalSubtitle(2, "b.zh-Hans.ass", "ass", File("b")))
 
     private fun choose(
         audio: Int? = null,
@@ -34,7 +35,10 @@ class StartingTracksTest {
         files: List<LocalSubtitle> = emptyList(),
     ) = StartingTracks.choose(
         PlaybackRequest(itemId = "e1", audioStreamIndex = audio, subtitleStreamIndex = subtitle),
-        file.withLocalSubtitles(files), local, remembered, languages,
+        file.withLocalSubtitles(files),
+        local,
+        remembered,
+        languages,
     )
 
     @Test
@@ -49,7 +53,10 @@ class StartingTracksTest {
     @Test
     fun `手机点播时带来的轨道，和会自动选的、服务器默认的都不同才算特意选的`() {
         val preferEnglish = LanguagePreference(audio = "en", subtitle = "en")
-        for (tracks in listOf(choose(audio = 1, subtitle = 3, languages = preferEnglish), choose(audio = 2, subtitle = 4, languages = preferEnglish))) {
+        for (tracks in listOf(
+            choose(audio = 1, subtitle = 3, languages = preferEnglish),
+            choose(audio = 2, subtitle = 4, languages = preferEnglish),
+        )) {
             assertFalse(tracks.audioPicked)
             assertFalse(tracks.subtitlePicked)
         }
@@ -70,7 +77,8 @@ class StartingTracksTest {
         assertFalse(tracks.subtitlePicked)
 
         // 没有接着用的时，不能因为语言、标题更像就选了传来的
-        val remembered = TrackPreference().withSubtitle(file.withLocalSubtitles(uploaded).subtitleTracks.last().traits())
+        val remembered =
+            TrackPreference().withSubtitle(file.withLocalSubtitles(uploaded).subtitleTracks.last().traits())
         assertEquals(3, choose(remembered = remembered, files = uploaded).subtitle)
     }
 

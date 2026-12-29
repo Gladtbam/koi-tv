@@ -40,8 +40,12 @@ class DataStorePlaybackSettingsRepositoryTest {
     fun remoteKeysAreSavedAndReset() = runTest {
         val first = Job()
         val repository = repository(CoroutineScope(coroutineContext + first))
-        repository.update { it.withRemoteKeyAction(listOf(android.view.KeyEvent.KEYCODE_MENU), RemoteAction.AUDIO_PANEL) }
-        repository.update { it.withRemoteLongPressAction(listOf(android.view.KeyEvent.KEYCODE_DPAD_UP), RemoteAction.QUALITY_PANEL) }
+        repository.update {
+            it.withRemoteKeyAction(listOf(android.view.KeyEvent.KEYCODE_MENU), RemoteAction.AUDIO_PANEL)
+        }
+        repository.update {
+            it.withRemoteLongPressAction(listOf(android.view.KeyEvent.KEYCODE_DPAD_UP), RemoteAction.QUALITY_PANEL)
+        }
         repository.update { it.copy(autoPlayNext = false) }
         repository.update { it.copy(nightMode = true) }
         repository.update { it.copy(languages = LanguagePreference(audio = "ja", subtitle = "zh-Hans")) }
@@ -53,7 +57,10 @@ class DataStorePlaybackSettingsRepositoryTest {
         val saved = reopened.settings.first().remoteKeyBindings
         assertEquals(RemoteAction.AUDIO_PANEL, RemoteKeyBindings.resolve(saved)[android.view.KeyEvent.KEYCODE_MENU])
         val savedLong = reopened.settings.first().remoteLongPressBindings
-        assertEquals(RemoteAction.QUALITY_PANEL, RemoteKeyBindings.resolveLongPress(saved, savedLong)[android.view.KeyEvent.KEYCODE_DPAD_UP])
+        assertEquals(
+            RemoteAction.QUALITY_PANEL,
+            RemoteKeyBindings.resolveLongPress(saved, savedLong)[android.view.KeyEvent.KEYCODE_DPAD_UP],
+        )
         assertEquals(false, reopened.settings.first().autoPlayNext)
         assertEquals(true, reopened.settings.first().nightMode)
         assertEquals(LanguagePreference(audio = "ja", subtitle = "zh-Hans"), reopened.settings.first().languages)
@@ -79,7 +86,10 @@ class DataStorePlaybackSettingsRepositoryTest {
         first.cancelAndJoin()
 
         val second = Job()
-        assertEquals(SubtitleLook(50, 40), repository(CoroutineScope(coroutineContext + second)).settings.first().subtitleLook)
+        assertEquals(
+            SubtitleLook(50, 40),
+            repository(CoroutineScope(coroutineContext + second)).settings.first().subtitleLook,
+        )
         second.cancelAndJoin()
     }
 
@@ -107,7 +117,9 @@ class DataStorePlaybackSettingsRepositoryTest {
         val older = PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream())
         assertEquals(SecondarySubtitlePosition.AVOID, older.secondarySubtitlePosition)
         val first = Job()
-        repository(CoroutineScope(coroutineContext + first)).update { it.copy(secondarySubtitlePosition = SecondarySubtitlePosition.TOP) }
+        repository(CoroutineScope(coroutineContext + first)).update {
+            it.copy(secondarySubtitlePosition = SecondarySubtitlePosition.TOP)
+        }
         first.cancelAndJoin()
 
         val second = Job()
@@ -137,25 +149,38 @@ class DataStorePlaybackSettingsRepositoryTest {
 
     @Test
     fun lowerQualityOnSlowNetworkIsOnByDefaultAndCanBeTurnedOff() = runTest {
-        assertEquals(true, PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream()).lowerQualityOnSlowNetwork)
+        assertEquals(
+            true,
+            PlaybackSettingsSerializer
+                .readFrom("""{"autoFrameRate":true}""".byteInputStream()).lowerQualityOnSlowNetwork,
+        )
         val first = Job()
         repository(CoroutineScope(coroutineContext + first)).update { it.copy(lowerQualityOnSlowNetwork = false) }
         first.cancelAndJoin()
 
         val second = Job()
-        assertEquals(false, repository(CoroutineScope(coroutineContext + second)).settings.first().lowerQualityOnSlowNetwork)
+        assertEquals(
+            false,
+            repository(CoroutineScope(coroutineContext + second)).settings.first().lowerQualityOnSlowNetwork,
+        )
         second.cancelAndJoin()
     }
 
     @Test
     fun defaultQualityIsSavedAndOlderFilesReadAsAuto() = runTest {
-        assertEquals(StreamQuality.AUTO, PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream()).defaultQuality)
+        assertEquals(
+            StreamQuality.AUTO,
+            PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream()).defaultQuality,
+        )
         val first = Job()
         repository(CoroutineScope(coroutineContext + first)).update { it.copy(defaultQuality = StreamQuality.P720_3M) }
         first.cancelAndJoin()
 
         val second = Job()
-        assertEquals(StreamQuality.P720_3M, repository(CoroutineScope(coroutineContext + second)).settings.first().defaultQuality)
+        assertEquals(
+            StreamQuality.P720_3M,
+            repository(CoroutineScope(coroutineContext + second)).settings.first().defaultQuality,
+        )
         second.cancelAndJoin()
     }
 
@@ -168,7 +193,10 @@ class DataStorePlaybackSettingsRepositoryTest {
         first.cancelAndJoin()
 
         val second = Job()
-        assertEquals(HdrVideoMode.SDR_ON_SERVER, repository(CoroutineScope(coroutineContext + second)).settings.first().hdrVideo)
+        assertEquals(
+            HdrVideoMode.SDR_ON_SERVER,
+            repository(CoroutineScope(coroutineContext + second)).settings.first().hdrVideo,
+        )
         second.cancelAndJoin()
     }
 

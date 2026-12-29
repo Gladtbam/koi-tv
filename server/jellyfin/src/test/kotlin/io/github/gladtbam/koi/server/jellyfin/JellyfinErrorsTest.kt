@@ -69,7 +69,8 @@ class JellyfinErrorsTest {
 
     @Test
     fun `连不上时 SDK 附带的没有版本号不算`() {
-        val unreachable = listOf(RecommendedServerIssue.ServerUnreachable(TimeoutException()), RecommendedServerIssue.MissingVersion)
+        val unreachable =
+            listOf(RecommendedServerIssue.ServerUnreachable(TimeoutException()), RecommendedServerIssue.MissingVersion)
         assertEquals(ServerError.UNREACHABLE, unreachable.withoutImpliedIssues().toServerError())
 
         // 连上了、回应里没有版本号，才说明不是 Jellyfin
@@ -94,8 +95,8 @@ class JellyfinErrorsTest {
 
     @Test
     fun `服务器返回的时间读不出来时算出错，不往外抛`() {
-        val result = callJellyfin<Unit>("test") { throw DateTimeParseException("Text could not be parsed", "0000-00-00", 0) }
+        val result =
+            callJellyfin<Unit>("test") { throw DateTimeParseException("Text could not be parsed", "0000-00-00", 0) }
         assertEquals(ServerResult.Failure(ServerError.UNKNOWN), result)
     }
-
 }

@@ -45,7 +45,10 @@ internal fun JumpToTimePanel(
             ) {
                 // 不知道片长时留空，数字盘的位置不变
                 val note = durationMillis?.let {
-                    stringResource(if (pastEnd) R.string.player_jump_past_end else R.string.player_jump_duration, positionText(it))
+                    stringResource(
+                        if (pastEnd) R.string.player_jump_past_end else R.string.player_jump_duration,
+                        positionText(it),
+                    )
                 }.orEmpty()
                 // 每按一个数字，读屏念一次现在的时间
                 val spoken = if (typed.isEmpty()) null else spokenList(spokenTime(target), note.takeIf { pastEnd })
@@ -57,14 +60,20 @@ internal fun JumpToTimePanel(
                 Text(
                     text = note,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (pastEnd) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (pastEnd) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
                 )
                 NumberPad(
                     onDigit = { onTypedChange(TimeEntry.add(typed, it)) },
                     onDelete = { onTypedChange(TimeEntry.delete(typed)) },
                     firstFocus = firstFocus,
-                    confirm = NumberPadConfirm(stringResource(R.string.player_jump), confirmFocus) { if (!pastEnd) onJump(target) },
+                    confirm = NumberPadConfirm(stringResource(R.string.player_jump), confirmFocus) {
+                        if (!pastEnd) onJump(target)
+                    },
                 )
             }
         }

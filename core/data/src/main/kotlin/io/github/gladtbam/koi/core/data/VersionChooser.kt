@@ -38,7 +38,8 @@ fun MediaVersion.versionTraits(): VersionTraits =
 
 /** 在 [versions] 里找和这个特征一样的：先看名称，再看分辨率和是不是 HDR；几个版本同名时两样都要对上。都没有时为 null。 */
 internal fun VersionTraits.findIn(versions: List<MediaVersion>): MediaVersion? {
-    val alike = versions.filter { version -> version.versionTraits().let { it.resolution == resolution && it.hdr == hdr } }
+    val alike =
+        versions.filter { version -> version.versionTraits().let { it.resolution == resolution && it.hdr == hdr } }
     return alike.firstOrNull { it.name == name }
         ?: versions.firstOrNull { it.name == name }
         ?: alike.firstOrNull().takeIf { resolution != null }
@@ -74,7 +75,11 @@ class VersionChooser @Inject constructor(
     /** 用户选了 [version]，按剧记下；选的正是自动会挑的那个时不记，以后照旧自动挑。 */
     suspend fun remember(session: Session, detail: ItemDetail, version: MediaVersion) {
         val automatic = best(session, detail).id == version.id
-        playbackMemory.rememberVersion(session, detail.item.trackPreferenceGroup, version.versionTraits().takeUnless { automatic })
+        playbackMemory.rememberVersion(
+            session,
+            detail.item.trackPreferenceGroup,
+            version.versionTraits().takeUnless { automatic },
+        )
     }
 
     private suspend fun best(
@@ -94,12 +99,20 @@ class VersionChooser @Inject constructor(
             decoding = playbackMemory.videoDecoding(session, group),
             serverTranscodes = transcodes,
         )
-        val measured = if (settings.measuresBandwidth(quality, qualityPicked, transcodes)) bandwidth.recent(session) else null
+        val measured = if (settings.measuresBandwidth(quality, qualityPicked, transcodes)) {
+            bandwidth.recent(session)
+        } else {
+            null
+        }
         return bestVersion(
             detail.versions.map { version ->
                 val lowered = measured?.let(version::qualityForBandwidth)
                 val audio = version.preferredAudio(preferences, settings.languages)
-                version to support.check(version, audio, if (lowered != null) conditions.copy(quality = lowered) else conditions)
+                version to support.check(
+                    version,
+                    audio,
+                    if (lowered != null) conditions.copy(quality = lowered) else conditions,
+                )
             },
         )
     }

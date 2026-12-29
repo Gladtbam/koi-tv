@@ -102,8 +102,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
         error("搜索页用不到")
 
-    override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> =
-        error("搜索页用不到")
+    override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("搜索页用不到")
     override suspend fun browse(
         session: Session,
         parentId: String,
@@ -115,8 +114,11 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         details: Boolean,
     ): ServerResult<ItemPage> = error("搜索页用不到")
 
-    override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
-        error("搜索页用不到")
+    override suspend fun latestItems(
+        session: Session,
+        library: MediaLibrary,
+        limit: Int,
+    ): ServerResult<List<MediaItem>> = error("搜索页用不到")
     override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> = error("搜索页用不到")
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("搜索页用不到")
 }

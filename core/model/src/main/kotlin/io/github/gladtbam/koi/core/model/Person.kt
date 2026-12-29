@@ -34,14 +34,13 @@ data class CastMember(
  * 把服务器逐条列出的演职人员合并成每人一项，顺序按每个人第一次出现的位置。
  * 角色取第一个写了的；同一种分工重复出现时只留一个。
  */
-fun List<CastMember>.mergedByPerson(): List<CastMember> =
-    groupBy { it.personId }.values.map { entries ->
-        entries.first().copy(
-            kinds = entries.flatMap { it.kinds }.distinct(),
-            character = entries.firstNotNullOfOrNull { it.character },
-            image = entries.firstNotNullOfOrNull { it.image },
-        )
-    }
+fun List<CastMember>.mergedByPerson(): List<CastMember> = groupBy { it.personId }.values.map { entries ->
+    entries.first().copy(
+        kinds = entries.flatMap { it.kinds }.distinct(),
+        character = entries.firstNotNullOfOrNull { it.character },
+        image = entries.firstNotNullOfOrNull { it.image },
+    )
+}
 
 /** 搜索结果里的一个人。 */
 data class Person(

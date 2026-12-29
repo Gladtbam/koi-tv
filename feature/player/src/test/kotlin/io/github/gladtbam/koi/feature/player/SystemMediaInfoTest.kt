@@ -9,8 +9,13 @@ import org.junit.Test
 class SystemMediaInfoTest {
 
     private val episode = MediaItem(
-        id = "e", type = MediaType.EPISODE, name = "海岸边的少年",
-        seriesId = "s", seriesName = "某部剧", seasonNumber = 1, episodeNumber = 3,
+        id = "e",
+        type = MediaType.EPISODE,
+        name = "海岸边的少年",
+        seriesId = "s",
+        seriesName = "某部剧",
+        seasonNumber = 1,
+        episodeNumber = 3,
     )
 
     @Test

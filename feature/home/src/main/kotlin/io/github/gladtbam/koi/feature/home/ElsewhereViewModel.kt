@@ -52,10 +52,14 @@ class ElsewhereViewModel @Inject constructor(
             val playing = (result as? ServerResult.Success)?.value.orEmpty().take(MAX_DEVICES)
             val missing = playing.map { it.itemId }.distinct() - known.keys
             if (missing.isNotEmpty()) {
-                (library.itemsByIds(session, missing) as? ServerResult.Success)?.let { found -> known = known + found.value.associateBy { it.id } }
+                (library.itemsByIds(session, missing) as? ServerResult.Success)?.let { found ->
+                    known = known + found.value.associateBy { it.id }
+                }
             }
             // 这次没问到时照原来的显示，免得网络一抖就闪一下
-            if (result is ServerResult.Success) emit(playing.mapNotNull { one -> known[one.itemId]?.let { ElsewhereItem(one, it) } })
+            if (result is ServerResult.Success) {
+                emit(playing.mapNotNull { one -> known[one.itemId]?.let { ElsewhereItem(one, it) } })
+            }
             delay(POLL_INTERVAL_MS)
         }
     }
@@ -67,9 +71,15 @@ class ElsewhereViewModel @Inject constructor(
     suspend fun takeOver(shown: PlayingElsewhere): PlaybackRequest {
         val session = sessionRepository.activeSession.first()
         val latest = session?.let { withTimeoutOrNull(TAKE_OVER_WAIT_MS) { remote.playingElsewhere(it) } }
-        val now = if (latest is ServerResult.Success) latest.value.firstOrNull { it.sessionId == shown.sessionId } else shown
+        val now = if (latest is ServerResult.Success) {
+            latest.value.firstOrNull { it.sessionId == shown.sessionId }
+        } else {
+            shown
+        }
         // 已经自己停了的不用再让它停
-        if (session != null && now?.canStop == true) withTimeoutOrNull(TAKE_OVER_WAIT_MS) { remote.stopElsewhere(session, now) }
+        if (session != null && now?.canStop == true) {
+            withTimeoutOrNull(TAKE_OVER_WAIT_MS) { remote.stopElsewhere(session, now) }
+        }
         val playing = now ?: shown
         // 版本由 Koi 按这台电视能播的选，不跟着手机
         return PlaybackRequest(playing.itemId, startPositionMillis = playing.positionMillis)

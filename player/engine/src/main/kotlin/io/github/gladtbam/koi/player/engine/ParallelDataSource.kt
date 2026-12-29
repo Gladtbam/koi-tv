@@ -79,7 +79,8 @@ internal class ParallelDataSource(
     private fun newSource(partialOnly: Boolean): ServerHttpDataSource =
         sources.createDataSource(partialOnly).also { source -> listeners.forEach(source::addTransferListener) }
 
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int = checkNotNull(reader).read(buffer, offset, length)
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+        checkNotNull(reader).read(buffer, offset, length)
 
     override fun getUri(): Uri? = uri
 
@@ -105,7 +106,8 @@ internal class ParallelDataSource(
     private class SourceConnection(
         private val source: ServerHttpDataSource,
         private val onOpen: (ServerHttpDataSource) -> Unit = {},
-    ) : VideoConnection, DataReader by source {
+    ) : VideoConnection,
+        DataReader by source {
         override fun open() = onOpen(source)
 
         override fun cancel() = source.cancel()
@@ -113,10 +115,8 @@ internal class ParallelDataSource(
         override fun close() = source.close()
     }
 
-    class Factory(
-        private val sources: ServerHttpDataSource.Factory,
-        private val parallel: ParallelLoading,
-    ) : DataSource.Factory {
+    class Factory(private val sources: ServerHttpDataSource.Factory, private val parallel: ParallelLoading) :
+        DataSource.Factory {
         override fun createDataSource(): DataSource = ParallelDataSource(sources, parallel)
     }
 
@@ -132,7 +132,8 @@ internal class ParallelDataSource(
 @OptIn(UnstableApi::class)
 internal class ParallelLoading(
     val limits: ParallelLimits,
-    val planner: ConnectionPlanner = ConnectionPlanner(limits.connections, hasMemory = { freeJavaMemory() >= limits.maxBytes * 2L }),
+    val planner: ConnectionPlanner =
+        ConnectionPlanner(limits.connections, hasMemory = { freeJavaMemory() >= limits.maxBytes * 2L }),
 ) {
     /** 服务器拒绝时调用一次，在读分块的线程上。 */
     @Volatile

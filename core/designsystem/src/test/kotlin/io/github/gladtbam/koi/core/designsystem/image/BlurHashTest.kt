@@ -11,12 +11,11 @@ class BlurHashTest {
 
     private val chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~"
 
-    private fun encode83(value: Int, length: Int): String =
-        (length - 1 downTo 0).joinToString("") { power ->
-            var divisor = 1
-            repeat(power) { divisor *= 83 }
-            chars[value / divisor % 83].toString()
-        }
+    private fun encode83(value: Int, length: Int): String = (length - 1 downTo 0).joinToString("") { power ->
+        var divisor = 1
+        repeat(power) { divisor *= 83 }
+        chars[value / divisor % 83].toString()
+    }
 
     /** 只有平均色、没有细节分量的 BlurHash，解码后应该是一整片纯色。 */
     private fun solidColor(rgb: Int) = "00" + encode83(rgb, 4)

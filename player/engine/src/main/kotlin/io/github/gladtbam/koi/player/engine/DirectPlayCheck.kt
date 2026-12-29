@@ -165,7 +165,11 @@ object DirectPlayCheck {
         )
         return TranscodeRequest(
             audioIndex = audioIndex,
-            videoCodecs = (listOf(TRANSCODE_VIDEO_CODEC) + listOfNotNull(video?.codec?.takeIf { videoCopy }?.lowercase(Locale.ROOT)))
+            videoCodecs = (
+                listOf(TRANSCODE_VIDEO_CODEC) + listOfNotNull(
+                    video?.codec?.takeIf { videoCopy }?.lowercase(Locale.ROOT),
+                )
+                )
                 .distinct(),
             audioCodecs = (audioTargets + listOfNotNull(audioCodec?.takeIf { audioCopy })).distinct(),
             maxWidth = maxOf(width, copied?.width ?: 0),

@@ -47,7 +47,9 @@ class ServerSelectViewModelTest {
 
     @Test
     fun `没有允许连接局域网时不查找，说明原因，允许后重新搜索`() = runTest {
-        authenticator.discovered = flowOf(DiscoveredServer(id = "1", name = "NAS", address = "http://192.168.1.10:8096"))
+        authenticator.discovered = flowOf(
+            DiscoveredServer(id = "1", name = "NAS", address = "http://192.168.1.10:8096"),
+        )
         localNetwork.answer(allowed = false)
         val viewModel = ServerSelectViewModel(authenticator, certificates, headers, proxy, localNetwork)
         assertTrue(viewModel.uiState.value.localNetworkBlocked)

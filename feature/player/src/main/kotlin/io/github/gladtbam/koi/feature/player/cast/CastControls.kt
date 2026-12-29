@@ -73,10 +73,18 @@ internal fun CastControls(
                 TransportButtons(state.wantsToPlay, seekSeconds, playFocus, onSeekBy, onTogglePlay, onStop)
                 Spacer(modifier = Modifier.weight(1f))
                 if (state.subtitleOptions.isNotEmpty()) {
-                    OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), { onOpenPanel(SidePanel.Subtitles) })
+                    OsdButton(
+                        KoiIcons.Subtitles,
+                        stringResource(R.string.player_subtitles),
+                        { onOpenPanel(SidePanel.Subtitles) },
+                    )
                 }
                 if (state.audioOptions.isNotEmpty()) {
-                    OsdButton(KoiIcons.VolumeUp, stringResource(R.string.player_audio), { onOpenPanel(SidePanel.Audio) })
+                    OsdButton(
+                        KoiIcons.VolumeUp,
+                        stringResource(R.string.player_audio),
+                        { onOpenPanel(SidePanel.Audio) },
+                    )
                 }
             }
         },

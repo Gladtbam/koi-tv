@@ -24,6 +24,9 @@ class NightScheduleTest {
 
     @Test
     fun `别处读来的不合适时改到范围里`() {
-        assertEquals(NightSchedule(brightnessPercent = 20), NightSchedule(startHour = 12, endHour = 99, brightnessPercent = 0).coerced())
+        assertEquals(
+            NightSchedule(brightnessPercent = 20),
+            NightSchedule(startHour = 12, endHour = 99, brightnessPercent = 0).coerced(),
+        )
     }
 }

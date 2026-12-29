@@ -56,7 +56,13 @@ class RemoteCommandsTest {
     /** 执行 [commands]，返回做了什么（不算“还在看”）。 */
     private fun TestScope.after(vararg commands: RemoteCommand): List<String> {
         done.clear()
-        val remote = RemoteCommands(stage, actions, NoticeBoard(backgroundScope) { it?.let { notice -> log("提示 $notice") } }, host)
+        val remote =
+            RemoteCommands(
+                stage,
+                actions,
+                NoticeBoard(backgroundScope) { it?.let { notice -> log("提示 $notice") } },
+                host,
+            )
         commands.forEach(remote::on)
         return done.filter { it != "还在看" }
     }
@@ -113,8 +119,14 @@ class RemoteCommandsTest {
     @Test
     fun `加到队列后提示，太多时只留前面的，一起看时不能加`() = runTest {
         val many = List(MAX_QUEUE_SIZE + 5) { "i$it" }
-        assertEquals(listOf("排队 2 true", "提示 QUEUED_NEXT"), after(RemoteCommand.Play(listOf("a", "b"), mode = PlayMode.NEXT)))
-        assertEquals(listOf("排队 $MAX_QUEUE_SIZE false", "提示 QUEUED_LAST"), after(RemoteCommand.Play(many, mode = PlayMode.LAST)))
+        assertEquals(
+            listOf("排队 2 true", "提示 QUEUED_NEXT"),
+            after(RemoteCommand.Play(listOf("a", "b"), mode = PlayMode.NEXT)),
+        )
+        assertEquals(
+            listOf("排队 $MAX_QUEUE_SIZE false", "提示 QUEUED_LAST"),
+            after(RemoteCommand.Play(many, mode = PlayMode.LAST)),
+        )
         inGroup = true
         assertEquals(listOf("提示 QUEUE_LOCKED_IN_GROUP"), after(RemoteCommand.Play(listOf("a"), mode = PlayMode.NEXT)))
     }

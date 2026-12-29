@@ -14,7 +14,9 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /** 从视频的某个位置一直往后下载的一个连接。 */
-internal interface VideoDownload : DataReader, Closeable {
+internal interface VideoDownload :
+    DataReader,
+    Closeable {
     /** 连上，返回整个文件有多少字节。不知道长度，或者服务器不让从中间开始读时返回 null。 */
     @Throws(IOException::class)
     fun open(): Long?
@@ -36,7 +38,9 @@ internal class DiskBuffer(
     private val connect: (position: Long) -> VideoDownload,
     private val executor: Executor,
     /** 出错后过多久再试，毫秒。 */
-    private val retryDelay: (errors: Int) -> Long = { errors -> (1_000L shl errors.coerceAtMost(5)).coerceAtMost(30_000) },
+    private val retryDelay: (
+        errors: Int,
+    ) -> Long = { errors -> (1_000L shl errors.coerceAtMost(5)).coerceAtMost(30_000) },
 ) : Closeable {
     private val lock = ReentrantLock()
 
@@ -202,7 +206,8 @@ internal class DiskBuffer(
     /** 从播放位置到 [until] 占着几块。 */
     private fun slotsAhead(until: Long): Int = pieces.values.count { it.end > position && it.start < until }
 
-    private fun hasRoomAhead(until: Long, count: Int): Boolean = slotsAhead(until) + count <= maxSlots - maxSlots / KEPT_SHARE
+    private fun hasRoomAhead(until: Long, count: Int): Boolean =
+        slotsAhead(until) + count <= maxSlots - maxSlots / KEPT_SHARE
 
     /** 给从 [start] 开始的一块找个地方。往后的已经够多了时返回 null。 */
     private fun takeSlot(start: Long): Int? {
@@ -213,7 +218,9 @@ internal class DiskBuffer(
             maxSlots = usedSlots
         }
         if (maxSlots < MIN_SLOTS) throw StorageException(IOException("存储空间不够"))
-        val farthest = replaceable(start).maxByOrNull { if (it.end <= position) position - it.end else it.start - position } ?: return null
+        val farthest = replaceable(start).maxByOrNull {
+            if (it.end <= position) position - it.end else it.start - position
+        } ?: return null
         pieces.remove(farthest.start)
         // 丢的可能正是数过的那一段里的
         runEnd = runStart
@@ -224,7 +231,8 @@ internal class DiskBuffer(
     private fun replaceable(start: Long): List<Piece> =
         pieces.values.filter { it.readers == 0 && !it.writing && (it.end <= position || it.start > start) }
 
-    private fun hasSlot(start: Long): Boolean = freeSlots.isNotEmpty() || usedSlots < maxSlots || replaceable(start).isNotEmpty()
+    private fun hasSlot(start: Long): Boolean =
+        freeSlots.isNotEmpty() || usedSlots < maxSlots || replaceable(start).isNotEmpty()
 
     /** 存着视频从 [start] 起的一段。 */
     private class Piece(val start: Long, val slot: Int) {
@@ -303,7 +311,9 @@ internal class DiskBuffer(
                     // 后面已经有了的不再下载
                     val next = pieces.higherKey(target.start) ?: Long.MAX_VALUE
                     if (position == next) return
-                    target to minOf((storage.slotBytes - target.filled).toLong(), next - position, buffer.size.toLong()).toInt()
+                    target to
+                        minOf((storage.slotBytes - target.filled).toLong(), next - position, buffer.size.toLong())
+                            .toInt()
                 }
                 val read = source.read(buffer, 0, room)
                 if (read == C.RESULT_END_OF_INPUT) throw IOException("下载提前结束")
@@ -342,7 +352,12 @@ internal class DiskBuffer(
 
         /** 存满时等播放器读掉一些；作废了返回 false。攒够几块再连，免得每读掉一块就连一次。 */
         private fun awaitRoom(): Boolean = lock.withLock {
-            while (!cancelled && !(hasRoomAhead(position, minOf(RESUME_SLOTS, maxSlots / KEPT_SHARE)) && hasSlot(position))) awaitQuietly(null)
+            while (!cancelled && !(
+                    hasRoomAhead(position, minOf(RESUME_SLOTS, maxSlots / KEPT_SHARE)) && hasSlot(position)
+                    )
+            ) {
+                awaitQuietly(null)
+            }
             !cancelled
         }
 

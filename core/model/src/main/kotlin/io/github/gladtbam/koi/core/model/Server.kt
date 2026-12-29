@@ -37,11 +37,7 @@ data class ServerInfo(
 }
 
 /** 局域网里自动发现的服务器。还没连接过，只知道名字和地址。 */
-data class DiscoveredServer(
-    val id: String,
-    val name: String,
-    val address: String,
-)
+data class DiscoveredServer(val id: String, val name: String, val address: String)
 
 /**
  * 播放方式，按优先级排列：能直连就不转封装，能转封装就不转码。

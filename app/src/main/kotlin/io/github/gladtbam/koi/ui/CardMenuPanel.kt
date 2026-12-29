@@ -43,7 +43,10 @@ internal fun CardMenuPanel(
         isSelected = { false },
         label = { action ->
             when (action) {
-                CardAction.RESUME -> stringResource(R.string.card_menu_resume, positionText(item.resumePositionMillis ?: 0))
+                CardAction.RESUME -> stringResource(
+                    R.string.card_menu_resume,
+                    positionText(item.resumePositionMillis ?: 0),
+                )
                 CardAction.PLAY -> stringResource(R.string.card_menu_play)
                 CardAction.PLAY_FROM_START -> stringResource(R.string.card_menu_play_from_start)
                 CardAction.PLAY_UNRECORDED -> stringResource(R.string.card_menu_play_unrecorded)

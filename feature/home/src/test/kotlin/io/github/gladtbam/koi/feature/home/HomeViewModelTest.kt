@@ -61,19 +61,27 @@ class HomeViewModelTest {
     private val homeLayouts = FakeHomeLayoutRepository()
 
     private val rewatchStore = FakeRewatchRepository()
-    private val rewatches = Rewatches(rewatchStore, sessions, service, playbackEvents, CoroutineScope(Dispatchers.Unconfined))
+    private val rewatches =
+        Rewatches(rewatchStore, sessions, service, playbackEvents, CoroutineScope(Dispatchers.Unconfined))
 
-    private val nextUp = NextUp(FakeDroppedSeriesRepository(), rewatches, sessions, playbackEvents, CoroutineScope(Dispatchers.Unconfined))
+    private val nextUp =
+        NextUp(
+            FakeDroppedSeriesRepository(),
+            rewatches,
+            sessions,
+            playbackEvents,
+            CoroutineScope(Dispatchers.Unconfined),
+        )
 
     private val visits = FakeLibraryVisitRepository()
 
     private fun viewModel() = HomeViewModel(
         sessions, service, { signedOut += it }, playbackEvents, mediaLibraries, homeLayouts,
-        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)), nextUp, NewItems(service, visits), FakeLocalNetworkAccess(),
+        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)), nextUp, NewItems(service, visits),
+        FakeLocalNetworkAccess(),
     ).also { showing(it.uiState) }
 
-    private fun HomeViewModel.rows(): List<HomeRow> =
-        (uiState.value.content as HomeContent.Rows).rows
+    private fun HomeViewModel.rows(): List<HomeRow> = (uiState.value.content as HomeContent.Rows).rows
 
     @Test
     fun `按固定顺序排列各行，空的行不显示`() = runTest {
@@ -106,7 +114,9 @@ class HomeViewModelTest {
         val hourAgo = Instant.now().minusSeconds(3600)
         visits.accounts[testSession.key] = listOf(LibraryVisit(hourAgo.toEpochMilli(), hourAgo.toEpochMilli()))
         service.latest[shows.id] = ServerResult.Success(listOf(item("s1", MediaType.SERIES)))
-        service.added = ServerResult.Success(listOf(AddedItem(item("e1", MediaType.EPISODE).copy(seriesId = "s1"), Instant.now())))
+        service.added = ServerResult.Success(
+            listOf(AddedItem(item("e1", MediaType.EPISODE).copy(seriesId = "s1"), Instant.now())),
+        )
         val viewModel = viewModel()
         assertEquals(setOf("e1", "s1"), viewModel.uiState.value.newItems)
 
@@ -119,7 +129,9 @@ class HomeViewModelTest {
     fun `正在重看的剧接下来的一集在“接下来”里`() = runTest {
         service.nextUp = ServerResult.Success(listOf(item("n1", MediaType.EPISODE)))
         rewatchStore.accounts.value = mapOf(
-            testSession.key to listOf(Rewatch("series", "e5", 1, 5, finished = false, watchedAtMillis = System.currentTimeMillis())),
+            testSession.key to listOf(
+                Rewatch("series", "e5", 1, 5, finished = false, watchedAtMillis = System.currentTimeMillis()),
+            ),
         )
 
         val nextUp = viewModel().rows().single { it.key == HomeRowKeys.NEXT_UP } as HomeRow.Items
@@ -149,11 +161,14 @@ class HomeViewModelTest {
 
     @Test
     fun `自己加的行，没列完时可以查看全部，读不到的不显示`() = runTest {
-        val mystery = CustomHomeRow("", "悬疑", BrowseKind.ALL_TITLES, facet = TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
+        val mystery =
+            CustomHomeRow("", "悬疑", BrowseKind.ALL_TITLES, facet = TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
         val series = CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)
         val gone = CustomHomeRow("gone", "删掉的合集", BrowseKind.FOLDER)
         service.pages[""] = ServerResult.Success(ItemPage(listOf(item("s1", MediaType.SERIES)), totalCount = 30))
-        service.pages["box"] = ServerResult.Success(ItemPage(listOf(item("m1"), item("song", MediaType.OTHER)), totalCount = 2))
+        service.pages["box"] = ServerResult.Success(
+            ItemPage(listOf(item("m1"), item("song", MediaType.OTHER)), totalCount = 2),
+        )
         homeLayouts.update(testSession.key) {
             it.withCustomRow(mystery).withCustomRow(series).withCustomRow(gone)
         }
@@ -162,7 +177,13 @@ class HomeViewModelTest {
 
         assertEquals(
             listOf(
-                HomeRow.Items("custom-genre-7", RowTitle.Custom("悬疑"), CardStyle.POSTER, listOf(item("s1", MediaType.SERIES)), mystery),
+                HomeRow.Items(
+                    "custom-genre-7",
+                    RowTitle.Custom("悬疑"),
+                    CardStyle.POSTER,
+                    listOf(item("s1", MediaType.SERIES)),
+                    mystery,
+                ),
                 HomeRow.Items("custom-box", RowTitle.Custom("变形金刚（系列）"), CardStyle.POSTER, listOf(item("m1"))),
             ),
             rows,
@@ -191,7 +212,10 @@ class HomeViewModelTest {
         service.resume = ServerResult.Success(listOf(half))
         service.nextUp = ServerResult.Success(listOf(item("b5", MediaType.EPISODE).copy(seriesId = "b")))
         service.history = ServerResult.Success(
-            WatchHistoryPage(listOf(WatchedItem(watched, Instant.ofEpochSecond(20)), WatchedItem(half, Instant.ofEpochSecond(10))), null),
+            WatchHistoryPage(
+                listOf(WatchedItem(watched, Instant.ofEpochSecond(20)), WatchedItem(half, Instant.ofEpochSecond(10))),
+                null,
+            ),
         )
         val viewModel = viewModel()
         fun shown() = viewModel.rows().associate { row -> row.key to (row as HomeRow.Items).items.map { it.id } }

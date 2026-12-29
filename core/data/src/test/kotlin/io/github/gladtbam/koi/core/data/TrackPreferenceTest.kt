@@ -10,7 +10,15 @@ import org.junit.Test
 class TrackPreferenceTest {
 
     private fun audio(index: Int, language: String?, title: String? = null, codec: String = "aac", channels: Int = 2) =
-        AudioTrack(index, codec, profile = null, language = language, title = title, channels = channels, isDefault = false)
+        AudioTrack(
+            index,
+            codec,
+            profile = null,
+            language = language,
+            title = title,
+            channels = channels,
+            isDefault = false,
+        )
 
     private fun subtitle(
         index: Int,
@@ -20,8 +28,14 @@ class TrackPreferenceTest {
         forced: Boolean = false,
         external: Boolean = false,
     ) = SubtitleTrack(
-        index, codec, language, title,
-        isDefault = false, isForced = forced, isExternal = external, isHearingImpaired = false,
+        index,
+        codec,
+        language,
+        title,
+        isDefault = false,
+        isForced = forced,
+        isExternal = external,
+        isHearingImpaired = false,
     )
 
     private fun version(audio: List<AudioTrack> = emptyList(), subtitles: List<SubtitleTrack> = emptyList()) =
@@ -103,7 +117,11 @@ class TrackPreferenceTest {
     @Test
     fun `第二条字幕按记下的找，不和第一条重复`() {
         val next = version(
-            subtitles = listOf(subtitle(2, "chi", "简体中文"), subtitle(3, "chi", "繁體中文"), subtitle(4, "eng", "English", codec = "PGSSUB")),
+            subtitles = listOf(
+                subtitle(2, "chi", "简体中文"),
+                subtitle(3, "chi", "繁體中文"),
+                subtitle(4, "eng", "English", codec = "PGSSUB"),
+            ),
         )
         val english = TrackPreference(secondarySubtitle = subtitle(7, "eng", "English", codec = "PGSSUB").traits())
         assertEquals(4, english.secondarySubtitleIn(next, primary = 2))

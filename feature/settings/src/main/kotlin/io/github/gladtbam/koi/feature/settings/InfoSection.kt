@@ -13,7 +13,12 @@ import androidx.tv.material3.Text
 
 /** 一组名称和值，用在“设备能力”“连接和测速”这些只看不改的页面。 */
 @Composable
-internal fun InfoSection(title: String, labelWidth: Dp, modifier: Modifier = Modifier, rows: List<Pair<String, String>>) {
+internal fun InfoSection(
+    title: String,
+    labelWidth: Dp,
+    modifier: Modifier = Modifier,
+    rows: List<Pair<String, String>>,
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text = title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         rows.forEach { (label, value) ->

@@ -47,7 +47,12 @@ internal object CuePlacement {
     fun onTallerLayer(cue: Cue, scale: Float): Cue {
         if (scale == 1f) return cue
         val builder = cue.buildUpon()
-        if (cue.line != Cue.DIMEN_UNSET && cue.lineType == Cue.LINE_TYPE_FRACTION) builder.setLine(cue.line * scale, Cue.LINE_TYPE_FRACTION)
+        if (cue.line != Cue.DIMEN_UNSET && cue.lineType == Cue.LINE_TYPE_FRACTION) {
+            builder.setLine(
+                cue.line * scale,
+                Cue.LINE_TYPE_FRACTION,
+            )
+        }
         if (cue.bitmapHeight != Cue.DIMEN_UNSET) builder.setBitmapHeight(cue.bitmapHeight * scale)
         if (cue.textSizeType == Cue.TEXT_SIZE_TYPE_FRACTIONAL && cue.textSize != Cue.DIMEN_UNSET) {
             builder.setTextSize(cue.textSize * scale, Cue.TEXT_SIZE_TYPE_FRACTIONAL)
@@ -60,7 +65,11 @@ internal object CuePlacement {
 
     private fun bitmapBox(cue: Cue): SubtitleBox? {
         if (cue.line == Cue.DIMEN_UNSET || cue.lineType != Cue.LINE_TYPE_FRACTION) return null
-        if (cue.position == Cue.DIMEN_UNSET || cue.size == Cue.DIMEN_UNSET || cue.bitmapHeight == Cue.DIMEN_UNSET) return null
+        if (cue.position == Cue.DIMEN_UNSET || cue.size == Cue.DIMEN_UNSET ||
+            cue.bitmapHeight == Cue.DIMEN_UNSET
+        ) {
+            return null
+        }
         val left = anchored(cue.position, cue.size, cue.positionAnchor)
         val top = anchored(cue.line, cue.bitmapHeight, cue.lineAnchor)
         return SubtitleBox(left, top, left + cue.size, top + cue.bitmapHeight)
@@ -174,8 +183,12 @@ internal class CueLayer(private val offsetY: Float = 0f, private val scaleY: Flo
 
 /** 几组字幕合起来在 libass 字幕层上的范围。 */
 @UnstableApi
-internal fun cueLayout(groups: List<Pair<List<Cue>, CueLayer>>, metrics: TextCueMetrics = TextCueMetrics.DEFAULT): SubtitleLayout =
-    SubtitleLayout.of(groups.flatMap { (cues, layer) -> cues.mapNotNull { CuePlacement.box(it, metrics)?.let(layer::toLibass) } })
+internal fun cueLayout(
+    groups: List<Pair<List<Cue>, CueLayer>>,
+    metrics: TextCueMetrics = TextCueMetrics.DEFAULT,
+): SubtitleLayout = SubtitleLayout.of(
+    groups.flatMap { (cues, layer) -> cues.mapNotNull { CuePlacement.box(it, metrics)?.let(layer::toLibass) } },
+)
 
 /** 按上下两半分别挪 [topDy]、[bottomDy]（libass 字幕层高度的比例）。 */
 @UnstableApi

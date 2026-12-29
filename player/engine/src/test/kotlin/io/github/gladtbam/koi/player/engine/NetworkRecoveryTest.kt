@@ -14,7 +14,8 @@ class NetworkRecoveryTest {
     private var time = 0L
     private val recovery = NetworkRecovery { time }
 
-    private fun lost(errorCount: Int) = recovery.retryDelay(defaultDelay = 5_000, trouble = Trouble.DISCONNECTED, errorCount = errorCount)
+    private fun lost(errorCount: Int) =
+        recovery.retryDelay(defaultDelay = 5_000, trouble = Trouble.DISCONNECTED, errorCount = errorCount)
 
     @Test
     fun `还没播起来就连不上时，试几次就报错`() {
@@ -88,8 +89,14 @@ class NetworkRecoveryTest {
 
         assertEquals(5_000, recovery.retryDelay(5_000, Trouble.SERVER_ERROR, errorCount = 31))
         assertFalse(recovery.reconnecting.value)
-        assertEquals(5_000, recovery.retryDelay(5_000, Trouble.SERVER_ERROR, errorCount = 30 + NetworkRecovery.SERVER_ERROR_RETRIES))
-        assertEquals(C.TIME_UNSET, recovery.retryDelay(5_000, Trouble.SERVER_ERROR, errorCount = 31 + NetworkRecovery.SERVER_ERROR_RETRIES))
+        assertEquals(
+            5_000,
+            recovery.retryDelay(5_000, Trouble.SERVER_ERROR, errorCount = 30 + NetworkRecovery.SERVER_ERROR_RETRIES),
+        )
+        assertEquals(
+            C.TIME_UNSET,
+            recovery.retryDelay(5_000, Trouble.SERVER_ERROR, errorCount = 31 + NetworkRecovery.SERVER_ERROR_RETRIES),
+        )
         // 别的下载任务、下载完又重新开始的，不受影响
         assertEquals(C.TIME_UNSET, recovery.retryDelay(5_000, Trouble.SERVER_ERROR, errorCount = 31, taskId = 1))
         recovery.onLoadTaskConcluded(0)
@@ -99,9 +106,18 @@ class NetworkRecoveryTest {
     @Test
     fun `连接失败、超时和服务器暂时不可用算断网`() {
         val http = PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
-        assertEquals(Trouble.DISCONNECTED, NetworkRecovery.trouble(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, null))
-        assertEquals(Trouble.DISCONNECTED, NetworkRecovery.trouble(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, null))
-        assertEquals(Trouble.OTHER, NetworkRecovery.trouble(PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED, null))
+        assertEquals(
+            Trouble.DISCONNECTED,
+            NetworkRecovery.trouble(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, null),
+        )
+        assertEquals(
+            Trouble.DISCONNECTED,
+            NetworkRecovery.trouble(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, null),
+        )
+        assertEquals(
+            Trouble.OTHER,
+            NetworkRecovery.trouble(PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED, null),
+        )
         for (code in listOf(502, 503, 504, 522)) assertEquals(Trouble.DISCONNECTED, NetworkRecovery.trouble(http, code))
         for (code in listOf(500, 501, 508)) assertEquals(Trouble.SERVER_ERROR, NetworkRecovery.trouble(http, code))
         for (code in listOf(401, 403, 404)) assertEquals(Trouble.OTHER, NetworkRecovery.trouble(http, code))

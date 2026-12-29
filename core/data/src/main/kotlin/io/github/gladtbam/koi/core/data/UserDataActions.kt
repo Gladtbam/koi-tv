@@ -40,11 +40,15 @@ class UserDataActions @Inject constructor(
         }
 
     fun removeFromResume(itemId: String, onFailed: (ServerError) -> Unit) = save(itemId, onFailed) { session ->
-        library.removeFromResume(session, itemId).also { if (it is ServerResult.Success) stoppedReports.forget(session, itemId) }
+        library.removeFromResume(session, itemId).also {
+            if (it is ServerResult.Success) stoppedReports.forget(session, itemId)
+        }
     }
 
     private suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> =
-        library.setPlayed(session, itemId, played).also { if (it is ServerResult.Success) stoppedReports.forget(session, itemId) }
+        library.setPlayed(session, itemId, played).also {
+            if (it is ServerResult.Success) stoppedReports.forget(session, itemId)
+        }
 
     private fun save(
         itemId: String,

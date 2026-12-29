@@ -16,6 +16,10 @@ import io.sentry.android.core.SentryAndroid
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.protocol.Message
 import io.sentry.protocol.SentryId
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,10 +30,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * 用 Sentry 的 SDK 把错误报告发到开发者自己部署的 GlitchTip。
@@ -192,7 +192,9 @@ class SentryTelemetry @Inject constructor(
             options.isEnableAppLifecycleBreadcrumbs = collect
             options.isEnableAppComponentBreadcrumbs = collect
 
-            options.beforeSend = SentryOptions.BeforeSendCallback { event, _ -> ReportScrubber.event(event, context.packageName) }
+            options.beforeSend = SentryOptions.BeforeSendCallback { event, _ ->
+                ReportScrubber.event(event, context.packageName)
+            }
             options.beforeBreadcrumb = SentryOptions.BeforeBreadcrumbCallback { breadcrumb, _ ->
                 ReportScrubber.breadcrumb(breadcrumb)
             }
@@ -216,10 +218,9 @@ class SentryTelemetry @Inject constructor(
         }
     }
 
-    private fun readConsent(): TelemetryConsent =
-        preferences.getString(KEY_CONSENT, null)
-            ?.let { name -> TelemetryConsent.entries.firstOrNull { it.name == name } }
-            ?: TelemetryConsent.UNASKED
+    private fun readConsent(): TelemetryConsent = preferences.getString(KEY_CONSENT, null)
+        ?.let { name -> TelemetryConsent.entries.firstOrNull { it.name == name } }
+        ?: TelemetryConsent.UNASKED
 
     private fun readPending(): CrashRecord? =
         runCatching { crashFile.takeIf { it.isFile }?.readText() }.getOrNull()?.let(CrashRecord::fromJson)

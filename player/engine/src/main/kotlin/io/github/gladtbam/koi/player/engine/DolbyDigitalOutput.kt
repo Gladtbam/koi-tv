@@ -137,7 +137,10 @@ internal class DolbyDigitalAudioSink(
     /** 下一帧开头的时间：最后交进去的声音的结尾，往前减掉还没编的那些，再减掉编码器自己的延迟。 */
     private fun nextFrameTimeUs(): Long {
         val position = encodedFrames * Ac3Encoder.FRAME_SAMPLES - Ac3Encoder.PRIMING_SAMPLES
-        return queuedUntilUs - durationUs(queuedSamples, inputFormat.sampleRate) + durationUs(position, Ac3Encoder.SAMPLE_RATE)
+        return queuedUntilUs - durationUs(queuedSamples, inputFormat.sampleRate) + durationUs(
+            position,
+            Ac3Encoder.SAMPLE_RATE,
+        )
     }
 
     override fun playToEndOfStream() {
@@ -192,10 +195,9 @@ internal class DolbyDigitalAudioSink(
         encodedFrames = 0
     }
 
-    private fun isSurroundPcm(format: Format): Boolean =
-        format.sampleMimeType == MimeTypes.AUDIO_RAW &&
-            format.pcmEncoding == C.ENCODING_PCM_16BIT &&
-            format.channelCount in Ac3Encoder.CHANNEL_COUNTS
+    private fun isSurroundPcm(format: Format): Boolean = format.sampleMimeType == MimeTypes.AUDIO_RAW &&
+        format.pcmEncoding == C.ENCODING_PCM_16BIT &&
+        format.channelCount in Ac3Encoder.CHANNEL_COUNTS
 
     private fun durationUs(samples: Long, sampleRate: Int) = samples * C.MICROS_PER_SECOND / sampleRate
 

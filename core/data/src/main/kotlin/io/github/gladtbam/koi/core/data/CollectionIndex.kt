@@ -39,14 +39,19 @@ class CollectionIndex internal constructor(
         this(libraryService, scope, { System.nanoTime() / 1_000_000 })
 
     // 索引可能很大，只留当前账号的
-    private val builds = SharedServerRequests<Index>(scope, now, { if (it.complete) CACHE_MS else PARTIAL_CACHE_MS }, maxAccounts = 1)
+    private val builds =
+        SharedServerRequests<Index>(scope, now, { if (it.complete) CACHE_MS else PARTIAL_CACHE_MS }, maxAccounts = 1)
 
     /** 上次建索引时没读到的合集。 */
     @Volatile
     private var missedBefore = emptySet<String>()
 
     /** [complete] 为 false 时有的合集这次没读到。 */
-    private class Index(val collectionIds: Set<String>, val byItem: Map<String, List<CollectionContents>>, val complete: Boolean)
+    private class Index(
+        val collectionIds: Set<String>,
+        val byItem: Map<String, List<CollectionContents>>,
+        val complete: Boolean,
+    )
 
     /**
      * 媒体库里的内容变了：动到合集时丢掉索引，下次要用时重建。重建要把合集各读一遍，扫描时又隔一阵就变一次，
@@ -83,7 +88,9 @@ class CollectionIndex internal constructor(
             val following = collection.itemIds.dropWhile { it != itemId }.drop(1).take(MAX_LOOKAHEAD)
             if (following.isEmpty()) continue
             when (val result = libraryService.itemsByIds(session, following)) {
-                is ServerResult.Success -> result.value.firstOrNull { it.type == MediaType.MOVIE }?.let { return ServerResult.Success(it) }
+                is ServerResult.Success -> result.value.firstOrNull {
+                    it.type == MediaType.MOVIE
+                }?.let { return ServerResult.Success(it) }
                 is ServerResult.Failure -> return result
             }
         }

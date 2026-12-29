@@ -9,13 +9,13 @@ import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.PositionHolder
 import io.github.gladtbam.koi.core.testing.unused
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 
 class NestedSeekHeadTest {
 
@@ -54,10 +54,22 @@ class NestedSeekHeadTest {
     @Test
     fun `读出第二个 SeekHead 里的 Cues`() {
         // 不死不幸第 1 集末尾的 SeekHead：Info、Cues、Tags、Chapters
-        val real = seekHead(entry(0x1549A966, 4099), entry(MatroskaIds.CUES, 931_566_595), entry(0x1254C367, 931_609_356), entry(0x1043A770, 69))
+        val real =
+            seekHead(
+                entry(0x1549A966, 4099),
+                entry(MatroskaIds.CUES, 931_566_595),
+                entry(0x1254C367, 931_609_356),
+                entry(0x1043A770, 69),
+            )
         assertEquals(931_566_595L, read(real))
         // 长度用 8 个字节写，前后有 CRC 和 Void
-        val padded = seekHead(element(0xBF, ByteArray(4)), entry(MatroskaIds.CUES, 77), element(0xEC, ByteArray(9)), sizeBytes = 8)
+        val padded =
+            seekHead(
+                element(0xBF, ByteArray(4)),
+                entry(MatroskaIds.CUES, 77),
+                element(0xEC, ByteArray(9)),
+                sizeBytes = 8,
+            )
         assertEquals(77L, read(padded + ByteArray(50)))
     }
 
@@ -157,7 +169,12 @@ class NestedSeekHeadTest {
 
     @Test
     fun `找不到 Cues 时回到原来的位置接着播`() {
-        for (tail in listOf(seekHead(entry(0x1549A966, 5)), seekHead(entry(MatroskaIds.CUES, 5_000)), seekHead(entry(MatroskaIds.CUES, 190)), ByteArray(0))) {
+        for (tail in listOf(
+            seekHead(entry(0x1549A966, 5)),
+            seekHead(entry(MatroskaIds.CUES, 5_000)),
+            seekHead(entry(MatroskaIds.CUES, 190)),
+            ByteArray(0),
+        )) {
             var notFound = 0
             val extractor = NestedSeekHeadExtractor(FakeExtractor(target = 200), nested) { notFound++ }
             val holder = PositionHolder()

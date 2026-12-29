@@ -15,7 +15,8 @@ data class SubtitleLook(
 ) {
     fun resized(steps: Int): SubtitleLook = copy(assSizePercent = assSizePercent + steps * STEP_PERCENT).coerced()
 
-    fun brightened(steps: Int): SubtitleLook = copy(brightnessPercent = brightnessPercent + steps * STEP_PERCENT).coerced()
+    fun brightened(steps: Int): SubtitleLook =
+        copy(brightnessPercent = brightnessPercent + steps * STEP_PERCENT).coerced()
 
     /** 限制在能调的范围里，导入别处来的设置时用。 */
     fun coerced(): SubtitleLook = SubtitleLook(

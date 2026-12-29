@@ -86,7 +86,16 @@ class DisplaySwitchingTest {
 
     @Test
     fun `按设置和画质算出要的显示模式`() {
-        val video = VideoStream("hevc", profile = null, width = 3840, height = 2160, bitDepth = 10, frameRate = 23.976f, dynamicRange = DynamicRange.SDR)
+        val video =
+            VideoStream(
+                "hevc",
+                profile = null,
+                width = 3840,
+                height = 2160,
+                bitDepth = 10,
+                frameRate = 23.976f,
+                dynamicRange = DynamicRange.SDR,
+            )
         val version = mediaVersion().copy(video = video)
         val both = PlaybackSettings(autoFrameRate = true, matchResolution = true)
         assertEquals(DisplayTarget(23.976f, 3840, 2160), DisplaySwitching.targetFor(version, both, StreamQuality.AUTO))

@@ -50,7 +50,9 @@ class KoiScreen private constructor(
     /** 等有窗口能收到按键，页面或者弹窗都行：刚打开、刚关掉弹窗时要过一会儿。 */
     fun awaitWindow() {
         compose.waitUntil(TIMEOUT_MS) {
-            compose.onAllNodes(isRoot()).fetchSemanticsNodes().any { (it.root as? ViewRootForTest)?.view?.hasWindowFocus() == true }
+            compose.onAllNodes(isRoot()).fetchSemanticsNodes().any {
+                (it.root as? ViewRootForTest)?.view?.hasWindowFocus() == true
+            }
         }
         compose.waitForIdle()
     }
@@ -59,7 +61,12 @@ class KoiScreen private constructor(
     fun press(vararg keyCodes: Int) = keyCodes.forEach { keyCode ->
         val downTime = SystemClock.uptimeMillis()
         for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-            inject(KeyEvent(downTime, SystemClock.uptimeMillis(), action, keyCode, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_DPAD))
+            inject(
+                KeyEvent(
+                    downTime, SystemClock.uptimeMillis(), action, keyCode, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
+                    InputDevice.SOURCE_DPAD,
+                ),
+            )
         }
         compose.waitForIdle()
     }
@@ -80,7 +87,8 @@ class KoiScreen private constructor(
         gesture((0..DRAG_STEPS).map { from + (to - from) * (it / DRAG_STEPS.toFloat()) }, pointer)
 
     /** 写着 [text] 或者读屏念 [text] 的控件。 */
-    fun node(text: String): SemanticsNodeInteraction = compose.onNode(says(text) and !hasAnyDescendant(says(text)), useUnmergedTree = true)
+    fun node(text: String): SemanticsNodeInteraction =
+        compose.onNode(says(text) and !hasAnyDescendant(says(text)), useUnmergedTree = true)
 
     fun SemanticsNodeInteraction.at(x: Float, y: Float): Offset {
         val node = fetchSemanticsNode()
@@ -91,7 +99,8 @@ class KoiScreen private constructor(
         compose.onNode(isFocused() and says(text)).assertExists("焦点不在“$text”上")
     }
 
-    private fun says(text: String): SemanticsMatcher = hasText(text, substring = true) or hasContentDescription(text, substring = true)
+    private fun says(text: String): SemanticsMatcher =
+        hasText(text, substring = true) or hasContentDescription(text, substring = true)
 
     private fun gesture(path: List<Offset>, pointer: Pointer, beforeUp: () -> Unit = {}) {
         val downTime = SystemClock.uptimeMillis()

@@ -54,7 +54,9 @@ class DolbyVisionBaseLayerTest {
     @Test
     fun `别的 Profile 和普通视频不改`() {
         // 5 没有兼容的画面，4 和 8 由 Media3 自己退回
-        for (codecs in listOf("dvhe.05.06", "dvhe.04.06", "dvhe.08.06", "dvav.09.05")) assertNull(DolbyVisionBaseLayer.of(dolbyVision(codecs)))
+        for (codecs in listOf("dvhe.05.06", "dvhe.04.06", "dvhe.08.06", "dvav.09.05")) {
+            assertNull(DolbyVisionBaseLayer.of(dolbyVision(codecs)))
+        }
         val hevc = Format.Builder().setSampleMimeType(MimeTypes.VIDEO_H265).setCodecs("hvc1.2.4.L153.B0").build()
         assertNull(DolbyVisionBaseLayer.of(hevc))
     }
@@ -84,7 +86,9 @@ class DolbyVisionBaseLayerTest {
         return output.formats.single()
     }
 
-    private class Tracks : ExtractorOutput, TrackOutput {
+    private class Tracks :
+        ExtractorOutput,
+        TrackOutput {
         val formats = mutableListOf<Format>()
 
         override fun track(id: Int, type: Int): TrackOutput = this
@@ -102,6 +106,12 @@ class DolbyVisionBaseLayerTest {
 
         override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) = Unit
 
-        override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, cryptoData: TrackOutput.CryptoData?) = Unit
+        override fun sampleMetadata(
+            timeUs: Long,
+            flags: Int,
+            size: Int,
+            offset: Int,
+            cryptoData: TrackOutput.CryptoData?,
+        ) = Unit
     }
 }

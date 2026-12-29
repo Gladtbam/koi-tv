@@ -11,10 +11,19 @@ import org.junit.Test
 class EpisodeRangesTest {
 
     private fun episodes(numbers: Iterable<Int?>, season: Int = 1) = numbers.mapIndexed { index, number ->
-        EpisodeEntry(MediaItem(id = "$season-$index", name = "第 $number 集", type = MediaType.EPISODE, seasonNumber = season, episodeNumber = number))
+        EpisodeEntry(
+            MediaItem(
+                id = "$season-$index",
+                name = "第 $number 集",
+                type = MediaType.EPISODE,
+                seasonNumber = season,
+                episodeNumber = number,
+            ),
+        )
     }
 
-    private fun missing(numbers: Iterable<Int?>) = episodes(numbers).map { it.copy(missing = MissingEpisode(it.item, seasonName = null, airDate = null)) }
+    private fun missing(numbers: Iterable<Int?>) =
+        episodes(numbers).map { it.copy(missing = MissingEpisode(it.item, seasonName = null, airDate = null)) }
 
     private fun labels(ranges: EpisodeRanges) = ranges.ranges.map { "${it.first}-${it.last}@${it.firstIndex}" }
 

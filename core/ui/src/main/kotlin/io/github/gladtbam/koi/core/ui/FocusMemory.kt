@@ -116,11 +116,10 @@ fun rememberFocusMemory(startKey: String? = null): FocusMemory {
  * [isDefault] 的控件在没有记录可恢复时获得焦点，页面里只应有一个。
  * 在 [FocusRestoringRow] 里时，那一行也靠它记住上次停留的是哪一项。
  */
-fun Modifier.restorableFocus(memory: FocusMemory, key: String, isDefault: Boolean = false): Modifier =
-    this
-        .then(if (key == memory.restoreKey) Modifier.focusRequester(memory.restoreRequester) else Modifier)
-        .then(if (isDefault) Modifier.focusRequester(memory.defaultRequester) else Modifier)
-        .then(RowFocusItemElement(key, memory))
+fun Modifier.restorableFocus(memory: FocusMemory, key: String, isDefault: Boolean = false): Modifier = this
+    .then(if (key == memory.restoreKey) Modifier.focusRequester(memory.restoreRequester) else Modifier)
+    .then(if (isDefault) Modifier.focusRequester(memory.defaultRequester) else Modifier)
+    .then(RowFocusItemElement(key, memory))
 
 /**
  * 要恢复焦点的控件在列表里、但不知道是第几项时，一屏一屏往下滚到它排出来为止；已经排出来了就不滚。
@@ -239,9 +238,8 @@ fun RestoreFocusEffect(
 }
 
 /** 没挂到任何控件上的请求器会抛异常，当作请求失败。 */
-fun FocusRequester.tryRequestFocus(): Boolean =
-    try {
-        requestFocus()
-    } catch (_: IllegalStateException) {
-        false
-    }
+fun FocusRequester.tryRequestFocus(): Boolean = try {
+    requestFocus()
+} catch (_: IllegalStateException) {
+    false
+}

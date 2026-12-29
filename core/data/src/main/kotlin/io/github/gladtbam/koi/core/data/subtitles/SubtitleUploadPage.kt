@@ -58,7 +58,8 @@ internal object SubtitleUploadPage {
         LanPage.message(lang, heading(lang), LanPage.describe(lang, problem, reason(lang, SubtitleRejection.TOO_LARGE)))
 
     private fun intro(lang: PageLanguage) = lang.pick(
-        "Pick subtitle files (ASS, SRT, VTT or SUP) for this video. They stay on the TV and are not sent to your media server.",
+        "Pick subtitle files (ASS, SRT, VTT or SUP) for this video. They stay on the TV and are not sent to your " +
+            "media server.",
         "选择这个视频的字幕文件（ASS、SRT、VTT 或 SUP）。字幕只保存在电视上，不会上传到媒体服务器。",
         "選擇這部影片的字幕檔案（ASS、SRT、VTT 或 SUP）。字幕只儲存在電視上，不會上傳到媒體伺服器。",
     )

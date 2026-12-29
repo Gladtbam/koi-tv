@@ -56,7 +56,10 @@ fun LicensesScreen(onOpen: (id: String) -> Unit, modifier: Modifier = Modifier) 
             modifier = Modifier
                 .focusMemoryContainer(focusMemory)
                 .focusRestorer(),
-            contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            contentPadding = PaddingValues(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
@@ -114,7 +117,10 @@ internal sealed interface LicenseText {
 internal fun LicenseTextContent(entry: LicenseEntry?, text: LicenseText, modifier: Modifier = Modifier) {
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            modifier = Modifier.padding(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (entry == null) {
@@ -144,7 +150,8 @@ private fun LicenseHeader(entry: LicenseEntry) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     Text(text = entry.name, style = MaterialTheme.typography.headlineSmall)
     Text(
-        text = entry.source?.let { stringResource(R.string.licenses_meta_with_source, entry.license, it) } ?: entry.license,
+        text = entry.source?.let { stringResource(R.string.licenses_meta_with_source, entry.license, it) }
+            ?: entry.license,
         style = MaterialTheme.typography.bodyMedium,
         color = secondary,
     )
@@ -159,7 +166,11 @@ private fun LicenseHeader(entry: LicenseEntry) {
     entry.note?.let { note ->
         Text(text = stringResource(note), style = MaterialTheme.typography.bodyMedium)
     }
-    Text(text = stringResource(R.string.licenses_scroll_hint), style = MaterialTheme.typography.bodySmall, color = secondary)
+    Text(
+        text = stringResource(R.string.licenses_scroll_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = secondary,
+    )
 }
 
 /**
@@ -215,7 +226,8 @@ private fun LicenseTextPreview() {
     KoiTheme {
         LicenseTextContent(
             entry = licenseEntry("libass-android"),
-            text = LicenseText.Loaded("MIT License\n\nCopyright (c) 2025 peerless2012\n\nPermission is hereby granted…"),
+            text = LicenseText
+                .Loaded("MIT License\n\nCopyright (c) 2025 peerless2012\n\nPermission is hereby granted…"),
         )
     }
 }

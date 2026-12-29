@@ -19,7 +19,10 @@ enum class MirrorResult { INVALID, TESTING, WORKS, UNREACHABLE, REMOVED }
 
 /** 设置里的“下载镜像”。 */
 @HiltViewModel
-class MirrorViewModel @Inject constructor(private val mirror: DownloadMirror, private val localNetwork: LocalNetworkAccess) : ViewModel() {
+class MirrorViewModel @Inject constructor(
+    private val mirror: DownloadMirror,
+    private val localNetwork: LocalNetworkAccess,
+) : ViewModel() {
     val address: StateFlow<String?> = mirror.address
 
     private val _result = MutableStateFlow<MirrorResult?>(null)

@@ -24,10 +24,7 @@ data class PlayerTrack(
 }
 
 /** 服务器的轨道序号（[io.github.gladtbam.koi.core.model.AudioTrack.index] 等）对应到播放器里的哪条轨道。 */
-data class TrackMatch(
-    val audio: Map<Int, PlayerTrack>,
-    val subtitles: Map<Int, PlayerTrack>,
-)
+data class TrackMatch(val audio: Map<Int, PlayerTrack>, val subtitles: Map<Int, PlayerTrack>)
 
 /** 服务器没列出、只有播放器读到的轨道，序号是 [TrackMatcher.playerOnlyIndex] 给的。 */
 fun TrackMatch.playerOnlyAudio(): Map<Int, PlayerTrack> = audio.filterKeys(TrackMatcher::isPlayerOnly)
@@ -68,14 +65,22 @@ object TrackMatcher {
 
     private const val PLAYER_ONLY_INDEX_BASE = -1000
 
-    fun match(version: MediaVersion, tracks: List<PlayerTrack>, layout: TrackLayout = TrackLayout.OriginalFile): TrackMatch {
+    fun match(
+        version: MediaVersion,
+        tracks: List<PlayerTrack>,
+        layout: TrackLayout = TrackLayout.OriginalFile,
+    ): TrackMatch {
         val playerAudio = inFileOrder(tracks.filter { it.type == PlayerTrack.Type.AUDIO })
         val (playerExternal, playerEmbedded) = tracks
             .filter { it.type == PlayerTrack.Type.TEXT }
             .partition { externalIndex(it.formatId) != null }
         if (layout is TrackLayout.ServerStream) {
             val audioIndex = layout.audioIndex
-            val audio = if (audioIndex != null && playerAudio.isNotEmpty()) mapOf(audioIndex to playerAudio.first()) else emptyMap()
+            val audio = if (audioIndex != null && playerAudio.isNotEmpty()) {
+                mapOf(audioIndex to playerAudio.first())
+            } else {
+                emptyMap()
+            }
             val indices = version.subtitleTracks.map { it.index }.toSet()
             val subtitles = playerExternal.associateBy { externalIndex(it.formatId)!! }.filterKeys { it in indices }
             return TrackMatch(audio = audio, subtitles = subtitles)
@@ -100,7 +105,11 @@ object TrackMatcher {
      * 服务器的轨道信息缺了（还没扫描完，或者它读漏了）：播放器读到的比服务器列出的多时，
      * 多出来、没对上的那些也列出来。数量不多于服务器时不加，免得同一条轨道列两次。
      */
-    private fun playerOnly(serverCount: Int, player: List<PlayerTrack>, matched: Map<Int, PlayerTrack>): Map<Int, PlayerTrack> {
+    private fun playerOnly(
+        serverCount: Int,
+        player: List<PlayerTrack>,
+        matched: Map<Int, PlayerTrack>,
+    ): Map<Int, PlayerTrack> {
         if (player.size <= serverCount) return emptyMap()
         val matchedGroups = matched.values.map { it.groupIndex }.toSet()
         return player.filterNot { it.groupIndex in matchedGroups }.associateBy { playerOnlyIndex(it.groupIndex) }

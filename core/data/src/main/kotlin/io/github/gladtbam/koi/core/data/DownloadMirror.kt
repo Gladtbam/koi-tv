@@ -81,14 +81,17 @@ fun normalizeMirrorAddress(text: String): String? {
     val address = "$scheme://$rest"
     return try {
         val uri = URI(address)
-        address.takeIf { !uri.host.isNullOrEmpty() && uri.userInfo == null && uri.query == null && uri.fragment == null }
+        address.takeIf {
+            !uri.host.isNullOrEmpty() && uri.userInfo == null && uri.query == null && uri.fragment == null
+        }
     } catch (_: URISyntaxException) {
         null
     }
 }
 
 /** 协议可以不写；主机名或 [IPv6]，可以带端口和路径。 */
-private val MIRROR_ADDRESS = Regex("""(?:(https?)://)?((?:\[[0-9a-f:.]+]|[^\s:/\[\]]+)(?::\d+)?(?:/\S*)?)""", RegexOption.IGNORE_CASE)
+private val MIRROR_ADDRESS =
+    Regex("""(?:(https?)://)?((?:\[[0-9a-f:.]+]|[^\s:/\[\]]+)(?::\d+)?(?:/\S*)?)""", RegexOption.IGNORE_CASE)
 
 /**
  * 向 GitHub 发请求：先直接连，连不上时再经过镜像 [mirror]；没填镜像时只直接连。
@@ -147,7 +150,9 @@ internal class MirroredRequests(
             run(url) { address, viaMirror ->
                 if (!viaMirror) return@run fetch(address, guarded = !mirrorFailed)
                 try {
-                    fetch(address, guarded = false).also { if (it == DownloadCheck.MISMATCH) throw IOException("镜像给的文件不对") }
+                    fetch(address, guarded = false).also {
+                        if (it == DownloadCheck.MISMATCH) throw IOException("镜像给的文件不对")
+                    }
                 } catch (e: IOException) {
                     mirrorFailed = true
                     throw e

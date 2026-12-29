@@ -19,8 +19,10 @@ class ServerItemsTest {
         lastNumber: Int? = null,
         rating: Float? = null,
     ): MediaItem = mediaItem(
-        id = "id", type = type, name = "译名", originalTitle = originalTitle, seriesId = "series", seriesName = null, seasonId = "season",
-        indexNumber = 3, indexNumberEnd = lastNumber, parentIndexNumber = 2, productionYear = null, runTimeTicks = null, communityRating = rating,
+        id = "id", type = type, name = "译名", originalTitle = originalTitle, seriesId = "series", seriesName = null,
+        seasonId = "season",
+        indexNumber = 3, indexNumberEnd = lastNumber, parentIndexNumber = 2, productionYear = null, runTimeTicks = null,
+        communityRating = rating,
         recursiveItemCount = 24, overview = " ",
         playbackPositionTicks = positionTicks, playedPercentage = playedPercentage, played = null, favorite = null,
         unplayedItemCount = 5, screenshotPrimary = screenshotPrimary,
@@ -29,11 +31,20 @@ class ServerItemsTest {
     @Test
     fun `季号和集号按类型取`() {
         val episode = item(MediaType.EPISODE)
-        assertEquals(listOf(2, 3, "season", null), listOf(episode.seasonNumber, episode.episodeNumber, episode.seasonId, episode.unplayedCount))
+        assertEquals(
+            listOf(2, 3, "season", null),
+            listOf(episode.seasonNumber, episode.episodeNumber, episode.seasonId, episode.unplayedCount),
+        )
         val season = item(MediaType.SEASON)
-        assertEquals(listOf(3, null, null, 5), listOf(season.seasonNumber, season.episodeNumber, season.seasonId, season.unplayedCount))
+        assertEquals(
+            listOf(3, null, null, 5),
+            listOf(season.seasonNumber, season.episodeNumber, season.seasonId, season.unplayedCount),
+        )
         val movie = item(MediaType.MOVIE)
-        assertEquals(listOf(null, null, null, null), listOf(movie.seasonNumber, movie.episodeNumber, movie.seasonId, movie.unplayedCount))
+        assertEquals(
+            listOf(null, null, null, null),
+            listOf(movie.seasonNumber, movie.episodeNumber, movie.seasonId, movie.unplayedCount),
+        )
         assertNull(movie.overview)
     }
 
@@ -84,7 +95,14 @@ class ServerItemsTest {
     @Test
     fun `横版缩略图和背景图按顺序找第一张有的`() {
         val left = CardImage.entries.toMutableSet()
-        val order = listOf(CardImage.THUMB, CardImage.PRIMARY, CardImage.BACKDROP, CardImage.PARENT_THUMB, CardImage.PARENT_BACKDROP)
+        val order =
+            listOf(
+                CardImage.THUMB,
+                CardImage.PRIMARY,
+                CardImage.BACKDROP,
+                CardImage.PARENT_THUMB,
+                CardImage.PARENT_BACKDROP,
+            )
         for (image in order) {
             assertEquals(image.name, item(MediaType.EPISODE, left).thumb?.url)
             left -= image

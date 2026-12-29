@@ -19,7 +19,10 @@ class ProgressReportsTest {
     fun `上一条有了结果才发下一条，等着的只留最新的`() = runTest {
         val reports = ProgressReports(backgroundScope)
         val stuck = CompletableDeferred<Unit>()
-        reports.send { sent += "开始"; stuck.await() }
+        reports.send {
+            sent += "开始"
+            stuck.await()
+        }
         reports.send { sent += "10 秒" }
         reports.send { sent += "20 秒" }
         runCurrent()
@@ -39,7 +42,10 @@ class ProgressReportsTest {
         val stuck = CompletableDeferred<Unit>()
         reports.send { sent += "开始" }
         runCurrent()
-        reports.send { stuck.await(); sent += "10 秒" }
+        reports.send {
+            stuck.await()
+            sent += "10 秒"
+        }
         runCurrent()
         reports.send { sent += "20 秒" }
         val last = checkNotNull(reports.finish())

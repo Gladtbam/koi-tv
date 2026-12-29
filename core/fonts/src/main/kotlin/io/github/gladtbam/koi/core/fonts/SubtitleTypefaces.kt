@@ -38,8 +38,14 @@ object SubtitleTypefaces {
         return try {
             val weight = if (source.bold) FontStyle.FONT_WEIGHT_BOLD else FontStyle.FONT_WEIGHT_NORMAL
             // 写明粗细，免得系统按文件里写的又加粗一次
-            val font = Font.Builder(source.file).setTtcIndex(source.index).setFontVariationSettings(variation).setWeight(weight).build()
-            val bundled = Font.Builder(context.assets, BundledFonts.NOTO_SANS_CJK_ASSET).setTtcIndex(variant.faceIndex).build()
+            val font =
+                Font.Builder(source.file)
+                    .setTtcIndex(source.index)
+                    .setFontVariationSettings(variation)
+                    .setWeight(weight)
+                    .build()
+            val bundled =
+                Font.Builder(context.assets, BundledFonts.NOTO_SANS_CJK_ASSET).setTtcIndex(variant.faceIndex).build()
             Typeface.CustomFallbackBuilder(FontFamily.Builder(font).build())
                 .addCustomFallback(FontFamily.Builder(bundled).build())
                 .setSystemFallback("sans-serif")
@@ -60,8 +66,13 @@ object SubtitleTypefaces {
 
         /** 用内置字体时返回 null。 */
         fun find(family: String?, bold: Boolean, variant: CjkVariant): Source? = when (family) {
-            null, SubstituteRules.NOTO_SANS_CJK -> if (bold) pack(FontPack.SANS_BOLD)?.let { cjk(it, variant, bold = true) } else null
-            SubstituteRules.NOTO_SERIF_CJK -> (pack(FontPack.SERIF) ?: systemSerif())?.let { cjk(it, variant, bold = false) }
+            null, SubstituteRules.NOTO_SANS_CJK -> if (bold) {
+                pack(FontPack.SANS_BOLD)?.let { cjk(it, variant, bold = true) }
+            } else {
+                null
+            }
+            SubstituteRules.NOTO_SERIF_CJK -> (pack(FontPack.SERIF) ?: systemSerif())
+                ?.let { cjk(it, variant, bold = false) }
             else -> imported(family, bold)
         }
 
@@ -82,21 +93,37 @@ object SubtitleTypefaces {
         private fun imported(family: String, bold: Boolean): Source? {
             val wanted = if (bold) BOLD_WEIGHT else REGULAR_WEIGHT
             return imported.listFiles().orEmpty().sortedBy { it.name }
-                .flatMap { file -> FontFileInfo.read(file)?.faces.orEmpty().mapIndexed { index, face -> Triple(file, index, face) } }
+                .flatMap { file ->
+                    FontFileInfo.read(file)?.faces.orEmpty().mapIndexed { index, face -> Triple(file, index, face) }
+                }
                 .filter { (_, _, face) -> face.family.equals(family, ignoreCase = true) }
-                .map { (file, index, face) -> face to Source(file, index, face.weight(wanted) >= MIN_BOLD_WEIGHT, face.weights?.let { face.weight(wanted) }) }
+                .map { (file, index, face) ->
+                    face to Source(
+                        file,
+                        index,
+                        face.weight(wanted) >= MIN_BOLD_WEIGHT,
+                        face.weights?.let { face.weight(wanted) },
+                    )
+                }
                 .minWithOrNull(
-                    compareBy({ it.second.bold != bold }, { it.first.isItalic }, { abs(it.first.weight(wanted) - wanted) }, { -it.first.weight(wanted) }),
+                    compareBy(
+                        { it.second.bold != bold },
+                        { it.first.isItalic },
+                        { abs(it.first.weight(wanted) - wanted) },
+                        { -it.first.weight(wanted) },
+                    ),
                 )?.second
         }
 
         /** 有多粗。可变字体调到最接近 [wanted] 的；别的先看名字，名字里看不出来（比如 W6）时看文件里写的。 */
-        private fun FontFace.weight(wanted: Int): Int =
-            weights?.let { wanted.coerceIn(it) } ?: WEIGHTS.firstOrNull { (words) -> named(words) }?.second ?: weight ?: REGULAR_WEIGHT
+        private fun FontFace.weight(wanted: Int): Int = weights?.let {
+            wanted.coerceIn(it)
+        } ?: WEIGHTS.firstOrNull { (words) -> named(words) }?.second ?: weight ?: REGULAR_WEIGHT
 
         private val FontFace.isItalic: Boolean get() = named(ITALIC)
 
-        private fun FontFace.named(words: List<String>): Boolean = words.any { style.orEmpty().contains(it, ignoreCase = true) }
+        private fun FontFace.named(words: List<String>): Boolean =
+            words.any { style.orEmpty().contains(it, ignoreCase = true) }
     }
 
     private const val REGULAR_WEIGHT = 400

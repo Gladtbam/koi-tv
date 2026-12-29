@@ -169,7 +169,12 @@ class FfmpegVideoRenderer(
         if (state != Renderer.STATE_STARTED) return nowNs
         val elapsedSinceRenderUs = Util.msToUs(clock.elapsedRealtime()) - renderElapsedRealtimeUs
         val earlyUs = ((bufferTimeUs - renderPositionUs) / playbackSpeed).toLong() - elapsedSinceRenderUs
-        return releaseHelper.adjustReleaseTime(nowNs + earlyUs * 1_000, presentationTimeUs, frameDurationNs, frameIndex++)
+        return releaseHelper.adjustReleaseTime(
+            nowNs + earlyUs * 1_000,
+            presentationTimeUs,
+            frameDurationNs,
+            frameIndex++,
+        )
     }
 
     override fun handleMessage(messageType: Int, message: Any?) {

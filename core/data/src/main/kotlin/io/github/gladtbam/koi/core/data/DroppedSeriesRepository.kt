@@ -36,8 +36,9 @@ interface DroppedSeriesRepository {
 @Serializable
 internal data class StoredDroppedSeries(val accounts: Map<String, List<DroppedSeries>> = emptyMap()) {
 
-    fun with(accountKey: String, series: List<DroppedSeries>): StoredDroppedSeries =
-        StoredDroppedSeries(if (series.isEmpty()) accounts - accountKey else accounts + (accountKey to series.takeLast(LIMIT)))
+    fun with(accountKey: String, series: List<DroppedSeries>): StoredDroppedSeries = StoredDroppedSeries(
+        if (series.isEmpty()) accounts - accountKey else accounts + (accountKey to series.takeLast(LIMIT)),
+    )
 
     companion object {
         /** 每个账号最多记这么多部，再多时忘掉最早移出的。首页要多向服务器要这么多集，才够去掉以后还能排满。 */
@@ -46,10 +47,15 @@ internal data class StoredDroppedSeries(val accounts: Map<String, List<DroppedSe
 }
 
 internal object StoredDroppedSeriesSerializer :
-    Serializer<StoredDroppedSeries> by StoredJsonSerializer(StoredDroppedSeries.serializer(), StoredDroppedSeries(), "不再追的剧")
+    Serializer<StoredDroppedSeries> by StoredJsonSerializer(
+        StoredDroppedSeries.serializer(),
+        StoredDroppedSeries(),
+        "不再追的剧",
+    )
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件。 */
-internal class DataStoreDroppedSeriesRepository(private val dataStore: DataStore<StoredDroppedSeries>) : DroppedSeriesRepository {
+internal class DataStoreDroppedSeriesRepository(private val dataStore: DataStore<StoredDroppedSeries>) :
+    DroppedSeriesRepository {
 
     override fun series(accountKey: String): Flow<List<DroppedSeries>> =
         dataStore.data.map { it.accounts[accountKey].orEmpty() }.distinctUntilChanged()

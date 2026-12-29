@@ -92,11 +92,24 @@ class JellyfinDetailMappersTest {
         hasSegments = false,
         transcodingSubProtocol = MediaStreamProtocol.HTTP,
         mediaStreams = listOf(
-            stream(MediaStreamType.VIDEO, 0, codec = "hevc", videoRangeType = VideoRangeType.DOVI_WITH_HDR10, isInterlaced = true),
+            stream(
+                MediaStreamType.VIDEO,
+                0,
+                codec = "hevc",
+                videoRangeType = VideoRangeType.DOVI_WITH_HDR10,
+                isInterlaced = true,
+            ),
             stream(MediaStreamType.AUDIO, 1, codec = "truehd", language = "jpn", isDefault = true),
             stream(MediaStreamType.AUDIO, 2, codec = "aac", language = "und"),
             stream(MediaStreamType.SUBTITLE, 3, codec = "ass", language = "chi", title = "简体中文"),
-            stream(MediaStreamType.SUBTITLE, 4, codec = "subrip", language = "eng", isExternal = true, path = "/media/剧/第1集.eng.srt"),
+            stream(
+                MediaStreamType.SUBTITLE,
+                4,
+                codec = "subrip",
+                language = "eng",
+                isExternal = true,
+                path = "/media/剧/第1集.eng.srt",
+            ),
         ),
         defaultAudioStreamIndex = 1,
         defaultSubtitleStreamIndex = defaultSubtitle,
@@ -132,7 +145,9 @@ class JellyfinDetailMappersTest {
             id = movieId,
             type = BaseItemKind.EPISODE,
             name = "ROUND 18",
-            mediaSources = listOf(source(defaultSubtitle = null).copy(type = MediaSourceType.PLACEHOLDER, mediaStreams = emptyList())),
+            mediaSources = listOf(
+                source(defaultSubtitle = null).copy(type = MediaSourceType.PLACEHOLDER, mediaStreams = emptyList()),
+            ),
         )
         assertTrue(missing.toItemDetail(baseUrl).versions.isEmpty())
     }

@@ -41,10 +41,11 @@ class DataStoreSessionRepositoryTest {
 
     private val headers = ServerRouteTable()
 
-    private fun repository(scope: CoroutineScope, file: File = file(), headers: ServerRouteTable = this.headers) = SessionStores(
-        DataStoreFactory.create(serializer = StoredSessionsSerializer, scope = scope, produceFile = { file }),
-        headers,
-    )
+    private fun repository(scope: CoroutineScope, file: File = file(), headers: ServerRouteTable = this.headers) =
+        SessionStores(
+            DataStoreFactory.create(serializer = StoredSessionsSerializer, scope = scope, produceFile = { file }),
+            headers,
+        )
 
     @Test
     fun `没有登录时当前会话为空`() = runTest {
@@ -338,7 +339,8 @@ class DataStoreSessionRepositoryTest {
         repository.signIn(session, key, ServerHeader("Authorization", "Basic abc"))
         assertEquals(listOf(key), headers.sent(homeUrl))
 
-        val emby = session.copy(server = server.copy(id = "server-2", type = ServerType.EMBY, baseUrl = "http://emby:8096"))
+        val emby =
+            session.copy(server = server.copy(id = "server-2", type = ServerType.EMBY, baseUrl = "http://emby:8096"))
         repository.signIn(emby, ServerHeader("Authorization", "Basic abc"))
         assertEquals(listOf("Authorization"), headers.sent("http://emby:8096").map { it.name })
     }
@@ -347,7 +349,8 @@ class DataStoreSessionRepositoryTest {
     fun `文件被改过时，不合法的请求头不发`() = runTest {
         val stored = """{"sessions":[{"server":{"id":"server-1","name":"NAS","version":"12.0.0","type":"JELLYFIN",""" +
             """"baseUrl":"$homeUrl"},"userId":"user-1","userName":"小明","accessToken":"token-1"}],""" +
-            """"activeKey":"server-1/user-1","requestHeaders":{"server-1":{"headers":[{"name":"X-Key","value":"a\r\nHost: b"},""" +
+            """"activeKey":"server-1/user-1","requestHeaders":{"server-1":{"headers":[{"name":"X-Key",""" +
+            """"value":"a\r\nHost: b"},""" +
             """{"name":"Host","value":"evil"},{"name":"X-Ok","value":"ok"}]}}}"""
         file().writeText(stored)
         assertEquals("server-1/user-1", repository(backgroundScope).activeSession.first()?.key)

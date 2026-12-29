@@ -29,7 +29,10 @@ import kotlinx.coroutines.launch
  * DreamService 不是 Activity，Compose 要的生命周期和状态保存在这里自己提供。
  */
 @AndroidEntryPoint
-class KoiDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
+class KoiDreamService :
+    DreamService(),
+    LifecycleOwner,
+    SavedStateRegistryOwner {
 
     @Inject
     lateinit var slides: ScreensaverSlides

@@ -47,14 +47,27 @@ class AccountNamesViewModel @Inject constructor(private val sessions: SessionRep
 
     val accounts: StateFlow<List<NamedAccount>> = sessions.sessions
         .map { all ->
-            all.map { NamedAccount(it.key, it.displayName, it.userName, it.server.name, it.avatar, renamed = it.nickname != null) }
+            all.map {
+                NamedAccount(
+                    it.key,
+                    it.displayName,
+                    it.userName,
+                    it.server.name,
+                    it.avatar,
+                    renamed = it.nickname != null,
+                )
+            }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** 空的、和用户名一样的，就是不起名字。 */
     fun rename(key: String, name: String) {
         val nickname = cleanName(name, MAX_LENGTH)
-        viewModelScope.launch { sessions.update(key) { it.copy(nickname = nickname.takeUnless { new -> new.isEmpty() || new == it.userName }) } }
+        viewModelScope.launch {
+            sessions.update(key) {
+                it.copy(nickname = nickname.takeUnless { new -> new.isEmpty() || new == it.userName })
+            }
+        }
     }
 
     fun restore(key: String) = rename(key, "")

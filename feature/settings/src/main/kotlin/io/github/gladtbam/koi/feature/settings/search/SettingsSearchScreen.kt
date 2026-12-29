@@ -135,7 +135,9 @@ internal fun SettingsSearchContent(
     }
     val query = textState.text.toString()
     val results = remember(index, query, shown) {
-        SettingsMatcher.match(index.orEmpty(), query).mapNotNull { setting -> setting.entry.rowIn(shown)?.let { FoundSetting(setting, it) } }
+        SettingsMatcher.match(index.orEmpty(), query).mapNotNull { setting ->
+            setting.entry.rowIn(shown)?.let { FoundSetting(setting, it) }
+        }
     }
     val inputArea = remember { FocusRequester() }
     var inResults by remember { mutableStateOf(false) }
@@ -181,7 +183,9 @@ internal fun SettingsSearchContent(
                     )
                     .onFocusChanged { inResults = it.hasFocus }
                     // 在第一项上按上键时留在原处，不跳到左上角的输入框
-                    .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up) cancelFocusChange() } }
+                    .focusProperties {
+                        onExit = { if (requestedFocusDirection == FocusDirection.Up) cancelFocusChange() }
+                    }
                     .returnFocusToLast(),
                 state = listState,
                 contentPadding = PaddingValues(
@@ -196,11 +200,17 @@ internal fun SettingsSearchContent(
                 items(results, key = { it.key }) { found ->
                     ActionListItem(
                         onClick = { onOpen(found.setting.entry.category, found.row) },
-                        modifier = Modifier.widthIn(max = ContentMaxWidth).restorableFocus(focusMemory, key = found.key),
+                        modifier = Modifier.widthIn(max = ContentMaxWidth)
+                            .restorableFocus(focusMemory, key = found.key),
                         headlineContent = { Text(found.setting.title) },
                         supportingContent = {
                             Text(
-                                text = joinWithDot(listOfNotNull(stringResource(found.setting.entry.category.titleRes), found.setting.detail)),
+                                text = joinWithDot(
+                                    listOfNotNull(
+                                        stringResource(found.setting.entry.category.titleRes),
+                                        found.setting.detail,
+                                    ),
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -210,7 +220,9 @@ internal fun SettingsSearchContent(
             }
         }
         if (query.isNotBlank() && results.isNotEmpty()) {
-            Spacer(Modifier.spokenNow(pluralStringResource(R.plurals.settings_search_found, results.size, results.size)))
+            Spacer(
+                Modifier.spokenNow(pluralStringResource(R.plurals.settings_search_found, results.size, results.size)),
+            )
         }
     }
 }
@@ -226,7 +238,11 @@ private const val RESULT_PREFIX = "result/"
 @Composable
 private fun Status(query: String, searched: Boolean) {
     val none = query.isNotBlank() && searched
-    val text = if (none) stringResource(R.string.settings_search_none, query.trim()) else stringResource(R.string.settings_search_hint)
+    val text = if (none) {
+        stringResource(R.string.settings_search_none, query.trim())
+    } else {
+        stringResource(R.string.settings_search_hint)
+    }
     Text(
         text = text,
         modifier = Modifier.spokenNow(text.takeIf { none }),

@@ -133,7 +133,12 @@ class ChannelDownmixerTest {
     }
 
     /** 把每个声道都是定值的声音送过 [chain]，返回输出的声道数和采样。 */
-    private fun play(chain: AudioEffects.Chain, channels: Int, frames: Int, value: (channel: Int) -> Int): Pair<Int, ShortArray> {
+    private fun play(
+        chain: AudioEffects.Chain,
+        channels: Int,
+        frames: Int,
+        value: (channel: Int) -> Int,
+    ): Pair<Int, ShortArray> {
         val input = ByteBuffer.allocateDirect(channels * frames * 2).order(ByteOrder.nativeOrder())
         repeat(frames) { for (c in 0 until channels) input.putShort(value(c).toShort()) }
         input.flip()

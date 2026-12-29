@@ -121,7 +121,16 @@ internal fun BoxScope.VideoLayer(
     val libassTop = centeredTop(screenSize.height, picture.visible.height).toFloat()
     val bottomLimit = subtitleBottomLimit(controlsTop, screenSize.height, picture.libassLayer.height, libassTop)
     val placed = remember(cues, secondaryCues, libass, screenSize, picture, metrics, bottomLimit) {
-        placeCues(cues, secondaryCues, libass, playback.secondarySubtitlePosition, screenSize, picture, metrics, bottomLimit)
+        placeCues(
+            cues,
+            secondaryCues,
+            libass,
+            playback.secondarySubtitlePosition,
+            screenSize,
+            picture,
+            metrics,
+            bottomLimit,
+        )
     }
     SideEffect {
         playback.setCueSubtitleLayouts(placed.layouts)
@@ -148,7 +157,12 @@ internal fun BoxScope.VideoLayer(
         metrics = metrics,
         modifier = Modifier.centered(alignTo = { layoutOn(it).fit }) { layoutOn(it).cueLayer },
     )
-    FullFrameBitmapSubtitles(placed.fullFrame, views, look.brightnessPercent, Modifier.fillMaxSize().onSizeChanged { screenSize = it })
+    FullFrameBitmapSubtitles(
+        placed.fullFrame,
+        views,
+        look.brightnessPercent,
+        Modifier.fillMaxSize().onSizeChanged { screenSize = it },
+    )
 }
 
 /**
@@ -193,7 +207,11 @@ private fun placeCues(
     val screenLayer = CueLayer.of(libassTop, libassHeight, 0f, screen.height.toFloat())
     fun split(cues: List<Cue>): Pair<List<Cue>, List<Cue>> {
         val (fullFrame, inVideo) = cues.partition { it.isOnFullFrameCanvas() }
-        val fitted = if (screen == IntSize.Zero) emptyList() else fullFrame.map { it.fittedToFullFrame(screen.width, screen.height) }
+        val fitted = if (screen == IntSize.Zero) {
+            emptyList()
+        } else {
+            fullFrame.map { it.fittedToFullFrame(screen.width, screen.height) }
+        }
         return inVideo.map { CuePlacement.onTallerLayer(it, picture.cueScale) } to fitted
     }
     val (primaryVideo, primaryScreen) = split(primary)
@@ -235,7 +253,12 @@ private fun rememberCues(player: Player): State<List<Cue>> {
 /** 16:9 高清画布的图形字幕，已经按比例换算到整个屏幕上，见 [BitmapSubtitleLayout]。 */
 @OptIn(UnstableApi::class)
 @Composable
-private fun FullFrameBitmapSubtitles(cues: List<Cue>, views: VideoViews, brightnessPercent: Int, modifier: Modifier = Modifier) {
+private fun FullFrameBitmapSubtitles(
+    cues: List<Cue>,
+    views: VideoViews,
+    brightnessPercent: Int,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val subtitleView = remember { SubtitleView(context) }
     RegisterCueView(views, subtitleView)
@@ -257,7 +280,9 @@ private fun View.dimTo(brightnessPercent: Int) {
 internal fun dimPaint(brightnessPercent: Int): Paint? {
     if (brightnessPercent >= SubtitleLook.DEFAULT_PERCENT) return null
     val scale = brightnessPercent / 100f
-    return Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(scale, scale, scale, 1f) }) }
+    return Paint().apply {
+        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(scale, scale, scale, 1f) })
+    }
 }
 
 /** 截图时要自己画 [view]，见 [FrameCapture]。 */
@@ -274,7 +299,10 @@ private fun RegisterCueView(views: VideoViews, view: View) {
 private fun AssSubtitles(playback: KoiPlayback, views: VideoViews, modifier: Modifier = Modifier) {
     // 换了一次播放就重新建 View，叠加层绑定的是创建时的那次播放
     key(playback) {
-        AndroidView(factory = { context -> playback.createAssSubtitleView(context).also { views.libass = it } }, modifier = modifier)
+        AndroidView(
+            factory = { context -> playback.createAssSubtitleView(context).also { views.libass = it } },
+            modifier = modifier,
+        )
     }
 }
 

@@ -58,7 +58,9 @@ internal data class MeasuredAddresses(val atMillis: Long, val bitsPerSecond: Map
 internal fun ServerInfo.addressesToTry(speeds: Map<String, Long>?): List<String> {
     if (!fastestAddress || speeds == null) return addresses
     val (local, remote) = addresses.partition(::hasLocalHost)
-    return local + remote.sortedByDescending { address -> (speeds[address] ?: 0L) * if (address == baseUrl) KEEP_CURRENT else 1.0 }
+    return local + remote.sortedByDescending { address ->
+        (speeds[address] ?: 0L) * if (address == baseUrl) KEEP_CURRENT else 1.0
+    }
 }
 
 private const val KEEP_CURRENT = 1.25
@@ -100,7 +102,8 @@ internal class DefaultAddressSpeeds(
     /** 没测过、测过很久了，或者之后又添加了地址。 */
     private suspend fun isOutdated(server: ServerInfo): Boolean {
         val measured = store.addressSpeeds(server.id) ?: return true
-        return now() - measured.atMillis !in 0..OUTDATED_AFTER.inWholeMilliseconds || !measured.bitsPerSecond.keys.containsAll(server.addresses)
+        return now() - measured.atMillis !in 0..OUTDATED_AFTER.inWholeMilliseconds ||
+            !measured.bitsPerSecond.keys.containsAll(server.addresses)
     }
 
     override fun test(): Flow<Map<String, AddressSpeed>> = flow {
@@ -120,8 +123,12 @@ internal class DefaultAddressSpeeds(
 
     private suspend fun measure(session: Session, address: String): AddressSpeed {
         // 测速要带令牌，先确认那里是这台服务器
-        val found = withTimeoutOrNull(CHECK_TIMEOUT) { authenticator.checkAddress(session.server, address) } as? AddressCheck.Found
-        return found?.let { measure(session.copy(server = session.server.copy(baseUrl = it.address))) } ?: AddressSpeed.Unreachable
+        val found = withTimeoutOrNull(CHECK_TIMEOUT) {
+            authenticator.checkAddress(session.server, address)
+        } as? AddressCheck.Found
+        return found?.let {
+            measure(session.copy(server = session.server.copy(baseUrl = it.address)))
+        } ?: AddressSpeed.Unreachable
     }
 
     /** 换地址会让后台的 [collectLatest] 重新开始，不能换到一半被取消。 */
@@ -138,7 +145,11 @@ internal class DefaultAddressSpeeds(
     override suspend fun setAutomatic(server: ServerInfo, enabled: Boolean) {
         store.setFastestAddress(server.id, enabled)
         // 关掉后回到列表里的顺序
-        if (!enabled) sessions.sessions.first().firstOrNull { it.server.id == server.id }?.let { addresses.prepare(it.key, recheck = true) }
+        if (!enabled) {
+            sessions.sessions.first().firstOrNull {
+                it.server.id == server.id
+            }?.let { addresses.prepare(it.key, recheck = true) }
+        }
     }
 
     private companion object {

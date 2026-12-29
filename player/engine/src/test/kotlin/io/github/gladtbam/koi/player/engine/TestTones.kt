@@ -32,7 +32,8 @@ internal fun ShortArray.inChunks(channels: Int, frames: Int = 1024, block: (Shor
 
 /** 从 [from] 到 [to]（全长的几成）的峰值，满幅为 0 分贝。 */
 internal fun level(samples: ShortArray, from: Float, to: Float): Float {
-    val peak = samples.asList().subList((samples.size * from).toInt(), (samples.size * to).toInt()).maxOf { abs(it.toInt()) }
+    val peak =
+        samples.asList().subList((samples.size * from).toInt(), (samples.size * to).toInt()).maxOf { abs(it.toInt()) }
     return 20 * log10(max(peak, 1) / 32767f)
 }
 

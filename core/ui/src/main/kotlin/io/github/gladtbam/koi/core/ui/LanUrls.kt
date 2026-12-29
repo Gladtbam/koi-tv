@@ -28,7 +28,12 @@ import androidx.tv.material3.Text
  * 手机不一定都打得开，所以每个地址各有一个码。[compact] 为 true 时只有一个地址也用小的码。
  */
 @Composable
-fun LanUrls(urls: List<String>, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, compact: Boolean = false) {
+fun LanUrls(
+    urls: List<String>,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    compact: Boolean = false,
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         urls.forEach { url ->
             Row(

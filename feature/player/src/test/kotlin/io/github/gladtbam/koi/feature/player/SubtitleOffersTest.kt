@@ -16,8 +16,10 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubtitleOffersTest {
-    private val version = mediaVersion(subtitles = listOf(subtitleTrack(3, "chi", external = true), subtitleTrack(1, "jpn")))
-    private val stage = stage(PlayerUiState.Ready(item = episode("e1"), selectedSubtitle = 3)).apply { playing = item("e1") }
+    private val version =
+        mediaVersion(subtitles = listOf(subtitleTrack(3, "chi", external = true), subtitleTrack(1, "jpn")))
+    private val stage =
+        stage(PlayerUiState.Ready(item = episode("e1"), selectedSubtitle = 3)).apply { playing = item("e1") }
     private var measured: SubtitleTiming? = SubtitleTiming(delayMillis = 1_000)
     private var measures = 0
     private var enabled = true
@@ -39,7 +41,12 @@ class SubtitleOffersTest {
             drifts += driftPpm
         }
 
-        override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit
+        override suspend fun rememberSubtitleDelay(
+            session: Session,
+            itemId: String,
+            versionId: String,
+            delayMillis: Long,
+        ) = Unit
     }
 
     private fun TestScope.sync() = SubtitleSync(stage, backgroundScope, memory)
@@ -155,7 +162,8 @@ class SubtitleOffersTest {
     fun `上次手动调过时间的不提，按提示对齐过的接着看`() = runTest {
         offers()
         val track = version.subtitleTracks.first()
-        stage.playing = playing(episode("e1"), version, SubtitleTimings(shared = SubtitleTiming(300))).also { it.subtitleTimings.show(track) }
+        stage.playing = playing(episode("e1"), version, SubtitleTimings(shared = SubtitleTiming(300)))
+            .also { it.subtitleTimings.show(track) }
         advanceTimeBy(SubtitleOffers.LATE_CHECK_MS * 3)
         assertNull(offer)
         val timings = SubtitleTimings().apply {

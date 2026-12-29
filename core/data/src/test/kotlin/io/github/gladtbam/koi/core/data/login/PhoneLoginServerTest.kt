@@ -21,7 +21,11 @@ class PhoneLoginServerTest {
         return out.toString(Charsets.UTF_8.name())
     }
 
-    private fun submit(body: String, type: String = "application/x-www-form-urlencoded", origin: String = "http://192.168.1.20:8790") = request(
+    private fun submit(
+        body: String,
+        type: String = "application/x-www-form-urlencoded",
+        origin: String = "http://192.168.1.20:8790",
+    ) = request(
         "POST /login HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nOrigin: $origin\r\nAccept-Language: zh-CN\r\n" +
             "Content-Type: $type\r\nContent-Length: ${body.toByteArray().size}\r\n\r\n$body",
     )

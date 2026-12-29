@@ -40,8 +40,10 @@ val telemetryBuild: Boolean = providers.gradleProperty("koi.telemetry").map { it
  * 错误报告发往的 GlitchTip 项目 DSN：先找环境变量 `KOI_TELEMETRY_DSN`（CI 用仓库变量传入），再找本机
  * `local.properties` 里的 `koi.telemetry.dsn`。没有时这个安装包不发报告，也不询问用户。
  */
-val telemetryDsn: String = (providers.environmentVariable("KOI_TELEMETRY_DSN").orNull
-    ?: localProperties?.getProperty("koi.telemetry.dsn"))
+val telemetryDsn: String = (
+    providers.environmentVariable("KOI_TELEMETRY_DSN").orNull
+        ?: localProperties?.getProperty("koi.telemetry.dsn")
+    )
     ?.trim().orEmpty()
     .also { dsn ->
         if (dsn.isNotEmpty() && !Regex("""https?://[^\s"]+@[^\s"]+/\d+""").matches(dsn)) {

@@ -41,8 +41,9 @@ class JellyfinChapterMappersTest {
     @Test
     fun `章节图片按服务器列表里的序号取`() {
         // 服务器给的顺序和时间顺序不一样时，图片序号仍是服务器列表里的序号；没截图的章节没有图片
-        val chapters = listOf(chapter(120, "OP", imageTag = "t0"), chapter(0, "Prologue", imageTag = "t1"), chapter(210, "Part A"))
-            .toChapters { index, tag -> ItemImage(url = "chapter/$index?tag=$tag", blurHash = null) }
+        val chapters =
+            listOf(chapter(120, "OP", imageTag = "t0"), chapter(0, "Prologue", imageTag = "t1"), chapter(210, "Part A"))
+                .toChapters { index, tag -> ItemImage(url = "chapter/$index?tag=$tag", blurHash = null) }
         assertEquals(listOf("chapter/1?tag=t1", "chapter/0?tag=t0", null), chapters.map { it.image?.url })
     }
 

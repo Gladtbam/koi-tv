@@ -121,7 +121,8 @@ data class PlaybackSettings(
     /** 音画同步。跟着输出设备走，不按片子记，对所有视频都一样。 */
     val audioDelays: AudioDelays get() = AudioDelays(audioDelayByOutput, audioDelayMillis)
 
-    fun withAudioDelays(delays: AudioDelays) = copy(audioDelayByOutput = delays.byOutput, audioDelayMillis = delays.otherwise)
+    fun withAudioDelays(delays: AudioDelays) =
+        copy(audioDelayByOutput = delays.byOutput, audioDelayMillis = delays.otherwise)
 
     /** 从文件或服务器读来的，超出范围的数值改到范围里。 */
     internal fun coerced() = copy(
@@ -162,9 +163,8 @@ interface PlaybackSettingsRepository {
 }
 
 /** 用 DataStore 把播放设置存成应用私有目录里的 JSON 文件。 */
-internal class DataStorePlaybackSettingsRepository(
-    private val dataStore: DataStore<PlaybackSettings>,
-) : PlaybackSettingsRepository {
+internal class DataStorePlaybackSettingsRepository(private val dataStore: DataStore<PlaybackSettings>) :
+    PlaybackSettingsRepository {
 
     override val settings: Flow<PlaybackSettings> = dataStore.data.distinctUntilChanged()
 
@@ -173,4 +173,8 @@ internal class DataStorePlaybackSettingsRepository(
     }
 }
 
-internal object PlaybackSettingsSerializer : Serializer<PlaybackSettings> by StoredJsonSerializer(PlaybackSettings.serializer(), PlaybackSettings(), "播放设置")
+internal object PlaybackSettingsSerializer : Serializer<PlaybackSettings> by StoredJsonSerializer(
+    PlaybackSettings.serializer(),
+    PlaybackSettings(),
+    "播放设置",
+)

@@ -28,8 +28,18 @@ internal class SyncedSettingsStore @Inject constructor(
         playback.settings,
         homeLayouts.layout(accountKey),
         fontRules.rules,
-        combine(theme.themes, theme.switchings, posterSize.size, titleDisplay.display) { theme, switching, posterSize, titleDisplay ->
-            SyncedSettings(theme = theme, themeSwitching = switching, posterSize = posterSize, titleDisplay = titleDisplay)
+        combine(theme.themes, theme.switchings, posterSize.size, titleDisplay.display) {
+                theme,
+                switching,
+                posterSize,
+                titleDisplay,
+            ->
+            SyncedSettings(
+                theme = theme,
+                themeSwitching = switching,
+                posterSize = posterSize,
+                titleDisplay = titleDisplay,
+            )
         },
     ) { playback, home, fonts, appearance ->
         appearance.copy(playback = playback, home = home, fonts = fonts)
@@ -48,7 +58,9 @@ internal class SyncedSettingsStore @Inject constructor(
     ) {
         if (updated.playback != current.playback) playback.update { settle(current.copy(playback = it)).playback }
         if (updated.home != current.home) homeLayouts.update(accountKey) { settle(current.copy(home = it)).home }
-        if (updated.fonts != current.fonts) fontRules.replace(settle(current.copy(fonts = fontRules.rules.first())).fonts)
+        if (updated.fonts != current.fonts) {
+            fontRules.replace(settle(current.copy(fonts = fontRules.rules.first())).fonts)
+        }
         if (updated.theme != current.theme) theme.set(settle(current.copy(theme = theme.current())).theme)
         if (updated.themeSwitching != current.themeSwitching) {
             theme.setSwitching(settle(current.copy(themeSwitching = theme.currentSwitching())).themeSwitching)

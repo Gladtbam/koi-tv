@@ -30,7 +30,8 @@ sealed interface WatchHistoryUiState {
     data class Error(val error: ServerError) : WatchHistoryUiState
 
     /** [days] 为空时还没有看过什么。[today] 是读取时的日期，用来写“今天”“昨天”。[moreFailed] 为 true 时后面的没读到，可以重试。 */
-    data class Loaded(val today: LocalDate, val days: List<WatchedDay>, val moreFailed: Boolean = false) : WatchHistoryUiState
+    data class Loaded(val today: LocalDate, val days: List<WatchedDay>, val moreFailed: Boolean = false) :
+        WatchHistoryUiState
 }
 
 /**
@@ -89,7 +90,9 @@ class WatchHistoryViewModel @Inject constructor(
         // 一页里可能大多是放过但不用列的，读到够一屏为止
         val before = items.size
         var pages = 0
-        while (items.size - before < MIN_NEW_ITEMS && pages++ < (if (items.isEmpty()) MAX_PAGES_WHILE_EMPTY else MAX_PAGES_AT_ONCE)) {
+        while (items.size - before < MIN_NEW_ITEMS &&
+            pages++ < (if (items.isEmpty()) MAX_PAGES_WHILE_EMPTY else MAX_PAGES_AT_ONCE)
+        ) {
             val start = nextStart ?: break
             val page = read(session, start, PAGE_SIZE)
             if (page == null) {
@@ -113,7 +116,9 @@ class WatchHistoryViewModel @Inject constructor(
             is ServerResult.Failure -> {
                 when {
                     result.error == ServerError.SESSION_EXPIRED -> sessionRepository.expire(session.key)
-                    items.isEmpty() && _uiState.value is WatchHistoryUiState.Loading -> _uiState.value = WatchHistoryUiState.Error(result.error)
+                    items.isEmpty() && _uiState.value is WatchHistoryUiState.Loading ->
+                        _uiState.value =
+                            WatchHistoryUiState.Error(result.error)
                 }
                 null
             }
@@ -130,7 +135,10 @@ class WatchHistoryViewModel @Inject constructor(
 
     private fun show(moreFailed: Boolean = false) {
         val zone = ZoneId.systemDefault()
-        val days = items.groupBy { it.lastPlayed.atZone(zone).toLocalDate() }.map { (date, sameDay) -> WatchedDay(date, sameDay) }
+        val days =
+            items.groupBy { it.lastPlayed.atZone(zone).toLocalDate() }.map { (date, sameDay) ->
+                WatchedDay(date, sameDay)
+            }
         _uiState.value = WatchHistoryUiState.Loaded(LocalDate.now(zone), days, moreFailed)
     }
 

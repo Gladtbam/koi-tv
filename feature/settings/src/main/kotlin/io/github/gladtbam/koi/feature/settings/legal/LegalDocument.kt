@@ -40,7 +40,11 @@ internal fun parseLegalDocument(text: String): ParsedLegalDocument {
             }
             line.startsWith("# ") -> {
                 flush()
-                if (title.isEmpty()) title = line.removePrefix("# ").trim() else blocks += LegalBlock.Heading(line.drop(2).trim())
+                if (title.isEmpty()) {
+                    title = line.removePrefix("# ").trim()
+                } else {
+                    blocks += LegalBlock.Heading(line.drop(2).trim())
+                }
             }
             line.startsWith("- ") -> {
                 flush()

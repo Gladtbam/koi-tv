@@ -9,9 +9,10 @@ import androidx.media3.extractor.SniffFailure
 
 /** 在每个解析器和播放器之间加一层 [wrap]，用来记下或者改动解析出来的内容。 */
 @OptIn(UnstableApi::class)
-internal fun ExtractorsFactory.wrappingOutput(wrap: (ExtractorOutput) -> ExtractorOutput): ExtractorsFactory = ExtractorsFactory {
-    createExtractors().map { OutputWrappingExtractor(it, wrap) }.toTypedArray<Extractor>()
-}
+internal fun ExtractorsFactory.wrappingOutput(wrap: (ExtractorOutput) -> ExtractorOutput): ExtractorsFactory =
+    ExtractorsFactory {
+        createExtractors().map { OutputWrappingExtractor(it, wrap) }.toTypedArray<Extractor>()
+    }
 
 @OptIn(UnstableApi::class)
 private class OutputWrappingExtractor(

@@ -78,7 +78,13 @@ internal class SegmentSkipping(
         if (skipped.itemId == stage.playing?.id) {
             host.seekTo(skipped.positionMillis)
         } else {
-            host.undoSkip(PlaybackRequest(itemId = skipped.itemId, startPositionMillis = skipped.positionMillis, exactPosition = true))
+            host.undoSkip(
+                PlaybackRequest(
+                    itemId = skipped.itemId,
+                    startPositionMillis = skipped.positionMillis,
+                    exactPosition = true,
+                ),
+            )
         }
     }
 

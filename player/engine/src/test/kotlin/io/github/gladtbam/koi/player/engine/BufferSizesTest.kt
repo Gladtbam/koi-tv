@@ -18,10 +18,22 @@ class BufferSizesTest {
 
     @Test
     fun `内存够时按档位给出更大的缓冲`() {
-        assertEquals(mapOf(BufferSize.AUTO to 32, BufferSize.LARGE to 48, BufferSize.MAX to 64), DeviceTier.LOW.bufferSizes(192))
-        assertEquals(mapOf(BufferSize.AUTO to 48, BufferSize.LARGE to 72, BufferSize.MAX to 96), DeviceTier.MID.bufferSizes(192))
-        assertEquals(mapOf(BufferSize.AUTO to 64, BufferSize.LARGE to 96, BufferSize.MAX to 128), DeviceTier.HIGH.bufferSizes(256))
-        assertEquals(mapOf(BufferSize.AUTO to 64, BufferSize.LARGE to 128, BufferSize.MAX to 192), DeviceTier.HIGH.bufferSizes(512))
+        assertEquals(
+            mapOf(BufferSize.AUTO to 32, BufferSize.LARGE to 48, BufferSize.MAX to 64),
+            DeviceTier.LOW.bufferSizes(192),
+        )
+        assertEquals(
+            mapOf(BufferSize.AUTO to 48, BufferSize.LARGE to 72, BufferSize.MAX to 96),
+            DeviceTier.MID.bufferSizes(192),
+        )
+        assertEquals(
+            mapOf(BufferSize.AUTO to 64, BufferSize.LARGE to 96, BufferSize.MAX to 128),
+            DeviceTier.HIGH.bufferSizes(256),
+        )
+        assertEquals(
+            mapOf(BufferSize.AUTO to 64, BufferSize.LARGE to 128, BufferSize.MAX to 192),
+            DeviceTier.HIGH.bufferSizes(512),
+        )
     }
 
     @Test

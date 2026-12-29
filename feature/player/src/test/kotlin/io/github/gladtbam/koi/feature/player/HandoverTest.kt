@@ -61,13 +61,22 @@ class HandoverTest {
 
         override suspend fun otherDevices(session: Session) = devices
 
-        override suspend fun playOn(session: Session, device: OtherDevice, play: RemoteCommand.Play): ServerResult<Unit> {
+        override suspend fun playOn(
+            session: Session,
+            device: OtherDevice,
+            play: RemoteCommand.Play,
+        ): ServerResult<Unit> {
             sent += play
             return if (accepts) ServerResult.Success(Unit) else ServerResult.Failure(ServerError.UNKNOWN)
         }
 
-        override suspend fun playingElsewhere(session: Session) =
-            ServerResult.Success(listOfNotNull(phonePlays?.let { PlayingElsewhere("phone", "Pixel 9", it, 0, canStop = true, isPaused = phonePaused) }))
+        override suspend fun playingElsewhere(session: Session) = ServerResult.Success(
+            listOfNotNull(
+                phonePlays?.let {
+                    PlayingElsewhere("phone", "Pixel 9", it, 0, canStop = true, isPaused = phonePaused)
+                },
+            ),
+        )
     }
 
     private val stage = stage()
@@ -83,7 +92,9 @@ class HandoverTest {
 
     private fun TestScope.handover() = Handover(
         remote, stage, this, playPause,
-        inGroup = { inGroup }, upcoming = { upcoming }, positionMillis = { 754_000 }, audio = { audio }, notify = { notices += it }, onMoved = { stopped++ },
+        inGroup = { inGroup }, upcoming = {
+            upcoming
+        }, positionMillis = { 754_000 }, audio = { audio }, notify = { notices += it }, onMoved = { stopped++ },
     )
 
     @Test
@@ -150,7 +161,10 @@ class HandoverTest {
     fun `用新选的音轨；从分段影片中间的段放起时带上后面的段`() = runTest {
         audio = 2
         upcoming = listOf("next")
-        stage.filmParts = FilmParts(itemDetail(movie("cd1")), listOf("e1", "cd3").map { FilmPart(it, null, null, null) })
+        stage.filmParts = FilmParts(
+            itemDetail(movie("cd1")),
+            listOf("e1", "cd3").map { FilmPart(it, null, null, null) },
+        )
         handover().moveTo(phone)
         runCurrent()
         assertEquals(2, remote.sent.single().audioStreamIndex)

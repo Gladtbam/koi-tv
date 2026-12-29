@@ -63,8 +63,8 @@ static void on_message(int level, const char *fmt, va_list args, void *data) {
 }
 
 // 给 library 换上回调，返回这次的编号；找不到 libass 时返回 0。
-JNIEXPORT jint JNICALL
-Java_io_github_gladtbam_koi_player_engine_AssMessages_nativeInstall(JNIEnv *env, jclass clazz, jlong library) {
+JNIEXPORT jint JNICALL Java_io_github_gladtbam_koi_player_engine_AssMessages_nativeInstall(
+    JNIEnv *env, jclass clazz, jlong library) {
     (void) env;
     (void) clazz;
     if (library == 0) return 0;
@@ -93,8 +93,8 @@ Java_io_github_gladtbam_koi_player_engine_AssMessages_nativeInstall(JNIEnv *env,
 
 // 取走上次以后新记下的消息，每条是 UTF-8 字节（字体名不一定是合法的 UTF-8，在 Kotlin 里解码）。
 // 编号不是最近一次的时返回 null。
-JNIEXPORT jobjectArray JNICALL
-Java_io_github_gladtbam_koi_player_engine_AssMessages_nativeDrain(JNIEnv *env, jclass clazz, jint token) {
+JNIEXPORT jobjectArray JNICALL Java_io_github_gladtbam_koi_player_engine_AssMessages_nativeDrain(
+    JNIEnv *env, jclass clazz, jint token) {
     (void) clazz;
     jclass byte_array_class = (*env)->FindClass(env, "[B");
     if (byte_array_class == NULL) return NULL;

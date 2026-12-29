@@ -15,8 +15,14 @@ class InterfaceCommandsTest {
     @Test
     fun `声明的都认得，每个按钮和页面都有`() {
         val parsed = InterfaceCommands.NAMES.map { checkNotNull(parse(it, "String" to "你好")) }
-        assertEquals(RemoteButton.entries.toSet(), parsed.filterIsInstance<InterfaceCommand.Press>().map { it.button }.toSet())
-        assertEquals(RemotePage.entries.toSet(), parsed.filterIsInstance<InterfaceCommand.Open>().map { it.page }.toSet())
+        assertEquals(
+            RemoteButton.entries.toSet(),
+            parsed.filterIsInstance<InterfaceCommand.Press>().map { it.button }.toSet(),
+        )
+        assertEquals(
+            RemotePage.entries.toSet(),
+            parsed.filterIsInstance<InterfaceCommand.Open>().map { it.page }.toSet(),
+        )
         assertEquals(listOf(InterfaceCommand.EnterText("你好")), parsed.filterIsInstance<InterfaceCommand.EnterText>())
     }
 

@@ -78,8 +78,7 @@ internal object SubtitleSearchLanguages {
     val codes: List<String> get() = languages.keys.toList()
 
     /** 默认按界面语言搜，界面语言不在列表里时搜英文。 */
-    fun default(locale: Locale): String =
-        languages.entries.firstOrNull { it.value == locale.language }?.key ?: "eng"
+    fun default(locale: Locale): String = languages.entries.firstOrNull { it.value == locale.language }?.key ?: "eng"
 
     /** 用 [display] 这种语言显示 [code] 的名称，比如界面是中文时 jpn 显示为“日语”。 */
     fun name(code: String, display: Locale): String {
@@ -139,8 +138,19 @@ internal class RemoteSubtitleFetcher(
         job?.cancel()
         search = RemoteSubtitleSearch(language, RemoteSubtitlePhase.Searching)
         job = scope.launch {
-            search = when (val result = server.searchRemoteSubtitles(playing.session, playing.id, playing.version, language)) {
-                is ServerResult.Success -> RemoteSubtitleSearch(language, RemoteSubtitlePhase.Done, result.value.sortedForDisplay())
+            search = when (
+                val result = server.searchRemoteSubtitles(
+                    playing.session,
+                    playing.id,
+                    playing.version,
+                    language,
+                )
+            ) {
+                is ServerResult.Success -> RemoteSubtitleSearch(
+                    language,
+                    RemoteSubtitlePhase.Done,
+                    result.value.sortedForDisplay(),
+                )
                 is ServerResult.Failure -> {
                     if (result.error == ServerError.SESSION_EXPIRED) {
                         onSessionExpired()
@@ -161,10 +171,21 @@ internal class RemoteSubtitleFetcher(
         show(RemoteSubtitlePhase.Downloading(subtitle))
         job = scope.launch {
             val before = playing.version
-            val newIndex = when (val result = server.downloadRemoteSubtitle(playing.session, playing.id, before, subtitle.id)) {
+            val newIndex = when (
+                val result = server.downloadRemoteSubtitle(
+                    playing.session,
+                    playing.id,
+                    before,
+                    subtitle.id,
+                )
+            ) {
                 is ServerResult.Success -> result.value
                 is ServerResult.Failure -> {
-                    if (result.error == ServerError.SESSION_EXPIRED) onSessionExpired() else show(RemoteSubtitlePhase.DownloadFailed(result.error))
+                    if (result.error == ServerError.SESSION_EXPIRED) {
+                        onSessionExpired()
+                    } else {
+                        show(RemoteSubtitlePhase.DownloadFailed(result.error))
+                    }
                     return@launch
                 }
             }
@@ -188,10 +209,15 @@ internal class RemoteSubtitleFetcher(
         search = search?.copy(phase = phase)
     }
 
-    private suspend fun waitForSubtitle(playing: PlayingItem, before: MediaVersion, newIndex: Int?): Pair<MediaVersion, SubtitleTrack>? {
+    private suspend fun waitForSubtitle(
+        playing: PlayingItem,
+        before: MediaVersion,
+        newIndex: Int?,
+    ): Pair<MediaVersion, SubtitleTrack>? {
         repeat(WAIT_POLLS) { attempt ->
             if (attempt > 0) delay(WAIT_INTERVAL_MS)
-            val detail = (library.itemDetail(playing.session, playing.id) as? ServerResult.Success)?.value ?: return@repeat
+            val detail =
+                (library.itemDetail(playing.session, playing.id) as? ServerResult.Success)?.value ?: return@repeat
             // 等的时候可能又从手机传来了字幕，两边都带上，不把它当成下载好的
             val local = playing.localSubtitles.files
             val updated = detail.versions.firstOrNull { it.id == before.id }?.withLocalSubtitles(local) ?: return@repeat

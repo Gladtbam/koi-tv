@@ -23,7 +23,8 @@ internal object InitialsSearch {
     private const val MIN_CONTAINS_LENGTH = 3
 
     fun accepts(query: String): Boolean =
-        query.length >= 2 && query.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' } && query.any { it.isLetter() }
+        query.length >= 2 && query.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' } &&
+            query.any { it.isLetter() }
 
     /** 每一类最多 [limitPerCategory] 个匹配的条目 id，没有匹配的分类不列。 */
     fun match(index: List<IndexedName>, query: String, limitPerCategory: Int): Map<SearchCategory, List<String>> {

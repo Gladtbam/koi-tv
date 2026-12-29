@@ -102,7 +102,9 @@ class SelectedTracksTest {
         selected.report(0, 2)
         done.clear()
         val item = stage.playing!!
-        item.version = item.version.copy(subtitleTracks = listOf(subtitleTrack(3, "chi").copy(title = "刚下载的"), subtitleTrack(4, "chi")))
+        item.version = item.version.copy(
+            subtitleTracks = listOf(subtitleTrack(3, "chi").copy(title = "刚下载的"), subtitleTrack(4, "chi")),
+        )
         selected.want(audio = 1, subtitle = 3, secondary = null)
         selected.onNewPlayer()
         selected.report(0, 2)

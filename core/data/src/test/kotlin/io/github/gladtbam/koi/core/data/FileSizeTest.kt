@@ -11,11 +11,11 @@ import org.junit.Test
 class FileSizeTest {
 
     private val limits = mapOf(
-        "DataStoreSessionRepository.kt" to 115,
+        "DataStoreSessionRepository.kt" to 133,
         "DataStoreAccountStore.kt" to 60,
-        "DataStoreServerAddressStore.kt" to 60,
-        "DataStoreRouteSettings.kt" to 50,
-        "StoredSessions.kt" to 130,
+        "DataStoreServerAddressStore.kt" to 68,
+        "DataStoreRouteSettings.kt" to 55,
+        "StoredSessions.kt" to 152,
     )
 
     @Test

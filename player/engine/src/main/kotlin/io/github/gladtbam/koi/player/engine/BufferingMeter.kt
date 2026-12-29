@@ -60,7 +60,11 @@ internal class BufferingMeter(private val player: Player, private val speed: Dow
 
     private val listener = object : Player.Listener {
         // 跳转时这个回调在状态变成缓冲之前
-        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
             if (reason == Player.DISCONTINUITY_REASON_SEEK) wasReady = false
         }
 
@@ -75,7 +79,11 @@ internal class BufferingMeter(private val player: Player, private val speed: Dow
 
     fun state(): BufferingState = BufferingState(
         bytesPerSecond = speed.bytesPerSecond(),
-        percent = percent(player.bufferedPosition - player.currentPosition, player.playbackParameters.speed, rebuffering),
+        percent = percent(
+            player.bufferedPosition - player.currentPosition,
+            player.playbackParameters.speed,
+            rebuffering,
+        ),
     )
 
     fun release() = player.removeListener(listener)

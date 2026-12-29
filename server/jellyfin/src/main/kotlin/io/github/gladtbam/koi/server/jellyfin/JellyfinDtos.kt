@@ -105,8 +105,11 @@ internal suspend fun ApiClient.cards(session: Session, path: String, query: Map<
     get<CardPageDto>(path, queryParameters = query + ("userId" to session.userId)).content
 
 /** 同 [cards]，给直接返回数组的接口用。 */
-internal suspend fun ApiClient.cardList(session: Session, path: String, query: Map<String, Any?> = emptyMap()): List<CardItemDto> =
-    get<List<CardItemDto>>(path, queryParameters = query + ("userId" to session.userId)).content
+internal suspend fun ApiClient.cardList(
+    session: Session,
+    path: String,
+    query: Map<String, Any?> = emptyMap(),
+): List<CardItemDto> = get<List<CardItemDto>>(path, queryParameters = query + ("userId" to session.userId)).content
 
 /** 详情里的条目也按卡片的规则显示名称、进度和图片。 */
 internal fun BaseItemDto.toCard(): CardItemDto = CardItemDto(

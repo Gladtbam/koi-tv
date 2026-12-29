@@ -36,13 +36,20 @@ class SettingEntriesTest {
             assertTrue("$category 一行也没认出来", rows.size >= 5)
             val searchable = SETTING_ENTRIES.filter { it.category == category }.map { it.row }
             assertEquals("$category 有重复的", searchable.size, searchable.toSet().size)
-            assertEquals("$category：新加的设置要写进 SettingEntries.kt", rows - NOT_SEARCHABLE, searchable.toSet() - linkedPages(category))
+            assertEquals(
+                "$category：新加的设置要写进 SettingEntries.kt",
+                rows - NOT_SEARCHABLE,
+                searchable.toSet() - linkedPages(category),
+            )
         }
     }
 
     /** “关于”里的几个链接是照着列表生成的，源文件里找不到。 */
-    private fun linkedPages(category: SettingsCategory): Set<String> =
-        if (category == SettingsCategory.ABOUT) SettingsDestination.entries.map { it.name }.toSet() - SettingsDestination.DOWNLOAD_MIRROR.name else emptySet()
+    private fun linkedPages(category: SettingsCategory): Set<String> = if (category == SettingsCategory.ABOUT) {
+        SettingsDestination.entries.map { it.name }.toSet() - SettingsDestination.DOWNLOAD_MIRROR.name
+    } else {
+        emptySet()
+    }
 
     @Test
     fun `现在没有的那一行改到决定它的那一行，都没有时搜不到`() {
@@ -55,7 +62,8 @@ class SettingEntriesTest {
         assertEquals("dayStart", row("dayStart", byTime))
         assertEquals("themeMode", row("dayStart", SettingsShown(themeMode = KoiThemeMode.SYSTEM)))
 
-        fun subtitle(language: String?) = SettingsShown(PlaybackSettings(languages = LanguagePreference(subtitle = language)))
+        fun subtitle(language: String?) =
+            SettingsShown(PlaybackSettings(languages = LanguagePreference(subtitle = language)))
         assertEquals("subtitleLanguage", row("hideOtherSubtitles", subtitle(null)))
         assertEquals("hideOtherSubtitles", row("hideOtherSubtitles", subtitle("zh")))
         assertEquals("understoodLanguages", row("understoodLanguages", subtitle(null)))

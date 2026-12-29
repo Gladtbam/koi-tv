@@ -222,7 +222,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** 换到有 PIN 的账号；正在退出账号时不换。 */
-    suspend fun unlock(key: String, pin: String): PinCheck = if (signingOut.value) PinCheck.Wrong else gate.enter(key, pin)
+    suspend fun unlock(key: String, pin: String): PinCheck =
+        if (signingOut.value) PinCheck.Wrong else gate.enter(key, pin)
 
     /** 给当前账号设 PIN。 */
     fun setPin(pin: String) {

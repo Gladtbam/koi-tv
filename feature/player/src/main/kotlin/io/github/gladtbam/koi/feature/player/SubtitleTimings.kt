@@ -34,7 +34,7 @@ internal class SubtitleTimings(
     private val own: AlignedSubtitle? get() = aligned[shown]
 
     /** 正在显示的字幕的时间是用户自己定的，不再提示对齐。 */
-    val settled: Boolean get() = own?.settled == true || own?.timing == null && shared.delayMillis != 0L
+    val settled: Boolean get() = own?.settled == true || (own?.timing == null && shared.delayMillis != 0L)
 
     /** 正在显示的是单独对齐过的字幕时，存的时候用的键。 */
     val alignedKey: String? get() = shown?.takeIf { own?.timing != null }

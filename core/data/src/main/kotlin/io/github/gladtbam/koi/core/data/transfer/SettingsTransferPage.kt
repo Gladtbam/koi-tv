@@ -45,7 +45,8 @@ internal object SettingsTransferPage {
                 if (skipped > 0) {
                     append(
                         lang.pick(
-                            " Home layouts of $skipped account(s) were skipped because they aren't signed in on this TV. " +
+                            " Home layouts of $skipped account(s) were skipped because they aren't signed in on this " +
+                                "TV. " +
                                 "Sign in and import again to restore them.",
                             "有 $skipped 个账号未在这台电视上登录，它们的首页布局没有导入；登录后再导入一次即可。",
                             "有 $skipped 個帳號未在這台電視上登入，它們的首頁版面配置沒有匯入；登入後再匯入一次即可。",

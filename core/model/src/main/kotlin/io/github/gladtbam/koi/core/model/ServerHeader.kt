@@ -49,7 +49,8 @@ object HeaderRules {
 
     /** 只对相邻两跳起作用的、由网络库按请求内容算出来的，以及 Koi 自己设的。 */
     private val RESERVED = setOf(
-        "connection", "keep-alive", "te", "trailer", "transfer-encoding", "upgrade", "expect", "http2-settings", "max-forwards",
+        "connection", "keep-alive", "te", "trailer", "transfer-encoding", "upgrade", "expect", "http2-settings",
+        "max-forwards",
         "host", "content-length", "content-type", "content-encoding", "content-range", "date",
         "accept", "accept-encoding", "accept-charset", "cache-control", "pragma", "user-agent", "origin",
         "range", "if-range", "if-match", "if-none-match", "if-modified-since", "if-unmodified-since",
@@ -69,14 +70,16 @@ object HeaderRules {
             header.name.length > MAX_NAME_LENGTH || !NAME.matches(header.name) -> HeaderProblem.INVALID_NAME
             name in RESERVED || RESERVED_PREFIXES.any(name::startsWith) -> HeaderProblem.RESERVED_NAME
             name == AUTHORIZATION && type == ServerType.JELLYFIN -> HeaderProblem.AUTHORIZATION_ON_JELLYFIN
-            header.value.length > MAX_VALUE_LENGTH || header.value.any { it !in ' '..'~' } -> HeaderProblem.INVALID_VALUE
+            header.value.length > MAX_VALUE_LENGTH ||
+                header.value.any { it !in ' '..'~' } -> HeaderProblem.INVALID_VALUE
             existing.count { !it.equals(header.name, ignoreCase = true) } >= MAX_HEADERS -> HeaderProblem.TOO_MANY
             else -> null
         }
     }
 
     /** 去掉两头的空白，和名称后面顺手复制来的冒号。 */
-    fun clean(name: String, value: String): ServerHeader = ServerHeader(name.trim().removeSuffix(":").trimEnd(), value.trim())
+    fun clean(name: String, value: String): ServerHeader =
+        ServerHeader(name.trim().removeSuffix(":").trimEnd(), value.trim())
 
     /** 一行一个，写成“名称: 值”，空行不算。有一行不对就整个不要，说明是第几行。 */
     fun parse(text: String): ParsedHeaders {

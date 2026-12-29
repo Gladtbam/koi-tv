@@ -152,7 +152,9 @@ internal class SoftwareDecodeWatch(
 
     private fun sample() {
         val counters = player.videoDecoderCounters?.apply { ensureUpdated() } ?: return
-        if (!window.add(clock(), counters.renderedOutputBufferCount.toLong(), counters.droppedBufferCount.toLong())) return
+        if (!window.add(clock(), counters.renderedOutputBufferCount.toLong(), counters.droppedBufferCount.toLong())) {
+            return
+        }
         val format = player.videoFormat ?: return
         val mimeType = format.sampleMimeType ?: return
         fired = true

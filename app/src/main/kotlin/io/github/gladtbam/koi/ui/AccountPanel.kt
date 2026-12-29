@@ -34,7 +34,12 @@ fun AccountPanel(viewModel: AccountSwitchViewModel, onDismiss: () -> Unit) {
         isSelected = { it.isActive },
         label = { it.name },
         optionDetail = { option ->
-            joinWithDot(listOfNotNull(option.serverName, stringResource(R.string.account_needs_pin).takeIf { option.locked && !option.isActive }))
+            joinWithDot(
+                listOfNotNull(
+                    option.serverName,
+                    stringResource(R.string.account_needs_pin).takeIf { option.locked && !option.isActive },
+                ),
+            )
         },
         onSelect = { option ->
             when {

@@ -16,8 +16,19 @@ class SettingsMatcherTest {
         setting("Night mode", "NM", "Makes loud sounds quieter"),
     )
 
-    private fun setting(title: String, initials: String, detail: String?, words: String? = null, detailInitials: String = "") =
-        IndexedSetting(SettingEntry(SettingsCategory.AUDIO, title, 0, words = words), title, detail, initials, detailInitials)
+    private fun setting(
+        title: String,
+        initials: String,
+        detail: String?,
+        words: String? = null,
+        detailInitials: String = "",
+    ) = IndexedSetting(
+        SettingEntry(SettingsCategory.AUDIO, title, 0, words = words),
+        title,
+        detail,
+        initials,
+        detailInitials,
+    )
 
     private fun find(query: String) = SettingsMatcher.match(index, query).map { it.title }
 

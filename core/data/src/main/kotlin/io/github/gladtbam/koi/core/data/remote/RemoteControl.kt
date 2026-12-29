@@ -75,7 +75,9 @@ class RemoteControl @Inject constructor(
     /** 应用启动时调用。 */
     fun start(scope: CoroutineScope) {
         scope.launch {
-            readySession.whileVisible.collectLatest { session -> session?.let { service.messages(it).collect(::receive) } }
+            readySession.whileVisible.collectLatest { session ->
+                session?.let { service.messages(it).collect(::receive) }
+            }
         }
     }
 

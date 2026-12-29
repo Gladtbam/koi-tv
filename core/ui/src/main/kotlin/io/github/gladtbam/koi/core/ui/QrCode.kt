@@ -194,7 +194,11 @@ class QrCode private constructor(val size: Int, private val dark: BooleanArray) 
             var score = (rows + columns).sumOf { linePenalty(it) }
             for (y in 0 until size - 1) {
                 for (x in 0 until size - 1) {
-                    if (rows[y][x] == rows[y][x + 1] && rows[y][x] == rows[y + 1][x] && rows[y][x] == rows[y + 1][x + 1]) score += 3
+                    if (rows[y][x] == rows[y][x + 1] && rows[y][x] == rows[y + 1][x] &&
+                        rows[y][x] == rows[y + 1][x + 1]
+                    ) {
+                        score += 3
+                    }
                 }
             }
             // 黑格的比例离一半每差 5% 扣 10 分

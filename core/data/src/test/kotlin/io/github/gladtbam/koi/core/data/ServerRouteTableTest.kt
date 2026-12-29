@@ -91,10 +91,16 @@ class ServerRouteTableTest {
     fun `有 https 地址的服务器，试 http 的新地址时不带`() = runTest {
         headers.store(listOf(known("https://nas.example.com", key)))
         for (address in listOf("http://192.168.1.10:8096", "192.168.1.10:8096")) {
-            assertEquals(emptyList<ServerHeader>(), headers.tryAddress("server-1", address) { sent("http://192.168.1.10:8096") })
+            assertEquals(
+                emptyList<ServerHeader>(),
+                headers.tryAddress("server-1", address) { sent("http://192.168.1.10:8096") },
+            )
         }
         // 别的服务器、没填请求头的服务器
-        assertEquals(emptyList<ServerHeader>(), headers.tryAddress("server-2", "https://new.example.com") { sent("https://new.example.com") })
+        assertEquals(
+            emptyList<ServerHeader>(),
+            headers.tryAddress("server-2", "https://new.example.com") { sent("https://new.example.com") },
+        )
     }
 
     @Test
@@ -160,7 +166,10 @@ class ServerRouteTableTest {
     fun `给服务器添加地址时也走它的代理，添加的是局域网地址就不走`() = runTest {
         val route = ServerRoute(listOf(URI("https://nas.example.com").toURL()), emptyList(), proxy)
         headers.store(listOf(ServerRouteTable.Known("server-1", route)))
-        assertEquals(proxy, headers.tryAddress("server-1", "https://new.example.com") { proxy("https://new.example.com") })
+        assertEquals(
+            proxy,
+            headers.tryAddress("server-1", "https://new.example.com") { proxy("https://new.example.com") },
+        )
         assertNull(headers.tryAddress("server-1", "http://192.168.1.10:8096") { proxy("http://192.168.1.10:8096") })
         assertNull(headers.tryAddress("nobody", "https://new.example.com") { proxy("https://new.example.com") })
         assertNull(proxy("https://new.example.com"))

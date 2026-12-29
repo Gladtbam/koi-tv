@@ -186,7 +186,9 @@ internal class DefaultServerAddresses(
     override suspend fun confirm(server: ServerInfo): Boolean {
         if (server.addresses.size >= 2) return isChecked(server)
         if (checked.value[server.id]?.address == server.baseUrl) return true
-        val found = withTimeoutOrNull(PROBE_TIMEOUT) { authenticator.checkAddress(server, server.baseUrl) } is AddressCheck.Found
+        val found = withTimeoutOrNull(PROBE_TIMEOUT) {
+            authenticator.checkAddress(server, server.baseUrl)
+        } is AddressCheck.Found
         if (found) checked.update { it + (server.id to Checked(server.baseUrl, elapsedMillis())) }
         return found
     }
@@ -218,7 +220,9 @@ internal class DefaultServerAddresses(
                             wake(key)
                         }
                         // 选好以后断了网，页面或者补报进度重新选的时候才会发现都用不了，这时也要接着试
-                        unusable.first { unusable -> sessions.sessions.first().any { it.key == key && it.server.id in unusable } }
+                        unusable.first { unusable ->
+                            sessions.sessions.first().any { it.key == key && it.server.id in unusable }
+                        }
                         delay(RETRY_INTERVAL)
                     }
                 }
@@ -266,7 +270,9 @@ internal class DefaultServerAddresses(
             }
             is ServerResult.Failure -> AddAddressResult.Failed(
                 error = result.error,
-                unverifiedAddress = completeAddress(address)?.takeIf { result.error in MAY_WORK_ELSEWHERE && it !in known(server) },
+                unverifiedAddress = completeAddress(address)?.takeIf {
+                    result.error in MAY_WORK_ELSEWHERE && it !in known(server)
+                },
                 certificate = certificates.rejectedAt(address),
             )
         }
@@ -309,7 +315,8 @@ internal class DefaultServerAddresses(
             // 正在用的地址上是别的设备：先换成一个没有回应的，页面的请求就不会把令牌发给它。
             // 几个地址上都有别的设备回应时（比如酒店网络的登录页）没有更好的可换
             if (results[server.baseUrl] == AddressCheck.OtherServer) {
-                server.addresses.firstOrNull { results[it] == AddressCheck.NoAnswer }?.let { store.useAddress(server.id, it, it) }
+                server.addresses.firstOrNull { results[it] == AddressCheck.NoAnswer }
+                    ?.let { store.useAddress(server.id, it, it) }
             }
             return false
         }
@@ -326,24 +333,28 @@ internal class DefaultServerAddresses(
      * [addresses] 同时检查，有结果就返回，还没结果的不在里面。排在前面的优先，但最多等它 [PREFER_EARLIER]：
      * 连不上的局域网地址要等到超时才知道。
      */
-    private suspend fun checkAll(server: ServerInfo, addresses: List<String>): Map<String, AddressCheck> = coroutineScope {
-        val results = MutableStateFlow(emptyMap<String, AddressCheck>())
-        val probes = addresses.map { address ->
-            launch {
-                val result = withTimeoutOrNull(PROBE_TIMEOUT) { authenticator.checkAddress(server, address) } ?: AddressCheck.NoAnswer
-                results.update { it + (address to result) }
+    private suspend fun checkAll(server: ServerInfo, addresses: List<String>): Map<String, AddressCheck> =
+        coroutineScope {
+            val results = MutableStateFlow(emptyMap<String, AddressCheck>())
+            val probes = addresses.map { address ->
+                launch {
+                    val result =
+                        withTimeoutOrNull(PROBE_TIMEOUT) { authenticator.checkAddress(server, address) }
+                            ?: AddressCheck.NoAnswer
+                    results.update { it + (address to result) }
+                }
             }
-        }
-        withTimeoutOrNull(PREFER_EARLIER) {
-            addresses.zip(probes).forEach { (address, probe) ->
-                probe.join()
-                if (results.value[address] is AddressCheck.Found) return@withTimeoutOrNull
+            withTimeoutOrNull(PREFER_EARLIER) {
+                addresses.zip(probes).forEach { (address, probe) ->
+                    probe.join()
+                    if (results.value[address] is AddressCheck.Found) return@withTimeoutOrNull
+                }
             }
+            val decided =
+                results.first { found -> found.size == addresses.size || found.values.any { it is AddressCheck.Found } }
+            coroutineContext.cancelChildren()
+            decided
         }
-        val decided = results.first { found -> found.size == addresses.size || found.values.any { it is AddressCheck.Found } }
-        coroutineContext.cancelChildren()
-        decided
-    }
 
     private data class Checked(val address: String, val at: Long)
 

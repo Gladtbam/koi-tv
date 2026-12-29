@@ -49,7 +49,12 @@ internal class SubtitleFontLoader(
             val have = font.fileName?.let(carriedByName::get)
             if (have != null) receive(have.fileName, have.bytes) else missing += IndexedValue(index, font)
         }
-        if (carried.isNotEmpty() && fonts.isNotEmpty()) Log.i(TAG, "${fonts.size - missing.size} 个字体用上一个播放器的，下载 ${missing.size} 个")
+        if (carried.isNotEmpty() && fonts.isNotEmpty()) {
+            Log.i(
+                TAG,
+                "${fonts.size - missing.size} 个字体用上一个播放器的，下载 ${missing.size} 个",
+            )
+        }
         val workers = min(MAX_PARALLEL_DOWNLOADS, missing.size)
         if (workers == 0) {
             loaded.countDown()

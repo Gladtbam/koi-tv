@@ -21,18 +21,33 @@ class SubstituteChoicesTest {
             listOf(SubstituteRules.NOTO_SANS_CJK, SubstituteRules.NOTO_SERIF_CJK, "Zen Maru Gothic", "霞鹜文楷"),
             substituteChoices(serifAvailable = true, imported = imported),
         )
-        assertEquals(listOf(SubstituteRules.NOTO_SANS_CJK), substituteChoices(serifAvailable = false, imported = emptyList()))
+        assertEquals(
+            listOf(SubstituteRules.NOTO_SANS_CJK),
+            substituteChoices(serifAvailable = false, imported = emptyList()),
+        )
     }
 
     @Test
     fun `没选时按默认：楷体跟宋体，宋体没有时用黑体，圆体跟黑体`() {
         val none = SubstituteRules()
-        assertEquals(SubstituteRules.NOTO_SERIF_CJK, resolvedSubstitute(none, SubtitleFontStyle.KAI, serifAvailable = true))
-        assertEquals(SubstituteRules.NOTO_SANS_CJK, resolvedSubstitute(none, SubtitleFontStyle.SERIF, serifAvailable = false))
-        assertEquals(SubstituteRules.NOTO_SANS_CJK, resolvedSubstitute(none, SubtitleFontStyle.ROUNDED, serifAvailable = true))
+        assertEquals(
+            SubstituteRules.NOTO_SERIF_CJK,
+            resolvedSubstitute(none, SubtitleFontStyle.KAI, serifAvailable = true),
+        )
+        assertEquals(
+            SubstituteRules.NOTO_SANS_CJK,
+            resolvedSubstitute(none, SubtitleFontStyle.SERIF, serifAvailable = false),
+        )
+        assertEquals(
+            SubstituteRules.NOTO_SANS_CJK,
+            resolvedSubstitute(none, SubtitleFontStyle.ROUNDED, serifAvailable = true),
+        )
         assertNull(resolvedSubstitute(none, SubtitleFontStyle.MONOSPACE, serifAvailable = true))
 
-        val chosen = SubstituteRules(styles = mapOf(SubtitleFontStyle.SERIF to "霞鹜文楷", SubtitleFontStyle.SANS to "Zen Maru Gothic"))
+        val chosen =
+            SubstituteRules(
+                styles = mapOf(SubtitleFontStyle.SERIF to "霞鹜文楷", SubtitleFontStyle.SANS to "Zen Maru Gothic"),
+            )
         assertEquals("霞鹜文楷", resolvedSubstitute(chosen, SubtitleFontStyle.KAI, serifAvailable = false))
         assertEquals("Zen Maru Gothic", resolvedSubstitute(chosen, SubtitleFontStyle.ROUNDED, serifAvailable = false))
     }

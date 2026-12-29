@@ -57,12 +57,16 @@ class CustomHeadersTest {
     }
 
     private fun routes(vararg servers: Pair<String, String>) = KnownServerRoutes(
-        servers.map { (address, value) -> ServerRoute(listOf(URI(address).toURL()), listOf(ServerHeader(CUSTOM, value))) },
+        servers.map { (address, value) ->
+            ServerRoute(listOf(URI(address).toURL()), listOf(ServerHeader(CUSTOM, value)))
+        },
     )
 
     /** 和 [forServer] 用同样的拦截器，只是不用证书。 */
-    private fun client(headers: KnownServerRoutes) =
-        OkHttpClient.Builder().addNetworkInterceptor(ServerRedirects).addNetworkInterceptor(CustomHeaders(headers)).build()
+    private fun client(headers: KnownServerRoutes) = OkHttpClient.Builder()
+        .addNetworkInterceptor(ServerRedirects)
+        .addNetworkInterceptor(CustomHeaders(headers))
+        .build()
 
     private fun socketClient(headers: KnownServerRoutes) =
         OkHttpClient.Builder().followRedirects(false).addInterceptor(SameServerRedirects(headers)).build()

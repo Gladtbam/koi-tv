@@ -75,7 +75,8 @@ fun CardMenuTarget.actions(): List<CardAction> = buildList {
         }
         add(CardAction.PLAY_UNRECORDED)
     }
-    val mark = (if (item.played) CardAction.MARK_UNPLAYED else CardAction.MARK_PLAYED).takeIf { playable || wholeSeries }
+    val mark =
+        (if (item.played) CardAction.MARK_UNPLAYED else CardAction.MARK_PLAYED).takeIf { playable || wholeSeries }
     val favorite = if (item.favorite) CardAction.REMOVE_FAVORITE else CardAction.ADD_FAVORITE
     if (item.type != MediaType.OTHER) {
         // 标记整部剧会改掉每一集的记录，不放在打开菜单时焦点所在的第一项，免得多按一下就改了
@@ -108,7 +109,8 @@ class CardMenuViewModel @Inject constructor(
 ) : ViewModel() {
 
     /** 正在重看的各部剧接下来的一集，它们的卡片菜单里有“停止重看”。 */
-    val rewatchedEpisodes: StateFlow<Set<String>> = rewatches.episodeIds.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    val rewatchedEpisodes: StateFlow<Set<String>> =
+        rewatches.episodeIds.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     /** 移出“继续观看”会不会清掉播放进度：Emby 只是不再列出，Jellyfin 只能清进度。 */
     val removingClearsProgress: StateFlow<Boolean> = sessionRepository.activeSession
@@ -132,7 +134,9 @@ class CardMenuViewModel @Inject constructor(
             CardAction.REMOVE_FROM_RESUME -> userData.removeFromResume(id, ::onFailed)
             CardAction.STOP_REWATCHING -> target.item.seriesId?.let(rewatches::stop)
             CardAction.DROP_SERIES -> nextUp.drop(target.item)
-            CardAction.RESUME, CardAction.PLAY, CardAction.PLAY_FROM_START, CardAction.PLAY_UNRECORDED, CardAction.OPEN_SERIES -> Unit
+            CardAction.RESUME, CardAction.PLAY, CardAction.PLAY_FROM_START, CardAction.PLAY_UNRECORDED,
+            CardAction.OPEN_SERIES,
+            -> Unit
         }
     }
 

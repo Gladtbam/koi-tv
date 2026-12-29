@@ -83,7 +83,15 @@ internal class VolumeLeveler {
         }
         if (startOver.getAndSet(false)) {
             // 刚开始播放时先选上默认的音轨，再换成要听的：还没量到什么，以前记住的照样算
-            if (meter.seconds < STARTED_SECONDS) begin(start, startWeight, startSettled) else begin(estimate(), Loudness.UNSURE_SECONDS, isSettled())
+            if (meter.seconds < STARTED_SECONDS) {
+                begin(start, startWeight, startSettled)
+            } else {
+                begin(
+                    estimate(),
+                    Loudness.UNSURE_SECONDS,
+                    isSettled(),
+                )
+            }
         }
         meter.measure(samples, length)
         val wanted = wantedDb()

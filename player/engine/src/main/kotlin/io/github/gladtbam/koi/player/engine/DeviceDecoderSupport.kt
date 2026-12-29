@@ -41,7 +41,9 @@ internal class DeviceDecoderSupport(
             return if (decodable) DecodingAbility.OK else DecodingAbility.UNSUPPORTED
         }
         val profiles = requiredProfiles(mimeType, video) ?: return DecodingAbility.UNSUPPORTED
-        if (deviceDecoders(mimeType, video).any { it.canDecode(profiles, width, height, frameRate) }) return DecodingAbility.OK
+        if (deviceDecoders(mimeType, video).any { it.canDecode(profiles, width, height, frameRate) }) {
+            return DecodingAbility.OK
+        }
         return softwareDecoding(video)
     }
 
@@ -56,13 +58,29 @@ internal class DeviceDecoderSupport(
     fun softwareDecoding(video: VideoStream): DecodingAbility {
         val mimeType = videoMimeType(video.codec) ?: return DecodingAbility.UNSUPPORTED
         // 软解的画面按 8 位 SDR 输出，HDR 和 4:2:2 这类解出来也显示不对；带杜比视界的 Media3 不会交给 FFmpeg
-        if (video.dynamicRange in NOT_FOR_SOFTWARE || requiredProfiles(mimeType, video) == null) return DecodingAbility.UNSUPPORTED
-        val height = video.height ?: 0
-        val frameRate = video.frameRate?.toDouble()?.takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
-        if (!ffmpegCanDecode(mimeType, video.interlaced, video.width ?: 0, height, frameRate, FfmpegVideoRenderer::supportsMimeType)) {
+        if (video.dynamicRange in NOT_FOR_SOFTWARE ||
+            requiredProfiles(mimeType, video) == null
+        ) {
             return DecodingAbility.UNSUPPORTED
         }
-        return if (SoftwareDecodeKey.of(mimeType, height) in slowSoftware()) DecodingAbility.TOO_SLOW else DecodingAbility.OK
+        val height = video.height ?: 0
+        val frameRate = video.frameRate?.toDouble()?.takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
+        if (!ffmpegCanDecode(
+                mimeType,
+                video.interlaced,
+                video.width ?: 0,
+                height,
+                frameRate,
+                FfmpegVideoRenderer::supportsMimeType,
+            )
+        ) {
+            return DecodingAbility.UNSUPPORTED
+        }
+        return if (SoftwareDecodeKey.of(mimeType, height) in slowSoftware()) {
+            DecodingAbility.TOO_SLOW
+        } else {
+            DecodingAbility.OK
+        }
     }
 
     /**
@@ -75,10 +93,22 @@ internal class DeviceDecoderSupport(
     fun needsSoftware(context: Context, format: Format): Boolean {
         val mimeType = format.sampleMimeType ?: return false
         val decoders = decoders(mimeType)
-        if (mimeType != MimeTypes.VIDEO_H265) return decoders.none { it.isFormatSupported(context, format) || it.canDecodeIgnoringLevel(context, format) }
+        if (mimeType != MimeTypes.VIDEO_H265) {
+            return decoders.none { it.isFormatSupported(context, format) || it.canDecodeIgnoringLevel(context, format) }
+        }
         if (ColorInfo.isTransferHdr(format.colorInfo)) return false
         val frameRate = format.frameRate.toDouble().takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
-        if (!ffmpegCanDecode(mimeType, interlaced = false, format.width, format.height, frameRate, FfmpegVideoRenderer::supportsMimeType)) return false
+        if (!ffmpegCanDecode(
+                mimeType,
+                interlaced = false,
+                format.width,
+                format.height,
+                frameRate,
+                FfmpegVideoRenderer::supportsMimeType,
+            )
+        ) {
+            return false
+        }
         val profile = CodecSpecificDataUtil.getCodecProfileAndLevel(format)?.first
         val profiles = if (profile in HEVC_MAIN_10) HEVC_MAIN_10 else emptySet()
         return decoders.none { !it.softwareOnly && it.canDecode(profiles, format.width, format.height, frameRate) }
@@ -110,11 +140,15 @@ internal class DeviceDecoderSupport(
      * 电视不支持杜比视界时，和 Media3 对别的 Profile 一样，不用杜比视界解码器。
      */
     fun playsDolbyVision(context: Context, format: Format, displaySupportsDolbyVision: Boolean): Boolean =
-        displaySupportsDolbyVision && decoders(MimeTypes.VIDEO_DOLBY_VISION).any { it.isFormatSupported(context, format) }
+        displaySupportsDolbyVision && decoders(MimeTypes.VIDEO_DOLBY_VISION).any {
+            it.isFormatSupported(context, format)
+        }
 
     /** 这个视频会用哪一类解码器，解不了时为 null。不看以前软解跟不跟得上。 */
     fun decodeBy(video: VideoStream): DecoderKind? {
-        deviceDecoder(video, displaySupportsDolbyVision = true)?.let { (name, _) -> return MediaLabels.decoderKind(name) }
+        deviceDecoder(video, displaySupportsDolbyVision = true)?.let { (name, _) ->
+            return MediaLabels.decoderKind(name)
+        }
         return DecoderKind.FFMPEG.takeIf { canDecodeVideo(video) }
     }
 
@@ -183,7 +217,11 @@ internal class DeviceDecoderSupport(
 
     private fun MediaCodecInfo.canDecodeIgnoringLevel(context: Context, format: Format): Boolean =
         isFormatFunctionallySupported(context, format) &&
-            supportsSize(format.width, format.height, format.frameRate.toDouble().takeIf { it > 0 } ?: DEFAULT_FRAME_RATE)
+            supportsSize(
+                format.width,
+                format.height,
+                format.frameRate.toDouble().takeIf { it > 0 } ?: DEFAULT_FRAME_RATE,
+            )
 
     private fun MediaCodecInfo.supportsSize(width: Int, height: Int, frameRate: Double): Boolean =
         width <= 0 || height <= 0 || isVideoSizeAndRateSupported(width, height, frameRate)
@@ -254,7 +292,14 @@ internal class DeviceDecoderSupport(
 
         /** 播放器直接输出、不用解码的 PCM。蓝光和 DVD 的 PCM 播放器读不了。 */
         val RAW_PCM = setOf(
-            "pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_s24be", "pcm_s32le", "pcm_s32be", "pcm_f32le", "pcm_u8",
+            "pcm_s16le",
+            "pcm_s16be",
+            "pcm_s24le",
+            "pcm_s24be",
+            "pcm_s32le",
+            "pcm_s32be",
+            "pcm_f32le",
+            "pcm_u8",
         )
 
         val AUDIO_MIME_TYPES = mapOf(

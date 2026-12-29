@@ -30,11 +30,25 @@ class RemoteSubtitleFetcherTest {
         val searches = mutableListOf<String>()
         val downloads = mutableListOf<String>()
 
-        override suspend fun searchRemoteSubtitles(session: Session, itemId: String, version: MediaVersion, language: String) =
-            found.also { searches += language; delay(100) }
+        override suspend fun searchRemoteSubtitles(
+            session: Session,
+            itemId: String,
+            version: MediaVersion,
+            language: String,
+        ) = found.also {
+            searches += language
+            delay(100)
+        }
 
-        override suspend fun downloadRemoteSubtitle(session: Session, itemId: String, version: MediaVersion, subtitleId: String) =
-            downloaded.also { downloads += subtitleId; delay(100) }
+        override suspend fun downloadRemoteSubtitle(
+            session: Session,
+            itemId: String,
+            version: MediaVersion,
+            subtitleId: String,
+        ) = downloaded.also {
+            downloads += subtitleId
+            delay(100)
+        }
     }
 
     private class Prefetch : PlaybackPrefetch by unused() {
@@ -53,7 +67,10 @@ class RemoteSubtitleFetcherTest {
     private val downloaded = mutableListOf<SubtitleTrack>()
 
     private fun fetcher(scope: CoroutineScope) = RemoteSubtitleFetcher(
-        scope, server, library, prefetch,
+        scope,
+        server,
+        library,
+        prefetch,
         onChange = { shown = it },
         onSessionExpired = { expired++ },
         onDownloaded = { _, track -> downloaded += track },

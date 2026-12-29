@@ -6,8 +6,9 @@ import org.junit.Test
 
 class QrCodeTest {
 
-    private fun QrCode.text(): String =
-        (0 until size).joinToString("\n") { y -> (0 until size).joinToString("") { x -> if (isDark(x, y)) "#" else "." } }
+    private fun QrCode.text(): String = (0 until size).joinToString("\n") { y ->
+        (0 until size).joinToString("") { x -> if (isDark(x, y)) "#" else "." }
+    }
 
     /** 下面的图案用 macOS 的 Vision 识别过，读出来就是这个地址。 */
     @Test

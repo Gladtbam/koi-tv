@@ -93,7 +93,9 @@ sealed interface DetailUiState {
          * 都没有时是整部剧的。
          */
         fun shownOverview(episode: MediaItem?, season: MediaItem?): String? {
-            val shownSeason = season ?: episode?.let { shownSeasons.takeIf { all -> all.size > 1 }?.firstOrNull { it.id == selectedSeasonId } }
+            val shownSeason = season ?: episode?.let {
+                shownSeasons.takeIf { all -> all.size > 1 }?.firstOrNull { it.id == selectedSeasonId }
+            }
             return episode?.overview ?: shownSeason?.overview ?: detail.overview
         }
     }
@@ -218,7 +220,9 @@ class DetailViewModel @AssistedInject constructor(
             localSubtitles.select(SubtitleItem(session.server.id, state.detail.item.id), localId)
         }
         if (localId != null) return
-        val traits = index?.let { i -> state.version?.subtitleTracks?.firstOrNull { it.index == i }?.traits() ?: return }
+        val traits = index?.let { i ->
+            state.version?.subtitleTracks?.firstOrNull { it.index == i }?.traits() ?: return
+        }
         trackPreference = (trackPreference ?: TrackPreference()).withSubtitle(traits)
         remember(state) { session, group -> playbackMemory.rememberSubtitle(session, group, traits) }
     }
@@ -406,7 +410,9 @@ class DetailViewModel @AssistedInject constructor(
         viewModelScope.launch {
             measuring.join()
             val chosen = versionChooser.choose(session, detail)
-            if (!versionPicked) updatePlayable { if (it.version?.id == chosen?.id) it else it.withVersion(it.detail, chosen) }
+            if (!versionPicked) {
+                updatePlayable { if (it.version?.id == chosen?.id) it else it.withVersion(it.detail, chosen) }
+            }
         }
     }
 
@@ -425,7 +431,14 @@ class DetailViewModel @AssistedInject constructor(
         relatedJob = viewModelScope.launch {
             val shown = _related.value.similar.takeIf { keepSimilar && it.isNotEmpty() }
             val similar = async {
-                if (shown == null) libraryService.similarItems(session, item.id, SIMILAR_LIMIT) else libraryService.itemsByIds(session, shown.map { it.id })
+                if (shown == null) {
+                    libraryService.similarItems(session, item.id, SIMILAR_LIMIT)
+                } else {
+                    libraryService.itemsByIds(
+                        session,
+                        shown.map { it.id },
+                    )
+                }
             }
             val extras = async { libraryService.extras(session, item.id) }
             val similarItems = (similar.await() as? ServerResult.Success)?.value
@@ -532,7 +545,8 @@ class DetailViewModel @AssistedInject constructor(
                 when {
                     selected == null || selected != current.selectedSeasonId -> Unit
                     // 这一季的最后一集刚从服务器删掉，服务器不再列出这一季
-                    refreshed.shownSeasons.none { it.id == selected } -> refreshed.shownSeasons.firstOrNull()?.let { selectSeason(it.id) }
+                    refreshed.shownSeasons.none { it.id == selected } -> refreshed.shownSeasons.firstOrNull()
+                        ?.let { selectSeason(it.id) }
                     else -> loadEpisodes(seriesId, selected, quiet = true)
                 }
                 loadMissingEpisodes(session, seriesId)
@@ -567,7 +581,10 @@ class DetailViewModel @AssistedInject constructor(
     /** 换成 [index] 这条音轨。字幕是自动选的就按新的音轨重新选，设置了听得懂的语言时可能要开关；自己选的不动。 */
     private fun DetailUiState.Playable.withAudio(index: Int): DetailUiState.Playable {
         val automatic = subtitleIndex == automaticSubtitle(version, audioIndex)
-        return copy(audioIndex = index, subtitleIndex = if (automatic) automaticSubtitle(version, index) else subtitleIndex)
+        return copy(
+            audioIndex = index,
+            subtitleIndex = if (automatic) automaticSubtitle(version, index) else subtitleIndex,
+        )
     }
 
     private fun automaticTracks() = AutomaticTracks(listOfNotNull(trackPreference), languages, localSubtitleIndex)
@@ -638,7 +655,12 @@ class DetailViewModel @AssistedInject constructor(
             updateSeries { it.copy(missing = MissingEpisodes.of(missingEpisodes, it.seasons)) }
             // 一集文件都没有的剧，或者选中的那一季刚才还缺、现在不列了
             val state = _uiState.value as? DetailUiState.Series ?: return@launch
-            if (state.shownSeasons.none { it.id == state.selectedSeasonId }) state.shownSeasons.firstOrNull()?.let { selectSeason(it.id) }
+            if (state.shownSeasons.none {
+                    it.id == state.selectedSeasonId
+                }
+            ) {
+                state.shownSeasons.firstOrNull()?.let { selectSeason(it.id) }
+            }
         }
     }
 
@@ -709,7 +731,8 @@ class DetailViewModel @AssistedInject constructor(
         val RELATED_TYPES = setOf(MediaType.MOVIE, MediaType.SERIES, MediaType.VIDEO)
 
         /** 能打开详情页的类型；文件夹之类的不放进卡片行。 */
-        val OPENABLE_TYPES = setOf(MediaType.MOVIE, MediaType.SERIES, MediaType.SEASON, MediaType.EPISODE, MediaType.VIDEO)
+        val OPENABLE_TYPES =
+            setOf(MediaType.MOVIE, MediaType.SERIES, MediaType.SEASON, MediaType.EPISODE, MediaType.VIDEO)
 
         const val SIMILAR_LIMIT = 16
 

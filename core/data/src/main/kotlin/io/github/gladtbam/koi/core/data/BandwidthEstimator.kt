@@ -60,7 +60,8 @@ class BandwidthEstimator internal constructor(
     /** 记量过的网速用：换了地址、代理，或者允不允许多连接，结果都不一样。 */
     private data class Route(val address: String, val proxy: ServerProxy?, val parallel: Boolean)
 
-    private fun routeTo(server: ServerInfo) = Route(server.baseUrl, serverUrl(server.baseUrl)?.let(routes::proxyFor), server.parallelLoading)
+    private fun routeTo(server: ServerInfo) =
+        Route(server.baseUrl, serverUrl(server.baseUrl)?.let(routes::proxyFor), server.parallelLoading)
 
     private class Measurement(val bandwidth: Bandwidth, val atMillis: Long)
 
@@ -84,7 +85,8 @@ class BandwidthEstimator internal constructor(
     /** 到服务器的延迟，毫秒：连上以后来回几次，取中间的一次。连不上时为 null。 */
     suspend fun latencyMillis(session: Session): Long? = try {
         // 第一次包括建立连接，不算
-        val times = probe.roundTrips(playbackService.bitrateTestFile(session, sizeBytes = 1), ROUND_TRIPS).drop(1).sorted()
+        val times =
+            probe.roundTrips(playbackService.bitrateTestFile(session, sizeBytes = 1), ROUND_TRIPS).drop(1).sorted()
         (times[times.size / 2] / 1_000_000.0).roundToLong().coerceAtLeast(1)
     } catch (e: IOException) {
         log("测延迟失败：${e.message}")
@@ -95,7 +97,8 @@ class BandwidthEstimator internal constructor(
         val single = measureOnce(session) ?: return null
         if (!session.server.parallelLoading || single >= FAST_ENOUGH) return Bandwidth(single)
         // 个别连接被服务器拒绝时，只算连上的
-        val together = coroutineScope { List(PARALLEL_PROBES) { async { measureOnce(session) } }.awaitAll() }.filterNotNull().sum()
+        val together =
+            coroutineScope { List(PARALLEL_PROBES) { async { measureOnce(session) } }.awaitAll() }.filterNotNull().sum()
         return Bandwidth(total = maxOf(single, together), single = single)
     }
 
@@ -172,30 +175,31 @@ internal interface BandwidthProbe {
 
 private class HttpBandwidthProbe(private val routes: ServerRoutes) : BandwidthProbe {
 
-    override suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress> = withContext(Dispatchers.IO) {
-        val connection = open(file, readTimeoutMillis = deadlineMillis.toInt())
-        try {
-            val code = connection.responseCode
-            if (code != HttpURLConnection.HTTP_OK) throw IOException("HTTP $code")
-            val start = System.nanoTime()
-            val deadline = start + deadlineMillis * 1_000_000
-            var total = 0L
-            val buffer = ByteArray(BUFFER_BYTES)
-            val progress = ArrayList<ProbeProgress>()
-            connection.inputStream.use { input ->
-                while (System.nanoTime() < deadline) {
-                    ensureActive()
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    total += read
-                    progress += ProbeProgress(System.nanoTime() - start, total)
+    override suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress> =
+        withContext(Dispatchers.IO) {
+            val connection = open(file, readTimeoutMillis = deadlineMillis.toInt())
+            try {
+                val code = connection.responseCode
+                if (code != HttpURLConnection.HTTP_OK) throw IOException("HTTP $code")
+                val start = System.nanoTime()
+                val deadline = start + deadlineMillis * 1_000_000
+                var total = 0L
+                val buffer = ByteArray(BUFFER_BYTES)
+                val progress = ArrayList<ProbeProgress>()
+                connection.inputStream.use { input ->
+                    while (System.nanoTime() < deadline) {
+                        ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        progress += ProbeProgress(System.nanoTime() - start, total)
+                    }
                 }
+                progress
+            } finally {
+                connection.disconnect()
             }
-            progress
-        } finally {
-            connection.disconnect()
         }
-    }
 
     override suspend fun roundTrips(file: RemoteFile, count: Int): List<Long> = withContext(Dispatchers.IO) {
         List(count) {

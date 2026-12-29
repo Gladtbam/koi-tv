@@ -95,7 +95,8 @@ internal fun CastPlayerScreen(viewModel: CastViewModel, onExit: () -> Unit) {
                 VideoLayer(
                     playback = current,
                     views = videoViews,
-                    subtitleVariant = state.subtitleOptions.firstOrNull { it.track.index == state.selectedSubtitle }?.track?.cjkVariant(),
+                    subtitleVariant = state.subtitleOptions
+                        .firstOrNull { it.track.index == state.selectedSubtitle }?.track?.cjkVariant(),
                     look = VideoLook(
                         textStyle = settings.textSubtitleStyle,
                         brightnessPercent = settings.subtitleLook.brightnessPercent,
@@ -105,7 +106,15 @@ internal fun CastPlayerScreen(viewModel: CastViewModel, onExit: () -> Unit) {
                 )
                 // 换了播放器，界面状态跟着重来
                 key(current) {
-                    CastContent(state, current, viewModel, settings, reconnecting, onControlsTopChange = { controlsTop = it }, onExit)
+                    CastContent(
+                        state,
+                        current,
+                        viewModel,
+                        settings,
+                        reconnecting,
+                        onControlsTopChange = { controlsTop = it },
+                        onExit,
+                    )
                 }
             }
             PictureDim(settings.pictureBrightnessPercent)
@@ -227,7 +236,12 @@ private fun CastContent(
             }
         }
         state.error?.let {
-            ErrorOverlay(it, onRetry = actions::retry, onExit = onExit, networkMessage = R.string.player_cast_error_network)
+            ErrorOverlay(
+                it,
+                onRetry = actions::retry,
+                onExit = onExit,
+                networkMessage = R.string.player_cast_error_network,
+            )
         }
     }
 }
@@ -251,7 +265,10 @@ private fun BoxScope.TrackPanels(state: CastUiState, panel: SidePanel?, actions:
                 selected = items.firstOrNull { it.option?.track?.index == state.selectedSubtitle } ?: items.first(),
                 optionKey = { it.option?.track?.index ?: -1 },
                 onSelect = { actions.selectSubtitle(it.option?.track?.index) },
-                headline = { item -> item.option?.let { subtitleTrackText(it.track).headline } ?: stringResource(R.string.player_subtitles_off) },
+                headline = { item ->
+                    item.option?.let { subtitleTrackText(it.track).headline }
+                        ?: stringResource(R.string.player_subtitles_off)
+                },
                 supporting = { item -> item.option?.let { supporting(subtitleTrackText(it.track), it.available) } },
                 isEnabled = { it.option?.available != false },
                 modifier = end,

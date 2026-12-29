@@ -20,12 +20,24 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 
 fun audio(index: Int, isDefault: Boolean = false) = AudioTrack(
-    index = index, codec = "aac", profile = null, language = "jpn", title = null, channels = 2, isDefault = isDefault,
+    index = index,
+    codec = "aac",
+    profile = null,
+    language = "jpn",
+    title = null,
+    channels = 2,
+    isDefault = isDefault,
 )
 
 fun subtitle(index: Int) = SubtitleTrack(
-    index = index, codec = "ass", language = "chi", title = null,
-    isDefault = false, isForced = false, isExternal = false, isHearingImpaired = false,
+    index = index,
+    codec = "ass",
+    language = "chi",
+    title = null,
+    isDefault = false,
+    isForced = false,
+    isExternal = false,
+    isHearingImpaired = false,
 )
 
 fun version(
@@ -36,7 +48,8 @@ fun version(
     defaultSubtitle: Int? = 4,
 ) = MediaVersion(
     id = id, name = id, container = "mkv", sizeBytes = null, bitrate = null, video = null,
-    audioTracks = audio, subtitleTracks = subtitles, defaultAudioIndex = defaultAudio, defaultSubtitleIndex = defaultSubtitle,
+    audioTracks = audio, subtitleTracks = subtitles, defaultAudioIndex = defaultAudio,
+    defaultSubtitleIndex = defaultSubtitle,
 )
 
 fun detail(item: MediaItem, versions: List<MediaVersion> = emptyList()) = ItemDetail(
@@ -48,8 +61,14 @@ fun season(id: String, number: Int) =
     MediaItem(id = id, type = MediaType.SEASON, name = "第 $number 季", seriesId = "series", seasonNumber = number)
 
 fun episode(id: String, seasonId: String, resume: Long? = null) = MediaItem(
-    id = id, type = MediaType.EPISODE, name = "集 $id", seriesId = "series", seasonId = seasonId,
-    seasonNumber = 1, episodeNumber = 1, resumePositionMillis = resume,
+    id = id,
+    type = MediaType.EPISODE,
+    name = "集 $id",
+    seriesId = "series",
+    seasonId = seasonId,
+    seasonNumber = 1,
+    episodeNumber = 1,
+    resumePositionMillis = resume,
 )
 
 class FakeMediaLibraryService : MediaLibraryService by unused() {
@@ -147,7 +166,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 
 /** 接口里测试用不到的方法，调用就报错。 */
 private inline fun <reified T : Any> unused(): T =
-    Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> error("测试里用不到 ${method.name}") } as T
+    Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+        error("测试里用不到 ${method.name}")
+    } as T
 
 /** 记下详情页告诉它显示了哪些条目。 */
 class FakePlaybackPrefetch : PlaybackPrefetch {

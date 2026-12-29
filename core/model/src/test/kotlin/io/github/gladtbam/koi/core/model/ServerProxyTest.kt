@@ -36,17 +36,28 @@ class ServerProxyTest {
     @Test
     fun `认得各种写法的地址`() {
         assertEquals(ServerProxy(ProxyType.HTTP, "192.168.1.2", 7890), parse(" 192.168.1.2:7890 "))
-        assertEquals(ServerProxy(ProxyType.SOCKS5, "proxy.example.com", 1080), parse("proxy.example.com:1080", ProxyType.SOCKS5))
-        assertEquals(ServerProxy(ProxyType.HTTP, "nas", 3128, "koi", "a:b"), parse("nas:3128", user = " koi ", password = "a:b"))
+        assertEquals(
+            ServerProxy(ProxyType.SOCKS5, "proxy.example.com", 1080),
+            parse("proxy.example.com:1080", ProxyType.SOCKS5),
+        )
+        assertEquals(
+            ServerProxy(ProxyType.HTTP, "nas", 3128, "koi", "a:b"),
+            parse("nas:3128", user = " koi ", password = "a:b"),
+        )
         assertEquals("[fd00::1]:1080", parse("[fd00::1]:1080")?.address)
         // 整条粘贴的：写明的类型优先，另外填的用户名优先
         assertEquals(ServerProxy(ProxyType.SOCKS5, "nas", 1080, "koi", "p@ss"), parse("socks5h://koi:p%40ss@nas:1080/"))
-        assertEquals(ServerProxy(ProxyType.HTTP, "nas", 8080, "other", "new"), parse("http://koi:old@nas:8080", ProxyType.SOCKS5, "other", "new"))
+        assertEquals(
+            ServerProxy(ProxyType.HTTP, "nas", 8080, "other", "new"),
+            parse("http://koi:old@nas:8080", ProxyType.SOCKS5, "other", "new"),
+        )
     }
 
     @Test
     fun `写得不对的不要`() {
-        for (address in listOf("", "nas", "nas:", "nas:0", "nas:70000", ":1080", "nas:1080/path", "ftp://nas:21", "a b:1080", "nas:port")) {
+        for (address in listOf(
+            "", "nas", "nas:", "nas:0", "nas:70000", ":1080", "nas:1080/path", "ftp://nas:21", "a b:1080", "nas:port",
+        )) {
             assertNull(address, parse(address))
         }
     }
@@ -57,7 +68,8 @@ class ServerProxyTest {
         for (part in listOf("nas", "1080", "koi", "secret")) assertFalse(part in text)
     }
 
-    private fun routes(server: String, proxy: ServerProxy) = KnownServerRoutes(listOf(ServerRoute(listOf(URI(server).toURL()), emptyList(), proxy)))
+    private fun routes(server: String, proxy: ServerProxy) =
+        KnownServerRoutes(listOf(ServerRoute(listOf(URI(server).toURL()), emptyList(), proxy)))
 
     private fun open(url: String, routes: ServerRoutes) =
         openServerConnection(URI(url).toURL(), emptyMap(), routes) { it.connectTimeout = 2_000 }.connection
@@ -75,7 +87,11 @@ class ServerProxyTest {
         }
         server.start()
         closeables += { server.stop(0) }
-        val routes = routes("http://nas.example.com:8096", ServerProxy(ProxyType.HTTP, "127.0.0.1", server.address.port, "koi", "secret"))
+        val routes =
+            routes(
+                "http://nas.example.com:8096",
+                ServerProxy(ProxyType.HTTP, "127.0.0.1", server.address.port, "koi", "secret"),
+            )
         Authenticator.setDefault(ProxyLogins { routes })
 
         assertEquals(200, open("http://nas.example.com:8096/Items", routes).responseCode)
@@ -128,13 +144,15 @@ class ServerProxyTest {
     fun `SOCKS5 代理：域名在代理那边解析，登录用填的用户名和密码`() {
         val asked = CopyOnWriteArrayList<String>()
         val port = socksProxy("koi", "secret", asked)
-        val routes = routes("http://nas.example.com:8096", ServerProxy(ProxyType.SOCKS5, "127.0.0.1", port, "koi", "secret"))
+        val routes =
+            routes("http://nas.example.com:8096", ServerProxy(ProxyType.SOCKS5, "127.0.0.1", port, "koi", "secret"))
         Authenticator.setDefault(ProxyLogins { routes })
 
         assertEquals(204, open("http://nas.example.com:8096/Items", routes).responseCode)
         assertEquals(listOf("nas.example.com:8096"), asked.toList())
 
-        val wrong = routes("http://nas.example.com:8096", ServerProxy(ProxyType.SOCKS5, "127.0.0.1", port, "koi", "wrong"))
+        val wrong =
+            routes("http://nas.example.com:8096", ServerProxy(ProxyType.SOCKS5, "127.0.0.1", port, "koi", "wrong"))
         Authenticator.setDefault(ProxyLogins { wrong })
         assertThrows(IOException::class.java) { open("http://nas.example.com:8096/Items", wrong).responseCode }
         assertEquals(1, asked.size)
@@ -142,7 +160,8 @@ class ServerProxyTest {
 
     @Test
     fun `服务器自己要求登录、别的代理来问时，不给`() {
-        val routes = routes("http://nas.example.com:8096", ServerProxy(ProxyType.HTTP, "127.0.0.1", 3128, "koi", "secret"))
+        val routes =
+            routes("http://nas.example.com:8096", ServerProxy(ProxyType.HTTP, "127.0.0.1", 3128, "koi", "secret"))
         Authenticator.setDefault(ProxyLogins { routes })
         fun ask(host: String, port: Int, protocol: String, type: Authenticator.RequestorType) =
             Authenticator.requestPasswordAuthentication(host, null, port, protocol, "", "Basic", null, type)

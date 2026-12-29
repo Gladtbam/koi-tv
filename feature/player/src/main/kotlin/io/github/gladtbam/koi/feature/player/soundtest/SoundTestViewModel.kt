@@ -133,7 +133,15 @@ class SoundTestViewModel @Inject constructor(
     }
 
     internal fun startSync() = start(SoundTest.Sync) {
-        listOf(MediaItem.fromUri(Uri.Builder().scheme(ContentResolver.SCHEME_ANDROID_RESOURCE).authority(context.packageName).path(R.raw.sound_sync_test.toString()).build()))
+        listOf(
+            MediaItem.fromUri(
+                Uri.Builder()
+                    .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
+                    .authority(context.packageName)
+                    .path(R.raw.sound_sync_test.toString())
+                    .build(),
+            ),
+        )
     }
 
     /** 停下来。离开页面时也调它。 */

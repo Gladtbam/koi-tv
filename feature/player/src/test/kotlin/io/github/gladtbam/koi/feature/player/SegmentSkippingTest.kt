@@ -80,7 +80,9 @@ class SegmentSkippingTest {
     @Test
     fun `紧接着的片段设成自动跳过时一起跳`() = runTest {
         val preview = MediaSegment(SegmentType.PREVIEW, 151_000, 170_000)
-        stage.update { it.copy(skipSegments = listOf(intro, preview), skipPreferences = SkipPreferences(preview = SkipMode.AUTO)) }
+        stage.update {
+            it.copy(skipSegments = listOf(intro, preview), skipPreferences = SkipPreferences(preview = SkipMode.AUTO))
+        }
         skipping().skip(intro)
         assertEquals(listOf("跳到 170000"), done)
     }

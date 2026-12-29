@@ -19,7 +19,8 @@ class ActiveSessionsTest {
         "LastActivityDate":"$activity","SupportsRemoteControl":true,"SupportedCommands":["SomethingNew"],
         "PlayState":{"PositionTicks":7540000000,"MediaSourceId":"source","IsPaused":false}$more,"NowPlayingItem":$item}"""
 
-    private fun read(vararg sessions: String) = ActiveSessions.playingElsewhere(sessions.joinToString(",", "[", "]"), user, "koi-tv")
+    private fun read(vararg sessions: String) =
+        ActiveSessions.playingElsewhere(sessions.joinToString(",", "[", "]"), user, "koi-tv")
 
     @Test
     fun `列出同一个账号在别的设备上看的`() {
@@ -45,7 +46,8 @@ class ActiveSessionsTest {
 
     @Test
     fun `有几台时，刚有动静的在前`() {
-        val all = read(session("old", activity = "2026-12-27T07:00:00Z"), session("new", activity = "2026-12-27T08:00:00Z"))
+        val all =
+            read(session("old", activity = "2026-12-27T07:00:00Z"), session("new", activity = "2026-12-27T08:00:00Z"))
         assertEquals(listOf("new", "old"), all.map { it.sessionId })
     }
 
@@ -58,7 +60,8 @@ class ActiveSessionsTest {
 
     @Test
     fun `缺了位置和能力时按从头、不能停下算`() {
-        val bare = """{"Id":"a","UserId":"$user","DeviceId":"web","Client":"Emby Web","NowPlayingItem":{"Id":"9","Type":"Movie"}}"""
+        val bare = """{"Id":"a","UserId":"$user","DeviceId":"web","Client":"Emby Web","NowPlayingItem":{"Id":"9",""" +
+            """"Type":"Movie"}}"""
         assertEquals(listOf(PlayingElsewhere("a", "Emby Web", "9", 0, canStop = false)), read(bare))
     }
 
@@ -81,17 +84,27 @@ class ActiveSessionsTest {
         val all = ActiveSessions.otherDevices(
             listOf(
                 session("a", more = video),
-                session("b", item = "null", activity = "2026-12-27T08:00:00Z", more = video).replace("Pixel 9", "Jellyfin Android"),
+                session("b", item = "null", activity = "2026-12-27T08:00:00Z", more = video).replace(
+                    "Pixel 9",
+                    "Jellyfin Android",
+                ),
                 session("music", more = ""","PlayableMediaTypes":["Audio"]"""),
                 session("unknown"),
-                session("closed", more = video).replace(""""SupportsRemoteControl":true""", """"SupportsRemoteControl":false"""),
+                session("closed", more = video).replace(
+                    """"SupportsRemoteControl":true""",
+                    """"SupportsRemoteControl":false""",
+                ),
                 session("other", userId = "1234", more = video),
                 session("self", device = "koi-tv", more = video),
             ).joinToString(",", "[", "]"),
             user,
             "koi-tv",
         )
-        val expected = listOf(OtherDevice("b", "Jellyfin Android", app = null), OtherDevice("a", "Pixel 9", "Jellyfin Android", isPlaying = true))
+        val expected =
+            listOf(
+                OtherDevice("b", "Jellyfin Android", app = null),
+                OtherDevice("a", "Pixel 9", "Jellyfin Android", isPlaying = true),
+            )
         assertEquals(expected, all)
     }
 }

@@ -58,7 +58,10 @@ fun StatusMessage(
         val trustedBefore = remember { trusted }
         LaunchedEffect(trusted) { if (trusted != trustedBefore) primaryAction?.onClick?.invoke() }
     }
-    Box(modifier = modifier.fillMaxSize().spokenNow(text, delayMillis = if (loading) LOADING_SPEECH_DELAY_MS else 300), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = modifier.fillMaxSize().spokenNow(text, delayMillis = if (loading) LOADING_SPEECH_DELAY_MS else 300),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
             modifier = Modifier.widthIn(max = 560.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -72,7 +75,9 @@ fun StatusMessage(
                     }
                 }
                 secondaryAction?.let { action ->
-                    Button(onClick = action.onClick, modifier = Modifier.focusRequester(secondaryFocus)) { Text(action.label) }
+                    Button(onClick = action.onClick, modifier = Modifier.focusRequester(secondaryFocus)) {
+                        Text(action.label)
+                    }
                 }
             }
         }

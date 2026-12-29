@@ -38,7 +38,8 @@ internal class PreferencesUiScaleSetting @Inject constructor(@ApplicationContext
         private fun prefs(context: Context) = context.getSharedPreferences("koi_appearance", Context.MODE_PRIVATE)
 
         private fun read(prefs: SharedPreferences): UiScale =
-            prefs.getString(KEY, null)?.let { stored -> UiScale.entries.firstOrNull { it.name == stored } } ?: UiScale.STANDARD
+            prefs.getString(KEY, null)?.let { stored -> UiScale.entries.firstOrNull { it.name == stored } }
+                ?: UiScale.STANDARD
 
         /** Activity 创建时就要知道，这时还没有注入。 */
         fun saved(context: Context): UiScale = read(prefs(context))
@@ -55,7 +56,12 @@ object ActivityOverrides {
     fun applyTo(activity: ContextThemeWrapper, base: Context) {
         val overrides = Configuration()
         val scale = PreferencesUiScaleSetting.saved(base)
-        if (scale != UiScale.STANDARD) overrides.densityDpi = scaledDensity(base.resources.configuration.densityDpi, scale)
+        if (scale != UiScale.STANDARD) {
+            overrides.densityDpi = scaledDensity(
+                base.resources.configuration.densityDpi,
+                scale,
+            )
+        }
         AppLanguageSetting.overrideLocales(base, overrides)
         if (overrides != Configuration()) activity.applyOverrideConfiguration(overrides)
     }

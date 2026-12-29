@@ -9,13 +9,28 @@ import org.junit.Test
 
 class SeasonEpisodesTest {
 
-    private fun episode(number: Int?, season: Int? = 1, seasonId: String? = "s$season", id: String = "e$season-$number") = MediaItem(
-        id = id, type = MediaType.EPISODE, name = "", seriesId = "series",
-        seasonId = seasonId, seasonNumber = season, episodeNumber = number,
+    private fun episode(
+        number: Int?,
+        season: Int? = 1,
+        seasonId: String? = "s$season",
+        id: String = "e$season-$number",
+    ) = MediaItem(
+        id = id,
+        type = MediaType.EPISODE,
+        name = "",
+        seriesId = "series",
+        seasonId = seasonId,
+        seasonNumber = season,
+        episodeNumber = number,
     )
 
-    private fun missing(number: Int?, season: Int? = 1, seasonId: String? = null, seasonName: String? = null, id: String = "m$season-$number") =
-        MissingEpisode(episode(number, season, seasonId, id), seasonName, airDate = null)
+    private fun missing(
+        number: Int?,
+        season: Int? = 1,
+        seasonId: String? = null,
+        seasonName: String? = null,
+        id: String = "m$season-$number",
+    ) = MissingEpisode(episode(number, season, seasonId, id), seasonName, airDate = null)
 
     private fun ids(entries: List<EpisodeEntry>) = entries.map { it.item.id }
 
@@ -31,12 +46,16 @@ class SeasonEpisodesTest {
 
     @Test
     fun `有文件的集和缺失的集号一样时只留有文件的`() {
-        assertEquals(listOf("e1-1", "e1-2"), ids(episodeEntries(listOf(episode(1), episode(2)), listOf(missing(2), missing(5, id = "e1-1")))))
+        assertEquals(
+            listOf("e1-1", "e1-2"),
+            ids(episodeEntries(listOf(episode(1), episode(2)), listOf(missing(2), missing(5, id = "e1-1")))),
+        )
     }
 
     @Test
     fun `两集合成一个文件时，后一集不算缺失`() {
-        val entries = episodeEntries(listOf(episode(1).copy(lastEpisodeNumber = 2), episode(4)), listOf(missing(2), missing(3)))
+        val entries =
+            episodeEntries(listOf(episode(1).copy(lastEpisodeNumber = 2), episode(4)), listOf(missing(2), missing(3)))
         assertEquals(listOf("e1-1", "m1-3", "e1-4"), ids(entries))
     }
 
@@ -50,7 +69,11 @@ class SeasonEpisodesTest {
     fun `缺失的集按季 ID 或季号分到有文件的季里`() {
         val seasons = listOf(season("s1", 1), season("s2", 2))
         val missing = MissingEpisodes.of(
-            listOf(missing(3, season = 1, seasonId = "s1"), missing(8, season = 2, seasonId = "virtual"), missing(9, season = 2)),
+            listOf(
+                missing(3, season = 1, seasonId = "s1"),
+                missing(8, season = 2, seasonId = "virtual"),
+                missing(9, season = 2),
+            ),
             seasons,
         )
         assertEquals(listOf("m1-3"), missing.inSeason("s1").map { it.item.id })
@@ -63,7 +86,12 @@ class SeasonEpisodesTest {
     fun `一集文件都没有的季按季号插进去，特别篇在最后`() {
         val seasons = listOf(season("s1", 1), season("s3", 3), season("s0", 0))
         val missing = MissingEpisodes.of(
-            listOf(missing(1, season = 4), missing(1, season = 2, seasonName = "第二季"), missing(2, season = 2), missing(1, season = null)),
+            listOf(
+                missing(1, season = 4),
+                missing(1, season = 2, seasonName = "第二季"),
+                missing(2, season = 2),
+                missing(1, season = null),
+            ),
             seasons,
         )
 

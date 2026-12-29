@@ -49,19 +49,37 @@ class StoredSessionsFormatTest {
         assertEquals(session.key, stored.activeKey)
         assertEquals(listOf("家里", "001122334455"), listOf(session.nickname, session.server.macAddress))
         assertTrue(session.server.parallelLoading && session.server.fastestAddress && !stored.askOnStart)
-        assertEquals(PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true, remoteSubtitles = true), session.permissions)
-        assertEquals(listOf("/avatar", SyncPlayAccess.JOIN, true), listOf(session.avatarPath, session.syncPlay, session.administrator))
-        assertEquals(mapOf("s1" to MeasuredAddresses(5, mapOf("http://nas:8096" to 900_000_000L))), stored.addressSpeeds)
+        assertEquals(
+            PlaybackPermissions(
+                remux = true,
+                videoTranscoding = false,
+                audioTranscoding = true,
+                remoteSubtitles = true,
+            ),
+            session.permissions,
+        )
+        assertEquals(
+            listOf("/avatar", SyncPlayAccess.JOIN, true),
+            listOf(session.avatarPath, session.syncPlay, session.administrator),
+        )
+        assertEquals(
+            mapOf("s1" to MeasuredAddresses(5, mapOf("http://nas:8096" to 900_000_000L))),
+            stored.addressSpeeds,
+        )
         assertEquals(StoredPin("ab", "cd"), stored.pins[session.key])
         assertEquals(StoredPin("ef", "01"), stored.settingsPin)
         assertEquals(
-            StoredHeaders(listOf(ServerHeader("X-Key", "v")), proxy = ServerProxy(ProxyType.SOCKS5, "10.0.0.2", 1080, "a", "b")),
+            StoredHeaders(
+                listOf(ServerHeader("X-Key", "v")),
+                proxy = ServerProxy(ProxyType.SOCKS5, "10.0.0.2", 1080, "a", "b"),
+            ),
             stored.requestHeaders["s1"],
         )
         assertEquals(listOf("http://old"), stored.requestHeaders.getValue("s2").addresses)
         assertEquals(mapOf("s2/u2" to "爸妈"), stored.expiredNames)
 
-        val written = java.io.ByteArrayOutputStream().also { StoredSessionsSerializer.writeTo(stored, it) }.toString("UTF-8")
+        val written =
+            java.io.ByteArrayOutputStream().also { StoredSessionsSerializer.writeTo(stored, it) }.toString("UTF-8")
         assertEquals(Json.parseToJsonElement(saved), Json.parseToJsonElement(written))
     }
 }

@@ -30,7 +30,8 @@ import kotlinx.coroutines.flow.stateIn
 
 /** 导出和导入设置页：页面显示时在局域网里开着下载和上传的网页，离开时停止。 */
 @HiltViewModel
-class SettingsTransferViewModel @Inject constructor(server: SettingsTransferServer, localNetwork: LocalNetworkAccess) : ViewModel() {
+class SettingsTransferViewModel @Inject constructor(server: SettingsTransferServer, localNetwork: LocalNetworkAccess) :
+    ViewModel() {
 
     private val lanPage = LanPageController(server, localNetwork, viewModelScope)
 
@@ -55,7 +56,8 @@ internal object ThemeStoreModule {
         // 主题的状态第一次读时才创建，不能在快照里创建：别处这时读不到它
         override val themes: Flow<String> = snapshotFlow { current() }.onStart { current() }
 
-        override val switchings: Flow<ThemeSwitching> = snapshotFlow { currentSwitching() }.onStart { currentSwitching() }
+        override val switchings: Flow<ThemeSwitching> =
+            snapshotFlow { currentSwitching() }.onStart { currentSwitching() }
 
         override fun current(): String = KoiThemeSetting.get(context).fixed.storedValue
 

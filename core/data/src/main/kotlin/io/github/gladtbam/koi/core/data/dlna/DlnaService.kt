@@ -54,7 +54,9 @@ internal class DlnaService(private val context: Context, private val renderer: C
             }
             launch {
                 control.volumeChanges.drop(1).collect {
-                    subscriptions.publish(UpnpService.RENDERING_CONTROL) { control.events(UpnpService.RENDERING_CONTROL) }
+                    subscriptions.publish(UpnpService.RENDERING_CONTROL) {
+                        control.events(UpnpService.RENDERING_CONTROL)
+                    }
                     delay(EVENT_GAP_MS)
                 }
             }
@@ -121,7 +123,8 @@ internal class DlnaService(private val context: Context, private val renderer: C
 
     private fun device(): RendererDevice {
         // 每次启动都重新读：用户可能在系统设置里改了名字
-        val name = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.trim()?.ifEmpty { null } ?: Build.MODEL
+        val name = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.trim()
+            ?.ifEmpty { null } ?: Build.MODEL
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
         return RendererDevice(deviceId(), "Koi ($name)", version, Build.VERSION.RELEASE)
     }

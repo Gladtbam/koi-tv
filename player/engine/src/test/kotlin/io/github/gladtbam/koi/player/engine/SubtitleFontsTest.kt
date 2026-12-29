@@ -78,7 +78,11 @@ class SubtitleFontsTest {
     fun `衬线字体用 Noto Serif CJK，最后是西文的 Noto Serif`() {
         assertEquals(
             listOf(
-                "Noto Serif CJK HK", "Noto Serif CJK TC", "Noto Serif CJK SC", "Noto Serif CJK JP", "Noto Serif CJK KR",
+                "Noto Serif CJK HK",
+                "Noto Serif CJK TC",
+                "Noto Serif CJK SC",
+                "Noto Serif CJK JP",
+                "Noto Serif CJK KR",
                 "Noto Serif",
             ),
             SubtitleFonts.serifFamilies(CjkVariant.HK),
@@ -95,7 +99,12 @@ class SubtitleFontsTest {
         )
 
     /** 一条替代规则：怎么比较、和什么比较、排除的词、加上的字体。 */
-    private data class Rule(val compare: String, val value: String, val excludes: List<String>, val families: List<String>)
+    private data class Rule(
+        val compare: String,
+        val value: String,
+        val excludes: List<String>,
+        val families: List<String>,
+    )
 
     private fun substitutionRules(config: String): List<Rule> =
         Regex("<match target=\"pattern\">(.*?)</match>", RegexOption.DOT_MATCHES_ALL).findAll(config).map { match ->
@@ -103,7 +112,11 @@ class SubtitleFontsTest {
             // 每个条件都只看字幕要的那个字体名，不看前面的规则加上的替代字体
             Regex("<test qual=\"([a-z_]+)\"").findAll(body).forEach { assertEquals("first", it.groupValues[1]) }
             val (compare, value) = Regex("compare=\"(contains|eq)\"><string>(.*?)</string>").find(body)!!.destructured
-            val excludes = Regex("compare=\"not_contains\"><string>(.*?)</string>").findAll(body).map { it.groupValues[1] }.toList()
+            val excludes =
+                Regex("compare=\"not_contains\"><string>(.*?)</string>")
+                    .findAll(body)
+                    .map { it.groupValues[1] }
+                    .toList()
             val families = Regex("<edit[^>]*>(.*?)</edit>", RegexOption.DOT_MATCHES_ALL).find(body)!!.groupValues[1]
                 .let { edit -> Regex("<string>(.*?)</string>").findAll(edit).map { it.groupValues[1] }.toList() }
             Rule(compare, value, excludes, families)
@@ -155,7 +168,14 @@ class SubtitleFontsTest {
         assertEquals(listOf("Zen Maru Gothic"), written.first { it.value == "圆" }.families)
         // 楷体选了黑体，后面接着的是宋体的替代字体
         assertEquals(
-            listOf("Noto Sans CJK JP", "Noto Sans CJK TC", "Noto Sans CJK HK", "Noto Sans CJK SC", "Noto Sans CJK KR", "方正书宋"),
+            listOf(
+                "Noto Sans CJK JP",
+                "Noto Sans CJK TC",
+                "Noto Sans CJK HK",
+                "Noto Sans CJK SC",
+                "Noto Sans CJK KR",
+                "方正书宋",
+            ),
             written.first { it.value == "楷" }.families.take(6),
         )
     }

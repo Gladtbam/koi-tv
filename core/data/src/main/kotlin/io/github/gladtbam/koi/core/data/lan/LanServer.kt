@@ -164,7 +164,12 @@ abstract class LanServer internal constructor(
     }
 
     /** 回应 [request]；没有这个地址时返回 false。请求的内容还没读，在 [input] 里。 */
-    internal abstract fun answer(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream): Boolean
+    internal abstract fun answer(
+        request: Request,
+        lang: PageLanguage,
+        input: InputStream,
+        output: OutputStream,
+    ): Boolean
 
     /**
      * 收表单上传的文件，最多 [MAX_PARTS] 个，每收完一个调一次 [onFile]（原来的文件名和临时文件，返回后临时文件就删掉）。
@@ -180,7 +185,8 @@ abstract class LanServer internal constructor(
     ): UploadProblem? {
         val length = request.headers["content-length"]?.toLongOrNull() ?: return UploadProblem.NO_LENGTH
         if (length > maxTotalBytes) return UploadProblem.TOO_LARGE
-        val boundary = request.headers["content-type"]?.let(MultipartReader::boundaryOf) ?: return UploadProblem.NOT_MULTIPART
+        val boundary =
+            request.headers["content-type"]?.let(MultipartReader::boundaryOf) ?: return UploadProblem.NOT_MULTIPART
         if (request.headers["expect"].equals("100-continue", ignoreCase = true)) {
             output.write("HTTP/1.1 100 Continue\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
             output.flush()
@@ -200,7 +206,9 @@ abstract class LanServer internal constructor(
                 }
                 val temp = File.createTempFile("upload", ".tmp", tempDir)
                 try {
-                    temp.outputStream().use { reader.copyBody(TempOutput(it, reserve = minOf(MIN_FREE_BYTES, maxFileBytes)), maxFileBytes) }
+                    temp.outputStream().use {
+                        reader.copyBody(TempOutput(it, reserve = minOf(MIN_FREE_BYTES, maxFileBytes)), maxFileBytes)
+                    }
                     onFile(fileName, temp)
                 } finally {
                     temp.delete()
@@ -229,7 +237,10 @@ abstract class LanServer internal constructor(
         if (body.size < length) return null
         return try {
             String(body, Charsets.ISO_8859_1).split('&').filter { it.isNotEmpty() }.associate { field ->
-                URLDecoder.decode(field.substringBefore('='), "UTF-8") to URLDecoder.decode(field.substringAfter('=', ""), "UTF-8")
+                URLDecoder.decode(field.substringBefore('='), "UTF-8") to URLDecoder.decode(
+                    field.substringAfter('=', ""),
+                    "UTF-8",
+                )
             }
         } catch (_: IllegalArgumentException) {
             null
@@ -263,7 +274,13 @@ abstract class LanServer internal constructor(
         output.flush()
     }
 
-    private fun respondHead(output: OutputStream, status: Int, contentType: String, length: Long, headers: Map<String, String>) {
+    private fun respondHead(
+        output: OutputStream,
+        status: Int,
+        contentType: String,
+        length: Long,
+        headers: Map<String, String>,
+    ) {
         val reason = STATUS_TEXT[status] ?: "OK"
         val extra = headers.entries.joinToString("") { "${it.key}: ${it.value}\r\n" }
         val head = "HTTP/1.1 $status $reason\r\nContent-Type: $contentType\r\nContent-Length: $length\r\n" +
@@ -295,7 +312,8 @@ abstract class LanServer internal constructor(
     }
 
     /** [stopped] 以后不再读：读到一半的也当作断开。 */
-    private class StoppableInputStream(input: InputStream, private val stopped: () -> Boolean) : FilterInputStream(input) {
+    private class StoppableInputStream(input: InputStream, private val stopped: () -> Boolean) :
+        FilterInputStream(input) {
         override fun read(): Int = super.read().also { checkOpen() }
 
         override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { checkOpen() }
@@ -344,8 +362,14 @@ abstract class LanServer internal constructor(
         const val SPACE_CHECK_BYTES = 4L * 1024 * 1024
 
         val STATUS_TEXT = mapOf(
-            200 to "OK", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found", 411 to "Length Required",
-            413 to "Payload Too Large", 503 to "Service Unavailable", 507 to "Insufficient Storage",
+            200 to "OK",
+            400 to "Bad Request",
+            403 to "Forbidden",
+            404 to "Not Found",
+            411 to "Length Required",
+            413 to "Payload Too Large",
+            503 to "Service Unavailable",
+            507 to "Insufficient Storage",
         )
 
         /** IPv4，或者方括号里的 IPv6；后面可以有端口。 */
@@ -364,7 +388,11 @@ abstract class LanServer internal constructor(
             while (true) {
                 val byte = input.read()
                 if (byte < 0) return null
-                if (total == 0) startedAt = System.nanoTime() else if (System.nanoTime() - startedAt > REQUEST_HEADER_NANOS) return null
+                if (total == 0) {
+                    startedAt = System.nanoTime()
+                } else if (System.nanoTime() - startedAt > REQUEST_HEADER_NANOS) {
+                    return null
+                }
                 total++
                 if (total > MAX_REQUEST_HEADER_BYTES) return null
                 if (byte == '\n'.code) {
@@ -380,7 +408,11 @@ abstract class LanServer internal constructor(
             if (parts.size < 3) return null
             val headers = lines.drop(1).mapNotNull { header ->
                 val colon = header.indexOf(':')
-                if (colon <= 0) null else header.substring(0, colon).trim().lowercase() to header.substring(colon + 1).trim()
+                if (colon <= 0) {
+                    null
+                } else {
+                    header.substring(0, colon).trim().lowercase() to header.substring(colon + 1).trim()
+                }
             }.toMap()
             return Request(parts[0], parts[1].substringBefore('?'), headers)
         }
@@ -396,18 +428,17 @@ abstract class LanServer internal constructor(
         }
 
         /** 局域网的 IPv4 地址（10.x、172.16–31.x、192.168.x）。 */
-        fun lanAddresses(): List<String> =
-            try {
-                NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-                    .filter { it.isUp && !it.isLoopback }
-                    .flatMap { it.inetAddresses.toList() }
-                    .filterIsInstance<Inet4Address>()
-                    .filter { it.isSiteLocalAddress }
-                    .mapNotNull { it.hostAddress }
-                    .distinct()
-            } catch (e: SocketException) {
-                Log.w(TAG, "读不了网络地址", e)
-                emptyList()
-            }
+        fun lanAddresses(): List<String> = try {
+            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { it.inetAddresses.toList() }
+                .filterIsInstance<Inet4Address>()
+                .filter { it.isSiteLocalAddress }
+                .mapNotNull { it.hostAddress }
+                .distinct()
+        } catch (e: SocketException) {
+            Log.w(TAG, "读不了网络地址", e)
+            emptyList()
+        }
     }
 }

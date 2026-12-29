@@ -80,7 +80,9 @@ internal fun InterfaceSettingsPage(
                 options = PosterSize.entries,
                 selected = posterSize,
                 // 每行几张是按标准的界面大小算的
-                text = { size -> posterSizeText(size).let { (name, detail) -> name to detail.takeIf { uiScale == UiScale.STANDARD } } },
+                text = { size ->
+                    posterSizeText(size).let { (name, detail) -> name to detail.takeIf { uiScale == UiScale.STANDARD } }
+                },
                 onSelect = viewModel::setPosterSize,
                 modifier = Modifier.settingRow(focusMemory, "posterSize"),
             )
@@ -188,7 +190,9 @@ private fun uiScaleText(scale: UiScale): Int = when (scale) {
 }
 
 private fun titleDisplayText(display: TitleDisplay): Pair<Int, Int?> = when (display) {
-    TitleDisplay.TRANSLATED -> R.string.settings_title_display_translated to R.string.settings_title_display_translated_detail
+    TitleDisplay.TRANSLATED ->
+        R.string.settings_title_display_translated to
+            R.string.settings_title_display_translated_detail
     TitleDisplay.ORIGINAL -> R.string.settings_title_display_original to R.string.settings_title_display_original_detail
     TitleDisplay.BOTH -> R.string.settings_title_display_both to R.string.settings_title_display_both_detail
 }

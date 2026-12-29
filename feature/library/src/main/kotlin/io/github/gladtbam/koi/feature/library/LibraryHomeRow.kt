@@ -50,7 +50,9 @@ internal class LibraryHomeRow(
     /** 现在列的这些在不在首页上。 */
     @OptIn(ExperimentalCoroutinesApi::class)
     val onHome: StateFlow<Boolean> = combine(
-        sessions.activeSession.flatMapLatest { session -> session?.let { homeLayouts.layout(it.key) } ?: flowOf(HomeLayout()) },
+        sessions.activeSession.flatMapLatest { session ->
+            session?.let { homeLayouts.layout(it.key) } ?: flowOf(HomeLayout())
+        },
         view.map { HomeRowKeys.custom(parentId, facet, it.forHome) }.distinctUntilChanged(),
     ) { layout, key -> layout.hasCustomRow(key) }.stateIn(scope, SharingStarted.Eagerly, false)
 
@@ -58,8 +60,19 @@ internal class LibraryHomeRow(
     fun toggle(name: String, listName: String, landscape: Boolean, view: LibraryView) {
         scope.launch {
             val session = sessions.activeSession.first() ?: return@launch
-            val row = CustomHomeRow(parentId, name, kind, landscape, facet, view.forHome, listName.takeIf { view.forHome != null })
-            homeLayouts.update(session.key) { if (it.hasCustomRow(row.key)) it.withoutCustomRow(row.key) else it.withCustomRow(row) }
+            val row =
+                CustomHomeRow(
+                    parentId,
+                    name,
+                    kind,
+                    landscape,
+                    facet,
+                    view.forHome,
+                    listName.takeIf { view.forHome != null },
+                )
+            homeLayouts.update(session.key) {
+                if (it.hasCustomRow(row.key)) it.withoutCustomRow(row.key) else it.withCustomRow(row)
+            }
         }
     }
 }
@@ -84,8 +97,18 @@ internal fun rememberToggleHomeRow(
     onHome: Boolean,
     toggle: (name: String) -> Unit,
 ): HomeRowButton {
-    val name = if (opened != null && uiState.view.forHome == opened) title else homeRowName(listName, kind, uiState.view, uiState.filterOptions)
-    val named = uiState.filterOptions != null || uiState.filterOptionsFailed || uiState.filter.let { it.genreIds.isEmpty() && it.studioIds.isEmpty() }
+    val name = if (opened != null && uiState.view.forHome == opened) {
+        title
+    } else {
+        homeRowName(
+            listName,
+            kind,
+            uiState.view,
+            uiState.filterOptions,
+        )
+    }
+    val named = uiState.filterOptions != null || uiState.filterOptionsFailed ||
+        uiState.filter.let { it.genreIds.isEmpty() && it.studioIds.isEmpty() }
     val currentToggle by rememberUpdatedState { toggle(name) }
     // 类型和制作公司的名字还没读到，标题写不出来：读到了再加
     var waiting by remember { mutableStateOf(false) }
@@ -99,7 +122,17 @@ internal fun rememberToggleHomeRow(
 
 /** 加到首页后的标题：这一页的名字，加上选了的筛选和排序，比如“动画 · 未看完 · 悬疑 · 排序：评分”。 */
 @Composable
-internal fun homeRowName(title: String, kind: BrowseKind, view: LibraryView, options: FilterOptions?): String = joinWithDot(
-    listOf(title) + filterParts(kind, view.filter, options) +
-        listOfNotNull(if (view.sort == BrowseSort.NAME) null else stringResource(R.string.library_sort_by, stringResource(view.sort.label(kind)))),
-)
+internal fun homeRowName(title: String, kind: BrowseKind, view: LibraryView, options: FilterOptions?): String =
+    joinWithDot(
+        listOf(title) + filterParts(kind, view.filter, options) +
+            listOfNotNull(
+                if (view.sort == BrowseSort.NAME) {
+                    null
+                } else {
+                    stringResource(
+                        R.string.library_sort_by,
+                        stringResource(view.sort.label(kind)),
+                    )
+                },
+            ),
+    )

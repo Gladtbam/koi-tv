@@ -62,7 +62,9 @@ internal class DecodeRescue(
         val playing = stage.playing ?: return
         when {
             // 已经在换了
-            host.switching && (playing.decodeFailure != null || playing.softwareFallback) -> errorWhileSwitching = errorCode
+            host.switching && (playing.decodeFailure != null || playing.softwareFallback) ->
+                errorWhileSwitching =
+                    errorCode
             host.isServerStream -> host.showError(errorCode)
             playing.decodeFailure == null && !playing.serverRefused -> askServer(playing, failure, errorCode)
             else -> trySoftware(playing, failure, errorCode)

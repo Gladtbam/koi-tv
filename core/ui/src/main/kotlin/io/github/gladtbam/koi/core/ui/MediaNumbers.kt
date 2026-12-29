@@ -6,8 +6,7 @@ import java.util.Locale
 object MediaNumbers {
 
     /** 23.976025 写成 23.976，60.000004 写成 60。 */
-    fun frameRate(value: Float): String =
-        String.format(Locale.ROOT, "%.3f", value).trimEnd('0').trimEnd('.')
+    fun frameRate(value: Float): String = String.format(Locale.ROOT, "%.3f", value).trimEnd('0').trimEnd('.')
 
     /** 48000 写成 48 kHz，44100 写成 44.1 kHz。 */
     fun sampleRate(hz: Int): String = "${frameRate(hz / 1000f)} kHz"

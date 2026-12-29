@@ -37,7 +37,9 @@ class FrameStepperTest {
     }
 
     /** 假的渲染器和播放器：跳转时从关键帧重新读，暂停时只在有请求时出一帧。 */
-    private inner class FakePlayer(val video: Video, override val durationMillis: Long?) : SteppedPlayer, SampleStream {
+    private inner class FakePlayer(val video: Video, override val durationMillis: Long?) :
+        SteppedPlayer,
+        SampleStream {
         override var positionMillis = 0L
         val seeks = mutableListOf<Long>()
         val rendered = mutableListOf<Long>()
@@ -60,10 +62,16 @@ class FrameStepperTest {
         var renderError: Exception? = null
         var state = Renderer.STATE_ENABLED
 
-        private val renderer = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Renderer::class.java)) { _, method, args ->
+        private val renderer = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Renderer::class.java)) {
+                _,
+                method,
+                args,
+            ->
             when (method.name) {
                 "handleMessage" -> {
-                    if (args[0] == Renderer.MSG_SET_VIDEO_FRAME_METADATA_LISTENER) frameListener = args[1] as VideoFrameMetadataListener?
+                    if (args[0] == Renderer.MSG_SET_VIDEO_FRAME_METADATA_LISTENER) {
+                        frameListener = args[1] as VideoFrameMetadataListener?
+                    }
                     null
                 }
                 "getState" -> state
@@ -93,7 +101,12 @@ class FrameStepperTest {
 
         val wrapped = FrameAdvancingRenderer(renderer, advancer).also {
             it.init(0, PlayerId.UNSET, Clock.DEFAULT)
-            it.enable(RendererConfiguration.DEFAULT, emptyArray(), this, OFFSET_US, false, true, OFFSET_US, OFFSET_US, MediaSource.MediaPeriodId(Any()))
+            it.enable(
+                RendererConfiguration.DEFAULT, emptyArray(), this, OFFSET_US, false, true, OFFSET_US, OFFSET_US,
+                MediaSource.MediaPeriodId(
+                    Any(),
+                ),
+            )
         }
 
         private fun restartAt(millis: Long) {
@@ -105,7 +118,8 @@ class FrameStepperTest {
         /** 边读边解，有了要显示的一帧就交出去；解码器里总是多读两帧。 */
         private fun render() {
             val buffer = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_DISABLED)
-            fun read() = stream?.readData(FormatHolder(), buffer, 0) == C.RESULT_BUFFER_READ && decoded.add(buffer.timeUs / 1000)
+            fun read() =
+                stream?.readData(FormatHolder(), buffer, 0) == C.RESULT_BUFFER_READ && decoded.add(buffer.timeUs / 1000)
             while (decoded.size < 3 && read()) decoded.removeAll { it < fromMillis }
             if (!showNext || (decoded.size < 3 && reading < video.decodeOrder.size)) return
             val frame = decoded.pollFirst() ?: return
@@ -114,7 +128,8 @@ class FrameStepperTest {
         }
 
         override fun readData(formatHolder: FormatHolder, buffer: DecoderInputBuffer, readFlags: Int): Int {
-            val next = video.decodeOrder.getOrNull(reading)?.takeIf { it <= bufferedMillis } ?: return C.RESULT_NOTHING_READ
+            val next =
+                video.decodeOrder.getOrNull(reading)?.takeIf { it <= bufferedMillis } ?: return C.RESULT_NOTHING_READ
             reading++
             buffer.timeUs = next * 1000
             return C.RESULT_BUFFER_READ
@@ -149,12 +164,15 @@ class FrameStepperTest {
         elapsedRealtime = { now },
     )
 
-    private fun player(vararg frames: Long, keyFrames: Set<Long> = setOf(frames.first()), startAt: Long = frames.first()): FakePlayer =
-        FakePlayer(Video(frames.toList(), keyFrames), durationMillis = frames.last() + 40).also {
-            it.seekTo(startAt)
-            it.seeks.clear()
-            it.resets = 0
-        }
+    private fun player(
+        vararg frames: Long,
+        keyFrames: Set<Long> = setOf(frames.first()),
+        startAt: Long = frames.first(),
+    ): FakePlayer = FakePlayer(Video(frames.toList(), keyFrames), durationMillis = frames.last() + 40).also {
+        it.seekTo(startAt)
+        it.seeks.clear()
+        it.resets = 0
+    }
 
     private fun FakePlayer.step(forward: Boolean) = runBlocking { FrameStepper(advancer, this@step).step(forward) }
 

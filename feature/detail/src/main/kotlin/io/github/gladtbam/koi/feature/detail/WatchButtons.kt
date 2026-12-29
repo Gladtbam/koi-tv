@@ -19,7 +19,12 @@ import io.github.gladtbam.koi.core.ui.seasonName
 import io.github.gladtbam.koi.core.ui.spokenToggle
 
 @Composable
-internal fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, focusMemory: FocusMemory, isDefault: Boolean = false) {
+internal fun FavoriteButton(
+    favorite: Boolean,
+    onToggle: () -> Unit,
+    focusMemory: FocusMemory,
+    isDefault: Boolean = false,
+) {
     val state = stringResource(if (favorite) R.string.detail_favorited else R.string.detail_unfavorited)
     Button(
         onClick = onToggle,
@@ -33,7 +38,12 @@ internal fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, focusMemory
  * 标记看过或没看过。单集还可以连之前的一起标记，按下从右侧弹出面板；电影和视频按一下就改。
  */
 @Composable
-internal fun PlayedButton(item: MediaItem, onTogglePlayed: () -> Unit, onMarkPlayedUpTo: () -> Unit, focusMemory: FocusMemory) {
+internal fun PlayedButton(
+    item: MediaItem,
+    onTogglePlayed: () -> Unit,
+    onMarkPlayedUpTo: () -> Unit,
+    focusMemory: FocusMemory,
+) {
     val markText = stringResource(if (item.played) R.string.detail_mark_unplayed else R.string.detail_mark_played)
     val upToText = stringResource(R.string.detail_mark_played_up_to)
     var open by remember { mutableStateOf(false) }

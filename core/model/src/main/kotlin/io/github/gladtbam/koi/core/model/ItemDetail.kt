@@ -85,11 +85,7 @@ data class MediaVersion(
 )
 
 /** 文件里的附件。[index] 是附件自己的序号，取附件时用。 */
-data class MediaAttachment(
-    val index: Int,
-    val fileName: String?,
-    val mimeType: String?,
-) {
+data class MediaAttachment(val index: Int, val fileName: String?, val mimeType: String?) {
     /** 是不是字体。MKV 里的字体有好几种 MIME 类型的写法，没写时看扩展名。 */
     val isFont: Boolean
         get() {
@@ -130,10 +126,9 @@ enum class DynamicRange {
 }
 
 /** 默认音轨：服务器按用户语言偏好选的那条，没有就用文件里标为默认的，再没有就第一条。 */
-fun MediaVersion.initialAudio(): Int? =
-    defaultAudioIndex?.takeIf { index -> audioTracks.any { it.index == index } }
-        ?: audioTracks.firstOrNull { it.isDefault }?.index
-        ?: audioTracks.firstOrNull()?.index
+fun MediaVersion.initialAudio(): Int? = defaultAudioIndex?.takeIf { index -> audioTracks.any { it.index == index } }
+    ?: audioTracks.firstOrNull { it.isDefault }?.index
+    ?: audioTracks.firstOrNull()?.index
 
 /** 默认字幕：服务器按用户字幕设置选的那条；服务器说不开就不开。 */
 fun MediaVersion.initialSubtitle(): Int? =
@@ -169,4 +164,5 @@ data class SubtitleTrack(
 )
 
 /** 服务器给的文件路径 [path] 里的文件名，Windows 和 Linux 的写法都认。 */
-fun fileNameIn(path: String?): String? = path?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotEmpty() }
+fun fileNameIn(path: String?): String? =
+    path?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotEmpty() }

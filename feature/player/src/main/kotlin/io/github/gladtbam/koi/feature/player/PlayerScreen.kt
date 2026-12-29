@@ -64,10 +64,7 @@ internal const val KEY_FEEDBACK_MS = 2_500L
 private const val FRAME_STEP_SPINNER_DELAY_MS = 1_000L
 
 @Composable
-fun PlayerScreen(
-    viewModel: PlayerViewModel,
-    onExit: () -> Unit,
-) {
+fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val remoteMessage by viewModel.remoteMessage.collectAsStateWithLifecycle()
@@ -149,7 +146,12 @@ fun PlayerScreen(
                 PlayerUiState.Finished -> Unit
             }
             // 放在这一层：加载下一集时按键也要有回应。让开画面中间的转圈
-            if (locked) ChildLockHint(lockHints, Modifier.align(BiasAlignment(horizontalBias = 0f, verticalBias = 0.45f)))
+            if (locked) {
+                ChildLockHint(
+                    lockHints,
+                    Modifier.align(BiasAlignment(horizontalBias = 0f, verticalBias = 0.45f)),
+                )
+            }
             remoteMessage?.let { message ->
                 RemoteMessageCard(
                     message,
@@ -243,7 +245,11 @@ private fun PlaybackContent(
     BackHandler { if (!childLock.onBack()) keys.onBack() }
 
     val item = state.item
-    val spokenTitle = if (item.type == MediaType.EPISODE) spokenList(seriesTitle(item), episodeCode(item), item.name) else workTitle(item)
+    val spokenTitle = if (item.type == MediaType.EPISODE) {
+        spokenList(seriesTitle(item), episodeCode(item), item.name)
+    } else {
+        workTitle(item)
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -311,7 +317,12 @@ private fun PlaybackContent(
             jumpFocus = jumpFocus,
         )
         val notice = state.notice
-        if (!overlays.info && (overlays.exitArmed || overlays.frameStep || groupWaiting || noAudioNotice || notice != null || keyFeedback != null)) {
+        if (!overlays.info &&
+            (
+                overlays.exitArmed || overlays.frameStep || groupWaiting || noAudioNotice || notice != null ||
+                    keyFeedback != null
+                )
+        ) {
             Hints(overlays) {
                 if (overlays.frameStep) {
                     val shown by playback.frames.shownMillis.collectAsStateWithLifecycle(initialValue = null)
@@ -321,7 +332,9 @@ private fun PlaybackContent(
                 if (groupWaiting) PlayerHint(stringResource(R.string.player_group_waiting))
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
                 if (notice != null) PlayerHint(noticeText(notice, state))
-                if (keyFeedback != null) PlayerHint(keyFeedbackText(keyFeedback, state, state.subtitleTiming.delayMillis))
+                if (keyFeedback != null) {
+                    PlayerHint(keyFeedbackText(keyFeedback, state, state.subtitleTiming.delayMillis))
+                }
             }
         }
         // 睡眠定时快到了：面板、控制栏开着时也提示，放在画面中间。锁着时按键取消不了定时，不提示，到时间照样停
@@ -358,7 +371,8 @@ private fun HideOverlays(
     val screenReaderOn = isScreenReaderOn()
     // 开着面板、在选章节或剧集、在拖动进度时不打扰；读屏开着时也不收起控制栏，念到一半焦点会被拿走
     val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && overlays.panel == null &&
-        !overlays.info && !overlays.keyHelp && !overlays.frameStep && !overlays.locked && overlays.row == null && scrubber.target == null
+        !overlays.info && !overlays.keyHelp && !overlays.frameStep && !overlays.locked && overlays.row == null &&
+        scrubber.target == null
     LaunchedEffect(idlePaused, interactions) {
         overlays.pauseInfo = false
         if (idlePaused) {
@@ -374,7 +388,12 @@ private fun HideOverlays(
 
 /** 第一次播放时，画面出来后先停下来显示按键说明；没按键、从手机或耳机接着播放时也收起。 */
 @Composable
-private fun ShowKeyHelp(state: PlayerUiState.Ready, actions: PlayerActions, overlays: PlayerOverlays, keys: PlayerKeys) {
+private fun ShowKeyHelp(
+    state: PlayerUiState.Ready,
+    actions: PlayerActions,
+    overlays: PlayerOverlays,
+    keys: PlayerKeys,
+) {
     val currentState by rememberUpdatedState(state)
     LaunchedEffect(Unit) {
         snapshotFlow { currentState.isPlaying && !currentState.isBuffering }.first { it }

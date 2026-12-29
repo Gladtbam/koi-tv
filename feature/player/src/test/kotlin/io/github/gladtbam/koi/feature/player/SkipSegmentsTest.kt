@@ -19,7 +19,14 @@ class SkipSegmentsTest {
     fun `按章节名认出片头片尾和预告`() {
         // 魔王勇者第 1 集这样的章节
         val segments = SkipSegments.fromChapters(
-            chapters("Prologue" to 0, "Opening" to 120, "Part A" to 210, "Part B" to 700, "Ending" to 1300, "Next Episode Preview" to 1390),
+            chapters(
+                "Prologue" to 0,
+                "Opening" to 120,
+                "Part A" to 210,
+                "Part B" to 700,
+                "Ending" to 1300,
+                "Next Episode Preview" to 1390,
+            ),
             durationMillis = 1_422_000,
         )
         assertEquals(
@@ -49,7 +56,10 @@ class SkipSegmentsTest {
 
     @Test
     fun `正片开头和普通章节不算`() {
-        listOf("Intro", "Introduction", "アバン", "Avant", "Prologue", "Part A", "Aパート", "Chapter 01", "Episode", "OPENING SCENE")
+        listOf(
+            "Intro", "Introduction", "アバン", "Avant", "Prologue", "Part A", "Aパート", "Chapter 01", "Episode",
+            "OPENING SCENE",
+        )
             .forEach { assertNull(it, SkipSegments.typeOf(it)) }
     }
 
@@ -74,7 +84,8 @@ class SkipSegmentsTest {
         val server = listOf(MediaSegment(SegmentType.INTRO, 5_000, 95_000))
         val resolved = SkipSegments.resolve(server, chapters("OP" to 120, "Part A" to 210), durationMillis = 1_400_000)
         assertEquals(server, resolved)
-        val fallback = SkipSegments.resolve(emptyList(), chapters("OP" to 120, "Part A" to 210), durationMillis = 1_400_000)
+        val fallback =
+            SkipSegments.resolve(emptyList(), chapters("OP" to 120, "Part A" to 210), durationMillis = 1_400_000)
         assertEquals(listOf(MediaSegment(SegmentType.INTRO, 120_000, 210_000)), fallback)
     }
 

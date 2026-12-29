@@ -26,7 +26,8 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class LocalNetworkAccessTest {
 
-    private class FakePlatform(override var granted: Boolean = false, override var answered: Boolean = false) : LocalNetworkPlatform {
+    private class FakePlatform(override var granted: Boolean = false, override var answered: Boolean = false) :
+        LocalNetworkPlatform {
         override var systemAsked = false
     }
 
@@ -35,8 +36,12 @@ class LocalNetworkAccessTest {
     private val sessions = FakeSessionRepository(listOf(home, away), active = home)
     private val noticeRead = MutableStateFlow(true)
 
-    private fun session(id: String, address: String) =
-        Session(ServerInfo(id, id, "10.11.0", ServerType.JELLYFIN, address), userId = "user", userName = "koi", accessToken = "token")
+    private fun session(id: String, address: String) = Session(
+        ServerInfo(id, id, "10.11.0", ServerType.JELLYFIN, address),
+        userId = "user",
+        userName = "koi",
+        accessToken = "token",
+    )
 
     private fun access(platform: LocalNetworkPlatform, routes: ServerRoutes = ServerRoutes { _, _ -> emptyList() }) =
         DefaultLocalNetworkAccess(platform, sessions, noticeRead, routes) { "192.168." in it }
@@ -153,7 +158,12 @@ class LocalNetworkAccessTest {
 
     @Test
     fun `局域网里的地址`() = runTest {
-        val hosts = mapOf("nas.example.com" to "10.0.0.5", "media.example.com" to "203.0.113.7", "ts.example.com" to "100.100.1.2")
+        val hosts =
+            mapOf(
+                "nas.example.com" to "10.0.0.5",
+                "media.example.com" to "203.0.113.7",
+                "ts.example.com" to "100.100.1.2",
+            )
         suspend fun local(address: String) = isLocalAddress(address, UnconfinedTestDispatcher(testScheduler)) { host ->
             // 数字地址不会真的去查 DNS
             if (host.any { it.isLetter() } && ':' !in host) {
@@ -163,14 +173,20 @@ class LocalNetworkAccessTest {
             }
         }
         for (address in listOf(
-            "192.168.1.10:8096", "http://10.0.0.2", "http://172.20.3.4:8096/jellyfin", "http://169.254.1.1", "http://[fd00::1]:8096",
+            "192.168.1.10:8096", "http://10.0.0.2", "http://172.20.3.4:8096/jellyfin", "http://169.254.1.1",
+            "http://[fd00::1]:8096",
             "http://[fe80::1]", "http://nas:8096", "nas", "http://jellyfin.local:8096", "https://nas.example.com",
         )) {
             assertTrue(address, local(address))
         }
         for (address in listOf(
-            "https://media.example.com", "http://8.8.8.8:8096", "http://172.32.0.1", "http://[2001:db8::1]", "https://ts.example.com",
-            "https://unknown.example.com", "",
+            "https://media.example.com",
+            "http://8.8.8.8:8096",
+            "http://172.32.0.1",
+            "http://[2001:db8::1]",
+            "https://ts.example.com",
+            "https://unknown.example.com",
+            "",
         )) {
             assertFalse(address, local(address))
         }

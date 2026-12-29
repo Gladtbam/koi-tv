@@ -11,5 +11,7 @@ internal class SessionStores private constructor(file: SessionFile) :
     CustomHeaders by DataStoreRouteSettings(file),
     ServerProxies by DataStoreRouteSettings(file) {
 
-    constructor(store: DataStore<StoredSessions>, routes: ServerRouteTable = ServerRouteTable()) : this(SessionFile(store, routes))
+    constructor(store: DataStore<StoredSessions>, routes: ServerRouteTable = ServerRouteTable()) : this(
+        SessionFile(store, routes),
+    )
 }

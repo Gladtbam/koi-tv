@@ -93,7 +93,11 @@ class ResumeOnOpen internal constructor(
         if (!opened || !gate.isOpen(account)) return null
         val session = sessions.activeSession.first()?.takeIf { it.key == account } ?: return null
         asking = true
-        val item = if (settings.settings.first().resumeOnOpen) withTimeoutOrNull(TIMEOUT_MS) { latest(session) } else null
+        val item = if (settings.settings.first().resumeOnOpen) {
+            withTimeoutOrNull(TIMEOUT_MS) { latest(session) }
+        } else {
+            null
+        }
         opened = false
         return item?.let { PlaybackRequest(itemId = it.id, startPositionMillis = it.resumePositionMillis ?: 0) }
     }

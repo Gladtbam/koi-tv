@@ -32,7 +32,13 @@ import org.junit.Test
 class RemoteControlTest {
 
     private val session = Session(
-        server = ServerInfo(id = "s1", name = "家里", baseUrl = "https://nas", version = "10.11", type = ServerType.JELLYFIN),
+        server = ServerInfo(
+            id = "s1",
+            name = "家里",
+            baseUrl = "https://nas",
+            version = "10.11",
+            type = ServerType.JELLYFIN,
+        ),
         userId = "u1",
         userName = "koi",
         accessToken = "t",
@@ -43,7 +49,10 @@ class RemoteControlTest {
         val connected = mutableListOf<String>()
         var open = 0
         override fun messages(session: Session): Flow<ServerMessage> = messages
-            .onStart { connected += session.key; open++ }
+            .onStart {
+                connected += session.key
+                open++
+            }
             .onCompletion { open-- }
     }
 
@@ -124,7 +133,10 @@ class RemoteControlTest {
         runCurrent()
         service.messages.emit(InterfaceCommand.Press(RemoteButton.BACK))
         runCurrent()
-        assertEquals(listOf(InterfaceCommand.Press(RemoteButton.UP), InterfaceCommand.Press(RemoteButton.BACK)), pressed)
+        assertEquals(
+            listOf(InterfaceCommand.Press(RemoteButton.UP), InterfaceCommand.Press(RemoteButton.BACK)),
+            pressed,
+        )
         assertEquals(emptyList<RemoteCommand>(), toPlayer)
     }
 
@@ -137,13 +149,24 @@ class RemoteControlTest {
         backgroundScope.launch { remote.idleMessages.collect { messages += it.text } }
         runCurrent()
 
-        remote.dispatch(RemoteCommand.Play(itemIds = listOf("a", "b"), startIndex = 1, startPositionMillis = 5_000, audioStreamIndex = 2))
+        remote.dispatch(
+            RemoteCommand.Play(
+                itemIds = listOf("a", "b"),
+                startIndex = 1,
+                startPositionMillis = 5_000,
+                audioStreamIndex = 2,
+            ),
+        )
         remote.dispatch(RemoteCommand.Playstate(PlaystateAction.PAUSE))
         remote.dispatch(RemoteCommand.DisplayMessage(header = null, text = "开饭了", timeoutMillis = null))
         runCurrent()
 
         val expected = PlaybackRequest(
-            itemId = "b", startPositionMillis = 5_000, audioStreamIndex = 2, queue = listOf("a", "b"), queueIndex = 1,
+            itemId = "b",
+            startPositionMillis = 5_000,
+            audioStreamIndex = 2,
+            queue = listOf("a", "b"),
+            queueIndex = 1,
         )
         assertEquals(listOf(expected), requests)
         assertEquals(listOf("开饭了"), messages)

@@ -107,7 +107,9 @@ fun remoteActionText(action: RemoteAction, seekSeconds: SeekSeconds): String = w
 /** 操作名字下面的一行说明；不用说明的为 null。 */
 @StringRes
 fun remoteActionDetail(action: RemoteAction): Int? = when (action) {
-    RemoteAction.CHAPTER_OR_BIG_STEP_BACK, RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> R.string.ui_remote_action_big_step_detail
+    RemoteAction.CHAPTER_OR_BIG_STEP_BACK,
+    RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD,
+    -> R.string.ui_remote_action_big_step_detail
     RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD -> R.string.ui_remote_action_frame_detail
     RemoteAction.PREVIOUS_SUBTITLE_LINE -> R.string.ui_remote_action_previous_subtitle_line_detail
     RemoteAction.CHILD_LOCK -> R.string.ui_remote_action_child_lock_detail

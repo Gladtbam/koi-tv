@@ -31,7 +31,12 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaybackReportingTest {
 
-    private class Stopped(val report: PlaybackReport, val movedAt: Long, val parentIds: Set<String>, val unfinished: Job?)
+    private class Stopped(
+        val report: PlaybackReport,
+        val movedAt: Long,
+        val parentIds: Set<String>,
+        val unfinished: Job?,
+    )
 
     /** 按发生的先后记下来的。 */
     private val log = mutableListOf<String>()
@@ -57,7 +62,13 @@ class PlaybackReportingTest {
     }
 
     private val stoppedReports = object : StoppedReports by unused() {
-        override suspend fun report(session: Session, report: PlaybackReport, movedAtMillis: Long, parentIds: Set<String>, unfinished: Job?) {
+        override suspend fun report(
+            session: Session,
+            report: PlaybackReport,
+            movedAtMillis: Long,
+            parentIds: Set<String>,
+            unfinished: Job?,
+        ) {
             log += "结束 ${report.itemId} ${report.positionMillis / 1000}"
             stopped += Stopped(report, movedAtMillis, parentIds, unfinished)
         }
@@ -159,7 +170,8 @@ class PlaybackReportingTest {
     fun `先放掉播放器再报告，免得服务器停掉转码后播放器又来取`() = runTest {
         stage.source = streamSource
         val reporting = PlaybackReporting(
-            stage, backgroundScope, CoroutineScope(Dispatchers.Unconfined), server, stoppedReports, { _, _, _ -> }, queue, { position }, { now },
+            stage, backgroundScope, CoroutineScope(Dispatchers.Unconfined), server, stoppedReports, { _, _, _ -> },
+            queue, { position }, { now },
         )
         reporting.finish { log += "放掉" }
         reporting.onReady()
@@ -269,7 +281,10 @@ class PlaybackReportingTest {
         val late = CompletableDeferred<Unit>()
         queue.queue = queue.queue.next()!!
         queue.forgetReported()
-        answer = { late.await(); ServerResult.Success(Unit) }
+        answer = {
+            late.await()
+            ServerResult.Success(Unit)
+        }
         reporting.progress()
         runCurrent()
         reporting.finish {}
@@ -284,7 +299,11 @@ class PlaybackReportingTest {
     @Test
     fun `分段影片最后一段看完时，再报告整部片看完`() = runTest {
         val film = movie("cd1").copy(runTimeMillis = DURATION)
-        val parts = FilmParts(itemDetail(film), listOf(FilmPart("cd2", DURATION, resumePositionMillis = null, lastPlayed = null)))
+        val parts =
+            FilmParts(
+                itemDetail(film),
+                listOf(FilmPart("cd2", DURATION, resumePositionMillis = null, lastPlayed = null)),
+            )
         stage.filmParts = parts
         stage.playing = playing(film)
         stage.show(PlayerUiState.Ready(item = film))

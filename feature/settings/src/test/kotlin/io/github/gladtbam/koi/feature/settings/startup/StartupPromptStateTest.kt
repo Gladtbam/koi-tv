@@ -21,10 +21,22 @@ class StartupPromptStateTest {
 
     @Test
     fun `说明页和崩溃都问完了才提示更新`() {
-        assertEquals(StartupPromptState.Notice(false), startupPromptState(false, false, TelemetryConsent.UNASKED, null, update))
-        assertEquals(StartupPromptState.SendCrash(crash), startupPromptState(true, true, TelemetryConsent.DISABLED, crash, update))
-        assertEquals(StartupPromptState.Update(update), startupPromptState(true, true, TelemetryConsent.DISABLED, null, update))
-        assertEquals(StartupPromptState.Update(update), startupPromptState(true, false, TelemetryConsent.UNASKED, crash, update))
+        assertEquals(
+            StartupPromptState.Notice(false),
+            startupPromptState(false, false, TelemetryConsent.UNASKED, null, update),
+        )
+        assertEquals(
+            StartupPromptState.SendCrash(crash),
+            startupPromptState(true, true, TelemetryConsent.DISABLED, crash, update),
+        )
+        assertEquals(
+            StartupPromptState.Update(update),
+            startupPromptState(true, true, TelemetryConsent.DISABLED, null, update),
+        )
+        assertEquals(
+            StartupPromptState.Update(update),
+            startupPromptState(true, false, TelemetryConsent.UNASKED, crash, update),
+        )
     }
 
     @Test
@@ -45,7 +57,10 @@ class StartupPromptStateTest {
 
     @Test
     fun `没开错误报告时崩溃过，问这一份发不发`() {
-        assertEquals(StartupPromptState.SendCrash(crash), startupPromptState(true, true, TelemetryConsent.DISABLED, crash))
+        assertEquals(
+            StartupPromptState.SendCrash(crash),
+            startupPromptState(true, true, TelemetryConsent.DISABLED, crash),
+        )
         assertEquals(StartupPromptState.None, startupPromptState(true, true, TelemetryConsent.DISABLED, null))
         assertEquals(StartupPromptState.None, startupPromptState(true, true, TelemetryConsent.ENABLED, crash))
     }

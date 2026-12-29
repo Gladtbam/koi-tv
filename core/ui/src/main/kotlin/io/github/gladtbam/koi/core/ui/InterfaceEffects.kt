@@ -30,4 +30,5 @@ fun ProvideInterfaceEffects(effects: Flow<InterfaceEffects>, content: @Composabl
 
 /** 关掉了动画时直接到终点，没关时用 [spec]。 */
 @Composable
-fun <T> FiniteAnimationSpec<T>.unlessDisabled(): FiniteAnimationSpec<T> = if (LocalInterfaceEffects.current.animations) this else snap()
+fun <T> FiniteAnimationSpec<T>.unlessDisabled(): FiniteAnimationSpec<T> =
+    if (LocalInterfaceEffects.current.animations) this else snap()

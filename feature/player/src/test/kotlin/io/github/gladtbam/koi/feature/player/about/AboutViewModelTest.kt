@@ -32,7 +32,8 @@ class AboutViewModelTest {
         viewModel = AboutViewModel(FakeSessionRepository(), library)
     }
 
-    private fun member(id: String, vararg kinds: PersonKind, character: String? = null) = CastMember(id, id, kinds.toList(), character, image = null)
+    private fun member(id: String, vararg kinds: PersonKind, character: String? = null) =
+        CastMember(id, id, kinds.toList(), character, image = null)
     private val series = MediaItem(id = "series", type = MediaType.SERIES, name = "series")
 
     private fun people() = (viewModel.uiState.value.people as Loadable.Loaded).value.map { it.personId }
@@ -40,10 +41,18 @@ class AboutViewModelTest {
     @Test
     fun `单集没写的主要演员从剧集上补，演员排在幕后人员前面`() {
         library.details["e1"] = ServerResult.Success(
-            itemDetail(episode("e1")).copy(people = listOf(member("导演", PersonKind.DIRECTOR), member("客串", PersonKind.GUEST_STAR))),
+            itemDetail(episode("e1")).copy(
+                people = listOf(member("导演", PersonKind.DIRECTOR), member("客串", PersonKind.GUEST_STAR)),
+            ),
         )
         library.details["series"] = ServerResult.Success(
-            itemDetail(series).copy(people = listOf(member("主演", PersonKind.ACTOR, character = "主角"), member("导演", PersonKind.DIRECTOR), member("编剧", PersonKind.WRITER))),
+            itemDetail(series).copy(
+                people = listOf(
+                    member("主演", PersonKind.ACTOR, character = "主角"),
+                    member("导演", PersonKind.DIRECTOR),
+                    member("编剧", PersonKind.WRITER),
+                ),
+            ),
         )
         viewModel.show(episode("e1"))
         assertEquals(listOf("客串", "主演", "导演", "编剧"), people())
@@ -52,7 +61,9 @@ class AboutViewModelTest {
     @Test
     fun `一边读不到时列出另一边的，都读不到才算失败，再打开时重试`() {
         library.details["e1"] = ServerResult.Failure(ServerError.UNREACHABLE)
-        library.details["series"] = ServerResult.Success(itemDetail(series).copy(people = listOf(member("主演", PersonKind.ACTOR))))
+        library.details["series"] = ServerResult.Success(
+            itemDetail(series).copy(people = listOf(member("主演", PersonKind.ACTOR))),
+        )
         viewModel.show(episode("e1"))
         assertEquals(listOf("主演"), people())
 
@@ -70,7 +81,9 @@ class AboutViewModelTest {
 
     @Test
     fun `分段影片读第一段的`() {
-        library.details["film"] = ServerResult.Success(itemDetail(movie("film")).copy(people = listOf(member("主演", PersonKind.ACTOR))))
+        library.details["film"] = ServerResult.Success(
+            itemDetail(movie("film")).copy(people = listOf(member("主演", PersonKind.ACTOR))),
+        )
         viewModel.show(movie("part2").copy(part = PartNumber("film", number = 2, count = 2)))
         assertEquals(listOf("主演"), people())
     }
@@ -79,7 +92,9 @@ class AboutViewModelTest {
     fun `其他作品里没有正在播的这部剧和它的单集`() {
         library.details["e1"] = ServerResult.Success(itemDetail(episode("e1")))
         library.details["series"] = ServerResult.Success(itemDetail(series))
-        library.personItems = { ServerResult.Success(listOf(movie("m1"), series, episode("e2"), episode("别的剧的").copy(seriesId = "other"))) }
+        library.personItems = {
+            ServerResult.Success(listOf(movie("m1"), series, episode("e2"), episode("别的剧的").copy(seriesId = "other")))
+        }
         viewModel.show(episode("e1"))
         viewModel.openPerson(member("主演", PersonKind.ACTOR))
         val works = viewModel.uiState.value.works as Loadable.Loaded

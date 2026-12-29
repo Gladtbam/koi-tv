@@ -27,7 +27,8 @@ class ItemDeletionTest {
     private val library = object : MediaLibraryService by unused() {
         override suspend fun deleteItem(session: Session, itemId: String) = deleteResult
 
-        override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> = ServerResult.Failure(detailError)
+        override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> =
+            ServerResult.Failure(detailError)
     }
 
     private val sessions = FakeSessionRepository()

@@ -144,7 +144,9 @@ class PictureLayoutTest {
         assertEquals(PictureCrop.NONE, layout.crop)
         // 没打开、黑边太窄、铺满以后没有黑边时都不动
         assertFalse(trimmed(16f / 9, PictureSize.ORIGINAL, bars).barInPicture)
-        assertFalse(trimmed(16f / 9, PictureSize.ORIGINAL, BlackBars(vertical = 0.03f), useBottomBar = true).barInPicture)
+        assertFalse(
+            trimmed(16f / 9, PictureSize.ORIGINAL, BlackBars(vertical = 0.03f), useBottomBar = true).barInPicture,
+        )
         assertFalse(trimmed(16f / 9, PictureSize.FILL, bars, useBottomBar = true).barInPicture)
         // 画面外面本来就有黑边的，照原来的做法
         assertFalse(trimmed(2.4f, PictureSize.ORIGINAL, BlackBars.NONE, useBottomBar = true).barInPicture)

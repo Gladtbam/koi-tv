@@ -20,7 +20,12 @@ class LanPageControllerTest {
 
     private val server by lazy {
         object : LanServer("测试", tmp.root) {
-            override fun answer(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream): Boolean = error("用不到")
+            override fun answer(
+                request: Request,
+                lang: PageLanguage,
+                input: InputStream,
+                output: OutputStream,
+            ): Boolean = error("用不到")
         }
     }
 

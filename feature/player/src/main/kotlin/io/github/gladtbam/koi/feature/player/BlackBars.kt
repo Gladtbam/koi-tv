@@ -77,7 +77,8 @@ internal class BlackBarMeter {
         fun lastBright(): Int = (count - 1 downTo 0).first(::isBright)
 
         /** 黑边里也有压缩留下的噪点，亮的不到百分之一不算有内容。 */
-        private fun isBright(line: Int): Boolean = (0 until length).count { luma(pixel(line, it)) > BLACK } * 100 > length
+        private fun isBright(line: Int): Boolean =
+            (0 until length).count { luma(pixel(line, it)) > BLACK } * 100 > length
 
         /** 从 [line] 往 [step] 的方向几行的平均亮度。 */
         fun brightness(line: Int, step: Int): Int {
@@ -86,7 +87,8 @@ internal class BlackBarMeter {
             return lines.sumOf { edge -> (0 until length).sumOf { luma(pixel(edge, it)) } } / (lines.size * length)
         }
 
-        private fun luma(color: Int): Int = ((color shr 16 and 0xff) * 77 + (color shr 8 and 0xff) * 150 + (color and 0xff) * 29) shr 8
+        private fun luma(color: Int): Int =
+            ((color shr 16 and 0xff) * 77 + (color shr 8 and 0xff) * 150 + (color and 0xff) * 29) shr 8
     }
 
     /** 上下，或者左右。两边按窄的那边算，画面还是居中的。 */

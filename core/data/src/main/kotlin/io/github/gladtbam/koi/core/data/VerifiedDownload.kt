@@ -67,20 +67,23 @@ internal suspend fun downloadVerified(
         }
     }
     val hex = digest.digest().joinToString("") { "%02x".format(it) }
-    return if (received == expectedBytes && hex.equals(sha256, ignoreCase = true)) DownloadCheck.OK else DownloadCheck.MISMATCH
+    return if (received == expectedBytes && hex.equals(sha256, ignoreCase = true)) {
+        DownloadCheck.OK
+    } else {
+        DownloadCheck.MISMATCH
+    }
 }
 
 private const val BUFFER_BYTES = 64 * 1024
 private const val DEFAULT_PROGRESS_STEP_BYTES = 256 * 1024L
 
 /** 用系统自带的 HttpURLConnection：只是下载字体包和检查更新的几个请求，不为它们带上 OkHttp。会跟随跳转。 */
-internal fun httpConnection(url: String): HttpURLConnection =
-    (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 15_000
-        readTimeout = 30_000
-        // 系统默认的 User-Agent 里有电视的型号和 Android 版本，不用告诉对方
-        setRequestProperty("User-Agent", "Koi")
-    }
+internal fun httpConnection(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
+    connectTimeout = 15_000
+    readTimeout = 30_000
+    // 系统默认的 User-Agent 里有电视的型号和 Android 版本，不用告诉对方
+    setRequestProperty("User-Agent", "Koi")
+}
 
 /** 打开要下载的文件，关掉流时一起断开连接；不是 200 时抛 [IOException]。 */
 internal fun HttpURLConnection.openDownload(): InputStream {

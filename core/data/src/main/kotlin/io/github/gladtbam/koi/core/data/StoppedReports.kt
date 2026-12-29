@@ -79,7 +79,12 @@ internal class DefaultStoppedReports(
     override fun start(scope: CoroutineScope) {
         scope.launch {
             dropOld()
-            combine(readySession.whileVisible, store.data, reporting, sessions.sessions) { session, stored, busy, accounts ->
+            combine(readySession.whileVisible, store.data, reporting, sessions.sessions) {
+                    session,
+                    stored,
+                    busy,
+                    accounts,
+                ->
                 session != null && (stored.stops - busy).any { stop -> accounts.any { it.key == stop.accountKey } }
             }.distinctUntilChanged().collectLatest { waiting ->
                 var pause = FIRST_RETRY_MS

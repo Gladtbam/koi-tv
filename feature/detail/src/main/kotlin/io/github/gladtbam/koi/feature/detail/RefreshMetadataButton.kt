@@ -64,7 +64,11 @@ internal fun RefreshMetadataButton(
         RefreshStep.CONFIRMING_REPLACE -> ConfirmPrompt(
             title = stringResource(R.string.detail_refresh_confirm_title, fullName(item)),
             body = stringResource(
-                if (item.type == MediaType.SERIES) R.string.detail_refresh_confirm_series_body else R.string.detail_refresh_confirm_body,
+                if (item.type == MediaType.SERIES) {
+                    R.string.detail_refresh_confirm_series_body
+                } else {
+                    R.string.detail_refresh_confirm_body
+                },
             ),
             onDismiss = viewModel::dismiss,
             confirm = R.string.detail_refresh_confirm to { viewModel.replaceAll(item) },

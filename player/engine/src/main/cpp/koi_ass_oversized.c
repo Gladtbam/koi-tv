@@ -129,7 +129,8 @@ static const style_t *find_style(const track_t *track, const char *name, const s
     size_t length = strcspn(name, "\\})");
     for (int i = track->style_count - 1; i >= 0; i--) {
         const style_t *style = &track->styles[i];
-        if (style->name != NULL && strlen(style->name) == length && strncmp(style->name, name, length) == 0) return style;
+        if (style->name != NULL && strlen(style->name) == length && strncmp(style->name, name, length) == 0)
+            return style;
     }
     return fallback;
 }
@@ -296,8 +297,8 @@ static bool is_oversized(const track_t *track, const event_t *event, area_t scre
 }
 
 // 从第 from 句开始看，把太大的那几句的文字清空，返回看到了第几句。调用时要拿着这条字幕轨的锁
-JNIEXPORT jint JNICALL
-Java_io_github_gladtbam_koi_player_engine_OversizedSubtitles_nativeClear(JNIEnv *env, jclass clazz, jlong pointer, jint from) {
+JNIEXPORT jint JNICALL Java_io_github_gladtbam_koi_player_engine_OversizedSubtitles_nativeClear(
+    JNIEnv *env, jclass clazz, jlong pointer, jint from) {
     (void) env;
     (void) clazz;
     track_t *track = (track_t *) (intptr_t) pointer;

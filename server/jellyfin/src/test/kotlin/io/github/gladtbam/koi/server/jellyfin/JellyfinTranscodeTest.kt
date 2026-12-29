@@ -33,14 +33,28 @@ class JellyfinTranscodeTest {
     private val authorization = "MediaBrowser Client=\"Koi\", Token=\"secret-token\""
 
     private fun subtitle(index: Int, codec: String, external: Boolean = false) = SubtitleTrack(
-        index = index, codec = codec, language = "chi", title = null,
-        isDefault = false, isForced = false, isExternal = external, isHearingImpaired = false,
+        index = index,
+        codec = codec,
+        language = "chi",
+        title = null,
+        isDefault = false,
+        isForced = false,
+        isExternal = external,
+        isHearingImpaired = false,
     )
 
     private fun version(subtitles: List<SubtitleTrack>) = MediaVersion(
         id = "abc123", name = "1080p", container = "mkv", sizeBytes = null, bitrate = null, video = null,
         audioTracks = listOf(
-            AudioTrack(index = 1, codec = "flac", profile = null, language = "jpn", title = null, channels = 2, isDefault = true),
+            AudioTrack(
+                index = 1,
+                codec = "flac",
+                profile = null,
+                language = "jpn",
+                title = null,
+                channels = 2,
+                isDefault = true,
+            ),
         ),
         subtitleTracks = subtitles,
         defaultAudioIndex = 1,
@@ -99,7 +113,8 @@ class JellyfinTranscodeTest {
     )
 
     private fun transcode(
-        version: MediaVersion = version(listOf(subtitle(3, "ass"), subtitle(4, "pgssub"), subtitle(8, "subrip", external = true))),
+        version: MediaVersion =
+            version(listOf(subtitle(3, "ass"), subtitle(4, "pgssub"), subtitle(8, "subrip", external = true))),
         response: PlaybackInfoResponse = response(),
     ): ServerResult<PlaybackSource> = transcodeSource(baseUrl, "item-1", version, request, response, authorization)
 
@@ -127,7 +142,12 @@ class JellyfinTranscodeTest {
         assertEquals("aac,ac3,flac", fmp4.audioCodec)
 
         // DTS 只给 fMP4：Jellyfin 的 TS 分段装不下
-        val dts = transcodePlaybackInfo(UUID.randomUUID(), version(emptyList()), request.copy(audioCodecs = listOf("aac", "dts")))
+        val dts =
+            transcodePlaybackInfo(
+                UUID.randomUUID(),
+                version(emptyList()),
+                request.copy(audioCodecs = listOf("aac", "dts")),
+            )
         val (dtsTs, dtsFmp4) = checkNotNull(dts.deviceProfile).transcodingProfiles
         assertEquals("aac", dtsTs.audioCodec)
         assertEquals("aac,dts", dtsFmp4.audioCodec)
@@ -245,13 +265,23 @@ class JellyfinTranscodeTest {
         // 逗号可能被编码
         assertTrue(source("/videos/item-1/master.m3u8?TranscodeReasons=DirectPlayError%2CContainerNotSupported").remux)
         // 有视频、音频或码率方面的原因时是转码
-        for (reasons in listOf("VideoCodecNotSupported,DirectPlayError", "AudioChannelsNotSupported", "ContainerBitrateExceedsLimit")) {
+        for (reasons in listOf(
+            "VideoCodecNotSupported,DirectPlayError",
+            "AudioChannelsNotSupported",
+            "ContainerBitrateExceedsLimit",
+        )) {
             assertFalse(reasons, source("/videos/item-1/master.m3u8?TranscodeReasons=$reasons").remux)
         }
         // 地址里没有原因时不知道，按转码
         assertFalse(source("/videos/item-1/master.m3u8?VideoCodec=h264").remux)
         // Koi 不让原样复制视频时一定是转码
-        assertFalse(source("/videos/item-1/master.m3u8?TranscodeReasons=DirectPlayError", request.copy(allowVideoCopy = false)).remux)
+        assertFalse(
+            source(
+                "/videos/item-1/master.m3u8?TranscodeReasons=DirectPlayErro" +
+                    "r",
+                request.copy(allowVideoCopy = false),
+            ).remux,
+        )
     }
 
     @Test
@@ -264,6 +294,9 @@ class JellyfinTranscodeTest {
             ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE),
             transcode(response = response(errorCode = PlaybackErrorCode.RATE_LIMIT_EXCEEDED)),
         )
-        assertEquals(ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE), transcode(response = response(transcodingUrl = null)))
+        assertEquals(
+            ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE),
+            transcode(response = response(transcodingUrl = null)),
+        )
     }
 }

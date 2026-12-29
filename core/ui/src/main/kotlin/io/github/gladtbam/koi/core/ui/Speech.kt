@@ -38,7 +38,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun isScreenReaderOn(): Boolean {
     val context = LocalContext.current
-    return remember(context) { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
+    return remember(context) {
+        context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+    }
 }
 
 /** 焦点移上来时念 [text]，里面的文字不再念。 */
@@ -58,7 +60,8 @@ fun Modifier.announced(title: String?): Modifier = if (title == null) this else 
  * 可能打断正在念的，所以打开页面时就有的内容不用它，接在 [announced] 的标题后面。
  * [delayMillis] 是等多久再念，这段时间里消失或变了就不念：“加载中”用 [LOADING_SPEECH_DELAY_MS]。
  */
-fun Modifier.spokenNow(text: String?, delayMillis: Long = 300): Modifier = this then SpokenNowElement(text, delayMillis, SpokenWhen.SHOWN_OR_CHANGED)
+fun Modifier.spokenNow(text: String?, delayMillis: Long = 300): Modifier =
+    this then SpokenNowElement(text, delayMillis, SpokenWhen.SHOWN_OR_CHANGED)
 
 /** 加载超过这么久才念“加载中”，很快就好时不打断别的。 */
 const val LOADING_SPEECH_DELAY_MS = 2_000L
@@ -76,10 +79,12 @@ fun Modifier.spokenToggle(text: String): Modifier = spokenState(text).spokenWhen
  * 焦点在这个控件上时，[text] 变了就念：按下以后控件上的文字变了，焦点没动，TalkBack 自己不会念。为 null 时不念。
  * 焦点不在时不念：页面刚打开、内容还在读的时候也会变。
  */
-fun Modifier.spokenWhenChanged(text: String?): Modifier = this then SpokenNowElement(text, delayMillis = 300, SpokenWhen.CHANGED_IN_FOCUS)
+fun Modifier.spokenWhenChanged(text: String?): Modifier =
+    this then SpokenNowElement(text, delayMillis = 300, SpokenWhen.CHANGED_IN_FOCUS)
 
 /** 同 [spokenWhenChanged]，用在不能获得焦点的文字上，比如面板的说明。 */
-internal fun Modifier.spokenChanges(text: String?): Modifier = this then SpokenNowElement(text, delayMillis = 300, SpokenWhen.CHANGED)
+internal fun Modifier.spokenChanges(text: String?): Modifier =
+    this then SpokenNowElement(text, delayMillis = 300, SpokenWhen.CHANGED)
 
 /** 进度在变时读屏念的内容，配合 [spokenNow]、[spokenWhenChanged]：[stage] 变了，或者 [percent] 每过四分之一才换成现在的 [text]，不一直念。 */
 @Composable
@@ -125,7 +130,8 @@ fun spokenTime(millis: Long): String {
 
 private enum class SpokenWhen { SHOWN_OR_CHANGED, CHANGED, CHANGED_IN_FOCUS }
 
-private data class SpokenNowElement(val text: String?, val delayMillis: Long, val spokenWhen: SpokenWhen) : ModifierNodeElement<SpokenNowNode>() {
+private data class SpokenNowElement(val text: String?, val delayMillis: Long, val spokenWhen: SpokenWhen) :
+    ModifierNodeElement<SpokenNowNode>() {
     override fun create() = SpokenNowNode(text, delayMillis, spokenWhen)
 
     override fun update(node: SpokenNowNode) = node.update(text, delayMillis)
@@ -140,7 +146,9 @@ private class SpokenNowNode(
     private var text: String?,
     private var delayMillis: Long,
     private val spokenWhen: SpokenWhen,
-) : Modifier.Node(), CompositionLocalConsumerModifierNode, FocusEventModifierNode {
+) : Modifier.Node(),
+    CompositionLocalConsumerModifierNode,
+    FocusEventModifierNode {
 
     private var job: Job? = null
     private var focused = false

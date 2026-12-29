@@ -36,7 +36,13 @@ import org.junit.Test
 class ServerChangesTest {
 
     private val koi = Session(
-        server = ServerInfo(id = "s1", name = "家里", baseUrl = "https://nas", version = "10.11", type = ServerType.JELLYFIN),
+        server = ServerInfo(
+            id = "s1",
+            name = "家里",
+            baseUrl = "https://nas",
+            version = "10.11",
+            type = ServerType.JELLYFIN,
+        ),
         userId = "u1",
         userName = "koi",
         accessToken = "t",
@@ -67,12 +73,18 @@ class ServerChangesTest {
     private val library = Library()
     private val active = MutableStateFlow<Session?>(koi)
     private val events = PlaybackEvents()
-    private val libraryChanged = ServerChange.LibraryChanged(added = true, changedIds = emptySet(), libraryIds = setOf("shows"))
+    private val libraryChanged =
+        ServerChange.LibraryChanged(added = true, changedIds = emptySet(), libraryIds = setOf("shows"))
 
     /** 每次刷新的时间，从打开 Koi 起算。 */
     private val refreshes = mutableListOf<Long>()
 
-    private inner class Started(val ready: ReadySession, val remote: RemoteControl, val libraries: MediaLibraries, val index: CollectionIndex)
+    private inner class Started(
+        val ready: ReadySession,
+        val remote: RemoteControl,
+        val libraries: MediaLibraries,
+        val index: CollectionIndex,
+    )
 
     /** Koi 打开着，已经连上服务器。 */
     private fun TestScope.started(): Started {
@@ -82,7 +94,9 @@ class ServerChangesTest {
         val index = CollectionIndex(library, backgroundScope) { currentTime }
         ServerChanges(ready, remote, events, libraries, index) { currentTime }.start(backgroundScope)
         remote.start(backgroundScope)
-        backgroundScope.launch { events.refreshes.collect { if (it == RefreshCause.SERVER_CHANGE) refreshes += currentTime } }
+        backgroundScope.launch {
+            events.refreshes.collect { if (it == RefreshCause.SERVER_CHANGE) refreshes += currentTime }
+        }
         ready.setForeground(true)
         runCurrent()
         send(ServerChange.Connected)

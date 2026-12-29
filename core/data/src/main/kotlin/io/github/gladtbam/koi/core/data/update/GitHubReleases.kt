@@ -1,10 +1,10 @@
 package io.github.gladtbam.koi.core.data.update
 
+import java.time.Instant
+import java.time.format.DateTimeParseException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.time.Instant
-import java.time.format.DateTimeParseException
 
 // GitHub 发布接口返回的内容里用到的部分，以及按它判断有没有新版本。都是纯函数，方便单元测试。
 

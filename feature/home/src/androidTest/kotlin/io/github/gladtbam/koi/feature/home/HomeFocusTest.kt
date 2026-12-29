@@ -94,7 +94,12 @@ class HomeFocusTest {
 
     @Test
     fun 右上角的卡片能到_没了以后焦点回到第一行() {
-        elsewhere = listOf(ElsewhereItem(PlayingElsewhere("s1", "手机", "丙", 60_000, canStop = true), MediaItem(id = "丙", type = MediaType.MOVIE, name = "正在看的")))
+        elsewhere = listOf(
+            ElsewhereItem(
+                PlayingElsewhere("s1", "手机", "丙", 60_000, canStop = true),
+                MediaItem(id = "丙", type = MediaType.MOVIE, name = "正在看的"),
+            ),
+        )
         show()
         screen.assertFocused("甲0")
         screen.press(KEYCODE_DPAD_UP)
@@ -107,7 +112,12 @@ class HomeFocusTest {
 
     @Test
     fun 从右上角的卡片移到侧栏_焦点留在侧栏() {
-        elsewhere = listOf(ElsewhereItem(PlayingElsewhere("s1", "手机", "丙", 60_000, canStop = true), MediaItem(id = "丙", type = MediaType.MOVIE, name = "正在看的")))
+        elsewhere = listOf(
+            ElsewhereItem(
+                PlayingElsewhere("s1", "手机", "丙", 60_000, canStop = true),
+                MediaItem(id = "丙", type = MediaType.MOVIE, name = "正在看的"),
+            ),
+        )
         val sidebar = FocusRequester()
         screen.show {
             Row {

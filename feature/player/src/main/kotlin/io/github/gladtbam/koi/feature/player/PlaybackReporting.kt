@@ -65,8 +65,21 @@ class PlaybackReporting internal constructor(
         private val rewatches: Rewatches,
         @param:ApplicationScope private val applicationScope: CoroutineScope,
     ) {
-        internal fun create(stage: PlayerStage, scope: CoroutineScope, queue: ReportedQueue, position: () -> PlaybackPosition?) =
-            PlaybackReporting(stage, scope, applicationScope, server, stoppedReports, rewatches::played, queue, position)
+        internal fun create(
+            stage: PlayerStage,
+            scope: CoroutineScope,
+            queue: ReportedQueue,
+            position: () -> PlaybackPosition?,
+        ) = PlaybackReporting(
+            stage,
+            scope,
+            applicationScope,
+            server,
+            stoppedReports,
+            rewatches::played,
+            queue,
+            position,
+        )
     }
 
     /** 为 false 时什么都不报告，见 [PlaybackRequest.recorded][io.github.gladtbam.koi.core.model.PlaybackRequest.recorded]。 */
@@ -155,7 +168,9 @@ class PlaybackReporting internal constructor(
         val parentIds = item?.let { setOfNotNull(it.seasonId, it.seriesId, it.part?.filmId) }.orEmpty()
         val filmCompleted = filmParts?.completion(report, now.durationMillis)
         // 分成几段的单集，看完最后一段才算看完
-        val watchedThrough = (finished || isWatchedThrough(millis, item?.runTimeMillis ?: now.durationMillis)) && filmParts?.next(playing.id) == null
+        val watchedThrough =
+            (finished || isWatchedThrough(millis, item?.runTimeMillis ?: now.durationMillis)) &&
+                filmParts?.next(playing.id) == null
         val movedAt = movedAtMillis ?: nowMillis()
         movedAtMillis = null
 
@@ -195,13 +210,19 @@ class PlaybackReporting internal constructor(
         }
     }
 
-    private fun report(playing: PlayingItem, positionMillis: Long, durationMillis: Long?, isPaused: Boolean): PlaybackReport {
+    private fun report(
+        playing: PlayingItem,
+        positionMillis: Long,
+        durationMillis: Long?,
+        isPaused: Boolean,
+    ): PlaybackReport {
         val ready = stage.readyForCurrentItem
         return PlaybackReport(
             itemId = playing.id,
             mediaSourceId = playing.version.id,
             playSessionId = playSessionId,
-            positionMillis = stage.filmParts?.reportedPosition(playing.id, positionMillis, durationMillis) ?: positionMillis,
+            positionMillis = stage.filmParts?.reportedPosition(playing.id, positionMillis, durationMillis)
+                ?: positionMillis,
             isPaused = isPaused,
             audioStreamIndex = ready?.selectedAudio.forServer(),
             subtitleStreamIndex = ready?.selectedSubtitle.forServer(),

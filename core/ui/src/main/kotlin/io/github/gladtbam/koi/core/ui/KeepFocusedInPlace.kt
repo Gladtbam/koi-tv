@@ -70,10 +70,22 @@ internal data class KeepScroll(val index: Int, val offset: Int)
  * 内容换成 [keys] 后要滚到哪里；不用滚，或者 Compose 自己就会停在对的位置时返回 null。
  * [perLine] 是网格一行有几项：前面多出不满一行时，焦点那一项会换到别的列，也可能换行。
  */
-internal fun scrollToKeep(shown: List<ShownItem>, atStart: Boolean, keys: List<Any>, focusedKey: Any?, perLine: Int = 1): KeepScroll? {
+internal fun scrollToKeep(
+    shown: List<ShownItem>,
+    atStart: Boolean,
+    keys: List<Any>,
+    focusedKey: Any?,
+    perLine: Int = 1,
+): KeepScroll? {
     val first = shown.firstOrNull() ?: return null
     val focused = shown.firstOrNull { it.key == focusedKey }
-    if (focused == null) return if (atStart && keys.isNotEmpty() && keys.first() != first.key) KeepScroll(0, 0) else null
+    if (focused == null) {
+        return if (atStart && keys.isNotEmpty() && keys.first() != first.key) {
+            KeepScroll(0, 0)
+        } else {
+            null
+        }
+    }
     val index = keys.indexOf(focused.key)
     if (index < 0) return null
     // 屏幕上的第一项到焦点之间没变：Compose 停在第一项上，焦点也就没动

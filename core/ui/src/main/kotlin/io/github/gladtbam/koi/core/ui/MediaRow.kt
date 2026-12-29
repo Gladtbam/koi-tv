@@ -22,7 +22,13 @@ import io.github.gladtbam.koi.core.model.MediaType
  * [onLongClick] 在按住确认键时调用，用来打开卡片菜单。
  */
 @Composable
-fun MediaRow(item: MediaItem, landscape: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
+fun MediaRow(
+    item: MediaItem,
+    landscape: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+) {
     val facts = joinWithDot(
         listOfNotNull(
             item.cardSubtitle(includeEpisodeName = true),
@@ -51,12 +57,17 @@ fun MediaRow(item: MediaItem, landscape: Boolean, onClick: () -> Unit, modifier:
         leadingContent = {
             Box(
                 modifier = Modifier
-                    .size(if (landscape) RowThumbWidth else RowPosterWidth, if (landscape) RowThumbHeight else RowPosterHeight)
+                    .size(
+                        if (landscape) RowThumbWidth else RowPosterWidth,
+                        if (landscape) RowThumbHeight else RowPosterHeight,
+                    )
                     .clip(MaterialTheme.shapes.extraSmall)
                     .notSpoken(),
             ) {
                 MediaImage(image = if (landscape) item.thumb else item.poster, fallbackText = "")
-                item.progress?.let { WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
+                item.progress?.let {
+                    WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter))
+                }
             }
         },
     )
@@ -68,7 +79,15 @@ private fun watchedText(item: MediaItem): String? {
     val left = item.unplayedCount?.takeIf { it > 0 }
     return when {
         item.played -> stringResource(R.string.ui_played)
-        left != null -> if (left == item.episodeCount) null else pluralStringResource(R.plurals.ui_spoken_unplayed, left, left)
+        left != null -> if (left == item.episodeCount) {
+            null
+        } else {
+            pluralStringResource(
+                R.plurals.ui_spoken_unplayed,
+                left,
+                left,
+            )
+        }
         else -> progressText(item)
     }
 }

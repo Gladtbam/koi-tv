@@ -71,8 +71,8 @@ class EmbyMappersTest {
 
     @Test
     fun `电影和剧集带标志图，单集不带`() {
-        fun logo(type: String) =
-            BaseItemDto(id = "400", name = "作品", type = type, imageTags = mapOf("Logo" to "l")).toMediaItem(base).logo?.url
+        fun logo(type: String) = BaseItemDto(id = "400", name = "作品", type = type, imageTags = mapOf("Logo" to "l"))
+            .toMediaItem(base).logo?.url
         assertEquals("https://nas/emby/Items/400/Images/Logo?tag=l&quality=90", logo("Movie"))
         assertEquals("https://nas/emby/Items/400/Images/Logo?tag=l&quality=90", logo("Series"))
         assertNull(logo("Episode"))
@@ -103,13 +103,16 @@ class EmbyMappersTest {
 
     @Test
     fun `没有文件的单集，服务器给的空壳不算版本`() {
-        val missing = """{"Id":"9","Name":"第 9 集","Type":"Episode","LocationType":"Virtual","MediaSources":[{"Id":"m9","Type":"Placeholder"}]}"""
+        val missing = """{"Id":"9","Name":"第 9 集","Type":"Episode","LocationType":"Virtual",""" +
+            """"MediaSources":[{"Id":"m9","Type":"Placeholder"}]}"""
         assertTrue(EmbyJson.decodeFromString<BaseItemDto>(missing).toItemDetail(base).versions.isEmpty())
     }
 
     @Test
     fun `只有服务器说能删的才能删`() {
-        fun detail(extra: String) = EmbyJson.decodeFromString<BaseItemDto>("{\"Id\":\"1\",\"Name\":\"片\",\"Type\":\"Movie\"$extra}").toItemDetail(base)
+        fun detail(extra: String) =
+            EmbyJson.decodeFromString<BaseItemDto>("{\"Id\":\"1\",\"Name\":\"片\",\"Type\":\"Movie\"$extra}")
+                .toItemDetail(base)
         assertTrue(detail(",\"CanDelete\":true").canDelete)
         assertFalse(detail(",\"CanDelete\":false").canDelete)
         assertFalse(detail("").canDelete)
@@ -121,7 +124,8 @@ class EmbyMappersTest {
             "UserData":{"PlaybackPositionTicks":6000000000,"LastPlayedDate":"2026-12-25T01:45:28.0000000Z"}}"""
         val part = EmbyJson.decodeFromString<BaseItemDto>(json).toFilmPart(base)
         assertEquals(FilmPart("cd2", 3_600_000, 600_000, Instant.parse("2026-12-25T01:45:28Z")), part)
-        val film = EmbyJson.decodeFromString<BaseItemDto>(json.replace("\"Id\"", "\"PartCount\":3,\"Id\"")).toItemDetail(base)
+        val film =
+            EmbyJson.decodeFromString<BaseItemDto>(json.replace("\"Id\"", "\"PartCount\":3,\"Id\"")).toItemDetail(base)
         assertEquals(3, film.partCount)
         assertEquals(part.lastPlayed, film.lastPlayed)
         assertEquals(1, EmbyJson.decodeFromString<BaseItemDto>(json).toItemDetail(base).partCount)
@@ -131,9 +135,13 @@ class EmbyMappersTest {
     fun `服务器没给默认字幕时用文件标的默认字幕，其次强制字幕`() {
         fun sub(index: Int, default: Boolean = false, forced: Boolean = false) =
             MediaStreamDto(index = index, type = "Subtitle", codec = "ass", isDefault = default, isForced = forced)
-        val source = MediaSourceDto(id = "s", mediaStreams = listOf(sub(2), sub(3, forced = true), sub(4, default = true)))
+        val source =
+            MediaSourceDto(id = "s", mediaStreams = listOf(sub(2), sub(3, forced = true), sub(4, default = true)))
         assertEquals(4, source.toMediaVersion().defaultSubtitleIndex)
-        assertEquals(3, source.copy(mediaStreams = listOf(sub(2), sub(3, forced = true))).toMediaVersion().defaultSubtitleIndex)
+        assertEquals(
+            3,
+            source.copy(mediaStreams = listOf(sub(2), sub(3, forced = true))).toMediaVersion().defaultSubtitleIndex,
+        )
         assertNull(source.copy(mediaStreams = listOf(sub(2))).toMediaVersion().defaultSubtitleIndex)
         // 服务器给了就照服务器的
         assertEquals(2, source.copy(defaultSubtitleStreamIndex = 2).toMediaVersion().defaultSubtitleIndex)
@@ -156,7 +164,10 @@ class EmbyMappersTest {
     @Test
     fun `视频的详情带着片头片尾，播放时不用再读一次；剧集没有`() {
         val item = EmbyJson.decodeFromString<BaseItemDto>(episodeJson)
-        val withCredits = item.copy(chapters = item.chapters.orEmpty() + ChapterDto(13900000000, "Credits", markerType = "CreditsStart"))
+        val withCredits =
+            item.copy(
+                chapters = item.chapters.orEmpty() + ChapterDto(13900000000, "Credits", markerType = "CreditsStart"),
+            )
         val segments = withCredits.toItemDetail(base).segments
         assertEquals(markerSegments(withCredits.markerChapters, withCredits.runTimeTicks), segments)
         assertTrue(segments!!.isNotEmpty())
@@ -223,7 +234,10 @@ class EmbyMappersTest {
     @Test
     fun `没有标记、片尾不知道到哪结束时没有片段`() {
         assertEquals(emptyList<MediaSegment>(), markerSegments(listOf(ChapterDto(0, "OP")), runTimeTicks = 100))
-        assertEquals(emptyList<MediaSegment>(), markerSegments(listOf(marker(1300, "CreditsStart")), runTimeTicks = null))
+        assertEquals(
+            emptyList<MediaSegment>(),
+            markerSegments(listOf(marker(1300, "CreditsStart")), runTimeTicks = null),
+        )
     }
 
     @Test

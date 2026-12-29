@@ -41,7 +41,9 @@ internal fun RenameDialog(name: String, placeholder: String, onSave: (String) ->
         Spacer(Modifier.height(8.dp))
         // 从输入框按下键先到“保存”，不然会落到离输入框中间更近的“取消”上
         Row(modifier = Modifier.focusRestorer(save).focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { onSave(input.text.toString()) }, modifier = Modifier.focusRequester(save)) { Text(stringResource(R.string.account_names_save)) }
+            Button(onClick = {
+                onSave(input.text.toString())
+            }, modifier = Modifier.focusRequester(save)) { Text(stringResource(R.string.account_names_save)) }
             OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.account_names_cancel)) }
         }
     }

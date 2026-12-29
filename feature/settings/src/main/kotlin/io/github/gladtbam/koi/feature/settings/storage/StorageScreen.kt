@@ -71,7 +71,13 @@ private fun StorageContent(uiState: StorageUiState, onClear: (StorageKind) -> Un
 
 /** 按一次先问，再按一次才清除；移开焦点就取消。空的按了没有反应。 */
 @Composable
-private fun StorageRow(kind: StorageKind, bytes: Long?, clearing: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier) {
+private fun StorageRow(
+    kind: StorageKind,
+    bytes: Long?,
+    clearing: Boolean,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var confirming by remember { mutableStateOf(false) }
     // 在这一行上清除过：清除完念出还剩多少
     var cleared by remember { mutableStateOf(false) }
@@ -115,13 +121,17 @@ private fun kindText(kind: StorageKind): Pair<Int, Int> = when (kind) {
 
 /** 还没算出来时是“…”。 */
 @Composable
-private fun sizeText(bytes: Long?): String = bytes?.let { Formatter.formatShortFileSize(LocalContext.current, it) } ?: "…"
+private fun sizeText(bytes: Long?): String =
+    bytes?.let { Formatter.formatShortFileSize(LocalContext.current, it) } ?: "…"
 
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun StoragePreview() {
     val clearable = StorageKind.entries.associateWith { 20_000_000L * it.ordinal }
     KoiTheme {
-        StorageContent(StorageUiState(StorageUsage(totalBytes = 230_000_000, freeBytes = 3_200_000_000, clearable)), onClear = {})
+        StorageContent(
+            StorageUiState(StorageUsage(totalBytes = 230_000_000, freeBytes = 3_200_000_000, clearable)),
+            onClear = {},
+        )
     }
 }

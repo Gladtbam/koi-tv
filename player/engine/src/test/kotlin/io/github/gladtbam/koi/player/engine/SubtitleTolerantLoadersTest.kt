@@ -84,7 +84,12 @@ class SubtitleTolerantLoadersTest {
     @Test
     fun `分开的视频和音频还是互相等`() {
         audio.step = 0
-        val merged = merge(video to listOf(C.TRACK_TYPE_VIDEO), audio to listOf(C.TRACK_TYPE_AUDIO), subtitle to listOf(C.TRACK_TYPE_TEXT))
+        val merged =
+            merge(
+                video to listOf(C.TRACK_TYPE_VIDEO),
+                audio to listOf(C.TRACK_TYPE_AUDIO),
+                subtitle to listOf(C.TRACK_TYPE_TEXT),
+            )
 
         assertTrue(merged.load())
         assertFalse(merged.load())
@@ -94,7 +99,12 @@ class SubtitleTolerantLoadersTest {
     @Test
     fun `已经播到的位置都要读，不管谁更靠前`() {
         audio.step = 0
-        val merged = merge(video to listOf(C.TRACK_TYPE_VIDEO), audio to listOf(C.TRACK_TYPE_AUDIO), subtitle to listOf(C.TRACK_TYPE_TEXT))
+        val merged =
+            merge(
+                video to listOf(C.TRACK_TYPE_VIDEO),
+                audio to listOf(C.TRACK_TYPE_AUDIO),
+                subtitle to listOf(C.TRACK_TYPE_TEXT),
+            )
         video.next = 10
 
         assertTrue(merged.load(playbackPosition = 15))

@@ -36,9 +36,7 @@ import kotlinx.serialization.builtins.ListSerializer
 private const val SUBTITLES_OFF = -1
 
 @Singleton
-internal class EmbyPlaybackService @Inject constructor(
-    private val http: EmbyHttp,
-) : PlaybackService {
+internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHttp) : PlaybackService {
 
     /**
      * 最近一次下载的缩略图文件。一部片子的 BIF 有几 MB，只留一份。
@@ -123,10 +121,16 @@ internal class EmbyPlaybackService @Inject constructor(
             ServerResult.Success(played?.onLocalClock(serverDate))
         }
 
-    private suspend fun report(session: Session, path: String, dto: PlaybackProgressDto): ServerResult<Unit> = callEmby(TAG) {
-        http.post(session.server.baseUrl, path, session.accessToken, EmbyJson.encodeToString(PlaybackProgressDto.serializer(), dto))
-        ServerResult.Success(Unit)
-    }
+    private suspend fun report(session: Session, path: String, dto: PlaybackProgressDto): ServerResult<Unit> =
+        callEmby(TAG) {
+            http.post(
+                session.server.baseUrl,
+                path,
+                session.accessToken,
+                EmbyJson.encodeToString(PlaybackProgressDto.serializer(), dto),
+            )
+            ServerResult.Success(Unit)
+        }
 
     /** Emby 没有客户端上传日志的接口。 */
     override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> =
@@ -206,7 +210,12 @@ internal class EmbyPlaybackService @Inject constructor(
     /** Emby 把片头片尾标在章节里；没有 Emby Premiere 的服务器不会检测片头，这时是空列表。 */
     override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
-            val body = http.get(session.server.baseUrl, "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}", session.accessToken)
+            val body =
+                http.get(
+                    session.server.baseUrl,
+                    "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}",
+                    session.accessToken,
+                )
             val item = EmbyJson.decodeFromString<BaseItemDto>(body)
             ServerResult.Success(markerSegments(item.markerChapters, item.runTimeTicks))
         }
@@ -219,7 +228,9 @@ internal class EmbyPlaybackService @Inject constructor(
                 session.accessToken,
                 mapOf("Width" to THUMBNAIL_WIDTH),
             )
-            ServerResult.Success(listOfNotNull(EmbyJson.decodeFromString<ThumbnailSetDto>(body).toTrickplayInfo(THUMBNAIL_WIDTH)))
+            ServerResult.Success(
+                listOfNotNull(EmbyJson.decodeFromString<ThumbnailSetDto>(body).toTrickplayInfo(THUMBNAIL_WIDTH)),
+            )
         }
 
     /**
@@ -309,7 +320,11 @@ private const val FORMAT_SUP = "sup"
  * （那是原样的整个文件，Koi 照样播不了）。视频和音频能原样转发就转发，不能才转码。
  * 分段用 MPEG-TS，转发的编码只留 TS 装得下的。不指定字幕（-1），服务器就不会把字幕烧进画面。
  */
-internal fun transcodePlaybackInfo(userId: String, version: MediaVersion, request: TranscodeRequest): PlaybackInfoRequestDto {
+internal fun transcodePlaybackInfo(
+    userId: String,
+    version: MediaVersion,
+    request: TranscodeRequest,
+): PlaybackInfoRequestDto {
     val videoCodecs = request.tsVideoCodecs
     val audioCodecs = request.tsAudioCodecs
     val profile = DeviceProfileDto(
@@ -378,7 +393,9 @@ internal fun transcodeSource(
         else -> return ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE)
     }
     val source = response.mediaSources.firstOrNull { it.id == version.id } ?: response.mediaSources.firstOrNull()
-    val path = source?.transcodingUrl?.takeIf { it.isNotBlank() } ?: return ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE)
+    val path = source?.transcodingUrl?.takeIf {
+        it.isNotBlank()
+    } ?: return ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE)
     val base = baseUrl.trimEnd('/')
     val sourceId = urlEncode(version.id)
     val hasAss = version.subtitleTracks.any { externalSubtitleFormat(it.codec) in ASS_FORMATS }
@@ -389,7 +406,8 @@ internal fun transcodeSource(
             externalSubtitles = subtitleFiles(base, itemId, sourceId, version, includeEmbedded = true),
             method = PlayMethod.TRANSCODE,
             // 原样复制了什么要看地址里的原因；地址里没有原因时按转码显示
-            remux = request.allowVideoCopy && request.allowAudioCopy && ServerTranscodeReasons.copiesBoth(ServerTranscodeReasons.fromUrl(path)),
+            remux = request.allowVideoCopy && request.allowAudioCopy &&
+                ServerTranscodeReasons.copiesBoth(ServerTranscodeReasons.fromUrl(path)),
             playSessionId = response.playSessionId,
             audioIndex = request.audioIndex ?: source.defaultAudioStreamIndex ?: version.defaultAudioIndex,
             fonts = if (!hasAss) {
@@ -409,4 +427,3 @@ internal fun transcodeSource(
 private val ASS_FORMATS = setOf("ass", "ssa")
 
 private fun String.withLeadingSlash() = if (startsWith('/')) this else "/$this"
-

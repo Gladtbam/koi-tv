@@ -183,12 +183,23 @@ internal class ItemSwitcher(
         }
         if (waitingFor == Reason.PREVIOUS) return
         launch(Reason.PREVIOUS) {
-            when (val result = library.previousEpisode(current.session, seriesId, current.item.part?.filmId ?: current.item.id)) {
-                is ServerResult.Success -> result.value
-                    ?.let { play(it.toRequest(), queue.visit(it.id, before = true)) }
-                    ?: notSwitched(PlayerNotice.NO_PREVIOUS)
+            when (
+                val result = library.previousEpisode(
+                    current.session,
+                    seriesId,
+                    current.item.part?.filmId ?: current.item.id,
+                )
+            ) {
+                is ServerResult.Success ->
+                    result.value
+                        ?.let { play(it.toRequest(), queue.visit(it.id, before = true)) }
+                        ?: notSwitched(PlayerNotice.NO_PREVIOUS)
                 is ServerResult.Failure ->
-                    if (result.error == ServerError.SESSION_EXPIRED) host.expireSession() else notSwitched(PlayerNotice.LOOKUP_FAILED)
+                    if (result.error == ServerError.SESSION_EXPIRED) {
+                        host.expireSession()
+                    } else {
+                        notSwitched(PlayerNotice.LOOKUP_FAILED)
+                    }
             }
         }
     }
@@ -231,7 +242,8 @@ internal class ItemSwitcher(
     }
 
     /** 播完、跳过片尾后接着放哪一个。按了“下一集”还在找时，不管设置里有没有打开自动播放。 */
-    private fun nextToPlay(): suspend () -> NextItem? = if (waitingFor == Reason.NEXT) upNext::await else upNext::awaitAutoPlay
+    private fun nextToPlay(): suspend () -> NextItem? =
+        if (waitingFor == Reason.NEXT) upNext::await else upNext::awaitAutoPlay
 
     /** 撤销 [skippedToEnd]，换回 [request]。 */
     fun undoSkip(request: PlaybackRequest) = play(request, queueBeforeSkip ?: queue)

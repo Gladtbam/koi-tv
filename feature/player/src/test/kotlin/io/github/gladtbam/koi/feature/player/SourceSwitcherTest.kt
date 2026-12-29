@@ -55,7 +55,11 @@ class SourceSwitcherTest {
     private val host = object : SourceSwitcher.Host {
         var subtitle: Int? = 5
         override var trackMatch = TrackMatch(
-            audio = mapOf(1 to track(supported = true, selected = true), 2 to track(supported = true), 3 to track(supported = false)),
+            audio = mapOf(
+                1 to track(supported = true, selected = true),
+                2 to track(supported = true),
+                3 to track(supported = false),
+            ),
             subtitles = emptyMap(),
         )
 
@@ -71,9 +75,16 @@ class SourceSwitcherTest {
             log += "直接换音轨 $index"
         }
 
-        override suspend fun replacePlayer(choice: SourceChoice.Ready, audioIndex: Int?, subtitle: () -> Int?, secondary: () -> Int?) {
+        override suspend fun replacePlayer(
+            choice: SourceChoice.Ready,
+            audioIndex: Int?,
+            subtitle: () -> Int?,
+            secondary: () -> Int?,
+        ) {
             stage.source = choice.source
-            log += "换成${if (stage.isServerStream) "转码" else "原文件"} 音轨 $audioIndex 字幕 ${subtitle()} 画质 ${plans.currentQuality}"
+            log +=
+                "换成${if (stage.isServerStream) "转码" else "原文件"} 音轨 $audioIndex 字幕 ${subtitle()} 画质 " +
+                "${plans.currentQuality}"
         }
 
         override suspend fun expireSession() {
@@ -85,10 +96,19 @@ class SourceSwitcherTest {
         PlayerTrack(groupIndex = 0, PlayerTrack.Type.AUDIO, formatId = null, language = null, supported, selected)
 
     private fun TestScope.switcher(): SourceSwitcher {
-        plans = PlayPlans(stage, backgroundScope, FakePlaybackSettingsRepository(), memory, RecentBandwidth { null }, { null }, { log += "记下不给转" })
+        plans = PlayPlans(
+            stage,
+            backgroundScope,
+            FakePlaybackSettingsRepository(),
+            memory,
+            RecentBandwidth { null },
+            { null },
+            { log += "记下不给转" },
+        )
         plans.quality = StreamQuality.AUTO
         notices = NoticeBoard(backgroundScope) { it?.let { notice -> log += "提示 $notice" } }
-        val choices = TrackChoices(memory, LocalSubtitles(folder.newFolder(), io = EmptyCoroutineContext), backgroundScope)
+        val choices =
+            TrackChoices(memory, LocalSubtitles(folder.newFolder(), io = EmptyCoroutineContext), backgroundScope)
         val sources = SourceChooser(device, server, EmptyCoroutineContext)
         return SourceSwitcher(stage, backgroundScope, backgroundScope, memory, sources, plans, choices, notices, host)
     }
@@ -299,7 +319,11 @@ class SourceSwitcherTest {
     @Test
     fun `救场时又换了别的，换不成还是要走救场的下一步，只走一次`() = runTest {
         device.reason = { _, _ -> TranscodeReason.VIDEO }
-        for (change in listOf<SourceSwitcher.() -> Unit>({ selectAudio(2) }, { selectQuality(StreamQuality.P720_3M) }, { switch(1) {} })) {
+        for (change in listOf<SourceSwitcher.() -> Unit>(
+            { selectAudio(2) },
+            { selectQuality(StreamQuality.P720_3M) },
+            { switch(1) {} },
+        )) {
             server.result = ServerResult.Success(streamSource)
             val gate = hold()
             val switcher = switcher()

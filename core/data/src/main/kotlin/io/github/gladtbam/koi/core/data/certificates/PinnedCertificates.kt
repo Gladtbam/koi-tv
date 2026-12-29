@@ -44,7 +44,8 @@ internal class PinnedCertificates(
     private val system: X509ExtendedTrustManager,
     private val systemHostnames: HostnameVerifier,
     private val pins: PinStore,
-) : ServerCertificates, ServerTls {
+) : ServerCertificates,
+    ServerTls {
 
     private val _rejected = MutableStateFlow(emptyMap<String, ServerCertificate>())
     override val rejected: StateFlow<Map<String, ServerCertificate>> = _rejected
@@ -105,7 +106,9 @@ internal class PinnedCertificates(
     private inner class PinningTrustManager : X509ExtendedTrustManager() {
 
         override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, socket: Socket) =
-            check(chain, (socket as? SSLSocket)?.handshakeSession) { system.checkServerTrusted(chain, authType, socket) }
+            check(chain, (socket as? SSLSocket)?.handshakeSession) {
+                system.checkServerTrusted(chain, authType, socket)
+            }
 
         override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, engine: SSLEngine) =
             check(chain, engine.handshakeSession) { system.checkServerTrusted(chain, authType, engine) }
@@ -119,7 +122,8 @@ internal class PinnedCertificates(
         }
 
         // 不知道连的是哪里时，只看系统信不信任
-        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) = system.checkServerTrusted(chain, authType)
+        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) =
+            system.checkServerTrusted(chain, authType)
 
         /**
          * OkHttp 按名字找这个方法（经过 [X509TrustManagerExtensions]），找不到就在每次创建客户端时
@@ -130,7 +134,8 @@ internal class PinnedCertificates(
         fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, host: String): List<X509Certificate> =
             X509TrustManagerExtensions(system).checkServerTrusted(chain, authType, host)
 
-        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = system.checkClientTrusted(chain, authType)
+        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) =
+            system.checkClientTrusted(chain, authType)
 
         override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String, socket: Socket) =
             system.checkClientTrusted(chain, authType, socket)
@@ -164,7 +169,8 @@ private fun normalizeHost(host: String): String = host.removeSurrounding("[", "]
 /** 使用者的 CN；没有时用整个名字。 */
 private fun X509Certificate.commonName(): String {
     val name = subjectX500Principal.name
-    return Regex("(?:^|,)CN=((?:\\\\.|[^,\\\\])+)").find(name)?.groupValues?.get(1)?.replace(Regex("\\\\(.)"), "$1") ?: name
+    return Regex("(?:^|,)CN=((?:\\\\.|[^,\\\\])+)").find(name)?.groupValues?.get(1)?.replace(Regex("\\\\(.)"), "$1")
+        ?: name
 }
 
 /** 连 [address] 时没通过验证的那张证书，[rejected] 是 [ServerCertificates.rejected] 的值。 */

@@ -138,7 +138,9 @@ object KoiThemeSetting {
 
     /** 页面画出来之前的窗口背景也换成这套主题的，不闪一下别的颜色。在 onCreate 里调用。 */
     fun applyWindowBackground(activity: Activity) {
-        val systemDark = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val systemDark =
+            activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+                Configuration.UI_MODE_NIGHT_YES
         applyWindowBackground(activity, get(activity).style(LocalTime.now().hour, systemDark))
     }
 
@@ -172,10 +174,12 @@ object KoiThemeSetting {
 
     private fun read(context: Context): KoiThemeSettings {
         val prefs = prefs(context)
-        fun style(key: String) = prefs.getString(key, null)?.let { stored -> KoiThemeStyle.entries.firstOrNull { it.storedValue == stored } }
+        fun style(key: String) =
+            prefs.getString(key, null)?.let { stored -> KoiThemeStyle.entries.firstOrNull { it.storedValue == stored } }
         val defaults = KoiThemeSettings(fixed = KoiThemeStyle.fromStored(prefs.getString(KEY_FIXED, null)))
         return defaults.copy(
-            mode = KoiThemeMode.entries.firstOrNull { it.storedValue == prefs.getString(KEY_MODE, null) } ?: defaults.mode,
+            mode = KoiThemeMode.entries.firstOrNull { it.storedValue == prefs.getString(KEY_MODE, null) }
+                ?: defaults.mode,
             lightChoice = style(KEY_LIGHT),
             darkChoice = style(KEY_DARK),
             dayStartHour = prefs.getInt(KEY_DAY_START, defaults.dayStartHour),
@@ -183,6 +187,5 @@ object KoiThemeSetting {
         ).coerced(defaults)
     }
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

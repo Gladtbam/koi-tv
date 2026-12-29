@@ -39,7 +39,15 @@ internal class DisplayModeSwitcher(private val activity: Activity) {
         // 上一次还没换过去就不要了：现在的模式虽然对，不撤回的话过一会儿还是会换成上次要的
         val pending = activity.window.attributes.preferredDisplayModeId
         if (pending != 0 && pending != wanted.id && wanted.id == current.id) request(wanted)
-        val result = if (wanted.id == current.id) FrameRateSwitch.AlreadyMatching else switchTo(display.displayId, current, wanted)
+        val result = if (wanted.id == current.id) {
+            FrameRateSwitch.AlreadyMatching
+        } else {
+            switchTo(
+                display.displayId,
+                current,
+                wanted,
+            )
+        }
         if (choice != RefreshRateChoice.NoMatchingMode) return result
         Log.i(TAG, "片源 $target，屏幕没有合适的模式：$modes")
         return FrameRateSwitch.NoMatchingMode
@@ -47,7 +55,8 @@ internal class DisplayModeSwitcher(private val activity: Activity) {
 
     private suspend fun switchTo(displayId: Int, from: DisplayModeSpec, mode: DisplayModeSpec): FrameRateSwitch {
         Log.i(TAG, "切换显示模式 $from -> $mode")
-        val resolution = "${mode.width}×${mode.height}".takeIf { mode.width != from.width || mode.height != from.height }
+        val resolution =
+            "${mode.width}×${mode.height}".takeIf { mode.width != from.width || mode.height != from.height }
         val changed = withTimeoutOrNull(MODE_CHANGE_TIMEOUT_MS) {
             awaitMode(displayId, mode.id) { request(mode) }
         } != null

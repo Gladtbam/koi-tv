@@ -4,12 +4,12 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Locale
 
 class RemoteSubtitlesTest {
 
@@ -20,8 +20,14 @@ class RemoteSubtitlesTest {
         codec: String? = "ass",
         external: Boolean = false,
     ) = SubtitleTrack(
-        index = index, codec = codec, language = language, title = title,
-        isDefault = false, isForced = false, isExternal = external, isHearingImpaired = false,
+        index = index,
+        codec = codec,
+        language = language,
+        title = title,
+        isDefault = false,
+        isForced = false,
+        isExternal = external,
+        isHearingImpaired = false,
     )
 
     private fun version(vararg subtitles: SubtitleTrack) = MediaVersion(
@@ -33,7 +39,12 @@ class RemoteSubtitlesTest {
     @Test
     fun `服务器给了新字幕的序号时直接用它`() {
         val before = version(subtitle(2), subtitle(3, language = "jpn"))
-        val after = version(subtitle(2), subtitle(3, language = "jpn"), subtitle(4, language = "eng", codec = "srt", external = true))
+        val after =
+            version(
+                subtitle(2),
+                subtitle(3, language = "jpn"),
+                subtitle(4, language = "eng", codec = "srt", external = true),
+            )
 
         assertEquals(4, downloadedSubtitle(before, after, newIndex = 4)?.index)
     }
@@ -88,7 +99,9 @@ class RemoteSubtitlesTest {
         fun remote(id: String, hashMatch: Boolean = false) =
             RemoteSubtitle(id = id, name = id, provider = null, format = null, language = null, hashMatch = hashMatch)
 
-        val sorted = listOf(remote("a"), remote("b", hashMatch = true), remote("c"), remote("d", hashMatch = true)).sortedForDisplay()
+        val sorted =
+            listOf(remote("a"), remote("b", hashMatch = true), remote("c"), remote("d", hashMatch = true))
+                .sortedForDisplay()
 
         assertEquals(listOf("b", "d", "a", "c"), sorted.map { it.id })
     }

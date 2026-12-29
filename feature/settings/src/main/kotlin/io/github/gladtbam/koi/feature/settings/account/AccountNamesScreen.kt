@@ -54,12 +54,18 @@ internal fun AccountNamesContent(
         items(accounts, key = { it.key }) { account ->
             ActionListItem(
                 onClick = { editing = account.key },
-                modifier = Modifier.restorableFocus(focusMemory, key = account.key, isDefault = account == accounts.first()),
+                modifier = Modifier.restorableFocus(
+                    focusMemory,
+                    key = account.key,
+                    isDefault = account == accounts.first(),
+                ),
                 leadingContent = { AccountAvatar(userName = account.name, image = account.avatar, size = 32.dp) },
                 headlineContent = { Text(account.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = {
                     Text(
-                        text = joinWithDot(listOfNotNull(account.userName.takeIf { account.renamed }, account.serverName)),
+                        text = joinWithDot(
+                            listOfNotNull(account.userName.takeIf { account.renamed }, account.serverName),
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

@@ -21,11 +21,16 @@ internal object UpnpTime {
         val seconds = parseSeconds(parts.last()) ?: return null
         val minutes = if (parts.size >= 2) parseWhole(parts[parts.size - 2]) ?: return null else 0
         val hours = if (parts.size == 3) parseWhole(parts[0]) ?: return null else 0
-        if (hours > MAX_HOURS || (parts.size == 3 && minutes >= 60) || (parts.size > 1 && seconds >= 60_000)) return null
+        if (hours > MAX_HOURS || (parts.size == 3 && minutes >= 60) ||
+            (parts.size > 1 && seconds >= 60_000)
+        ) {
+            return null
+        }
         return hours * 3_600_000 + minutes * 60_000 + seconds
     }
 
-    private fun parseWhole(text: String): Long? = text.takeIf { it.length in 1..7 && it.all(Char::isAsciiDigit) }?.toLong()
+    private fun parseWhole(text: String): Long? =
+        text.takeIf { it.length in 1..7 && it.all(Char::isAsciiDigit) }?.toLong()
 
     /** 秒，换成毫秒。小数只取前三位。 */
     private fun parseSeconds(text: String): Long? {

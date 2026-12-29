@@ -11,8 +11,12 @@ import io.github.gladtbam.koi.core.model.qualityForBandwidth
 internal object AutoQuality {
 
     /** 开始播放前要不要量网速，和详情页先量网速用同一条规则，见 [measuresBandwidth]。 */
-    fun shouldMeasure(settings: PlaybackSettings, chosen: StreamQuality?, picked: Boolean, canTranscode: Boolean?): Boolean =
-        settings.measuresBandwidth(chosen, picked, canTranscode)
+    fun shouldMeasure(
+        settings: PlaybackSettings,
+        chosen: StreamQuality?,
+        picked: Boolean,
+        canTranscode: Boolean?,
+    ): Boolean = settings.measuresBandwidth(chosen, picked, canTranscode)
 
     /** 网速是 [bandwidth] 时自动选的画质。账号不能转码时服务器不会转，降不了，为 null。 */
     fun choose(version: MediaVersion, bandwidth: Bandwidth?, canTranscode: Boolean?): StreamQuality? =

@@ -36,7 +36,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @HiltAndroidApp
-class KoiApplication : Application(), SingletonImageLoader.Factory {
+class KoiApplication :
+    Application(),
+    SingletonImageLoader.Factory {
 
     /**
      * 只有它在 [onCreate] 一开始就创建。其余的都用 [Lazy]，等它开始收集以后才创建，
@@ -136,18 +138,30 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         SyncPlayLauncher(this, syncPlay.get()).start(applicationScope)
         // 接收手机的 DLNA 投屏：设置里打开后，Koi 在前台时才接收
         CastLauncher(this, castReceiver.get()).start(applicationScope)
-        registerActivityLifecycleCallbacks(AppForeground(countDream = false, onChange = accountGate.get()::setForeground))
+        registerActivityLifecycleCallbacks(
+            AppForeground(countDream = false, onChange = accountGate.get()::setForeground),
+        )
         // 设置停在那里、手机投来的影片盖在上面放了很久，也要重新上锁
-        registerActivityLifecycleCallbacks(AppForeground(countDream = false, only = MainActivity::class.java, onChange = settingsLock.get()::setForeground))
+        registerActivityLifecycleCallbacks(
+            AppForeground(
+                countDream = false,
+                only = MainActivity::class.java,
+                onChange = settingsLock.get()::setForeground,
+            ),
+        )
         registerActivityLifecycleCallbacks(
             AppForeground(countDream = false) { visible, activity ->
                 resumeOnOpen.get().run { if (visible) onShown(main = activity is MainActivity) else onHidden() }
             },
         )
         // 屏保盖着时打不开投屏的播放页，也不算在前台
-        registerActivityLifecycleCallbacks(AppForeground(countDream = false, onChange = castReceiver.get()::setForeground))
+        registerActivityLifecycleCallbacks(
+            AppForeground(countDream = false, onChange = castReceiver.get()::setForeground),
+        )
         // 看到一半暂停、进了 Koi 的屏保时，手机遥控和一起看还要连着
-        registerActivityLifecycleCallbacks(AppForeground(countDream = true, onChange = readySession.get()::setForeground))
+        registerActivityLifecycleCallbacks(
+            AppForeground(countDream = true, onChange = readySession.get()::setForeground),
+        )
     }
 
     // Coil 第一次加载图片时才调用，那时依赖注入早已完成

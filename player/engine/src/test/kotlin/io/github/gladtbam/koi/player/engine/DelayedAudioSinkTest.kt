@@ -5,11 +5,11 @@ import androidx.media3.exoplayer.audio.AudioSink
 import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.SoundOutputKind
+import java.lang.reflect.Proxy
+import java.nio.ByteBuffer
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.lang.reflect.Proxy
-import java.nio.ByteBuffer
 
 class DelayedAudioSinkTest {
 

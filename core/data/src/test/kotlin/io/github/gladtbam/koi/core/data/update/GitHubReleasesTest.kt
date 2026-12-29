@@ -12,13 +12,23 @@ class GitHubReleasesTest {
     private val commit = "1234567890abcdef1234567890abcdef12345678"
 
     private fun target(version: String = "0.8.0", commit: String? = null, suffix: String = "-arm64-v8a.apk") =
-        UpdateTarget(apiBase = "https://api.example.invalid/repos/o/r", versionName = version, commit = commit, assetSuffix = suffix)
+        UpdateTarget(
+            apiBase = "https://api.example.invalid/repos/o/r",
+            versionName = version,
+            commit = commit,
+            assetSuffix = suffix,
+        )
 
     private fun asset(name: String, digest: String? = "sha256:$sha") =
         GitHubAsset(name = name, size = 100, url = "https://example.invalid/$name", digest = digest)
 
     private fun release(tag: String, vararg names: String, prerelease: Boolean = false, target: String? = null) =
-        GitHubRelease(tagName = tag, targetCommitish = target, prerelease = prerelease, assets = names.map { asset(it) })
+        GitHubRelease(
+            tagName = tag,
+            targetCommitish = target,
+            prerelease = prerelease,
+            assets = names.map { asset(it) },
+        )
 
     @Test
     fun `版本号是三段数字`() {
@@ -61,7 +71,10 @@ class GitHubReleasesTest {
         val release = release("v0.8.0", "koi-0.8.0-arm64-v8a.apk")
         assertEquals(Candidate.None, releaseCandidate(release, target()))
         assertEquals(Candidate.None, releaseCandidate(release, target(version = "0.9.0")))
-        assertEquals(Candidate.None, releaseCandidate(release("v0.9.0", "koi-0.9.0-arm64-v8a.apk", prerelease = true), target()))
+        assertEquals(
+            Candidate.None,
+            releaseCandidate(release("v0.9.0", "koi-0.9.0-arm64-v8a.apk", prerelease = true), target()),
+        )
     }
 
     @Test

@@ -37,12 +37,21 @@ internal fun QuickConnectApprovalDialogs(viewModel: QuickConnectApprovalViewMode
     val userName = current.session.userName
     val serverName = current.session.server.name
     when (current) {
-        is ApprovalStep.EnterPin -> EnterPinDialog(userName = userName, onPin = viewModel::enterPin, onDismiss = viewModel::dismiss)
+        is ApprovalStep.EnterPin -> EnterPinDialog(
+            userName = userName,
+            onPin = viewModel::enterPin,
+            onDismiss = viewModel::dismiss,
+        )
         is ApprovalStep.EnterCode -> CodeDialog(onCode = viewModel::enterCode, onDismiss = viewModel::dismiss)
         is ApprovalStep.Confirm -> ApprovalPrompt(
             title = stringResource(R.string.quick_connect_confirm_title, userName),
             body = stringResource(R.string.quick_connect_confirm_body, spaced(current.code), userName, serverName),
-            spokenBody = stringResource(R.string.quick_connect_confirm_body, digitByDigit(current.code), userName, serverName),
+            spokenBody = stringResource(
+                R.string.quick_connect_confirm_body,
+                digitByDigit(current.code),
+                userName,
+                serverName,
+            ),
             // 焦点先在“重新输入”上，连着按确认键不会批准
             first = R.string.quick_connect_retype to viewModel::retype,
             second = R.string.quick_connect_approve to viewModel::approve,
@@ -117,12 +126,18 @@ private fun ApprovalPrompt(
     PromptDialog(spoken = spokenList(title, spokenBody), onDismiss = onDismiss, maxWidth = 760.dp) { initialFocus ->
         Text(text = title, style = MaterialTheme.typography.titleLarge)
         if (body != null) {
-            Text(text = body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         if (first == null) return@PromptDialog
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = first.second, modifier = Modifier.focusRequester(initialFocus)) { Text(stringResource(first.first)) }
+            Button(onClick = first.second, modifier = Modifier.focusRequester(initialFocus)) {
+                Text(stringResource(first.first))
+            }
             second?.let { (text, onClick) -> OutlinedButton(onClick = onClick) { Text(stringResource(text)) } }
         }
     }

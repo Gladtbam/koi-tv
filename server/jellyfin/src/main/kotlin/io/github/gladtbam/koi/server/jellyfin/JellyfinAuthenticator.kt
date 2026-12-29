@@ -48,10 +48,9 @@ internal class JellyfinAuthenticator @Inject constructor(
     private val approval: QuickConnectApproval,
 ) : ServerAuthenticator {
 
-    override fun discoverLocalServers(): Flow<DiscoveredServer> =
-        jellyfin.discovery.discoverLocalServers()
-            .map { DiscoveredServer(id = it.id, name = it.name, address = it.address) }
-            .flowOn(Dispatchers.IO)
+    override fun discoverLocalServers(): Flow<DiscoveredServer> = jellyfin.discovery.discoverLocalServers()
+        .map { DiscoveredServer(id = it.id, name = it.name, address = it.address) }
+        .flowOn(Dispatchers.IO)
 
     override suspend fun connect(address: String): ServerResult<ServerInfo> = withContext(Dispatchers.IO) {
         callJellyfin(TAG) {
@@ -81,7 +80,12 @@ internal class JellyfinAuthenticator @Inject constructor(
     override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = withContext(Dispatchers.IO) {
         checkCandidates(server.id, withDefaultPort(address)) { candidate ->
             callJellyfin(TAG) {
-                ServerResult.Success(ServerAt(jellyfin.createApi(baseUrl = candidate).systemApi.getPublicSystemInfo().content.id, candidate))
+                ServerResult.Success(
+                    ServerAt(
+                        jellyfin.createApi(baseUrl = candidate).systemApi.getPublicSystemInfo().content.id,
+                        candidate,
+                    ),
+                )
             }
         }
     }
@@ -149,7 +153,11 @@ internal class JellyfinAuthenticator @Inject constructor(
             ApprovalAnswer.UNKNOWN_CODE -> ServerResult.Success(false)
             // 关了快速连接和令牌失效都是 401，再问一次才分得清
             ApprovalAnswer.UNAUTHORIZED -> ServerResult.Failure(
-                if (isQuickConnectEnabled(session.server)) ServerError.SESSION_EXPIRED else ServerError.QUICK_CONNECT_DISABLED,
+                if (isQuickConnectEnabled(session.server)) {
+                    ServerError.SESSION_EXPIRED
+                } else {
+                    ServerError.QUICK_CONNECT_DISABLED
+                },
             )
             ApprovalAnswer.UNREACHABLE -> ServerResult.Failure(ServerError.UNREACHABLE)
             ApprovalAnswer.UNEXPECTED -> ServerResult.Failure(ServerError.UNKNOWN)
@@ -183,7 +191,9 @@ internal class JellyfinAuthenticator @Inject constructor(
  */
 internal fun Collection<RecommendedServerInfo>.best(): RecommendedServerInfo? = this
     .filter { it.score != RecommendedServerInfoScore.BAD }
-    .minWithOrNull(compareBy({ !it.address.startsWith("https://", ignoreCase = true) }, { it.score.ordinal }, { it.responseTime }))
+    .minWithOrNull(
+        compareBy({ !it.address.startsWith("https://", ignoreCase = true) }, { it.score.ordinal }, { it.responseTime }),
+    )
 
 internal fun AuthenticationResult.toSession(server: ServerInfo): Session {
     val user = checkNotNull(user) { "登录结果里没有用户信息" }

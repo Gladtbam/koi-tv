@@ -39,7 +39,8 @@ internal class AssOverlayRenderer(
     private val debugLoadFile: File?,
     private val subtitleDelays: SubtitleDelays,
     private val secondary: SecondarySubtitles,
-) : HandlerThread("KoiAssOverlay", Process.THREAD_PRIORITY_DISPLAY), Handler.Callback {
+) : HandlerThread("KoiAssOverlay", Process.THREAD_PRIORITY_DISPLAY),
+    Handler.Callback {
 
     /** [fromVideo] 为 false 的是暂停时的重画，上屏时间就是现在，不算晚。 */
     private class FrameRequest(val ptsUs: Long, val releaseTimeNs: Long, val fromVideo: Boolean)
@@ -282,7 +283,11 @@ internal class AssOverlayRenderer(
         GlUtil.clearFocusedBuffers()
         if (frame.count > 0) drawFrame(frame, brightness)
         // 和视频帧同一个上屏时间。已经过了的话系统会尽快显示
-        EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, if (request.fromVideo) request.releaseTimeNs else startNs)
+        EGLExt.eglPresentationTimeANDROID(
+            eglDisplay,
+            eglSurface,
+            if (request.fromVideo) request.releaseTimeNs else startNs,
+        )
         EGL14.eglSwapBuffers(eglDisplay, eglSurface)
         onScreen?.release()
         onScreen = frame

@@ -33,7 +33,11 @@ class FontUploadServer internal constructor(
 
     override fun answer(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream): Boolean {
         when {
-            request.path == "/" && request.method == "GET" -> respondHtml(output, 200, FontUploadPage.form(lang, currentFonts()))
+            request.path == "/" && request.method == "GET" -> respondHtml(
+                output,
+                200,
+                FontUploadPage.form(lang, currentFonts()),
+            )
             request.path == "/upload" && request.method == "POST" -> upload(request, lang, input, output)
             else -> return false
         }

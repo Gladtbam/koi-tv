@@ -26,7 +26,10 @@ class AccountSwitchViewModelTest {
     @Test
     fun `只有一个账号时不显示`() = runTest {
         val sessions = FakeSessionRepository(koi)
-        assertEquals(emptyList<SwitchableAccount>(), AccountSwitchViewModel(sessions, FakeAccountGate(sessions)).accounts.value)
+        assertEquals(
+            emptyList<SwitchableAccount>(),
+            AccountSwitchViewModel(sessions, FakeAccountGate(sessions)).accounts.value,
+        )
     }
 
     @Test

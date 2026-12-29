@@ -43,7 +43,8 @@ class PanelColumnTest {
     }
 
     @Composable
-    private fun Row(text: String, modifier: Modifier = Modifier) = ActionListItem(onClick = {}, headlineContent = { Text(text) }, modifier = modifier)
+    private fun Row(text: String, modifier: Modifier = Modifier) =
+        ActionListItem(onClick = {}, headlineContent = { Text(text) }, modifier = modifier)
 
     private fun top(text: String) = screen.node(text).fetchSemanticsNode().positionOnScreen.y
 

@@ -29,12 +29,20 @@ class SeriesOriginalTitlesTest {
             if (failing) return ServerResult.Failure(ServerError.UNREACHABLE)
             // 没有原名的一部叫 none
             return ServerResult.Success(
-                ids.map { MediaItem(it, MediaType.SERIES, "译名", originalTitle = "${session.server.id} $it".takeIf { _ -> it != "none" }) },
+                ids.map {
+                    MediaItem(
+                        it,
+                        MediaType.SERIES,
+                        "译名",
+                        originalTitle = "${session.server.id} $it".takeIf { _ -> it != "none" },
+                    )
+                },
             )
         }
     }
 
-    private fun session(server: String) = Session(ServerInfo(server, server, "1", ServerType.EMBY, "http://$server"), "u", "小明", "token")
+    private fun session(server: String) =
+        Session(ServerInfo(server, server, "1", ServerType.EMBY, "http://$server"), "u", "小明", "token")
 
     private val service = Service()
     private val home = session("home")

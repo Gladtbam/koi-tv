@@ -85,7 +85,10 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val onHome by viewModel.onHome.collectAsStateWithLifecycle()
-    val homeRowButton = rememberToggleHomeRow(uiState, kind, title, listName, opened, onHome) { viewModel.toggleHomeRow(it, listName, landscape) }
+    val homeRowButton =
+        rememberToggleHomeRow(uiState, kind, title, listName, opened, onHome) {
+            viewModel.toggleHomeRow(it, listName, landscape)
+        }
     val toggleHomeRow by rememberUpdatedState(homeRowButton.press)
     val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onOpenFacets) {
         LibraryActions(
@@ -189,7 +192,8 @@ internal fun LibraryScreenContent(
     Surface(modifier = modifier.fillMaxSize().announced(title)) {
         Box(modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
             // 背景跟着焦点所在的条目换，焦点停稳了才换
-            val focusedBackdrop = (content as? LibraryContent.Items)?.items?.firstOrNull { it.id == focusedItemId }?.backdrop
+            val focusedBackdrop = (content as? LibraryContent.Items)?.items
+                ?.firstOrNull { it.id == focusedItemId }?.backdrop
             FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
             Column {
                 LibraryHeader(
@@ -224,12 +228,17 @@ internal fun LibraryScreenContent(
                     },
                 )
                 when (content) {
-                    LibraryContent.Loading -> StatusMessage(text = stringResource(R.string.library_loading), loading = true)
+                    LibraryContent.Loading -> StatusMessage(
+                        text = stringResource(R.string.library_loading),
+                        loading = true,
+                    )
                     LibraryContent.Empty -> if (uiState.filter.isActive) {
                         StatusMessage(
                             text = stringResource(R.string.library_filter_empty),
                             // 面板开着时不放按钮，免得按钮抢走面板里的焦点
-                            primaryAction = StatusAction(stringResource(R.string.library_filter_clear)) { actions.onChangeFilter { BrowseFilter() } }
+                            primaryAction = StatusAction(stringResource(R.string.library_filter_clear)) {
+                                actions.onChangeFilter { BrowseFilter() }
+                            }
                                 .takeUnless { filterOpen },
                         )
                     } else {

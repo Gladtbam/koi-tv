@@ -29,18 +29,26 @@ class DeleteViewModelTest {
     private val answer = CompletableDeferred<ServerResult<Unit>>()
 
     private val library = object : MediaLibraryService by unused() {
-        override suspend fun deletePaths(session: Session, itemId: String) = ServerResult.Success(listOf("/media/$itemId.mkv"))
+        override suspend fun deletePaths(session: Session, itemId: String) =
+            ServerResult.Success(listOf("/media/$itemId.mkv"))
 
         override suspend fun deleteItem(session: Session, itemId: String): ServerResult<Unit> {
             requested += itemId
             return answer.await()
         }
 
-        override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> = ServerResult.Failure(ServerError.UNREACHABLE)
+        override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> =
+            ServerResult.Failure(ServerError.UNREACHABLE)
     }
 
     private val viewModel = DeleteViewModel(
-        ItemDeletion(FakeSessionRepository(), library, FakeStoppedReports(), PlaybackEvents(), CoroutineScope(Dispatchers.Unconfined)),
+        ItemDeletion(
+            FakeSessionRepository(),
+            library,
+            FakeStoppedReports(),
+            PlaybackEvents(),
+            CoroutineScope(Dispatchers.Unconfined),
+        ),
     )
 
     @Test

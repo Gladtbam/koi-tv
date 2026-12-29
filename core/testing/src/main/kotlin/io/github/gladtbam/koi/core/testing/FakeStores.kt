@@ -94,10 +94,12 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
     override suspend fun rememberStereoSide(session: Session, group: String, side: StereoSide) = Unit
     override suspend fun pictureSize(session: Session, group: String): PictureSize = PictureSize.ORIGINAL
     override suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize) = Unit
-    override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit
+    override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) =
+        Unit
     override suspend fun subtitleDriftPpm(session: Session, group: String): Int = 0
     override suspend fun rememberSubtitleDrift(session: Session, group: String, driftPpm: Int) = Unit
-    override suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String) = emptyMap<String, AlignedSubtitle>()
+    override suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String) =
+        emptyMap<String, AlignedSubtitle>()
     override suspend fun rememberAlignedSubtitle(
         session: Session,
         itemId: String,
@@ -123,7 +125,8 @@ class FakeHomeLayoutRepository : HomeLayoutRepository {
 class FakeRewatchRepository : RewatchRepository {
     val accounts = MutableStateFlow<Map<String, List<Rewatch>>>(emptyMap())
 
-    override fun rewatches(accountKey: String): Flow<List<Rewatch>> = accounts.map { it[accountKey].orEmpty() }.distinctUntilChanged()
+    override fun rewatches(accountKey: String): Flow<List<Rewatch>> =
+        accounts.map { it[accountKey].orEmpty() }.distinctUntilChanged()
 
     override suspend fun update(accountKey: String, transform: (List<Rewatch>) -> List<Rewatch>) =
         accounts.update { it + (accountKey to transform(it[accountKey].orEmpty())) }
@@ -144,8 +147,10 @@ class FakeStoppedReports : StoppedReports by unused() {
 class FakeLibraryVisitRepository : LibraryVisitRepository {
     val accounts = mutableMapOf<String, List<LibraryVisit>>()
 
-    override suspend fun update(accountKey: String, transform: (List<LibraryVisit>) -> List<LibraryVisit>): List<LibraryVisit> =
-        transform(accounts[accountKey].orEmpty()).also { accounts[accountKey] = it }
+    override suspend fun update(
+        accountKey: String,
+        transform: (List<LibraryVisit>) -> List<LibraryVisit>,
+    ): List<LibraryVisit> = transform(accounts[accountKey].orEmpty()).also { accounts[accountKey] = it }
 
     override suspend fun clear(accountKey: String) {
         accounts -= accountKey
@@ -156,7 +161,8 @@ class FakeLibraryVisitRepository : LibraryVisitRepository {
 class FakeDroppedSeriesRepository : DroppedSeriesRepository {
     val accounts = MutableStateFlow<Map<String, List<DroppedSeries>>>(emptyMap())
 
-    override fun series(accountKey: String): Flow<List<DroppedSeries>> = accounts.map { it[accountKey].orEmpty() }.distinctUntilChanged()
+    override fun series(accountKey: String): Flow<List<DroppedSeries>> =
+        accounts.map { it[accountKey].orEmpty() }.distinctUntilChanged()
 
     override suspend fun update(accountKey: String, transform: (List<DroppedSeries>) -> List<DroppedSeries>) =
         accounts.update { it + (accountKey to transform(it[accountKey].orEmpty())) }

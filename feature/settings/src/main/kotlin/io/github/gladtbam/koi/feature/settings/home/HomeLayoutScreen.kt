@@ -143,7 +143,9 @@ internal fun HomeLayoutContent(
             label = { actionLabel(it, row.shown) },
             onSelect = {
                 // 这一行没了以后，焦点交给顶上它位置的那一行
-                if (it == HomeRowAction.REMOVE) focusAfterRemoval = (ready.rows.getOrNull(editingIndex + 1) ?: ready.rows[editingIndex - 1]).key
+                if (it == HomeRowAction.REMOVE) {
+                    focusAfterRemoval = (ready.rows.getOrNull(editingIndex + 1) ?: ready.rows[editingIndex - 1]).key
+                }
                 if (it == HomeRowAction.RENAME) {
                     editing = null
                     renaming = row

@@ -133,11 +133,13 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
     val backStack = rememberNavBackStack(root)
     val context = LocalContext.current
     val currentRoot by rememberUpdatedState(root)
+
     /** 登录成功。添加账号时登录的就是当前账号：起点不变，页面不会自己切换，退出登录流程回到设置。 */
     fun leaveLogin(account: String) {
         if (currentRoot == HomeKey(account)) {
             backStack.removeAll {
-                it is ServerSelectKey || it is LoginHeadersKey || it is LoginProxyKey || it is LoginKey || it is PhoneLoginKey
+                it is ServerSelectKey || it is LoginHeadersKey || it is LoginProxyKey || it is LoginKey ||
+                    it is PhoneLoginKey
             }
         }
     }
@@ -159,9 +161,15 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
     // 按住确认键打开的卡片菜单，首页、媒体库和搜索共用
     val cardMenuViewModel: CardMenuViewModel = hiltViewModel()
     var cardMenu by remember(root) { mutableStateOf<CardMenuTarget?>(null) }
-    fun openCardMenu(item: MediaItem, inResumeRow: Boolean = false, inNextUp: Boolean = false, inHistory: Boolean = false) {
+    fun openCardMenu(
+        item: MediaItem,
+        inResumeRow: Boolean = false,
+        inNextUp: Boolean = false,
+        inHistory: Boolean = false,
+    ) {
         val rewatching = item.id in cardMenuViewModel.rewatchedEpisodes.value
-        cardMenu = CardMenuTarget(item, inResumeRow, inNextUp, inHistory, rewatching).takeIf { it.actions().isNotEmpty() }
+        cardMenu = CardMenuTarget(item, inResumeRow, inNextUp, inHistory, rewatching)
+            .takeIf { it.actions().isNotEmpty() }
     }
     // 在一起看的组里时让整个组一起播，组开始播时应用会打开播放页。组里各人的进度都要报给服务器，不能不记录
     val recordedInGroup = stringResource(R.string.syncplay_always_recorded)
@@ -189,7 +197,8 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
                     TopLevel.Home -> backStack.openTopLevel(null)
                     TopLevel.History -> backStack.openTopLevel(WatchHistoryKey)
                     TopLevel.Settings -> settingsGuard.open { backStack.openTopLevel(SettingsKey) }
-                    is TopLevel.Library -> libraries.firstOrNull { it.id == target.id }?.let { backStack.openLibrary(it) }
+                    is TopLevel.Library -> libraries.firstOrNull { it.id == target.id }
+                        ?.let { backStack.openLibrary(it) }
                 }
             },
             onOpen = navigationViewModel::reloadIfFailed,
@@ -258,7 +267,11 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
         transitionSpec = { pageTransition(animations) },
         popTransitionSpec = { pageTransition(animations) },
         entryProvider = entryProvider {
-            loginEntries(backStack, onAddAccount = { settingsGuard.open { backStack.openOnce(ServerSelectKey) } }, onSignedIn = ::leaveLogin)
+            loginEntries(
+                backStack,
+                onAddAccount = { settingsGuard.open { backStack.openOnce(ServerSelectKey) } },
+                onSignedIn = ::leaveLogin,
+            )
             entry<HomeKey> {
                 WithDrawer(TopLevel.Home) {
                     HomeScreen(
@@ -295,7 +308,9 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
                     libraryId = key.libraryId,
                     libraryName = key.libraryName,
                     kind = key.kind,
-                    onOpenFacet = { backStack.openLibraryFacet(key, it, resources.joinWithDot(listOf(it.name, key.libraryName))) },
+                    onOpenFacet = {
+                        backStack.openLibraryFacet(key, it, resources.joinWithDot(listOf(it.name, key.libraryName)))
+                    },
                 )
             }
             entry<UpcomingKey> { key ->
@@ -369,7 +384,8 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
         onOpenPrivacyPolicy = { backStack.openOnce(LegalDocumentKey(LegalDocument.PRIVACY)) },
         onOpenTerms = { backStack.openOnce(LegalDocumentKey(LegalDocument.TERMS)) },
         // 选好账号之前（包括从选账号页去添加账号时）也不显示，两边会抢焦点
-        suppressed = promptsSuppressed || backStack.lastOrNull() is LegalDocumentKey || backStack.firstOrNull() is AccountChooserKey,
+        suppressed = promptsSuppressed || backStack.lastOrNull() is LegalDocumentKey ||
+            backStack.firstOrNull() is AccountChooserKey,
     )
     CertificatePrompt(
         suppressed = backStack.firstOrNull() is AccountChooserKey,
@@ -452,12 +468,11 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
     }
 }
 
-private fun pageTransition(animations: Boolean): ContentTransform =
-    if (animations) {
-        fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS))
-    } else {
-        EnterTransition.None togetherWith ExitTransition.None
-    }
+private fun pageTransition(animations: Boolean): ContentTransform = if (animations) {
+    fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS))
+} else {
+    EnterTransition.None togetherWith ExitTransition.None
+}
 
 /**
  * 换页时新旧两页同时在屏幕上淡入淡出，旧的那页一开始离开就不给读屏看到。不然新页面的标题出现后旧页面才消失，

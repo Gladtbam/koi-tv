@@ -121,7 +121,11 @@ internal class LeadingSilenceAudioSink(
         val frame = SilentFrame.entries.firstOrNull {
             it.fits(format.sampleMimeType, format.sampleRate, surround = format.channelCount > 2)
         } ?: return null
-        if (first.remaining() < SYNC_HEADER_BYTES || Ac3Util.parseAc3SyncframeAudioSampleCount(first) != SilentFrame.SAMPLES) return null
+        if (first.remaining() < SYNC_HEADER_BYTES ||
+            Ac3Util.parseAc3SyncframeAudioSampleCount(first) != SilentFrame.SAMPLES
+        ) {
+            return null
+        }
         return silentFrame(frame) to SilentFrame.SAMPLES
     }
 

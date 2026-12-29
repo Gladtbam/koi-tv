@@ -55,8 +55,12 @@ fun PhoneLoginScreen(
         uiState.savedAccount?.let(onSignedIn)
     }
     PhoneLoginContent(page = page, uiState = uiState, modifier = modifier)
-    uiState.untrusted?.let { CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate) }
-    uiState.newAddress?.let { NewAddressDialog(it, onAdd = viewModel::addAddress, onDismiss = viewModel::rejectAddress) }
+    uiState.untrusted?.let {
+        CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate)
+    }
+    uiState.newAddress?.let {
+        NewAddressDialog(it, onAdd = viewModel::addAddress, onDismiss = viewModel::rejectAddress)
+    }
 }
 
 @Composable
@@ -70,7 +74,10 @@ internal fun PhoneLoginContent(page: LanPageState, uiState: PhoneLoginUiState, m
     }
     Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.login_phone_title))) {
         Column(
-            modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            modifier = Modifier.padding(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(text = stringResource(R.string.login_phone_title), style = MaterialTheme.typography.headlineMedium)

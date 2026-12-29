@@ -23,16 +23,28 @@ class PreloadedVideoTest {
             MatroskaIds.SEEK_HEAD,
             element(
                 MatroskaIds.SEEK,
-                element(MatroskaIds.SEEK_ID, bytes(MatroskaIds.CUES.toLong(), 4)) + element(MatroskaIds.SEEK_POSITION, bytes(position, 4)),
+                element(MatroskaIds.SEEK_ID, bytes(MatroskaIds.CUES.toLong(), 4)) + element(
+                    MatroskaIds.SEEK_POSITION,
+                    bytes(position, 4),
+                ),
             ),
         )
         val frames = element(MatroskaIds.CLUSTER, ByteArray(cluster) { it.toByte() })
-        val content = seekHead((seekHead(0).size + frames.size).toLong()) + frames + element(MatroskaIds.CUES, ByteArray(cues) { 7 })
+        val content = seekHead((seekHead(0).size + frames.size).toLong()) + frames + element(
+            MatroskaIds.CUES,
+            ByteArray(cues) { 7 },
+        )
         return ebml + element(MatroskaIds.SEGMENT, content) + ByteArray(30)
     }
 
     private fun box(type: String, content: Int, wide: Boolean = false): ByteArray =
-        (if (wide) bytes(1, 4) else bytes(content + 8L, 4)) + type.toByteArray() + (if (wide) bytes(content + 16L, 8) else ByteArray(0)) + ByteArray(content)
+        (if (wide) bytes(1, 4) else bytes(content + 8L, 4)) + type.toByteArray() + (
+            if (wide) {
+                bytes(content + 16L, 8)
+            } else {
+                ByteArray(0)
+            }
+            ) + ByteArray(content)
 
     private fun reader(file: ByteArray, from: Int): DataReader {
         var next = from
@@ -75,7 +87,12 @@ class PreloadedVideoTest {
         val file = mkv(cluster = 500)
         assertEquals(file.size, preloader(file).load("u", headBytes = 100_000)?.sizeBytes)
         assertEquals(1, opened.size)
-        assertNull(VideoIndex.position(ebml + element(MatroskaIds.SEGMENT, element(MatroskaIds.CLUSTER, ByteArray(9)), 90_000), 100_000))
+        assertNull(
+            VideoIndex.position(
+                ebml + element(MatroskaIds.SEGMENT, element(MatroskaIds.CLUSTER, ByteArray(9)), 90_000),
+                100_000,
+            ),
+        )
         assertNull(VideoIndex.position(ByteArray(200) { 0x55 }, 100_000))
     }
 

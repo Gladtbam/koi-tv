@@ -37,7 +37,11 @@ fun Tracks.toPlayerTracks(): List<PlayerTrack> = groups.mapIndexedNotNull { grou
  * 字幕在读文件时就解析了，原来的格式在 codecs 里。
  */
 internal fun serverCodecName(format: Format): String? {
-    val mimeType = if (format.sampleMimeType == MimeTypes.APPLICATION_MEDIA3_CUES) format.codecs else format.sampleMimeType
+    val mimeType = if (format.sampleMimeType == MimeTypes.APPLICATION_MEDIA3_CUES) {
+        format.codecs
+    } else {
+        format.sampleMimeType
+    }
     return when (mimeType) {
         MimeTypes.AUDIO_AAC -> "aac"
         MimeTypes.AUDIO_AC3 -> "ac3"

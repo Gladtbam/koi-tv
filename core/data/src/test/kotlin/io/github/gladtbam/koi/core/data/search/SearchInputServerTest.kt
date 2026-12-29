@@ -25,7 +25,8 @@ class SearchInputServerTest {
 
     private fun post(body: String, origin: String = "http://192.168.1.20:8790") = request(
         "POST /query HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nOrigin: $origin\r\nAccept-Language: zh-CN\r\n" +
-            "Content-Type: application/x-www-form-urlencoded;charset=UTF-8\r\nContent-Length: ${body.length}\r\n\r\n$body",
+            "Content-Type: application/x-www-form-urlencoded;charset=UTF-8\r\nContent-Length: ${body.length}\r\n\r\n" +
+            "$body",
     )
 
     /** 发 [requests] 时搜索页收到的内容。 */

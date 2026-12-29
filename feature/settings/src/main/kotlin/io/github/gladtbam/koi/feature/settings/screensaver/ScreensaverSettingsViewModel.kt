@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.ScreensaverSettings
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ServerResult
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** 屏保能用的一个媒体库，[used] 为 false 时不放它的图。 */
 internal data class ScreensaverLibrary(val id: String, val name: String, val used: Boolean)
@@ -52,8 +52,14 @@ class ScreensaverSettingsViewModel @Inject constructor(
         sessions.activeSession.filterNotNull().distinctUntilChangedBy { it.key }.flatMapLatest { session ->
             flow {
                 emit(null)
-                val all = (mediaLibraries.get(session) as? ServerResult.Success)?.value.orEmpty().filter { it.type.hasBackdrops }
-                emitAll(homeLayouts.layout(session.key).map { layout -> all.map { ScreensaverLibrary(it.id, it.name, it.id !in layout.screensaverExcluded) } })
+                val all =
+                    (mediaLibraries.get(session) as? ServerResult.Success)?.value.orEmpty()
+                        .filter { it.type.hasBackdrops }
+                emitAll(
+                    homeLayouts.layout(session.key).map { layout ->
+                        all.map { ScreensaverLibrary(it.id, it.name, it.id !in layout.screensaverExcluded) }
+                    },
+                )
             }
         }
 
@@ -64,7 +70,9 @@ class ScreensaverSettingsViewModel @Inject constructor(
     internal fun setLibraryUsed(id: String, used: Boolean) {
         viewModelScope.launch {
             val session = sessions.activeSession.first() ?: return@launch
-            homeLayouts.update(session.key) { it.copy(screensaverExcluded = if (used) it.screensaverExcluded - id else it.screensaverExcluded + id) }
+            homeLayouts.update(session.key) {
+                it.copy(screensaverExcluded = if (used) it.screensaverExcluded - id else it.screensaverExcluded + id)
+            }
         }
     }
 }

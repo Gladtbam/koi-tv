@@ -29,14 +29,19 @@ class SearchInputServer(tempDir: File) : LanServer("Koi:SearchInput", tempDir) {
     @Volatile
     var current: String = ""
 
-    private val _queries = MutableSharedFlow<PhoneQuery>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val _queries =
+        MutableSharedFlow<PhoneQuery>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** 手机上每次发来的内容，按先后顺序。 */
     val queries: SharedFlow<PhoneQuery> = _queries.asSharedFlow()
 
     override fun answer(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream): Boolean {
         when {
-            request.path == "/" && request.method == "GET" -> respondHtml(output, 200, SearchInputPage.form(lang, current))
+            request.path == "/" && request.method == "GET" -> respondHtml(
+                output,
+                200,
+                SearchInputPage.form(lang, current),
+            )
             request.path == "/query" && request.method == "POST" -> receive(request, lang, input, output)
             else -> return false
         }

@@ -53,21 +53,30 @@ class LibraryViewModelTest {
     private val homeLayouts = object : HomeLayoutRepository {
         override fun layout(accountKey: String) = homeLayout
 
-        override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) = homeLayout.update(transform)
+        override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) =
+            homeLayout.update(transform)
     }
 
     private val views = mutableMapOf<String, LibraryView>()
     private val libraryViews = object : LibraryViewRepository {
-        override suspend fun view(accountKey: String, parentId: String) = views["$accountKey $parentId"] ?: LibraryView()
+        override suspend fun view(accountKey: String, parentId: String) =
+            views["$accountKey $parentId"] ?: LibraryView()
 
         override suspend fun remember(accountKey: String, parentId: String, view: LibraryView) {
             views["$accountKey $parentId"] = view
         }
     }
 
-    private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES, facet: TitleFacet? = null, parentId: String = "lib-1", opened: HomeRowView? = null) =
-        LibraryViewModel(parentId, kind, facet, opened, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts, libraryViews, posterSize)
-            .also { showing(it.uiState) }
+    private fun viewModel(
+        kind: BrowseKind = BrowseKind.MOVIES,
+        facet: TitleFacet? = null,
+        parentId: String = "lib-1",
+        opened: HomeRowView? = null,
+    ) = LibraryViewModel(
+        parentId, kind, facet, opened, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts,
+        libraryViews, posterSize,
+    )
+        .also { showing(it.uiState) }
 
     private fun LibraryViewModel.items(): LibraryContent.Items = uiState.value.content as LibraryContent.Items
 
@@ -95,7 +104,10 @@ class LibraryViewModelTest {
         service.requests.clear()
         val again = viewModel()
         assertEquals(BrowseSort.RATING to unplayed, again.uiState.value.run { sort to filter })
-        assertEquals(listOf(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.RATING, 0, 60, unplayed)), service.requests)
+        assertEquals(
+            listOf(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.RATING, 0, 60, unplayed)),
+            service.requests,
+        )
 
         // 看同类的页面不记，也不受影响
         val facet = viewModel(BrowseKind.ALL_TITLES, TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
@@ -139,7 +151,10 @@ class LibraryViewModelTest {
         first.selectSort(BrowseSort.YEAR)
         assertEquals(LibraryView(), views.values.single())
         first.selectLayout(LibraryLayout.LIST)
-        assertEquals(LibraryView(layout = LibraryLayout.LIST), viewModel(BrowseKind.ALL_TITLES, facet, parentId = "").uiState.value.view)
+        assertEquals(
+            LibraryView(layout = LibraryLayout.LIST),
+            viewModel(BrowseKind.ALL_TITLES, facet, parentId = "").uiState.value.view,
+        )
         assertEquals(LibraryLayout.POSTERS, viewModel().uiState.value.view.layout)
     }
 
@@ -149,7 +164,10 @@ class LibraryViewModelTest {
         viewModel.changeFilter { BrowseFilter(genreIds = setOf("g1", "g2")) }
         viewModel.toggleHomeRow("悬疑或推理", "动画", landscape = false)
         assertTrue(viewModel.onHome.value)
-        assertEquals(HomeRowView(filter = BrowseFilter(genreIds = setOf("g1", "g2"))), homeLayout.value.customRows.single().view)
+        assertEquals(
+            HomeRowView(filter = BrowseFilter(genreIds = setOf("g1", "g2"))),
+            homeLayout.value.customRows.single().view,
+        )
 
         viewModel.selectSort(BrowseSort.RATING)
         assertFalse(viewModel.onHome.value)
@@ -179,7 +197,10 @@ class LibraryViewModelTest {
 
         viewModel.toggleHomeRow("悬疑", "动画", landscape = false)
         assertTrue(viewModel.onHome.value)
-        assertEquals(listOf(CustomHomeRow("lib-1", "悬疑", BrowseKind.ALL_TITLES, facet = facet)), homeLayout.value.customRows)
+        assertEquals(
+            listOf(CustomHomeRow("lib-1", "悬疑", BrowseKind.ALL_TITLES, facet = facet)),
+            homeLayout.value.customRows,
+        )
 
         viewModel.toggleHomeRow("悬疑", "动画", landscape = false)
         assertFalse(viewModel.onHome.value)
@@ -390,7 +411,10 @@ class LibraryViewModelTest {
         viewModel.changeFilter { BrowseFilter(played = PlayedFilter.UNPLAYED) }
         val unplayed = BrowseFilter(played = PlayedFilter.UNPLAYED)
         assertEquals(unplayed, viewModel.uiState.value.filter)
-        assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 0, 60, unplayed), service.requests.last())
+        assertEquals(
+            BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 0, 60, unplayed),
+            service.requests.last(),
+        )
 
         viewModel.changeFilter { BrowseFilter(played = PlayedFilter.UNPLAYED) }
         assertEquals(3, service.requests.size)
@@ -666,5 +690,4 @@ class LibraryViewModelTest {
         assertEquals(listOf(0 to 60, 60 to 60, 0 to 120), service.requests.map { it.startIndex to it.limit })
         assertEquals(120, viewModel.items().items.size)
     }
-
 }

@@ -70,7 +70,13 @@ import io.github.gladtbam.koi.feature.settings.SectionTitle
 fun TextSubtitleStyleScreen(modifier: Modifier = Modifier, viewModel: TextSubtitleStyleViewModel = hiltViewModel()) {
     val style by viewModel.style.collectAsStateWithLifecycle()
     val fonts by viewModel.fonts.collectAsStateWithLifecycle()
-    TextSubtitleStyleContent(style, fonts, onChange = viewModel::update, onReset = viewModel::reset, modifier = modifier)
+    TextSubtitleStyleContent(
+        style,
+        fonts,
+        onChange = viewModel::update,
+        onReset = viewModel::reset,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -95,7 +101,10 @@ internal fun TextSubtitleStyleContent(
                 top = KoiDimens.SafeAreaVertical,
             ),
         ) {
-            Text(text = stringResource(R.string.text_subtitle_style_title), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = stringResource(R.string.text_subtitle_style_title),
+                style = MaterialTheme.typography.headlineMedium,
+            )
             Text(
                 text = stringResource(R.string.text_subtitle_style_intro),
                 modifier = Modifier.padding(vertical = 4.dp),
@@ -135,7 +144,9 @@ internal fun TextSubtitleStyleContent(
                         FontRow(
                             selected = style.font ?: SubstituteRules.NOTO_SANS_CJK,
                             fonts = fonts,
-                            onSelect = { font -> onChange { it.copy(font = font.takeIf { it != SubstituteRules.NOTO_SANS_CJK }) } },
+                            onSelect = { font ->
+                                onChange { it.copy(font = font.takeIf { it != SubstituteRules.NOTO_SANS_CJK }) }
+                            },
                             modifier = Modifier.restorableFocus(focusMemory, key = "font"),
                         )
                     }
@@ -206,7 +217,9 @@ private fun FontRow(selected: String, fonts: List<String>?, onSelect: (String) -
             fonts?.size == 1 -> stringResource(R.string.text_subtitle_style_font_import)
             else -> null
         },
-        optionDetail = { if (it == SubstituteRules.NOTO_SANS_CJK) stringResource(R.string.fonts_source_bundled) else null },
+        optionDetail = {
+            if (it == SubstituteRules.NOTO_SANS_CJK) stringResource(R.string.fonts_source_bundled) else null
+        },
         modifier = modifier,
     )
 }
@@ -303,5 +316,4 @@ private fun colorLabel(color: TextSubtitleColor): Int = when (color) {
 
 /** 预览的宽度。界面调大时缩小一些，右边的选项面板弹出来也挡不住它。 */
 @Composable
-private fun previewWidth(): Dp =
-    minOf(480.dp, screenWidth() - KoiDimens.SafeAreaHorizontal - SidePanelWidth - 12.dp)
+private fun previewWidth(): Dp = minOf(480.dp, screenWidth() - KoiDimens.SafeAreaHorizontal - SidePanelWidth - 12.dp)

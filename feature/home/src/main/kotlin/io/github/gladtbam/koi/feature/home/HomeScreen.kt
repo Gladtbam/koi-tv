@@ -111,10 +111,12 @@ fun HomeScreen(
         elsewhere = elsewhere,
         onTakeOver = { playing ->
             // 连按两下也只播一次
-            if (!takingOver) scope.launch {
-                takingOver = true
-                onPlay(elsewhereViewModel.takeOver(playing))
-                takingOver = false
+            if (!takingOver) {
+                scope.launch {
+                    takingOver = true
+                    onPlay(elsewhereViewModel.takeOver(playing))
+                    takingOver = false
+                }
             }
         },
         onRetry = viewModel::retry,
@@ -136,7 +138,11 @@ internal fun HomeScreenContent(
     onTakeOver: (PlayingElsewhere) -> Unit = {},
 ) {
     val pageFocus = remember { PageFocus() }
-    Surface(modifier = modifier.fillMaxSize().onFocusChanged { pageFocus.hasFocus = it.hasFocus }.announced(stringResource(R.string.home_title))) {
+    Surface(
+        modifier = modifier.fillMaxSize().onFocusChanged {
+            pageFocus.hasFocus = it.hasFocus
+        }.announced(stringResource(R.string.home_title)),
+    ) {
         when (val content = uiState.content) {
             HomeContent.Loading -> HomeSkeleton(accountName = uiState.accountName, serverName = uiState.serverName)
             HomeContent.NothingToShow -> StatusMessage(text = stringResource(R.string.home_nothing_to_show))
@@ -191,23 +197,28 @@ private fun HomeRows(
     val listState = rememberLazyListState()
     val anchor = rememberListAnchor(listState)
     // 之后内容刷新时不再恢复：焦点可能已经移到左侧导航上了。焦点所在的卡片没了时见下面的 refocusWhenGone
-    if (takesFocus) RestoreFocusEffect(focusMemory, Unit) {
-        // 记住的卡片已经不在了（比如取消了收藏），焦点要放到第一张卡片上：先回到顶部，它才排得出来
-        val remembered = focusMemory.restoreKey
-        val gone = remembered != null && rows.none { row ->
-            row is HomeRow.Items &&
-                (row.items.any { "${row.key}/${it.id}" == remembered } || (row.more != null && "${row.key}/$MORE_KEY" == remembered))
+    if (takesFocus) {
+        RestoreFocusEffect(focusMemory, Unit) {
+            // 记住的卡片已经不在了（比如取消了收藏），焦点要放到第一张卡片上：先回到顶部，它才排得出来
+            val remembered = focusMemory.restoreKey
+            val gone = remembered != null && rows.none { row ->
+                row is HomeRow.Items &&
+                    (
+                        row.items.any { "${row.key}/${it.id}" == remembered } ||
+                            (row.more != null && "${row.key}/$MORE_KEY" == remembered)
+                        )
+            }
+            if (gone) {
+                listState.scrollBackTo(0, 0)
+                return@RestoreFocusEffect
+            }
+            val index = when (val key = anchor.entryKey) {
+                null -> -1
+                HEADER_KEY -> 0
+                else -> rows.indexOfFirst { it.key == key }.let { if (it < 0) -1 else it + 1 }
+            }
+            listState.scrollBackTo(index, anchor.entryOffset)
         }
-        if (gone) {
-            listState.scrollBackTo(0, 0)
-            return@RestoreFocusEffect
-        }
-        val index = when (val key = anchor.entryKey) {
-            null -> -1
-            HEADER_KEY -> 0
-            else -> rows.indexOfFirst { it.key == key }.let { if (it < 0) -1 else it + 1 }
-        }
-        listState.scrollBackTo(index, anchor.entryOffset)
     }
 
     // 背景跟着焦点所在的卡片换；焦点停稳了才换，快速划过时不加载中间那些图
@@ -215,7 +226,12 @@ private fun HomeRows(
 
     var focusedCard by remember { mutableStateOf<FocusedCard?>(null) }
     // 内容在后台刷新时，正在看的那一行、那一张都不动
-    KeepFocusedInPlace(listState, keys = remember(rows) { listOf(HEADER_KEY) + rows.map { it.key } }) { focusedCard?.rowKey }
+    KeepFocusedInPlace(
+        listState,
+        keys = remember(rows) {
+            listOf(HEADER_KEY) + rows.map { it.key }
+        },
+    ) { focusedCard?.rowKey }
     Box(modifier = Modifier.fillMaxSize()) {
         FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
         LazyColumn(
@@ -228,7 +244,12 @@ private fun HomeRows(
                     // 整行没了时，顶上来的那一行可能在屏幕外面
                     scrollTo = { key ->
                         val index = rows.indexOfFirst { key.startsWith("${it.key}/") } + 1
-                        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) listState.scrollBackTo(index, 0)
+                        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                            listState.scrollBackTo(
+                                index,
+                                0,
+                            )
+                        }
                     },
                 )
                 .returnFocusOnEnter(focusMemory),
@@ -259,7 +280,14 @@ private fun HomeRows(
                 }
             }
             // 海报行和横版行的卡片不一样，滚动时各复用各的
-            itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> (row as? HomeRow.Items)?.style }) { rowIndex, row ->
+            itemsIndexed(
+                rows,
+                key = { _, row -> row.key },
+                contentType = { _, row -> (row as? HomeRow.Items)?.style },
+            ) {
+                    rowIndex,
+                    row,
+                ->
                 when (row) {
                     is HomeRow.Items -> {
                         // 卡片的回调只引用这几项，不引用整行：行里有一部变了时，其他卡片不用跟着重组
@@ -268,7 +296,12 @@ private fun HomeRows(
                         val following = resuming || row.title == RowTitle.NextUp
                         val marksNew = row.marksNew
                         val rowState = rememberLazyListState()
-                        KeepFocusedInPlace(rowState, keys = remember(row) { row.items.map { it.id } + listOfNotNull(row.more?.let { MORE_KEY }) }) {
+                        KeepFocusedInPlace(
+                            rowState,
+                            keys = remember(row) {
+                                row.items.map { it.id } + listOfNotNull(row.more?.let { MORE_KEY })
+                            },
+                        ) {
                             focusedCard?.takeIf { it.rowKey == rowKey }?.itemId
                         }
                         CardRow(title = row.title.text(), state = rowState) {
@@ -291,9 +324,21 @@ private fun HomeRows(
                                 val isNew = marksNew && item.id in uiState.newItems
                                 when (row.style) {
                                     CardStyle.POSTER ->
-                                        PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, isNew = isNew, onLongClick = openMenu)
+                                        PosterCard(
+                                            item,
+                                            onClick = { onItemClick(item) },
+                                            modifier = cardModifier,
+                                            isNew = isNew,
+                                            onLongClick = openMenu,
+                                        )
                                     CardStyle.THUMB ->
-                                        ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, isNew = isNew, onLongClick = openMenu)
+                                        ThumbCard(
+                                            item,
+                                            onClick = { onItemClick(item) },
+                                            modifier = cardModifier,
+                                            isNew = isNew,
+                                            onLongClick = openMenu,
+                                        )
                                 }
                             }
                             row.more?.let { more ->
@@ -305,7 +350,14 @@ private fun HomeRows(
                                         modifier = Modifier
                                             .restorableFocus(memory = focusMemory, key = "$rowKey/$MORE_KEY")
                                             .onFocusChanged {
-                                                if (it.isFocused) focusedCard = FocusedCard(rowKey, rowIndex, MORE_KEY, row.items.size)
+                                                if (it.isFocused) {
+                                                    focusedCard = FocusedCard(
+                                                        rowKey,
+                                                        rowIndex,
+                                                        MORE_KEY,
+                                                        row.items.size,
+                                                    )
+                                                }
                                             },
                                     )
                                 }
@@ -460,7 +512,8 @@ private fun ElsewhereCard(shown: ElsewhereItem, onClick: () -> Unit, modifier: M
     val title = joinWithDot(listOfNotNull(seriesTitle(item) ?: workTitle(item), episodeCode(item)))
     val position = shown.playing.positionMillis
     val here = stringResource(R.string.home_elsewhere_continue)
-    val spoken = spokenList(title, stringResource(R.string.home_elsewhere, shown.playing.deviceName, spokenTime(position)), here)
+    val spoken =
+        spokenList(title, stringResource(R.string.home_elsewhere, shown.playing.deviceName, spokenTime(position)), here)
     ActionListItem(
         onClick = onClick,
         headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -494,8 +547,7 @@ private fun RowTitle.text(): String = when (this) {
     is RowTitle.Custom -> name
 }
 
-private fun logoutLabel(loggingOut: Boolean): Int =
-    if (loggingOut) R.string.home_logging_out else R.string.home_logout
+private fun logoutLabel(loggingOut: Boolean): Int = if (loggingOut) R.string.home_logging_out else R.string.home_logout
 
 @Preview(device = "id:tv_1080p")
 @Composable

@@ -28,17 +28,29 @@ class CastKeysTest {
     private class Actions : PlaybackActions by unused() {
         val log = mutableListOf<String>()
 
-        override fun play() { log += "play" }
-        override fun pause() { log += "pause" }
-        override fun togglePlay() { log += "toggle" }
-        override fun seekTo(positionMillis: Long) { log += "seek $positionMillis" }
-        override fun selectSubtitle(index: Int?) { log += "subtitle $index" }
+        override fun play() {
+            log += "play"
+        }
+        override fun pause() {
+            log += "pause"
+        }
+        override fun togglePlay() {
+            log += "toggle"
+        }
+        override fun seekTo(positionMillis: Long) {
+            log += "seek $positionMillis"
+        }
+        override fun selectSubtitle(index: Int?) {
+            log += "subtitle $index"
+        }
         override var chosenAudio: Int? = null
         override fun selectAudio(index: Int) {
             log += "audio $index"
             chosenAudio = index
         }
-        override fun setNightMode(enabled: Boolean) { log += "night $enabled" }
+        override fun setNightMode(enabled: Boolean) {
+            log += "night $enabled"
+        }
     }
 
     private class FixedPlayer : Player by unused() {
@@ -175,7 +187,15 @@ class CastKeysTest {
     }
 
     private fun audio(index: Int) = AudioOption(
-        AudioTrack(index = index, codec = "aac", profile = null, language = null, title = null, channels = 2, isDefault = false),
+        AudioTrack(
+            index = index,
+            codec = "aac",
+            profile = null,
+            language = null,
+            title = null,
+            channels = 2,
+            isDefault = false,
+        ),
         available = true,
     )
 

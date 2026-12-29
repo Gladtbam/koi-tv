@@ -5,10 +5,7 @@ import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 
 /** 播放页用的按键对应：按一下和长按各一份，都不含无操作的键。 */
-data class KeyBindings(
-    val press: Map<Int, RemoteAction>,
-    val longPress: Map<Int, RemoteAction>,
-)
+data class KeyBindings(val press: Map<Int, RemoteAction>, val longPress: Map<Int, RemoteAction>)
 
 /**
  * 遥控器按键和操作的对应。按键用 Android 的按键码（[KeyEvent] 的 KEYCODE_*）。
@@ -114,7 +111,9 @@ object RemoteKeyBindings {
 
     /** 同一个键的不同写法：小键盘的数字当作主键盘的数字，回车当作确认键。 */
     fun canonical(keyCode: Int): Int = when (keyCode) {
-        in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> keyCode - KeyEvent.KEYCODE_NUMPAD_0 + KeyEvent.KEYCODE_0
+        in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 ->
+            keyCode - KeyEvent.KEYCODE_NUMPAD_0 +
+                KeyEvent.KEYCODE_0
         KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> KeyEvent.KEYCODE_DPAD_CENTER
         else -> keyCode
     }
@@ -126,7 +125,11 @@ object RemoteKeyBindings {
     fun help(bindings: KeyBindings): List<RemoteKeyHelp> {
         fun row(keys: List<Int>) = RemoteKeyHelp(keys, bindings.press[keys.first()], bindings.longPress[keys.first()])
         val digits = DIGIT_KEYS.map { row(listOf(it)) }
-        val digitRows = if (digits.distinctBy { it.press to it.longPress }.size == 1) listOf(row(DIGIT_KEYS)) else digits
+        val digitRows = if (digits.distinctBy { it.press to it.longPress }.size == 1) {
+            listOf(row(DIGIT_KEYS))
+        } else {
+            digits
+        }
         val others = (bindings.press.keys + bindings.longPress.keys)
             .filter { it !in NAVIGATION_KEYS && it !in DIGIT_KEYS }
             .filterNot { isMediaKey(it) && bindings.press[it] == DEFAULTS[it] && it !in bindings.longPress }
@@ -197,8 +200,11 @@ object RemoteKeyBindings {
         withOverride(overrides, keys, action, DEFAULTS, ::actionsFor)
 
     /** 把 [keys] 长按都设成 [action] 后要存的部分，规则同 [withAction]。 */
-    fun withLongPressAction(longPressOverrides: Map<Int, String>, keys: Collection<Int>, action: RemoteAction): Map<Int, String> =
-        withOverride(longPressOverrides, keys, action, LONG_PRESS_DEFAULTS, ::longPressActionsFor)
+    fun withLongPressAction(
+        longPressOverrides: Map<Int, String>,
+        keys: Collection<Int>,
+        action: RemoteAction,
+    ): Map<Int, String> = withOverride(longPressOverrides, keys, action, LONG_PRESS_DEFAULTS, ::longPressActionsFor)
 
     private fun withOverride(
         overrides: Map<Int, String>,

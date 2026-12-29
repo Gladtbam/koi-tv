@@ -39,7 +39,15 @@ class ItemExtrasTest {
     private val library = object : MediaLibraryService by unused() {
         override suspend fun episodes(session: Session, seriesId: String, seasonId: String) = season
     }
-    private val thumbnails = TrickplayInfo(width = 320, height = 180, tileWidth = 10, tileHeight = 10, thumbnailCount = 100, intervalMillis = 10_000)
+    private val thumbnails =
+        TrickplayInfo(
+            width = 320,
+            height = 180,
+            tileWidth = 10,
+            tileHeight = 10,
+            thumbnailCount = 100,
+            intervalMillis = 10_000,
+        )
     private val intro = MediaSegment(SegmentType.INTRO, 0, 90_000)
     private val item = episode("e1").copy(seasonId = "s1", runTimeMillis = 1_400_000)
 
@@ -66,7 +74,10 @@ class ItemExtrasTest {
 
     @Test
     fun `详情里带着片段时不再问服务器`() = runTest {
-        extras().load(testSession, itemDetail(item).copy(segments = listOf(intro), chapters = listOf(Chapter(startMillis = 0, name = "OP"))))
+        extras().load(
+            testSession,
+            itemDetail(item).copy(segments = listOf(intro), chapters = listOf(Chapter(startMillis = 0, name = "OP"))),
+        )
         runCurrent()
         assertEquals(0, segmentRequests)
         assertEquals(listOf(intro), stage.ready?.skipSegments)
@@ -112,5 +123,4 @@ class ItemExtrasTest {
         runCurrent()
         assertEquals(emptyList<MediaItem>(), stage.ready?.seasonEpisodes)
     }
-
 }

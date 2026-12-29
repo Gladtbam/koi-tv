@@ -126,7 +126,11 @@ internal fun BoxScope.PlayerPanels(
             modifier = end,
         )
         SidePanel.Speed -> SpeedPanel(speed = state.playbackSpeed, onSelect = actions::setPlaybackSpeed, modifier = end)
-        SidePanel.SleepTimer -> SleepTimerPanel(timer = state.sleepTimer, onSelect = actions::setSleepTimer, modifier = end)
+        SidePanel.SleepTimer -> SleepTimerPanel(
+            timer = state.sleepTimer,
+            onSelect = actions::setSleepTimer,
+            modifier = end,
+        )
         SidePanel.More -> MorePanel(
             screenshotCount = screenshots.count,
             from = returningFrom,

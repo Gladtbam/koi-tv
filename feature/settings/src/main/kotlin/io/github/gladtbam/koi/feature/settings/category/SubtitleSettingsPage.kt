@@ -39,7 +39,9 @@ internal fun SubtitleSettingsPage(
                 options = listOf(null, LanguagePreference.SUBTITLES_OFF) + LanguagePreference.SUBTITLE_LANGUAGES,
                 isSelected = { it == languages.subtitle },
                 label = { subtitleLanguageText(it) },
-                onSelect = { value -> viewModel.updatePlayback { it.copy(languages = it.languages.copy(subtitle = value)) } },
+                onSelect = { value ->
+                    viewModel.updatePlayback { it.copy(languages = it.languages.copy(subtitle = value)) }
+                },
                 panelDescription = stringResource(R.string.settings_subtitle_language_detail),
                 modifier = Modifier.settingRow(focusMemory, "subtitleLanguage", isDefault = true),
             )
@@ -51,7 +53,9 @@ internal fun SubtitleSettingsPage(
                     title = stringResource(R.string.settings_hide_other_subtitles),
                     detail = stringResource(R.string.settings_hide_other_subtitles_detail),
                     checked = languages.hideOtherSubtitles,
-                    onChange = { value -> viewModel.updatePlayback { it.copy(languages = it.languages.copy(hideOtherSubtitles = value)) } },
+                    onChange = { value ->
+                        viewModel.updatePlayback { it.copy(languages = it.languages.copy(hideOtherSubtitles = value)) }
+                    },
                     modifier = Modifier.settingRow(focusMemory, "hideOtherSubtitles"),
                 )
             }
@@ -62,7 +66,9 @@ internal fun SubtitleSettingsPage(
                 UnderstoodLanguagesRow(
                     languages = languages,
                     onSelect = { language, selected ->
-                        viewModel.updatePlayback { it.copy(languages = it.languages.withUnderstood(language, selected)) }
+                        viewModel.updatePlayback {
+                            it.copy(languages = it.languages.withUnderstood(language, selected))
+                        }
                     },
                     modifier = Modifier.settingRow(focusMemory, "understoodLanguages"),
                 )
@@ -98,7 +104,9 @@ internal fun SubtitleSettingsPage(
             )
         }
         item {
-            val selected = uiState.playback.subtitleResolution.takeIf { it in device.subtitleResolutions } ?: SubtitleResolution.AUTO
+            val selected = uiState.playback.subtitleResolution.takeIf {
+                it in device.subtitleResolutions
+            } ?: SubtitleResolution.AUTO
             ChoiceSettingRow(
                 title = stringResource(R.string.settings_subtitle_resolution),
                 value = subtitleResolutionText(selected),
@@ -108,7 +116,10 @@ internal fun SubtitleSettingsPage(
                 optionDetail = {
                     when (it) {
                         SubtitleResolution.AUTO ->
-                            stringResource(R.string.settings_subtitle_resolution_auto_detail, subtitleResolutionText(device.autoSubtitleResolution))
+                            stringResource(
+                                R.string.settings_subtitle_resolution_auto_detail,
+                                subtitleResolutionText(device.autoSubtitleResolution),
+                            )
                         SubtitleResolution.P2160 -> stringResource(R.string.settings_subtitle_resolution_4k_detail)
                         else -> null
                     }
@@ -146,7 +157,8 @@ private fun UnderstoodLanguagesRow(
 ) {
     var open by remember { mutableStateOf(false) }
     val title = stringResource(R.string.settings_understood_languages)
-    val selected = LanguagePreference.AUDIO_LANGUAGES.filter { it in languages.understood }.map { preferredLanguageText(it) }
+    val selected =
+        LanguagePreference.AUDIO_LANGUAGES.filter { it in languages.understood }.map { preferredLanguageText(it) }
     LinkSettingRow(
         title = title,
         detail = selected.joinToString(stringResource(R.string.settings_languages_separator))
@@ -168,8 +180,11 @@ private fun UnderstoodLanguagesRow(
 }
 
 @Composable
-private fun subtitleLanguageText(language: String?): String =
-    if (language == LanguagePreference.SUBTITLES_OFF) stringResource(R.string.settings_subtitle_language_off) else preferredLanguageText(language)
+private fun subtitleLanguageText(language: String?): String = if (language == LanguagePreference.SUBTITLES_OFF) {
+    stringResource(R.string.settings_subtitle_language_off)
+} else {
+    preferredLanguageText(language)
+}
 
 @Composable
 private fun subtitleResolutionText(resolution: SubtitleResolution): String = when (resolution) {

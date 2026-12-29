@@ -45,9 +45,11 @@ object SubtitleAligner {
         var best: Candidate? = null
         var sameRate = 0
         for (drift in SubtitleTiming.KNOWN_PPM) {
-            val candidate = candidate(subtitle, LongArray(reference.size) { SubtitleTiming.unstretch(reference[it], drift) }, drift)
+            val candidate =
+                candidate(subtitle, LongArray(reference.size) { SubtitleTiming.unstretch(reference[it], drift) }, drift)
             if (drift == 0) sameRate = candidate.matches
-            val better = drift == 0 || candidate.beats(sameRate) && (best == null || candidate.beats(best.matches))
+            val better = drift == 0 ||
+                (candidate.beats(sameRate) && (best == null || candidate.beats(best.matches)))
             if (candidate.clear && better) best = candidate
         }
         return best?.let { SubtitleTiming(it.delay, it.drift) }
@@ -88,11 +90,19 @@ object SubtitleAligner {
         val from = subtitle.firstAtLeast(reference.first() - delay - TOLERANCE_MS)
         val to = subtitle.firstAtLeast(reference.last() - delay + TOLERANCE_MS)
         val lines = minOf(reference.size, to - from)
-        val chance = reference.size * minOf(1.0, (to - from) * 2.0 * TOLERANCE_MS / (reference.last() - reference.first()).coerceAtLeast(1))
-        val clear = top >= other * MIN_LEAD && top >= MIN_MATCHES && top >= lines * MIN_SHARE && top >= chance + MIN_SIGMAS * sqrt(chance)
+        val chance = reference.size * minOf(
+            1.0,
+            (to - from) * 2.0 * TOLERANCE_MS / (reference.last() - reference.first()).coerceAtLeast(1),
+        )
+        val clear =
+            top >= other * MIN_LEAD && top >= MIN_MATCHES && top >= lines * MIN_SHARE &&
+                top >= chance + MIN_SIGMAS * sqrt(chance)
 
         // 句子各自差多少，取中间的那个，不受碰巧对上的影响
-        val exact = reference.map { start -> subtitle.differenceNearest(start, delay) }.filter { abs(it - delay) <= TOLERANCE_MS }.sorted()
+        val exact =
+            reference.map { start -> subtitle.differenceNearest(start, delay) }.filter {
+                abs(it - delay) <= TOLERANCE_MS
+            }.sorted()
         val median = if (exact.isEmpty()) delay else exact[exact.size / 2]
         return Candidate(Math.floorDiv(median + STEP_MS / 2, STEP_MS) * STEP_MS, drift, top, clear)
     }

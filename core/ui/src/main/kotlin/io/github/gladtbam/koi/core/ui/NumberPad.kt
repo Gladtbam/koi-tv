@@ -51,13 +51,20 @@ fun NumberPad(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-            val delete = @Composable { NumberKey(label = stringResource(R.string.ui_pin_delete), onClick = onDelete, small = true) }
+            val delete = @Composable {
+                NumberKey(label = stringResource(R.string.ui_pin_delete), onClick = onDelete, small = true)
+            }
             if (confirm == null) Spacer(Modifier.width(KeyWidth)) else delete()
             NumberKey(label = "0", onClick = { onDigit(0) })
             if (confirm == null) {
                 delete()
             } else {
-                NumberKey(label = confirm.label, onClick = confirm.onClick, small = true, modifier = Modifier.focusRequester(confirm.focus))
+                NumberKey(
+                    label = confirm.label,
+                    onClick = confirm.onClick,
+                    small = true,
+                    modifier = Modifier.focusRequester(confirm.focus),
+                )
             }
         }
     }
@@ -72,7 +79,11 @@ private fun NumberKey(label: String, onClick: () -> Unit, modifier: Modifier = M
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
         Box(modifier = Modifier.size(KeyWidth, KeyHeight), contentAlignment = Alignment.Center) {
-            Text(text = label, style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text(
+                text = label,
+                style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+            )
         }
     }
 }

@@ -57,7 +57,8 @@ internal class PlaybackProblems(
         scope.launch {
             val account = session?.let { server.account(it) }
             when {
-                session != null && (account as? ServerResult.Failure)?.error == ServerError.SESSION_EXPIRED -> expireSession(session)
+                session != null &&
+                    (account as? ServerResult.Failure)?.error == ServerError.SESSION_EXPIRED -> expireSession(session)
                 // 问的这会儿已经换了集或者重试了，出错的那个播放器不在了
                 stage.playback.value === playback -> show(errorCode)
             }
@@ -93,5 +94,6 @@ internal class PlaybackProblems(
         }
     }
 
-    private fun isInterruption(kind: PlaybackErrorKind) = kind == PlaybackErrorKind.NETWORK || kind == PlaybackErrorKind.READ
+    private fun isInterruption(kind: PlaybackErrorKind) =
+        kind == PlaybackErrorKind.NETWORK || kind == PlaybackErrorKind.READ
 }

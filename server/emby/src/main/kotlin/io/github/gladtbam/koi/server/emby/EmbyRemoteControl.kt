@@ -59,9 +59,7 @@ internal sealed interface EmbySocketMessage {
  * 服务器不让声明时照样连着收通知。服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive；连接断了等一会儿重连，一直连不上时越等越久。
  */
 @Singleton
-internal class EmbyRemoteControl @Inject constructor(
-    private val http: EmbyHttp,
-) : RemoteControlService {
+internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp) : RemoteControlService {
 
     override fun messages(session: Session): Flow<ServerMessage> = channelFlow {
         var retryDelay = RETRY_MIN_MS
@@ -144,29 +142,42 @@ internal class EmbyRemoteControl @Inject constructor(
         ServerResult.Success(ActiveSessions.playingElsewhere(body, session.userId, http.info.deviceId))
     }
 
-    override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere): ServerResult<Unit> = callEmby(TAG) {
-        http.post(session.server.baseUrl, ActiveSessions.stopPath(playing.sessionId), session.accessToken, body = null)
-        ServerResult.Success(Unit)
-    }
+    override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere): ServerResult<Unit> =
+        callEmby(TAG) {
+            http.post(
+                session.server.baseUrl,
+                ActiveSessions.stopPath(playing.sessionId),
+                session.accessToken,
+                body = null,
+            )
+            ServerResult.Success(Unit)
+        }
 
     override suspend fun otherDevices(session: Session): ServerResult<List<OtherDevice>> = callEmby(TAG) {
         val body = http.get(session.server.baseUrl, ActiveSessions.PATH, session.accessToken)
         ServerResult.Success(ActiveSessions.otherDevices(body, session.userId, http.info.deviceId))
     }
 
-    override suspend fun playOn(session: Session, device: OtherDevice, play: RemoteCommand.Play): ServerResult<Unit> = callEmby(TAG) {
-        val query = mapOf(
-            "PlayCommand" to "PlayNow",
-            "ItemIds" to play.itemIds.joinToString(","),
-            "StartIndex" to play.startIndex,
-            "StartPositionTicks" to play.startPositionMillis?.times(TICKS_PER_MILLISECOND),
-            "MediaSourceId" to play.mediaSourceId,
-            "AudioStreamIndex" to play.audioStreamIndex,
-            "SubtitleStreamIndex" to play.subtitleStreamIndex,
-        )
-        http.post(session.server.baseUrl, ActiveSessions.playPath(device.sessionId), session.accessToken, body = null, query = query)
-        ServerResult.Success(Unit)
-    }
+    override suspend fun playOn(session: Session, device: OtherDevice, play: RemoteCommand.Play): ServerResult<Unit> =
+        callEmby(TAG) {
+            val query = mapOf(
+                "PlayCommand" to "PlayNow",
+                "ItemIds" to play.itemIds.joinToString(","),
+                "StartIndex" to play.startIndex,
+                "StartPositionTicks" to play.startPositionMillis?.times(TICKS_PER_MILLISECOND),
+                "MediaSourceId" to play.mediaSourceId,
+                "AudioStreamIndex" to play.audioStreamIndex,
+                "SubtitleStreamIndex" to play.subtitleStreamIndex,
+            )
+            http.post(
+                session.server.baseUrl,
+                ActiveSessions.playPath(device.sessionId),
+                session.accessToken,
+                body = null,
+                query = query,
+            )
+            ServerResult.Success(Unit)
+        }
 
     /** 告诉服务器 Koi 能被遥控；没成时返回原因。 */
     private suspend fun declare(session: Session): ServerError? = (
@@ -271,9 +282,15 @@ private fun JsonObject.toGeneralCommand(userId: String): ServerMessage? {
     return when (val name = string("Name")) {
         "SetAudioStreamIndex" -> arg("Index")?.trim()?.toIntOrNull()?.let(RemoteCommand::SetAudioStream)
         "SetSubtitleStreamIndex" -> arg("Index")?.trim()?.toIntOrNull()?.let(RemoteCommand::SetSubtitleStream)
-        "DisplayMessage" -> arg("Text")?.let { RemoteCommand.DisplayMessage(arg("Header"), it, arg("TimeoutMs")?.toLongOrNull()) }
+        "DisplayMessage" -> arg("Text")?.let {
+            RemoteCommand.DisplayMessage(arg("Header"), it, arg("TimeoutMs")?.toLongOrNull())
+        }
         // 发送的人由服务器填，手机改不了
-        else -> InterfaceCommands.parse(name, isOwn = string("ControllingUserId").equals(userId, ignoreCase = true), ::arg)
+        else -> InterfaceCommands.parse(
+            name,
+            isOwn = string("ControllingUserId").equals(userId, ignoreCase = true),
+            ::arg,
+        )
     }
 }
 

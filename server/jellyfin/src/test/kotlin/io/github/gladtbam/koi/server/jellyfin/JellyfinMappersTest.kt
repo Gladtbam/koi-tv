@@ -25,17 +25,21 @@ class JellyfinMappersTest {
     private val episodeId = UUID.fromString("00000000-0000-0000-0000-000000000001")
     private val seriesId = UUID.fromString("00000000-0000-0000-0000-000000000002")
 
-    private fun userData(percentage: Double? = null, position: Long = 0, played: Boolean = false, unplayed: Int? = null) =
-        UserItemDataDto(
-            playedPercentage = percentage,
-            playbackPositionTicks = position,
-            playCount = 0,
-            isFavorite = false,
-            played = played,
-            unplayedItemCount = unplayed,
-            key = "key",
-            itemId = episodeId,
-        )
+    private fun userData(
+        percentage: Double? = null,
+        position: Long = 0,
+        played: Boolean = false,
+        unplayed: Int? = null,
+    ) = UserItemDataDto(
+        playedPercentage = percentage,
+        playbackPositionTicks = position,
+        playCount = 0,
+        isFavorite = false,
+        played = played,
+        unplayedItemCount = unplayed,
+        key = "key",
+        itemId = episodeId,
+    )
 
     private fun episode(
         imageTags: Map<ImageType, String>? = mapOf(ImageType.PRIMARY to "ep"),
@@ -54,7 +58,10 @@ class JellyfinMappersTest {
         parentThumbItemId = seriesId,
         parentThumbImageTag = "series-thumb",
         imageBlurHashes = mapOf(
-            ImageType.PRIMARY to mapOf("ep" to "LEHV6nWB2yk8pyo0adR*.7kCMdnj", "series-poster" to "L6PZfSi_.AyE_3t7t7R**0o#DgR4"),
+            ImageType.PRIMARY to mapOf(
+                "ep" to "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+                "series-poster" to "L6PZfSi_.AyE_3t7t7R**0o#DgR4",
+            ),
         ),
         userData = userData,
     )
@@ -74,14 +81,20 @@ class JellyfinMappersTest {
             ),
             item.thumb,
         )
-        assertEquals("http://192.168.1.10:8096/Items/$seriesId/Images/Primary?tag=series-poster&quality=90", item.poster?.url)
+        assertEquals(
+            "http://192.168.1.10:8096/Items/$seriesId/Images/Primary?tag=series-poster&quality=90",
+            item.poster?.url,
+        )
         assertEquals("L6PZfSi_.AyE_3t7t7R**0o#DgR4", item.poster?.blurHash)
     }
 
     @Test
     fun `单集没有截图时用剧集的缩略图`() {
         val item = episode(imageTags = null).toCard().toMediaItem(baseUrl)
-        assertEquals("http://192.168.1.10:8096/Items/$seriesId/Images/Thumb?tag=series-thumb&quality=90", item.thumb?.url)
+        assertEquals(
+            "http://192.168.1.10:8096/Items/$seriesId/Images/Thumb?tag=series-thumb&quality=90",
+            item.thumb?.url,
+        )
         assertNull(item.thumb?.blurHash)
     }
 
@@ -103,20 +116,34 @@ class JellyfinMappersTest {
     @Test
     fun `电影和剧集带标志图，单集不带`() {
         fun item(type: BaseItemKind) =
-            BaseItemDto(id = episodeId, type = type, name = "某部作品", imageTags = mapOf(ImageType.LOGO to "l")).toCard().toMediaItem(baseUrl)
+            BaseItemDto(id = episodeId, type = type, name = "某部作品", imageTags = mapOf(ImageType.LOGO to "l")).toCard()
+                .toMediaItem(baseUrl)
 
-        assertEquals("http://192.168.1.10:8096/Items/$episodeId/Images/Logo?tag=l&quality=90", item(BaseItemKind.MOVIE).logo?.url)
-        assertEquals("http://192.168.1.10:8096/Items/$episodeId/Images/Logo?tag=l&quality=90", item(BaseItemKind.SERIES).logo?.url)
+        assertEquals(
+            "http://192.168.1.10:8096/Items/$episodeId/Images/Logo?tag=l&quality=90",
+            item(BaseItemKind.MOVIE).logo?.url,
+        )
+        assertEquals(
+            "http://192.168.1.10:8096/Items/$episodeId/Images/Logo?tag=l&quality=90",
+            item(BaseItemKind.SERIES).logo?.url,
+        )
         assertNull(item(BaseItemKind.EPISODE).logo)
     }
 
     @Test
     fun `搜索到的人带头像，没有名字的不要`() {
-        fun person(name: String?) =
-            CardItemDto(id = episodeId, type = BaseItemKind.PERSON, name = name, imageTags = mapOf(ImageType.PRIMARY to "p")).toPerson(baseUrl)
+        fun person(name: String?) = CardItemDto(
+            id = episodeId,
+            type = BaseItemKind.PERSON,
+            name = name,
+            imageTags = mapOf(ImageType.PRIMARY to "p"),
+        ).toPerson(baseUrl)
 
         assertEquals("某演员", person("某演员")?.name)
-        assertEquals("http://192.168.1.10:8096/Items/$episodeId/Images/Primary?tag=p&quality=90", person("某演员")?.image?.url)
+        assertEquals(
+            "http://192.168.1.10:8096/Items/$episodeId/Images/Primary?tag=p&quality=90",
+            person("某演员")?.image?.url,
+        )
         assertNull(person(" "))
         assertNull(person(null))
     }

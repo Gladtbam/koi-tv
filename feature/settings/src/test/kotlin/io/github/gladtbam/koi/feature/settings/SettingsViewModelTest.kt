@@ -114,8 +114,13 @@ class SettingsViewModelTest {
         assertEquals(HdrVideoMode.SDR_ON_SERVER, playbackSettings.current.hdrVideo)
         assertEquals(HdrVideoMode.SDR_ON_SERVER, viewModel.uiState.value.playback.hdrVideo)
 
-        val remuxOnly = xiaoming.copy(permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true))
-        assertFalse(viewModel(FakeSessionRepository(listOf(remuxOnly), active = remuxOnly)).uiState.value.canTranscodeVideo)
+        val remuxOnly =
+            xiaoming.copy(
+                permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true),
+            )
+        assertFalse(
+            viewModel(FakeSessionRepository(listOf(remuxOnly), active = remuxOnly)).uiState.value.canTranscodeVideo,
+        )
     }
 
     @Test

@@ -60,9 +60,10 @@ internal class ToneMappingSupport(
 
         fun Exception.isFinal(): Boolean = when (this) {
             is IllegalArgumentException -> true
-            is MediaCodec.CodecException -> !isTransient && !isRecoverable &&
-                errorCode != MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE &&
-                errorCode != MediaCodec.CodecException.ERROR_RECLAIMED
+            is MediaCodec.CodecException ->
+                !isTransient && !isRecoverable &&
+                    errorCode != MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE &&
+                    errorCode != MediaCodec.CodecException.ERROR_RECLAIMED
             else -> false
         }
 
@@ -88,7 +89,8 @@ internal class ToneMappingSupport(
                 try {
                     codec.configure(format, output.surface, null, 0)
                     // 支持时配置完还是请求的值，不支持时是 0
-                    return codec.inputFormat.getInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, 0) == MediaFormat.COLOR_TRANSFER_SDR_VIDEO
+                    return codec.inputFormat.getInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, 0) ==
+                        MediaFormat.COLOR_TRANSFER_SDR_VIDEO
                 } finally {
                     codec.release()
                 }
@@ -101,7 +103,12 @@ internal class ToneMappingSupport(
 
 /** 请解码器输出 SDR；Android 12 之前没有这个请求，什么都不做。 */
 private fun MediaFormat.requestSdr() {
-    if (Build.VERSION.SDK_INT >= 31) setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+    if (Build.VERSION.SDK_INT >= 31) {
+        setInteger(
+            MediaFormat.KEY_COLOR_TRANSFER_REQUEST,
+            MediaFormat.COLOR_TRANSFER_SDR_VIDEO,
+        )
+    }
 }
 
 /** 这个视频交给 [decoder] 解时怎么问，见 [ToneMappingSupport]。 */
@@ -135,10 +142,7 @@ enum class HdrConversion {
 
 /** 一个播放器的 HDR 转换：[enabled] 时创建视频解码器前加上"输出 SDR"的请求。 */
 @OptIn(UnstableApi::class)
-internal class HdrConverter(
-    private val support: ToneMappingSupport,
-    private val enabled: Boolean,
-) {
+internal class HdrConverter(private val support: ToneMappingSupport, private val enabled: Boolean) {
     /** 正在用的解码器认下来的请求；没有请求时为 null。解码器在播放线程上创建，播放信息在主线程上读。 */
     @Volatile
     private var converting: ToneMappingQuery? = null
@@ -161,7 +165,8 @@ internal class HdrConverter(
         if (converting?.decoder == decoder.name) return HdrConversion.CONVERTED
         if (!support.available) return HdrConversion.SYSTEM_TOO_OLD
         if (decoder.kind == DecoderKind.FFMPEG) return HdrConversion.UNSUPPORTED
-        val known = CANDIDATE_MIME_TYPES.firstNotNullOfOrNull { support.known(format.toneMappingQuery(decoder.name, it)) }
+        val known =
+            CANDIDATE_MIME_TYPES.firstNotNullOfOrNull { support.known(format.toneMappingQuery(decoder.name, it)) }
         return when (known) {
             true -> HdrConversion.AVAILABLE
             false -> HdrConversion.UNSUPPORTED
@@ -171,7 +176,9 @@ internal class HdrConverter(
 
     /** 文件写明了是 SDR。没写时不算：HDR 信息可能只在视频数据里。 */
     private fun Format.isSdr(): Boolean = sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION &&
-        colorInfo?.colorTransfer.let { it == C.COLOR_TRANSFER_SDR || it == C.COLOR_TRANSFER_SRGB || it == C.COLOR_TRANSFER_GAMMA_2_2 }
+        colorInfo?.colorTransfer.let {
+            it == C.COLOR_TRANSFER_SDR || it == C.COLOR_TRANSFER_SRGB || it == C.COLOR_TRANSFER_GAMMA_2_2
+        }
 
     private companion object {
         /** 可能是 HDR 的编码；一个解码器只解其中一种，按名字和这几种去找问过的结果。 */

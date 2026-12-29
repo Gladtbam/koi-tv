@@ -33,14 +33,26 @@ class FakeSessionRepository(saved: List<Session>, active: Session?) : SessionRep
     val activeKey: String? get() = state.value.second
     val savedKeys: List<String> get() = state.value.first.map { it.key }
 
-    override suspend fun setActive(session: Session) =
-        state.update { (list, _) ->
-            (if (list.none { it.key == session.key }) list + session else list.map { if (it.key == session.key) session else it }) to session.key
-        }
+    override suspend fun setActive(session: Session) = state.update { (list, _) ->
+        (
+            if (list.none {
+                    it.key == session.key
+                }
+            ) {
+                list + session
+            } else {
+                list.map { if (it.key == session.key) session else it }
+            }
+            ) to session.key
+    }
 
     override suspend fun move(key: String, offset: Int) = state.update { (list, active) ->
         val from = list.indexOfFirst { it.key == key }
-        if (from < 0) list to active else list.toMutableList().apply { add((from + offset).coerceIn(list.indices), removeAt(from)) } to active
+        if (from < 0) {
+            list to active
+        } else {
+            list.toMutableList().apply { add((from + offset).coerceIn(list.indices), removeAt(from)) } to active
+        }
     }
 
     override suspend fun switchTo(key: String) =
@@ -63,7 +75,8 @@ class FakeSessionRepository(saved: List<Session>, active: Session?) : SessionRep
 }
 
 /** 换账号直接改 [sessions]；[pins] 里有的账号要用对应的 PIN。 */
-class FakeAccountGate(private val sessions: SessionRepository, val pins: MutableMap<String, String> = mutableMapOf()) : AccountGate {
+class FakeAccountGate(private val sessions: SessionRepository, val pins: MutableMap<String, String> = mutableMapOf()) :
+    AccountGate {
     private val lock = MutableStateFlow(AccountLockSettings(locked = pins.keys.toSet()))
     override val settings: Flow<AccountLockSettings> = lock
     override val state: Flow<AccountGateState> get() = error("测试里用不到")
@@ -155,5 +168,11 @@ class FakeCertificates : ServerCertificates {
     fun reject(certificate: ServerCertificate) = rejected.update { it + (certificate.endpoint to certificate) }
 }
 
-fun testCertificate(endpoint: String, sha256: String = "aa") =
-    ServerCertificate(endpoint, sha256, subject = "NAS", validFromMillis = 0, validUntilMillis = 1, replacesTrusted = false)
+fun testCertificate(endpoint: String, sha256: String = "aa") = ServerCertificate(
+    endpoint,
+    sha256,
+    subject = "NAS",
+    validFromMillis = 0,
+    validUntilMillis = 1,
+    replacesTrusted = false,
+)

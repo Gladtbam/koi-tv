@@ -88,23 +88,29 @@ internal fun RemoteMessageCard(message: RemoteMessage, modifier: Modifier = Modi
 private fun TrackText.full(): String = joinWithDot(listOfNotNull(headline, supporting))
 
 @Composable
-internal fun keyFeedbackText(feedback: KeyFeedback, status: PlaybackStatus, subtitleDelayMillis: Long = 0): String = when (feedback) {
-    // 同语言的轨道常有好几条，名字后面带上格式、声道这些
-    is KeyFeedback.Subtitle -> stringResource(
-        R.string.player_key_subtitle,
-        status.subtitleOptions.firstOrNull { it.track.index == feedback.index }?.let { subtitleTrackText(it.track).full() }
-            ?: stringResource(R.string.player_subtitles_off),
-    )
-    is KeyFeedback.Audio -> stringResource(
-        R.string.player_key_audio,
-        status.audioOptions.firstOrNull { it.track.index == feedback.index }?.let { audioTrackText(it.track).full() }.orEmpty(),
-    )
-    is KeyFeedback.SubtitleDelay -> stringResource(
-        R.string.player_key_subtitle_delay,
-        stringResource(R.string.player_delay_value, formatSubtitleDelay(subtitleDelayMillis)),
-    )
-    is KeyFeedback.NightMode -> stringResource(if (feedback.enabled) R.string.player_key_night_mode_on else R.string.player_key_night_mode_off)
-}
+internal fun keyFeedbackText(feedback: KeyFeedback, status: PlaybackStatus, subtitleDelayMillis: Long = 0): String =
+    when (feedback) {
+        // 同语言的轨道常有好几条，名字后面带上格式、声道这些
+        is KeyFeedback.Subtitle -> stringResource(
+            R.string.player_key_subtitle,
+            status.subtitleOptions.firstOrNull { it.track.index == feedback.index }
+                ?.let { subtitleTrackText(it.track).full() }
+                ?: stringResource(R.string.player_subtitles_off),
+        )
+        is KeyFeedback.Audio -> stringResource(
+            R.string.player_key_audio,
+            status.audioOptions.firstOrNull { it.track.index == feedback.index }?.let {
+                audioTrackText(it.track).full()
+            }.orEmpty(),
+        )
+        is KeyFeedback.SubtitleDelay -> stringResource(
+            R.string.player_key_subtitle_delay,
+            stringResource(R.string.player_delay_value, formatSubtitleDelay(subtitleDelayMillis)),
+        )
+        is KeyFeedback.NightMode -> stringResource(
+            if (feedback.enabled) R.string.player_key_night_mode_on else R.string.player_key_night_mode_off,
+        )
+    }
 
 /** 进入片头、片尾等片段时，或者自动跳过之后，右下角的半透明小提示：[text] 是什么事，[hint] 是按哪个键。 */
 @Composable
@@ -135,9 +141,17 @@ internal fun SkipPrompt(text: String, hint: String, modifier: Modifier = Modifie
 @Composable
 internal fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): String = when (notice) {
     PlayerNotice.NO_NEXT ->
-        stringResource(if (state.item.type == MediaType.EPISODE) R.string.player_no_next_episode else R.string.player_no_next_item)
+        stringResource(
+            if (state.item.type == MediaType.EPISODE) R.string.player_no_next_episode else R.string.player_no_next_item,
+        )
     PlayerNotice.NO_PREVIOUS ->
-        stringResource(if (state.item.type == MediaType.EPISODE) R.string.player_no_previous_episode else R.string.player_no_previous_item)
+        stringResource(
+            if (state.item.type == MediaType.EPISODE) {
+                R.string.player_no_previous_episode
+            } else {
+                R.string.player_no_previous_item
+            },
+        )
     PlayerNotice.LOOKUP_FAILED -> stringResource(R.string.player_episode_lookup_failed)
     PlayerNotice.QUEUED_NEXT -> stringResource(R.string.player_queued_next)
     PlayerNotice.QUEUED_LAST -> stringResource(R.string.player_queued_last)
@@ -186,7 +200,10 @@ internal fun SleepPrompt(seconds: Int, modifier: Modifier = Modifier) {
     val first = remember { seconds }
     val spoken = spokenCountdown(first, seconds)
     HintCard(modifier.spokenNow(pluralStringResource(R.plurals.player_sleep_prompt, spoken, spoken))) {
-        Text(pluralStringResource(R.plurals.player_sleep_prompt, seconds, seconds), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            pluralStringResource(R.plurals.player_sleep_prompt, seconds, seconds),
+            style = MaterialTheme.typography.bodyLarge,
+        )
     }
 }
 
@@ -236,7 +253,14 @@ internal fun ErrorOverlay(
             // this.onExit：同名的参数 onExit 会挡住焦点属性
             .focusProperties { this.onExit = { cancelFocusChange() } }
             .focusGroup(),
-        primaryAction = if (error == PlayerError.NoMedia) null else StatusAction(stringResource(UiR.string.ui_retry), onRetry),
+        primaryAction = if (error == PlayerError.NoMedia) {
+            null
+        } else {
+            StatusAction(
+                stringResource(UiR.string.ui_retry),
+                onRetry,
+            )
+        },
         secondaryAction = StatusAction(stringResource(R.string.player_back), onExit),
     )
 }

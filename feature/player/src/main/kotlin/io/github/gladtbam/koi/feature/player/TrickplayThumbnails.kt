@@ -58,7 +58,8 @@ internal class TrickplayThumbnails(
 ) {
     private val mutex = Mutex()
     private val tiles = object : LinkedHashMap<Int, ByteArray>(MAX_CACHED_TILES, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, ByteArray>?): Boolean = size > MAX_CACHED_TILES
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, ByteArray>?): Boolean =
+            size > MAX_CACHED_TILES
     }
 
     /** 取不到的拼图不再重试，免得拖动时一直请求。 */

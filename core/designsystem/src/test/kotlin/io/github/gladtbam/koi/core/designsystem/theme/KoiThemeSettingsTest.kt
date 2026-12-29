@@ -50,7 +50,13 @@ class KoiThemeSettingsTest {
     @Test
     fun `不合适的值换回原来的`() {
         val good = KoiThemeSettings(lightChoice = KoiThemeStyle.MINT, dayStartHour = 8)
-        val bad = good.copy(lightChoice = KoiThemeStyle.BLACK, darkChoice = KoiThemeStyle.SKY, dayStartHour = 99, dayEndHour = 20)
+        val bad =
+            good.copy(
+                lightChoice = KoiThemeStyle.BLACK,
+                darkChoice = KoiThemeStyle.SKY,
+                dayStartHour = 99,
+                dayEndHour = 20,
+            )
         assertEquals(good.copy(dayEndHour = 20), bad.coerced(good))
         assertEquals(good.copy(lightChoice = null), good.copy(lightChoice = null).coerced(good))
     }

@@ -18,9 +18,7 @@ import org.jellyfin.sdk.api.client.util.AuthorizationHeaderBuilder
 
 /** 登录后各个服务共用的 API 客户端和请求方式。 */
 @Singleton
-internal class JellyfinClients @Inject constructor(
-    private val jellyfin: Jellyfin,
-) {
+internal class JellyfinClients @Inject constructor(private val jellyfin: Jellyfin) {
     private var cachedClient: Pair<Session, ApiClient>? = null
 
     /** 同一个会话复用一个客户端；换了账号或令牌就新建一个。 */

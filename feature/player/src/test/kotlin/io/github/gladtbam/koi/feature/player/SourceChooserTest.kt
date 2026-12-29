@@ -36,7 +36,8 @@ class SourceChooserTest {
     private val plan = PlayPlan(
         version = MediaVersion(
             id = "v", name = "v", container = "mkv", sizeBytes = null, bitrate = null, video = null,
-            audioTracks = emptyList(), subtitleTracks = emptyList(), defaultAudioIndex = null, defaultSubtitleIndex = null,
+            audioTracks = emptyList(), subtitleTracks = emptyList(), defaultAudioIndex = null,
+            defaultSubtitleIndex = null,
         ),
         audioIndex = 1,
         quality = StreamQuality.AUTO,
@@ -102,7 +103,10 @@ class SourceChooserTest {
     @Test
     fun `权限不够时不请求，只要原样复制的照样请求`() = runTest {
         device.reason = { _, _ -> TranscodeReason.VIDEO }
-        val remuxOnly = plan.copy(permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = false))
+        val remuxOnly =
+            plan.copy(
+                permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = false),
+            )
         device.reencodes = true
         assertEquals(SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED, fromServer = false), choose(remuxOnly))
         assertTrue(server.requests.isEmpty())
@@ -133,7 +137,11 @@ class SourceChooserTest {
         device.reason = { _, options -> null.also { asked += options } }
         choose(plan)
         choose(plan.copy(serverRefused = true))
-        choose(plan.copy(permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true)))
+        choose(
+            plan.copy(
+                permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true),
+            ),
+        )
         assertEquals(listOf(true, false, false), asked.map { it.avoidSlowSoftware })
 
         // 选了由服务器解码，服务器帮不上时按自动
@@ -170,7 +178,13 @@ class SourceChooserTest {
     private val denied = mutableListOf<Session>()
 
     private fun TestScope.plans() = PlayPlans(
-        stage, this, FakePlaybackSettingsRepository(), FakePlaybackMemoryRepository(), RecentBandwidth { null }, { null }, { denied += it },
+        stage,
+        this,
+        FakePlaybackSettingsRepository(),
+        FakePlaybackMemoryRepository(),
+        RecentBandwidth { null },
+        { null },
+        { denied += it },
     )
 
     @Test

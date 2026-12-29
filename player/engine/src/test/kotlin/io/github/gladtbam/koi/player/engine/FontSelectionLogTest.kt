@@ -8,7 +8,8 @@ class FontSelectionLogTest {
 
     private fun log(vararg lines: String) = FontSelectionLog().apply { lines.forEach(::add) }.substitutions()
 
-    private val bundled = "/data/user/0/io.github.gladtbam.koi/cache/fonts/NotoSansCJK-Regular.ttc, 2, NotoSansCJKsc-Regular"
+    private val bundled = "/data/user/0/io.github.gladtbam.koi/cache/fonts/NotoSansCJK-Regular.ttc, 2, " +
+        "NotoSansCJKsc-Regular"
 
     @Test
     fun `找不到的字体用了内置字体`() {
@@ -21,18 +22,28 @@ class FontSelectionLogTest {
     @Test
     fun `用了用户选来替代的导入字体，也算替代`() {
         val file = "/data/user/0/io.github.gladtbam.koi/files/fonts/wenkai.ttf"
-        val faces = listOf(FontFace("霞鹜文楷", "Regular", names = setOf("霞鹜文楷", "LXGW WenKai", "LXGWWenKai-Regular", "Regular")))
+        val faces =
+            listOf(FontFace("霞鹜文楷", "Regular", names = setOf("霞鹜文楷", "LXGW WenKai", "LXGWWenKai-Regular", "Regular")))
         val reads = mutableListOf<String>()
         fun substituted(requested: String, path: String = file, chosen: Set<String> = setOf("霞鹜文楷")) =
-            FontSelectionLog(chosen) { reads += it; faces }.apply {
+            FontSelectionLog(chosen) {
+                reads += it
+                faces
+            }.apply {
                 repeat(2) { add("fontselect: ($requested, 400, 0) -> $path, 0, LXGWWenKai-Regular") }
             }.substitutions().map { it.requested }
         assertEquals(listOf("方正楷体_GBK"), substituted("方正楷体_GBK"))
         assertEquals("同一个文件只读一次", listOf(file), reads)
         // 要的就是它，写的是哪种名字都一样
-        assertEquals(emptyList<String>(), substituted("LXGW WenKai") + substituted("lxgwwenkai-regular") + substituted("@霞鹜文楷"))
+        assertEquals(
+            emptyList<String>(),
+            substituted("LXGW WenKai") + substituted("lxgwwenkai-regular") + substituted("@霞鹜文楷"),
+        )
         // 片子里带的同名字体没有路径；没选过它的，是 libass 自己按名字找到的
-        assertEquals(emptyList<String>(), substituted("RZCBYOB8", path = "LXGWWenKai") + substituted("方正楷体_GBK", chosen = emptySet()))
+        assertEquals(
+            emptyList<String>(),
+            substituted("RZCBYOB8", path = "LXGWWenKai") + substituted("方正楷体_GBK", chosen = emptySet()),
+        )
     }
 
     @Test
@@ -69,8 +80,10 @@ class FontSelectionLogTest {
                 ),
             ),
             log(
-                "fontselect: (Times New Roman, 400, 100) -> /system/fonts/NotoSerifCJK-Regular.ttc, 2, NotoSerifCJKsc-Regular",
-                "fontselect: (Times New Roman, 400, 100) -> /system/fonts/NotoSansThai-Regular.ttf, 0, NotoSansThai-Regular",
+                "fontselect: (Times New Roman, 400, 100) -> /system/fonts/NotoSerifCJK-Regular.ttc, 2, " +
+                    "NotoSerifCJKsc-Regular",
+                "fontselect: (Times New Roman, 400, 100) -> /system/fonts/NotoSansThai-Regular.ttf, 0, " +
+                    "NotoSansThai-Regular",
             ),
         )
     }
@@ -112,7 +125,14 @@ class FontSelectionLogTest {
     @Test
     fun `字体名里有逗号和括号也能解析`() {
         assertEquals(
-            listOf(FontSubstitution("Font (A), B", listOf("NotoSansCJKsc-Regular"), partial = false, missingGlyphs = 0)),
+            listOf(
+                FontSubstitution(
+                    "Font (A), B",
+                    listOf("NotoSansCJKsc-Regular"),
+                    partial = false,
+                    missingGlyphs = 0,
+                ),
+            ),
             log("fontselect: (Font (A), B, 400, 0) -> $bundled"),
         )
     }

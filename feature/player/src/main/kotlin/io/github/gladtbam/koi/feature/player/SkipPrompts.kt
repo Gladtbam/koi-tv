@@ -49,8 +49,10 @@ internal fun TrackSkipSegments(
             val segment = SkipSegments.active(segments, position)
             // 还在加载、在换显示模式时不跳，等真的播起来
             val playing = player.isPlaying
-            val skipped = playing && segment != null && scrubber.target == null && skipPreferences.modeOf(segment.type) == SkipMode.AUTO &&
-                SkipSegments.reachedByPlaying(segment, previous, position) && actions.autoSkip(segment)
+            val skipped =
+                playing && segment != null && scrubber.target == null &&
+                    skipPreferences.modeOf(segment.type) == SkipMode.AUTO &&
+                    SkipSegments.reachedByPlaying(segment, previous, position) && actions.autoSkip(segment)
             overlays.segment = segment.takeUnless { skipped }
             if (playing) previous = position
             delay(SEGMENT_POLL_MS)
@@ -87,7 +89,11 @@ internal fun BoxScope.SkipPrompts(state: PlayerUiState.Ready, overlays: PlayerOv
         val autoSkipped = state.autoSkipped
         val offer = state.subtitleOffer
         if (autoSkipped != null) {
-            SkipPrompt(stringResource(autoSkipped.type.skippedLabelRes()), stringResource(R.string.player_skipped_hint), corner)
+            SkipPrompt(
+                stringResource(autoSkipped.type.skippedLabelRes()),
+                stringResource(R.string.player_skipped_hint),
+                corner,
+            )
         } else if (prompt != null) {
             SkipPrompt(stringResource(prompt.type.skipLabelRes()), stringResource(R.string.player_skip_hint), corner)
         } else if (offer != null) {

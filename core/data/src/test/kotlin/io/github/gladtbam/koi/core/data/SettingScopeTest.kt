@@ -29,7 +29,10 @@ class SettingScopeTest {
         assertEquals(names, SettingScope.OF_PLAYBACK_SETTINGS.keys)
         // 存在服务器上的名字
         assertEquals(setOf("playback", "subtitles", "remote"), SettingScope.SYNCED_PLAYBACK_SETTINGS.keys)
-        assertEquals(names.filter { SettingScope.OF_PLAYBACK_SETTINGS[it]?.section != null }.toSet(), SettingScope.SYNCED_PLAYBACK_SETTINGS.values.flatten().toSet())
+        assertEquals(
+            names.filter { SettingScope.OF_PLAYBACK_SETTINGS[it]?.section != null }.toSet(),
+            SettingScope.SYNCED_PLAYBACK_SETTINGS.values.flatten().toSet(),
+        )
     }
 
     @Test

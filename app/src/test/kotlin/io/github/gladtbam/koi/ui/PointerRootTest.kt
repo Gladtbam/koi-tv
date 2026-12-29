@@ -13,7 +13,11 @@ class PointerRootTest {
 
     @Test
     fun `弹窗都用 KoiDialog`() {
-        val direct = sources.filter { "import androidx.compose.ui.window.Dialog\n" in it.readText() || "import androidx.compose.ui.window.Popup\n" in it.readText() }
+        val direct =
+            sources.filter {
+                "import androidx.compose.ui.window.Dialog\n" in it.readText() ||
+                    "import androidx.compose.ui.window.Popup\n" in it.readText()
+            }
         assertEquals(listOf("PointerInput.kt"), direct.map { it.name })
     }
 
@@ -25,6 +29,9 @@ class PointerRootTest {
         assertTrue(pages.size >= 3)
         assertEquals(emptyList<String>(), pages.filter { "PointerRoot {" !in it.readText() }.map { it.name })
         // 界面测试的那一页不读设置
-        assertEquals(listOf("KoiScreen.kt"), pages.filter { "ProvideInterfaceEffects(" !in it.readText() }.map { it.name })
+        assertEquals(
+            listOf("KoiScreen.kt"),
+            pages.filter { "ProvideInterfaceEffects(" !in it.readText() }.map { it.name },
+        )
     }
 }

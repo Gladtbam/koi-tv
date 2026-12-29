@@ -15,7 +15,11 @@ private const val ACCEPT_RETRY_MS = 200L
  * 端口开在所有网络接口上，宽带给电视分了公网 IPv6 地址时外网也连得上：不是局域网里的（[isLanPeer]）直接断开。
  * 接收出错（比如一时打开的文件太多）时歇一下再接，不会就此停下，也不会空转。
  */
-internal fun ServerSocket.acceptUntilClosed(tag: String, isLanPeer: (InetAddress) -> Boolean, onConnection: (Socket) -> Unit) {
+internal fun ServerSocket.acceptUntilClosed(
+    tag: String,
+    isLanPeer: (InetAddress) -> Boolean,
+    onConnection: (Socket) -> Unit,
+) {
     while (!isClosed) {
         val socket = try {
             accept()

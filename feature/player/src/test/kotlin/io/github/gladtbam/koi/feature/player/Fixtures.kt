@@ -26,25 +26,39 @@ import io.github.gladtbam.koi.player.engine.TranscodeReason
 import kotlinx.coroutines.CompletableDeferred
 
 internal fun audioTrack(index: Int, language: String) = AudioTrack(
-    index = index, codec = "aac", profile = null, language = language, title = null, channels = 2, isDefault = false,
+    index = index,
+    codec = "aac",
+    profile = null,
+    language = language,
+    title = null,
+    channels = 2,
+    isDefault = false,
 )
 
 internal fun subtitleTrack(index: Int, language: String, external: Boolean = false) = SubtitleTrack(
-    index = index, codec = "ass", language = language, title = null,
-    isDefault = false, isForced = false, isExternal = external, isHearingImpaired = false,
+    index = index,
+    codec = "ass",
+    language = language,
+    title = null,
+    isDefault = false,
+    isForced = false,
+    isExternal = external,
+    isHearingImpaired = false,
 )
 
-internal fun mediaVersion(audio: List<AudioTrack> = emptyList(), subtitles: List<SubtitleTrack> = emptyList()) = MediaVersion(
-    id = "v", name = "v", container = "mkv", sizeBytes = null, bitrate = null, video = null,
-    audioTracks = audio, subtitleTracks = subtitles, defaultAudioIndex = null, defaultSubtitleIndex = null,
-)
+internal fun mediaVersion(audio: List<AudioTrack> = emptyList(), subtitles: List<SubtitleTrack> = emptyList()) =
+    MediaVersion(
+        id = "v", name = "v", container = "mkv", sizeBytes = null, bitrate = null, video = null,
+        audioTracks = audio, subtitleTracks = subtitles, defaultAudioIndex = null, defaultSubtitleIndex = null,
+    )
 
 internal fun episode(id: String) = MediaItem(id = id, type = MediaType.EPISODE, name = id, seriesId = "series")
 
 internal fun movie(id: String) = MediaItem(id = id, type = MediaType.MOVIE, name = id)
 
 internal fun itemDetail(item: MediaItem, version: MediaVersion = mediaVersion()) = ItemDetail(
-    item = item, originalTitle = null, overview = null, genres = emptyList(), officialRating = null, communityRating = null,
+    item = item, originalTitle = null, overview = null, genres = emptyList(), officialRating = null,
+    communityRating = null,
     endYear = null, continuing = false, backdrop = null, versions = listOf(version),
 )
 
@@ -61,9 +75,11 @@ internal class FakeLibrary : MediaLibraryService by unused() {
         return details.getValue(itemId)
     }
 
-    override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String) = nextEpisode.invoke(episodeId)
+    override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String) =
+        nextEpisode.invoke(episodeId)
 
-    override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String) = previousEpisode.invoke(episodeId)
+    override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String) =
+        previousEpisode.invoke(episodeId)
 
     override suspend fun personItems(session: Session, personId: String, limit: Int) = personItems.invoke(personId)
 }
@@ -81,7 +97,14 @@ internal fun stage(ready: PlayerUiState.Ready = PlayerUiState.Ready(item = episo
 }
 
 internal val originalSource = PlaybackSource("http://nas/original", emptyMap(), emptyList())
-internal val streamSource = PlaybackSource("http://nas/stream", emptyMap(), emptyList(), method = PlayMethod.TRANSCODE, playSessionId = "transcode")
+internal val streamSource =
+    PlaybackSource(
+        "http://nas/stream",
+        emptyMap(),
+        emptyList(),
+        method = PlayMethod.TRANSCODE,
+        playSessionId = "transcode",
+    )
 
 /** 判断规则在 player:engine 里测过，这里只看问设备时带上了什么、答案怎么用。[reason] 返回 null 时能直接播放。 */
 internal class FakePlaybackDevice : PlaybackDevice {
@@ -96,10 +119,19 @@ internal class FakePlaybackDevice : PlaybackDevice {
     override fun videoDecoding(version: MediaVersion, chosen: VideoDecoding, serverAllowed: Boolean) =
         if (chosen == VideoDecoding.SERVER && !serverAllowed) VideoDecoding.AUTO else chosen
 
-    override fun directPlayReason(version: MediaVersion, audioIndex: Int?, quality: StreamQuality, options: DecodeOptions) =
-        reason(quality, options)
+    override fun directPlayReason(
+        version: MediaVersion,
+        audioIndex: Int?,
+        quality: StreamQuality,
+        options: DecodeOptions,
+    ) = reason(quality, options)
 
-    override fun reencodesVideo(version: MediaVersion, failedVideo: Boolean, quality: StreamQuality, options: DecodeOptions) = reencodes
+    override fun reencodesVideo(
+        version: MediaVersion,
+        failedVideo: Boolean,
+        quality: StreamQuality,
+        options: DecodeOptions,
+    ) = reencodes
 
     override fun transcodeRequest(
         version: MediaVersion,

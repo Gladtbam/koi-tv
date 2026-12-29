@@ -67,7 +67,10 @@ fun PersonScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val focusMemory = rememberFocusMemory()
-    Surface(modifier = modifier.fillMaxSize().announced((uiState as? PersonUiState.Loaded)?.person?.name).focusMemoryContainer(focusMemory)) {
+    Surface(
+        modifier = modifier.fillMaxSize().announced((uiState as? PersonUiState.Loaded)?.person?.name)
+            .focusMemoryContainer(focusMemory),
+    ) {
         when (val state = uiState) {
             PersonUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading), loading = true)
             is PersonUiState.Error -> StatusMessage(
@@ -115,7 +118,12 @@ private fun PersonContent(state: PersonUiState.Loaded, focusMemory: FocusMemory,
     }
 }
 
-private data class WorksRow(val key: String, @param:StringRes val title: Int, val items: List<MediaItem>, val landscape: Boolean)
+private data class WorksRow(
+    val key: String,
+    @param:StringRes val title: Int,
+    val items: List<MediaItem>,
+    val landscape: Boolean,
+)
 
 private fun LazyListScope.worksRow(
     row: WorksRow,
@@ -184,7 +192,11 @@ private fun PersonHeader(person: PersonDetail) {
                 overflow = TextOverflow.Ellipsis,
             )
             lifeLines(person).forEach { line ->
-                Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             person.overview?.let {
                 Text(
@@ -215,7 +227,6 @@ private fun lifeLines(person: PersonDetail): List<String> {
 
 /** 简介最多显示的行数，再长的下面的作品就挤出屏幕了。 */
 private const val OVERVIEW_LINES = 5
-
 
 /** 背景图再压暗的程度：上面有头像、简介和一排排卡片，要看得清。 */
 private const val BACKDROP_DIM = 0.55f

@@ -31,8 +31,8 @@ static void find_functions(void) {
         set_margins = (ass_set_margins_function) dlsym(handle, "ass_set_margins");
         set_use_margins = (ass_set_use_margins_function) dlsym(handle, "ass_set_use_margins");
         set_font_scale = (ass_set_font_scale_function) dlsym(handle, "ass_set_font_scale");
-        set_selective_style_override_enabled = (ass_set_selective_style_override_enabled_function)
-                dlsym(handle, "ass_set_selective_style_override_enabled");
+        set_selective_style_override_enabled = (ass_set_selective_style_override_enabled_function) dlsym(
+            handle, "ass_set_selective_style_override_enabled");
     }
     if (set_margins == NULL || set_use_margins == NULL) {
         __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "libass.so 里没有设置边距的函数");
@@ -42,9 +42,8 @@ static void find_functions(void) {
     }
 }
 
-JNIEXPORT void JNICALL
-Java_io_github_gladtbam_koi_player_engine_AssRendererSettings_nativeSetMargins(
-        JNIEnv *env, jclass clazz, jlong renderer, jint horizontal, jint top, jint bottom) {
+JNIEXPORT void JNICALL Java_io_github_gladtbam_koi_player_engine_AssRendererSettings_nativeSetMargins(
+    JNIEnv *env, jclass clazz, jlong renderer, jint horizontal, jint top, jint bottom) {
     (void) env;
     (void) clazz;
     if (renderer == 0) return;
@@ -56,9 +55,8 @@ Java_io_github_gladtbam_koi_player_engine_AssRendererSettings_nativeSetMargins(
     set_margins(native, top, bottom, horizontal, horizontal);
 }
 
-JNIEXPORT void JNICALL
-Java_io_github_gladtbam_koi_player_engine_AssRendererSettings_nativeSetDialogueScale(
-        JNIEnv *env, jclass clazz, jlong renderer, jdouble scale) {
+JNIEXPORT void JNICALL Java_io_github_gladtbam_koi_player_engine_AssRendererSettings_nativeSetDialogueScale(
+    JNIEnv *env, jclass clazz, jlong renderer, jdouble scale) {
     (void) env;
     (void) clazz;
     if (renderer == 0) return;

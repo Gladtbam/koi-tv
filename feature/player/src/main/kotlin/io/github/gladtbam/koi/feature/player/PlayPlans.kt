@@ -70,7 +70,14 @@ class PlayPlans internal constructor(
         get() = stage.playing?.serverRefused != true && permissions.allowsServerStream(reencodeVideo = false)
 
     val currentQuality: StreamQuality
-        get() = if (canTranscodeVideo == false) StreamQuality.AUTO else QualityChoice(quality, stage.playing?.autoQuality).current
+        get() = if (canTranscodeVideo == false) {
+            StreamQuality.AUTO
+        } else {
+            QualityChoice(
+                quality,
+                stage.playing?.autoQuality,
+            ).current
+        }
 
     fun qualityOptions(version: MediaVersion): List<StreamQuality> =
         if (canTranscodeVideo == false) emptyList() else version.qualityOptions()
@@ -88,7 +95,9 @@ class PlayPlans internal constructor(
 
     /** 到服务器的网速，条件见 [AutoQuality.shouldMeasure]。正在播放时（[whilePlaying]）只用量过的：再去量会和播放抢网速。 */
     suspend fun measureBandwidth(session: Session, whilePlaying: Boolean = false): Bandwidth? {
-        if (!AutoQuality.shouldMeasure(settings.settings.first(), quality, qualityPicked, canTranscodeVideo)) return null
+        if (!AutoQuality.shouldMeasure(settings.settings.first(), quality, qualityPicked, canTranscodeVideo)) {
+            return null
+        }
         return if (whilePlaying) recentBandwidth.recent(session) else estimateBandwidth(session)
     }
 
@@ -100,7 +109,11 @@ class PlayPlans internal constructor(
         streamQuality = if (currentQuality != StreamQuality.AUTO) {
             null
         } else {
-            AutoQuality.chooseForStream(playing.version, measureBandwidth(playing.session, whilePlaying = true), canTranscodeVideo)
+            AutoQuality.chooseForStream(
+                playing.version,
+                measureBandwidth(playing.session, whilePlaying = true),
+                canTranscodeVideo,
+            )
         },
         loweredForBandwidth = playing.autoQuality != null,
         decoding = if (playing.softwareFallback) VideoDecoding.SOFTWARE else playing.videoDecoding,
@@ -117,8 +130,15 @@ class PlayPlans internal constructor(
         val lowered = AutoQuality.choose(version, measureBandwidth(session, whilePlaying = true), canTranscodeVideo)
         return PlayPlan(
             version = version,
-            audioIndex = version.preferredAudio(listOfNotNull(memory.trackPreference(session, group)), settings.languages),
-            quality = if (canTranscodeVideo == false) StreamQuality.AUTO else lowered ?: quality ?: settings.defaultQuality,
+            audioIndex = version.preferredAudio(
+                listOfNotNull(memory.trackPreference(session, group)),
+                settings.languages,
+            ),
+            quality = if (canTranscodeVideo == false) {
+                StreamQuality.AUTO
+            } else {
+                lowered ?: quality ?: settings.defaultQuality
+            },
             decoding = memory.videoDecoding(session, group),
             hdrMode = settings.hdrVideo,
             permissions = permissions,

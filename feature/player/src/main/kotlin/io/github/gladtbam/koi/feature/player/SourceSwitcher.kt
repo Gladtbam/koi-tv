@@ -49,7 +49,12 @@ internal class SourceSwitcher(
          * 放掉现在的播放器，从它的位置按 [choice] 接着播，音轨用 [audioIndex]。
          * 真正要换的那一刻才取位置、[subtitle] 和 [secondary]。
          */
-        suspend fun replacePlayer(choice: SourceChoice.Ready, audioIndex: Int?, subtitle: () -> Int?, secondary: () -> Int?)
+        suspend fun replacePlayer(
+            choice: SourceChoice.Ready,
+            audioIndex: Int?,
+            subtitle: () -> Int?,
+            secondary: () -> Int?,
+        )
 
         suspend fun expireSession()
     }
@@ -153,7 +158,9 @@ internal class SourceSwitcher(
     /** 没换成：画质、解码方式退回原来的，服务器转不了的音轨、画质不再给选。 */
     private fun fallBack(playing: PlayingItem, choice: SourceChoice.Failed) {
         playing.transcodeFailed(choice)
-        if (choice.error == ServerError.TRANSCODE_NOT_ALLOWED && choice.fromServer) plans.transcodeDenied(playing.session)
+        if (choice.error == ServerError.TRANSCODE_NOT_ALLOWED && choice.fromServer) {
+            plans.transcodeDenied(playing.session)
+        }
         playing.qualityBeforeSwitch?.let { before ->
             plans.quality = before.quality
             playing.autoQuality = before.auto
@@ -166,7 +173,12 @@ internal class SourceSwitcher(
                 videoDecoding = playing.videoDecoding,
                 quality = plans.currentQuality,
                 autoQuality = playing.autoQuality != null,
-                audioOptions = audioOptions(playing.version, host.trackMatch, stage.isServerStream, plans.canSwitchViaServer),
+                audioOptions = audioOptions(
+                    playing.version,
+                    host.trackMatch,
+                    stage.isServerStream,
+                    plans.canSwitchViaServer,
+                ),
                 qualityOptions = plans.qualityOptions(playing.version),
                 transcodeAllowed = !playing.serverRefused,
             )
@@ -191,7 +203,8 @@ internal class SourceSwitcher(
         val playable = !stage.isServerStream && host.trackMatch.audio[index]?.supported == true
         when {
             // 正在换画质、换解码方式：连同新选的音轨一起重新换
-            (isSwitching || qualityJob?.isActive == true) && !onlyAudio -> pending?.let { again(it, index) } ?: switch(index)
+            (isSwitching || qualityJob?.isActive == true) &&
+                !onlyAudio -> pending?.let { again(it, index) } ?: switch(index)
             playable -> {
                 cancel()
                 host.applyAudio(index)
@@ -264,7 +277,11 @@ internal class SourceSwitcher(
             pending?.subtitle ?: host::currentSubtitle,
             pending?.secondary ?: host::currentSecondary,
             // 连着换了几次的，记最后选的那个
-            onSuccess = { applicationScope.launch { memory.rememberVideoDecoding(playing.session, playing.group, playing.videoDecoding) } },
+            onSuccess = {
+                applicationScope.launch {
+                    memory.rememberVideoDecoding(playing.session, playing.group, playing.videoDecoding)
+                }
+            },
         )
     }
 

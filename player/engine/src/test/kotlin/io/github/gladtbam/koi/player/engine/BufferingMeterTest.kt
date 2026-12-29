@@ -49,6 +49,10 @@ class BufferingMeterTest {
         assertEquals(0, BufferingMeter.percent(bufferedMillis = -300, speed = 1f, rebuffering = false))
         assertEquals(99, BufferingMeter.percent(bufferedMillis = 60_000, speed = 1f, rebuffering = true))
         val normal = BufferingMeter.percent(bufferedMillis = 400, speed = 1f, rebuffering = false)
-        assertEquals(normal / 2.0, BufferingMeter.percent(bufferedMillis = 400, speed = 2f, rebuffering = false).toDouble(), 1.0)
+        assertEquals(
+            normal / 2.0,
+            BufferingMeter.percent(bufferedMillis = 400, speed = 2f, rebuffering = false).toDouble(),
+            1.0,
+        )
     }
 }

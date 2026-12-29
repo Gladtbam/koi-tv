@@ -45,7 +45,8 @@ data class AudioDelays(
     fun of(output: SoundOutput): Long = byOutput[output.key] ?: otherwise
 
     /** 换上 [changed]，键是 [SoundOutput.key]。和没调过一样的不用留着。 */
-    fun with(changed: Map<String, Long>): AudioDelays = copy(byOutput = (byOutput + changed).filterValues { it != otherwise })
+    fun with(changed: Map<String, Long>): AudioDelays =
+        copy(byOutput = (byOutput + changed).filterValues { it != otherwise })
 
     /** 限制在能调的范围里，导入别处来的设置时用。 */
     fun coerced(): AudioDelays = AudioDelays(byOutput.mapValues { inRange(it.value) }, inRange(otherwise))

@@ -75,7 +75,10 @@ internal data class RowFocusElement(private val lastKey: MutableState<String?>) 
     }
 }
 
-internal class RowFocusNode(var lastKey: MutableState<String?>) : Modifier.Node(), TraversableNode, FocusPropertiesModifierNode {
+internal class RowFocusNode(var lastKey: MutableState<String?>) :
+    Modifier.Node(),
+    TraversableNode,
+    FocusPropertiesModifierNode {
     override val traverseKey: Any get() = RowFocusNode::class
 
     override fun applyFocusProperties(focusProperties: FocusProperties) {
@@ -86,7 +89,11 @@ internal class RowFocusNode(var lastKey: MutableState<String?>) : Modifier.Node(
                 traverseDescendants(RowFocusItemNode::class) { item ->
                     val found = (item as RowFocusItemNode).key == key
                     if (found) item.requestFocus()
-                    if (found) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
+                    if (found) {
+                        TraverseDescendantsAction.CancelTraversal
+                    } else {
+                        TraverseDescendantsAction.ContinueTraversal
+                    }
                 }
             }
         }
@@ -99,10 +106,8 @@ internal class RowFocusNode(var lastKey: MutableState<String?>) : Modifier.Node(
  *
  * 参数相同的两个相等，卡片的内容没变时就不用重组；不要在 [restorableFocus] 里用带回调的修饰符，那样每次都不相等。
  */
-internal data class RowFocusItemElement(
-    private val key: String,
-    private val memory: FocusMemory,
-) : ModifierNodeElement<RowFocusItemNode>() {
+internal data class RowFocusItemElement(private val key: String, private val memory: FocusMemory) :
+    ModifierNodeElement<RowFocusItemNode>() {
     override fun create() = RowFocusItemNode(key, memory)
 
     override fun update(node: RowFocusItemNode) {

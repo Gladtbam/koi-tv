@@ -38,14 +38,21 @@ class JellyfinClientsTest {
 
     @Test
     fun `公开信息读不到但不是被拒绝时，照样当成令牌失效`() {
-        assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), unauthorized { throw InvalidStatusException(502) })
+        assertEquals(
+            ServerResult.Failure(ServerError.SESSION_EXPIRED),
+            unauthorized { throw InvalidStatusException(502) },
+        )
         assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), unauthorized { throw TimeoutException() })
     }
 
     @Test
     fun `令牌还能用时，401 是这个账号不能看，不是令牌失效`() {
-        val user = """{"Id":"0f8fad5bd9cb469fa16570867728950e","HasPassword":true,"HasConfiguredPassword":true,"HasConfiguredEasyPassword":false}"""
+        val user = """{"Id":"0f8fad5bd9cb469fa16570867728950e","HasPassword":true,"HasConfiguredPassword":true,""" +
+            """"HasConfiguredEasyPassword":false}"""
         assertEquals(ServerResult.Failure(ServerError.NOT_ALLOWED), unauthorized(currentUser = { user }))
-        assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), unauthorized(currentUser = { throw TimeoutException() }))
+        assertEquals(
+            ServerResult.Failure(ServerError.SESSION_EXPIRED),
+            unauthorized(currentUser = { throw TimeoutException() }),
+        )
     }
 }

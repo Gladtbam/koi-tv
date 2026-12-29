@@ -94,7 +94,12 @@ internal class VideoGlPresenter(private val logStats: Boolean) :
         }
         val done = CountDownLatch(1)
         h.obtainMessage(MSG_RELEASE, done).sendToTarget()
-        if (!done.await(BLOCKING_TIMEOUT_MS, TimeUnit.MILLISECONDS)) Log.w(TAG, "Timed out releasing the video presenter")
+        if (!done.await(BLOCKING_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+            Log.w(
+                TAG,
+                "Timed out releasing the video presenter",
+            )
+        }
         handler = null
     }
 

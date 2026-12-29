@@ -52,10 +52,15 @@ class ServerWakerTest {
     }
 
     private fun TestScope.repository() = SessionStores(
-        DataStoreFactory.create(StoredSessionsSerializer, scope = backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
+        DataStoreFactory.create(
+            StoredSessionsSerializer,
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "sessions.json") },
+        ),
     )
 
-    private fun TestScope.waker(repository: SessionStores) = ServerWaker(repository, repository, authenticator()) { sent += it }
+    private fun TestScope.waker(repository: SessionStores) =
+        ServerWaker(repository, repository, authenticator()) { sent += it }
 
     @Test
     fun `没填 MAC 地址的不唤醒也不等`() = runTest {

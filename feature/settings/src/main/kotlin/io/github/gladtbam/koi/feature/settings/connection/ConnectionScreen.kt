@@ -71,11 +71,17 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
     }
     Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.settings_connection))) {
         Column(
-            modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            modifier = Modifier.padding(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = stringResource(R.string.settings_connection), style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    text = stringResource(R.string.settings_connection),
+                    style = MaterialTheme.typography.headlineMedium,
+                )
                 Text(
                     text = status,
                     // 测完后念出结果
@@ -91,7 +97,11 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
                         },
                     ),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (uiState.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (uiState.failed) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -132,7 +142,11 @@ private fun connectionRows(uiState: ConnectionUiState, latency: String?, speed: 
     val network = remember(uiState.testing) { networkName(context) }
     val pending = if (uiState.testing) "…" else "–"
     return listOfNotNull(
-        uiState.server?.let { stringResource(R.string.connection_server) to joinWithDot(listOf(it.name, "${it.type.productName} ${it.version}")) },
+        uiState.server?.let {
+            stringResource(R.string.connection_server) to joinWithDot(
+                listOf(it.name, "${it.type.productName} ${it.version}"),
+            )
+        },
         uiState.server?.let { stringResource(R.string.connection_address) to it.baseUrl },
         stringResource(R.string.connection_network) to stringResource(network),
         stringResource(R.string.connection_latency) to (latency ?: pending),

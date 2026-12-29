@@ -42,10 +42,8 @@ internal interface SettingsPinStore {
 }
 
 @Singleton
-internal class DefaultSettingsLock(
-    private val store: SettingsPinStore,
-    private val elapsedMillis: () -> Long,
-) : SettingsLock {
+internal class DefaultSettingsLock(private val store: SettingsPinStore, private val elapsedMillis: () -> Long) :
+    SettingsLock {
 
     @Inject
     constructor(store: SettingsPinStore) : this(store, SystemClock::elapsedRealtime)
@@ -58,9 +56,11 @@ internal class DefaultSettingsLock(
 
     override val enabled: Flow<Boolean> = store.hasSettingsPin.distinctUntilChanged()
 
-    override val locked: Flow<Boolean> = combine(enabled, unlocked) { enabled, unlocked -> enabled && !unlocked }.distinctUntilChanged()
+    override val locked: Flow<Boolean> =
+        combine(enabled, unlocked) { enabled, unlocked -> enabled && !unlocked }.distinctUntilChanged()
 
-    override suspend fun unlock(pin: String): PinCheck = check(pin).also { if (it == PinCheck.Right) unlocked.value = true }
+    override suspend fun unlock(pin: String): PinCheck =
+        check(pin).also { if (it == PinCheck.Right) unlocked.value = true }
 
     override fun relock() {
         unlocked.value = false

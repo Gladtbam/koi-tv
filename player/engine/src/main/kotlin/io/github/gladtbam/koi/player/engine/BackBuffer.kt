@@ -101,7 +101,8 @@ private class LoadedBytes {
     fun positionAt(bytes: Double): Long {
         val (from, to) = around { it.bytes >= bytes } ?: return Long.MIN_VALUE / 2
         if (to.bytes <= from.bytes) return Long.MIN_VALUE / 2
-        return from.positionUs + ((bytes - from.bytes) * (to.positionUs - from.positionUs) / (to.bytes - from.bytes)).toLong()
+        return from.positionUs +
+            ((bytes - from.bytes) * (to.positionUs - from.positionUs) / (to.bytes - from.bytes)).toLong()
     }
 
     /** 要找的位置两边的点；不在记录里时是头尾两个点。 */

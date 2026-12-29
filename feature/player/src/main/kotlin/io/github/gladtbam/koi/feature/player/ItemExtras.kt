@@ -38,7 +38,10 @@ internal class ItemExtras(
         fun use(options: List<TrickplayInfo>) {
             thumbnails = TrickplayGrid.choose(options)?.let { info ->
                 TrickplayThumbnails(info, scope) { index ->
-                    (playbackService.trickplayTile(session, itemId, version.id, info.width, index) as? ServerResult.Success)?.value
+                    (
+                        playbackService.trickplayTile(session, itemId, version.id, info.width, index)
+                            as? ServerResult.Success
+                        )?.value
                 }
             }
         }
@@ -67,7 +70,9 @@ internal class ItemExtras(
             val server = detail.segments
                 ?: (playbackService.mediaSegments(session, detail.item.id) as? ServerResult.Success)?.value.orEmpty()
             if (server.isEmpty()) return@launch
-            stage.update { it.copy(skipSegments = SkipSegments.resolve(server, detail.chapters, detail.item.runTimeMillis)) }
+            stage.update {
+                it.copy(skipSegments = SkipSegments.resolve(server, detail.chapters, detail.item.runTimeMillis))
+            }
         }
     }
 
@@ -77,7 +82,8 @@ internal class ItemExtras(
         val seasonId = item.seasonId
         if (item.type != MediaType.EPISODE || seriesId == null || seasonId == null) return
         seasonJob = scope.launch {
-            val episodes = (library.episodes(session, seriesId, seasonId) as? ServerResult.Success)?.value ?: return@launch
+            val episodes =
+                (library.episodes(session, seriesId, seasonId) as? ServerResult.Success)?.value ?: return@launch
             stage.update { if (it.item.id == item.id) it.copy(seasonEpisodes = episodes) else it }
         }
     }

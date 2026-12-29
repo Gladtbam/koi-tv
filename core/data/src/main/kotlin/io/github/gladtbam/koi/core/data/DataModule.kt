@@ -149,7 +149,9 @@ internal object DataModule {
     @Provides
     @Singleton
     fun playbackSettingsRepository(@ApplicationContext context: Context): PlaybackSettingsRepository =
-        DataStorePlaybackSettingsRepository(MemoryFallbackDataStore(context.jsonStore("playback_settings.json", PlaybackSettingsSerializer)))
+        DataStorePlaybackSettingsRepository(
+            MemoryFallbackDataStore(context.jsonStore("playback_settings.json", PlaybackSettingsSerializer)),
+        )
 
     @Provides
     internal fun uiScaleSetting(setting: PreferencesUiScaleSetting): UiScaleSetting = setting
@@ -165,38 +167,50 @@ internal object DataModule {
 
     @Provides
     @Singleton
-    fun fontRulesRepository(@ApplicationContext context: Context): FontRulesRepository =
-        DataStoreFontRulesRepository(MemoryFallbackDataStore(context.jsonStore("font_rules.json", StoredFontRulesSerializer)))
+    fun fontRulesRepository(@ApplicationContext context: Context): FontRulesRepository = DataStoreFontRulesRepository(
+        MemoryFallbackDataStore(context.jsonStore("font_rules.json", StoredFontRulesSerializer)),
+    )
 
     @Provides
     @Singleton
     fun homeLayoutRepository(@ApplicationContext context: Context): HomeLayoutRepository =
-        DataStoreHomeLayoutRepository(MemoryFallbackDataStore(context.jsonStore("home_layout.json", StoredHomeLayoutsSerializer)))
+        DataStoreHomeLayoutRepository(
+            MemoryFallbackDataStore(context.jsonStore("home_layout.json", StoredHomeLayoutsSerializer)),
+        )
 
     @Provides
     @Singleton
     fun libraryViewRepository(@ApplicationContext context: Context): LibraryViewRepository =
-        DataStoreLibraryViewRepository(MemoryFallbackDataStore(context.jsonStore("library_views.json", StoredLibraryViewsSerializer)))
+        DataStoreLibraryViewRepository(
+            MemoryFallbackDataStore(context.jsonStore("library_views.json", StoredLibraryViewsSerializer)),
+        )
 
     @Provides
     @Singleton
-    fun rewatchRepository(@ApplicationContext context: Context): RewatchRepository =
-        DataStoreRewatchRepository(MemoryFallbackDataStore(context.jsonStore("rewatches.json", StoredRewatchesSerializer)))
+    fun rewatchRepository(@ApplicationContext context: Context): RewatchRepository = DataStoreRewatchRepository(
+        MemoryFallbackDataStore(context.jsonStore("rewatches.json", StoredRewatchesSerializer)),
+    )
 
     @Provides
     @Singleton
     fun droppedSeriesRepository(@ApplicationContext context: Context): DroppedSeriesRepository =
-        DataStoreDroppedSeriesRepository(MemoryFallbackDataStore(context.jsonStore("dropped_series.json", StoredDroppedSeriesSerializer)))
+        DataStoreDroppedSeriesRepository(
+            MemoryFallbackDataStore(context.jsonStore("dropped_series.json", StoredDroppedSeriesSerializer)),
+        )
 
     @Provides
     @Singleton
     fun libraryVisitRepository(@ApplicationContext context: Context): LibraryVisitRepository =
-        DataStoreLibraryVisitRepository(MemoryFallbackDataStore(context.jsonStore("library_visits.json", StoredLibraryVisitsSerializer)))
+        DataStoreLibraryVisitRepository(
+            MemoryFallbackDataStore(context.jsonStore("library_visits.json", StoredLibraryVisitsSerializer)),
+        )
 
     @Provides
     @Singleton
     fun searchHistoryRepository(@ApplicationContext context: Context): SearchHistoryRepository =
-        DataStoreSearchHistoryRepository(MemoryFallbackDataStore(context.jsonStore("search_history.json", StoredSearchHistorySerializer)))
+        DataStoreSearchHistoryRepository(
+            MemoryFallbackDataStore(context.jsonStore("search_history.json", StoredSearchHistorySerializer)),
+        )
 
     @Provides
     @Singleton
@@ -242,7 +256,9 @@ internal object DataModule {
     @Provides
     @Singleton
     fun playbackMemoryRepository(@ApplicationContext context: Context): PlaybackMemoryRepository =
-        DataStorePlaybackMemoryRepository(MemoryFallbackDataStore(context.jsonStore("playback_memory.json", PlaybackMemorySerializer)))
+        DataStorePlaybackMemoryRepository(
+            MemoryFallbackDataStore(context.jsonStore("playback_memory.json", PlaybackMemorySerializer)),
+        )
 }
 
 /**

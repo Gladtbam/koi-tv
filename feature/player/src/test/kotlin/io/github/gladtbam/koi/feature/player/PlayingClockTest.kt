@@ -1,9 +1,9 @@
 package io.github.gladtbam.koi.feature.player
 
+import java.util.TimeZone
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.TimeZone
 
 class PlayingClockTest {
     private val hour = 3_600_000L

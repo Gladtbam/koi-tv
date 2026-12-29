@@ -36,7 +36,13 @@ class ReadySession internal constructor(
     private val elapsedMillis: () -> Long,
 ) {
     @Inject
-    constructor(sessions: SessionRepository, gate: AccountGate, addresses: ServerAddresses, localNetwork: LocalNetworkAccess, proxies: ServerProxies) :
+    constructor(
+        sessions: SessionRepository,
+        gate: AccountGate,
+        addresses: ServerAddresses,
+        localNetwork: LocalNetworkAccess,
+        proxies: ServerProxies,
+    ) :
         this(
             sessions.activeSession,
             gate.state,
@@ -76,8 +82,9 @@ class ReadySession internal constructor(
     }
 
     /** 换账号、重新登录、换了服务器地址时变化。 */
-    val session: Flow<Session?> = combine(enteredSession, gateState, addresses.checks) { session, state, _ -> ready(session, state) }
-        .distinctUntilChangedBy { it?.connection }
+    val session: Flow<Session?> =
+        combine(enteredSession, gateState, addresses.checks) { session, state, _ -> ready(session, state) }
+            .distinctUntilChangedBy { it?.connection }
 
     /**
      * 只在 Koi 显示着时有，离开 [AWAY_AFTER_MS] 后为 null（切换页面时会短暂没有页面显示，不算离开）。
@@ -94,7 +101,9 @@ class ReadySession internal constructor(
                 emit(it)
             }
             .distinctUntilChanged(),
-    ) { (session, proxy), state, _, foreground -> Visible(ready(session, state).takeIf { foreground.visible }, proxy, foreground.visit) }
+    ) { (session, proxy), state, _, foreground ->
+        Visible(ready(session, state).takeIf { foreground.visible }, proxy, foreground.visit)
+    }
         .distinctUntilChangedBy { now -> now.session?.connection?.let { Triple(it, now.proxy, now.visit) } }
         .map { it.session }
 

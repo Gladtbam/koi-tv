@@ -22,7 +22,8 @@ internal object CastUrl {
     private const val UNSAFE = " \"<>\\^`{|}"
 
     /** 指向电视自己的主机名。 */
-    private val LOCAL_HOST = Regex("""localhost|127(\.\d{1,3}){0,3}|0(\.0){0,3}|\[(::1?|::ffff:127\..*)]""", RegexOption.IGNORE_CASE)
+    private val LOCAL_HOST =
+        Regex("""localhost|127(\.\d{1,3}){0,3}|0(\.0){0,3}|\[(::1?|::ffff:127\..*)]""", RegexOption.IGNORE_CASE)
 
     /**
      * 能播放的地址；不能用的返回 null。只要 http 和 https：别的协议能读到电视上的文件。
@@ -39,7 +40,11 @@ internal object CastUrl {
         // 反斜杠在有的解析器里算斜杠，两边对主机的理解就不一样了
         if (authority.any { it.code > 0x7F || it in UNSAFE }) return null
         val hostAndPort = authority.substringAfterLast('@')
-        val host = if (hostAndPort.startsWith("[")) hostAndPort.substringBefore(']', "") + "]" else hostAndPort.substringBefore(':')
+        val host = if (hostAndPort.startsWith("[")) {
+            hostAndPort.substringBefore(']', "") + "]"
+        } else {
+            hostAndPort.substringBefore(':')
+        }
         if (host.isEmpty() || host == "]" || LOCAL_HOST.matches(host.trimEnd('.'))) return null
         return buildString(url.length + 16) {
             append(scheme).append("://").append(authority)
@@ -99,7 +104,13 @@ internal class DidlLite(val title: String?, val upnpClass: String?, val mimeType
         private fun cleanTitle(text: String): String? = text
             .map { if (it.isISOControl()) ' ' else it }.joinToString("")
             .trim()
-            .let { if (it.length > MAX_TITLE_LENGTH) it.take(MAX_TITLE_LENGTH).trimEnd { last -> last.isHighSurrogate() } else it }
+            .let {
+                if (it.length > MAX_TITLE_LENGTH) {
+                    it.take(MAX_TITLE_LENGTH).trimEnd { last -> last.isHighSurrogate() }
+                } else {
+                    it
+                }
+            }
             .ifEmpty { null }
     }
 }

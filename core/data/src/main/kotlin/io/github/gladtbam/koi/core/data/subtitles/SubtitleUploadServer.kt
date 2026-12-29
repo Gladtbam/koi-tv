@@ -13,13 +13,15 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 /** 一次上传的结果。 */
-data class SubtitleUpload(val item: SubtitleItem, val added: List<LocalSubtitle>, val rejected: List<SubtitleImport.Rejected>)
+data class SubtitleUpload(
+    val item: SubtitleItem,
+    val added: List<LocalSubtitle>,
+    val rejected: List<SubtitleImport.Rejected>,
+)
 
 /** 在局域网里给正在播的一集收字幕。播放页的“从手机添加字幕”面板显示时启动，离开时停止。 */
-class SubtitleUploadServer internal constructor(
-    private val subtitles: LocalSubtitles,
-    tempDir: File,
-) : LanServer("Koi:SubtitleUpload", tempDir) {
+class SubtitleUploadServer internal constructor(private val subtitles: LocalSubtitles, tempDir: File) :
+    LanServer("Koi:SubtitleUpload", tempDir) {
 
     @Inject
     constructor(subtitles: LocalSubtitles, @ApplicationContext context: Context) :
@@ -50,9 +52,10 @@ class SubtitleUploadServer internal constructor(
 
     private fun upload(target: Target, request: Request, lang: PageLanguage, input: InputStream, output: OutputStream) {
         val results = mutableListOf<SubtitleImport>()
-        val problem = receiveFiles(request, input, output, MAX_UPLOAD_BYTES, LocalSubtitles.MAX_SUP_BYTES) { name, file ->
-            results += subtitles.import(target.item, name, file)
-        }
+        val problem =
+            receiveFiles(request, input, output, MAX_UPLOAD_BYTES, LocalSubtitles.MAX_SUP_BYTES) { name, file ->
+                results += subtitles.import(target.item, name, file)
+            }
         // 传到一半出错时，前面收完的已经存下了
         val upload = SubtitleUpload(
             item = target.item,

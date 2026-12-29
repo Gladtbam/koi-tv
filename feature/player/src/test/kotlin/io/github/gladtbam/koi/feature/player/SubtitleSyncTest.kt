@@ -18,7 +18,12 @@ import org.junit.Test
 class SubtitleSyncTest {
     private val saved = mutableListOf<String>()
     private val memory = object : PlaybackMemoryRepository by unused() {
-        override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) {
+        override suspend fun rememberSubtitleDelay(
+            session: Session,
+            itemId: String,
+            versionId: String,
+            delayMillis: Long,
+        ) {
             saved += "字幕 $itemId $delayMillis"
         }
 
@@ -133,7 +138,8 @@ class SubtitleSyncTest {
     @Test
     fun `按片子里的字幕对齐只对那一条，换字幕时各用各的，换回来还在`() = runTest {
         val sync = sync()
-        val version = mediaVersion(subtitles = listOf(subtitleTrack(3, "chi", external = true), subtitleTrack(1, "jpn")))
+        val version =
+            mediaVersion(subtitles = listOf(subtitleTrack(3, "chi", external = true), subtitleTrack(1, "jpn")))
         stage.playing = playing(version = version)
         sync.update { 500 }
         show(3)

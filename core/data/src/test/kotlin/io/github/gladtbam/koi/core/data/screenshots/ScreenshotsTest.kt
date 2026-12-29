@@ -92,7 +92,12 @@ class ScreenshotsTest {
 
     private fun get(path: String): String {
         val out = ByteArrayOutputStream()
-        server.handle(ByteArrayInputStream("GET $path HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nAccept-Language: zh-CN\r\n\r\n".toByteArray()), out)
+        server.handle(
+            ByteArrayInputStream(
+                "GET $path HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nAccept-Language: zh-CN\r\n\r\n".toByteArray(),
+            ),
+            out,
+        )
         return out.toString(Charsets.ISO_8859_1.name())
     }
 

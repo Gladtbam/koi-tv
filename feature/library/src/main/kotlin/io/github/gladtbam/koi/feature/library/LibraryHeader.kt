@@ -132,15 +132,22 @@ internal fun LibraryHeader(
                 FilterChip(
                     selected = onHome,
                     onClick = onToggleHomeRow,
-                    modifier = Modifier.restorableFocus(memory = focusMemory, key = "home-row").spokenWhenChanged(label),
+                    modifier = Modifier.restorableFocus(memory = focusMemory, key = "home-row")
+                        .spokenWhenChanged(label),
                 ) { Text(label) }
             }
             FilterChip(
                 selected = layout == LibraryLayout.LIST,
-                onClick = { onSelectLayout(if (layout == LibraryLayout.LIST) LibraryLayout.POSTERS else LibraryLayout.LIST) },
+                onClick = {
+                    onSelectLayout(if (layout == LibraryLayout.LIST) LibraryLayout.POSTERS else LibraryLayout.LIST)
+                },
                 modifier = Modifier
                     .restorableFocus(memory = focusMemory, key = "layout")
-                    .spokenToggle(stringResource(if (layout == LibraryLayout.LIST) UiR.string.ui_switch_on else UiR.string.ui_switch_off)),
+                    .spokenToggle(
+                        stringResource(
+                            if (layout == LibraryLayout.LIST) UiR.string.ui_switch_on else UiR.string.ui_switch_off,
+                        ),
+                    ),
             ) { Text(stringResource(R.string.library_list_view)) }
             var sortOpen by remember { mutableStateOf(false) }
             // 不是筛选条件，用没有选中状态的 AssistChip，读屏不会念“未选择”
@@ -193,7 +200,10 @@ private val HeaderFocusRoom = 8.dp
 
 /** 放在 Row 里：给另一边的内容至少留出 [width]。 */
 private fun Modifier.leaveRoomFor(width: Dp): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints.copy(maxWidth = (constraints.maxWidth - width.roundToPx()).coerceAtLeast(constraints.minWidth)))
+    val placeable =
+        measurable.measure(
+            constraints.copy(maxWidth = (constraints.maxWidth - width.roundToPx()).coerceAtLeast(constraints.minWidth)),
+        )
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
@@ -205,7 +215,11 @@ private fun Modifier.lastInRow(last: Boolean): Modifier = focusProperties { if (
 private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, options: FilterOptions?): String {
     if (!filter.isActive) return stringResource(R.string.library_filter)
     val parts = filterParts(kind, filter, options)
-    return if (parts.size > MAX_SUMMARY_PARTS) stringResource(R.string.library_filter_count, parts.size) else joinWithDot(parts)
+    return if (parts.size > MAX_SUMMARY_PARTS) {
+        stringResource(R.string.library_filter_count, parts.size)
+    } else {
+        joinWithDot(parts)
+    }
 }
 
 /** 选了的条件，每个写成一段，比如“未看完”“2026 年 1 月”。 */
@@ -214,13 +228,27 @@ internal fun filterParts(kind: BrowseKind, filter: BrowseFilter, options: Filter
     if (filter.played != PlayedFilter.ALL) add(stringResource(filter.played.label(kind)))
     if (filter.favoritesOnly) add(stringResource(R.string.library_filter_favorites))
     filter.status?.let { add(stringResource(it.label)) }
-    if (filter.genreIds.isNotEmpty()) add(anyOfLabel(R.string.library_filter_genre, filter.genreIds) { options?.genreName(it) })
+    if (filter.genreIds.isNotEmpty()) {
+        add(anyOfLabel(R.string.library_filter_genre, filter.genreIds) { options?.genreName(it) })
+    }
     filter.year?.let { year ->
         val quarter = filter.quarter
-        add(if (quarter == null) year.toString() else stringResource(R.string.library_filter_year_quarter, year, stringResource(quarter.label)))
+        add(
+            if (quarter == null) {
+                year.toString()
+            } else {
+                stringResource(
+                    R.string.library_filter_year_quarter,
+                    year,
+                    stringResource(quarter.label),
+                )
+            },
+        )
     }
     if (filter.tags.isNotEmpty()) add(anyOfLabel(R.string.library_filter_tag, filter.tags) { it })
-    if (filter.studioIds.isNotEmpty()) add(anyOfLabel(R.string.library_filter_studio, filter.studioIds) { options?.studioName(it) })
+    if (filter.studioIds.isNotEmpty()) {
+        add(anyOfLabel(R.string.library_filter_studio, filter.studioIds) { options?.studioName(it) })
+    }
     filter.officialRating?.let(::add)
     filter.hasSubtitles?.let { add(stringResource(subtitlesLabel(it))) }
     if (filter.only4k) add(stringResource(R.string.library_filter_4k))

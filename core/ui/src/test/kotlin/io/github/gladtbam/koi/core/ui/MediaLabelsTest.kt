@@ -9,8 +9,15 @@ import org.junit.Test
 
 class MediaLabelsTest {
 
-    private fun video(width: Int?, height: Int?) =
-        VideoStream(codec = "hevc", profile = null, width = width, height = height, bitDepth = 10, frameRate = null, dynamicRange = DynamicRange.SDR)
+    private fun video(width: Int?, height: Int?) = VideoStream(
+        codec = "hevc",
+        profile = null,
+        width = width,
+        height = height,
+        bitDepth = 10,
+        frameRate = null,
+        dynamicRange = DynamicRange.SDR,
+    )
 
     @Test
     fun `宽银幕按宽度归到 4K`() {

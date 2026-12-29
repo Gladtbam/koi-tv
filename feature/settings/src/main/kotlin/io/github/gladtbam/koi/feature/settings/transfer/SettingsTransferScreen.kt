@@ -57,7 +57,10 @@ internal fun SettingsTransferContent(
 
     Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.transfer_title))) {
         Column(
-            modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            modifier = Modifier.padding(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(text = stringResource(R.string.transfer_title), style = MaterialTheme.typography.headlineMedium)

@@ -273,7 +273,10 @@ internal fun SearchContent(
                         .restorableFocus(focusMemory, key = FIELD_KEY),
                 )
                 if (onVoiceSearch != null) {
-                    VoiceButton(onClick = onVoiceSearch, modifier = Modifier.restorableFocus(focusMemory, key = VOICE_KEY))
+                    VoiceButton(
+                        onClick = onVoiceSearch,
+                        modifier = Modifier.restorableFocus(focusMemory, key = VOICE_KEY),
+                    )
                 }
             }
             LetterKeyboard(onKey = textState::press, focusMemory = focusMemory)
@@ -316,7 +319,8 @@ internal fun SearchContent(
 
 /** 右边能获得焦点的控件，用来判断焦点所在的那一项还在不在。 */
 private fun SearchUiState.focusKeys(history: List<String>): Set<String> = buildSet {
-    fun addRows(prefix: String, rows: List<SearchRow>) = rows.forEach { row -> row.items.forEach { add(resultKey(prefix, row, it)) } }
+    fun addRows(prefix: String, rows: List<SearchRow>) =
+        rows.forEach { row -> row.items.forEach { add(resultKey(prefix, row, it)) } }
     when (val content = content) {
         is SearchContent.Results -> {
             addRows("", content.rows)
@@ -379,7 +383,9 @@ private fun LazyListScope.results(
             items(content.rows, key = { it.category.name }) { row ->
                 ResultRow(row, row.category.title(), focusMemory, focusKeyPrefix = "", onItemClick, onItemMenu)
             }
-            if (content.people.isNotEmpty()) item(key = PEOPLE_KEY) { PeopleRow(content.people, focusMemory, onOpenPerson) }
+            if (content.people.isNotEmpty()) {
+                item(key = PEOPLE_KEY) { PeopleRow(content.people, focusMemory, onOpenPerson) }
+            }
         }
     }
     // 当前账号的还没搜完时先不列，免得后面插进来的行把焦点挤走
@@ -579,7 +585,10 @@ private fun SearchResultsPreview() {
     )
     KoiTheme {
         SearchContent(
-            uiState = SearchUiState(query = "冰海", content = SearchContent.Results(rows, listOf(Person("3", "冰海 某", image = null)))),
+            uiState = SearchUiState(
+                query = "冰海",
+                content = SearchContent.Results(rows, listOf(Person("3", "冰海 某", image = null))),
+            ),
             textState = rememberTextFieldState("冰海"),
             onSubmit = {},
             onRetry = {},

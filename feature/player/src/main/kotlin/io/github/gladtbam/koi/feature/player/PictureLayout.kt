@@ -35,7 +35,14 @@ internal data class PictureLayout(
      * 要伸出去更多。
      */
     val cueLayer: IntSize
-        get() = if (bottomBar == 0) fit else IntSize(fit.width, fit.height + (visible.height - fit.height) / 2 + bottomBar)
+        get() = if (bottomBar == 0) {
+            fit
+        } else {
+            IntSize(
+                fit.width,
+                fit.height + (visible.height - fit.height) / 2 + bottomBar,
+            )
+        }
 
     /** 原比例的画面高度是 [cueLayer] 的几分之几。 */
     val cueScale: Float get() = if (cueLayer.height <= 0) 1f else fit.height.toFloat() / cueLayer.height
@@ -70,7 +77,13 @@ internal data class PictureLayout(
             useBottomBar: Boolean = false,
             bars: BlackBars = BlackBars.NONE,
         ): PictureLayout {
-            if (aspect == null || aspect <= 0f || screen.width <= 0 || screen.height <= 0) return PictureLayout(screen, screen, screen)
+            if (aspect == null || aspect <= 0f || screen.width <= 0 || screen.height <= 0) {
+                return PictureLayout(
+                    screen,
+                    screen,
+                    screen,
+                )
+            }
             val wider = aspect * screen.height >= screen.width
             val fit = if (wider) byWidth(screen.width, aspect) else byHeight(screen.height, aspect)
             val picture = when (size) {
@@ -101,7 +114,14 @@ internal data class PictureLayout(
             val content = aspect * width / height
             val fitsWidth = content * screen.height >= screen.width
             val size = if (fitsWidth != fill) byWidth(screen.width, content) else byHeight(screen.height, content)
-            return if (this == BlackBars.NONE) size else IntSize((size.width / width).roundToInt(), (size.height / height).roundToInt())
+            return if (this == BlackBars.NONE) {
+                size
+            } else {
+                IntSize(
+                    (size.width / width).roundToInt(),
+                    (size.height / height).roundToInt(),
+                )
+            }
         }
 
         private fun byWidth(width: Int, aspect: Float) = IntSize(width, (width / aspect).roundToInt())

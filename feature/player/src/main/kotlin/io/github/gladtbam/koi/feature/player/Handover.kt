@@ -131,23 +131,34 @@ class Handover internal constructor(
         val ready = stage.readyForCurrentItem
         val subtitle = ready?.selectedSubtitle
         return RemoteCommand.Play(
-            itemIds = listOf(playing.id) + (stage.filmParts?.restAfter(playing.id).orEmpty() + upcoming()).take(MAX_UPCOMING),
+            itemIds = listOf(playing.id) +
+                (stage.filmParts?.restAfter(playing.id).orEmpty() + upcoming()).take(MAX_UPCOMING),
             startPositionMillis = positionMillis,
             mediaSourceId = playing.version.id,
             audioStreamIndex = audio().forServer(),
             // 从手机传来的字幕只有这台电视上有，让那台设备自己选
-            subtitleStreamIndex = if (ready != null && subtitle == null) PlaybackRequest.SUBTITLES_OFF else subtitle.forServer(),
+            subtitleStreamIndex = if (ready != null && subtitle == null) {
+                PlaybackRequest.SUBTITLES_OFF
+            } else {
+                subtitle.forServer()
+            },
         )
     }
 
-    private suspend fun startedOn(playing: PlayingItem, device: OtherDevice): Boolean = withTimeoutOrNull(START_WAIT_MS) {
-        while (true) {
-            delay(CHECK_INTERVAL_MS)
-            val now = remote.playingElsewhere(playing.session)
-            // 停在这一集上的不算：可能是它自己早先暂停着的
-            if (now is ServerResult.Success && now.value.any { it.sessionId == device.sessionId && it.itemId == playing.id && !it.isPaused }) break
-        }
-    } != null
+    private suspend fun startedOn(playing: PlayingItem, device: OtherDevice): Boolean =
+        withTimeoutOrNull(START_WAIT_MS) {
+            while (true) {
+                delay(CHECK_INTERVAL_MS)
+                val now = remote.playingElsewhere(playing.session)
+                // 停在这一集上的不算：可能是它自己早先暂停着的
+                if (now is ServerResult.Success && now.value.any {
+                        it.sessionId == device.sessionId && it.itemId == playing.id && !it.isPaused
+                    }
+                ) {
+                    break
+                }
+            }
+        } != null
 
     internal companion object {
         const val FIND_INTERVAL_MS = 5_000L

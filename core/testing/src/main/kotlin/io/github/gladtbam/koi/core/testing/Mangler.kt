@@ -28,7 +28,10 @@ class Mangler(seed: Int) {
             4 -> before + after
             5 -> {
                 val piece = bytes.copyOfRange(at, end)
-                (0..random.nextInt(MAX_REPEATS)).fold(before) { result, _ -> result + piece } + bytes.copyOfRange(at, bytes.size)
+                (0..random.nextInt(MAX_REPEATS)).fold(before) { result, _ -> result + piece } + bytes.copyOfRange(
+                    at,
+                    bytes.size,
+                )
             }
             6 -> before + ODD_TEXTS.random(random).toByteArray() + bytes.copyOfRange(at, bytes.size)
             7 -> before + random.nextBytes(end - at) + after
@@ -50,11 +53,13 @@ class Mangler(seed: Int) {
         const val MAX_SPAN = 48
         const val MAX_REPEATS = 24
         val ODD_NUMBERS = listOf(
-            "0", "-1", "-0", "1e999", "NaN", "2147483647", "2147483648", "-2147483649", "4294967296", "9223372036854775807",
+            "0", "-1", "-0", "1e999", "NaN", "2147483647", "2147483648", "-2147483649", "4294967296",
+            "9223372036854775807",
             "9223372036854775808", "99999999999999999999999999", "0.0000001", "٣",
         )
         val ODD_TEXTS = listOf(
-            "\u0000", "\r\n", "\n\n", "%", "%zz", "&", "&#x110000;", "&#0;", "<", "]]>", "<![CDATA[", "\"", "\\", "'", ":", ";", "=", "{", "[", "\uFEFF", "😀",
+            "\u0000", "\r\n", "\n\n", "%", "%zz", "&", "&#x110000;", "&#0;", "<", "]]>", "<![CDATA[", "\"", "\\", "'",
+            ":", ";", "=", "{", "[", "\uFEFF", "😀",
             "null", "-->", "..", "/", "://", "\\u0000", "{\\", "}",
         )
     }
@@ -81,4 +86,5 @@ fun checkMangled(samples: List<ByteArray>, rounds: Int = 2_000, slowMillis: Long
     }
 }
 
-private fun describe(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes.copyOf(minOf(bytes.size, 6_000)))
+private fun describe(bytes: ByteArray): String =
+    Base64.getEncoder().encodeToString(bytes.copyOf(minOf(bytes.size, 6_000)))

@@ -41,7 +41,12 @@ class SubtitleLinesTest {
     @Test
     fun `拆成好多段的同一句只算一次，隔开以后再说一遍算另一句`() {
         fun piece(start: Long, end: Long, text: Long) = longArrayOf(start, end, text)
-        val values = piece(5_000, 5_040, 1) + piece(5_040, 5_080, 1) + piece(5_500, 8_000, 2) + piece(5_080, 9_000, 1) + piece(12_000, 13_000, 1)
+        val values =
+            piece(5_000, 5_040, 1) + piece(5_040, 5_080, 1) + piece(5_500, 8_000, 2) + piece(5_080, 9_000, 1) + piece(
+                12_000,
+                13_000,
+                1,
+            )
         val dialogue = SubtitleLines.ofDialogue(values)
         assertEquals(5_000L, dialogue.next(0))
         assertEquals(5_500L, dialogue.next(5_000))

@@ -15,6 +15,8 @@ class PremiereQuarterTest {
     @Test
     fun `相邻两季正好接上，不重叠也不漏`() {
         val ranges = (2023..2025).flatMap { year -> PremiereQuarter.entries.map { it.premiereDates(year) } }
-        ranges.zipWithNext { (_, end), (start, _) -> assertEquals(Instant.parse(start), Instant.parse(end).plusSeconds(1)) }
+        ranges.zipWithNext { (_, end), (start, _) ->
+            assertEquals(Instant.parse(start), Instant.parse(end).plusSeconds(1))
+        }
     }
 }

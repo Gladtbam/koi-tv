@@ -100,7 +100,9 @@ class PersonViewModel @AssistedInject constructor(
             is ServerResult.Success -> _uiState.update { state ->
                 if (state is PersonUiState.Loaded) personLoaded(state.person, works.value) else state
             }
-            is ServerResult.Failure -> if (works.error == ServerError.SESSION_EXPIRED) sessionRepository.expire(session.key)
+            is ServerResult.Failure -> if (works.error == ServerError.SESSION_EXPIRED) {
+                sessionRepository.expire(session.key)
+            }
         }
     }
 

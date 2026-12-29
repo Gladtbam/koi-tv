@@ -58,7 +58,8 @@ internal object AssRendererSettings {
     }
 
     /** 对白放大到 [scale] 倍，1 是原来的大小。带定位、裁剪、绘图标签的特效字不变，仍然和画面对得上。 */
-    fun setDialogueScale(render: AssRender, scale: Float) = withPointer(render) { nativeSetDialogueScale(it, scale.toDouble()) }
+    fun setDialogueScale(render: AssRender, scale: Float) =
+        withPointer(render) { nativeSetDialogueScale(it, scale.toDouble()) }
 
     private inline fun withPointer(render: AssRender, block: (Long) -> Unit) {
         if (!KoiAssLibrary.loaded || pointerField == null || lockField == null) return

@@ -20,7 +20,8 @@ internal abstract class ForwardingPeriod(val period: MediaPeriod) : MediaPeriod 
     )
 
     // Kotlin 的委托不包括 Java 接口的默认方法
-    override fun getStreamKeys(trackSelections: List<ExoTrackSelection>): List<StreamKey> = period.getStreamKeys(trackSelections)
+    override fun getStreamKeys(trackSelections: List<ExoTrackSelection>): List<StreamKey> =
+        period.getStreamKeys(trackSelections)
 
     @OptIn(ExperimentalApi::class)
     override fun setUsesStreamPrerollFlags() = period.setUsesStreamPrerollFlags()

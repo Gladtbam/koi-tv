@@ -131,8 +131,12 @@ class SettingsTransfer internal constructor(
             format = FORMAT,
             device = device,
             playback = playbackSettings.settings.first(),
-            homeLayouts = layouts.mapValues { (_, layout) -> layout.copy(customRows = layout.customRows.filter { it.isPlain }) },
-            homeRows = layouts.mapValues { (_, layout) -> layout.customRows }.filterValues { rows -> rows.any { !it.isPlain } },
+            homeLayouts = layouts.mapValues { (_, layout) ->
+                layout.copy(customRows = layout.customRows.filter { it.isPlain })
+            },
+            homeRows = layouts.mapValues { (_, layout) -> layout.customRows }.filterValues { rows ->
+                rows.any { !it.isPlain }
+            },
             fontRules = SettingsFile.FontRules(rules.styles.mapKeys { (style, _) -> style.name }, rules.fonts),
             theme = theme.current(),
             themeSwitching = theme.currentSwitching(),
@@ -145,7 +149,9 @@ class SettingsTransfer internal constructor(
 
     /** 导入 [bytes]：文件里有的设置全部替换。文件不对时什么都不改。 */
     suspend fun import(bytes: ByteArray): SettingsImport {
-        val header = decode(SettingsFile.Header.serializer(), bytes)?.takeIf { it.app == APP } ?: return SettingsImport.NotSettings
+        val header = decode(SettingsFile.Header.serializer(), bytes)?.takeIf {
+            it.app == APP
+        } ?: return SettingsImport.NotSettings
         if (header.format > FORMAT) return SettingsImport.TooNew
         val file = decode(SettingsFile.serializer(), bytes) ?: return SettingsImport.NotSettings
         if (!hasSpace()) return SettingsImport.Failed
@@ -167,7 +173,11 @@ class SettingsTransfer internal constructor(
         PosterSize.entries.firstOrNull { it.name == file.posterSize }?.let(posterSize::set)
         UiScale.entries.firstOrNull { it.name == file.uiScale }?.let(uiScale::set)
         TitleDisplay.entries.firstOrNull { it.name == file.titleDisplay }?.let(titleDisplay::set)
-        return SettingsImport.Done(file.homeLayouts.count { (hash, layout) -> hash !in accounts && (layout != HomeLayout() || hash in file.homeRows) })
+        return SettingsImport.Done(
+            file.homeLayouts.count { (hash, layout) ->
+                hash !in accounts && (layout != HomeLayout() || hash in file.homeRows)
+            },
+        )
     }
 
     private fun <T> decode(serializer: KSerializer<T>, bytes: ByteArray): T? = try {
@@ -179,7 +189,9 @@ class SettingsTransfer internal constructor(
     }
 
     private fun hash(accountKey: String): String =
-        MessageDigest.getInstance("SHA-256").digest(accountKey.encodeToByteArray()).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(accountKey.encodeToByteArray()).joinToString("") {
+            "%02x".format(it)
+        }
 
     private companion object {
         const val APP = "koi"

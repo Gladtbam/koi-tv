@@ -63,7 +63,10 @@ data class LanguagePreference(
             .filter { it.isIn(wanted) }
             .maxByOrNull {
                 // 只有强制字幕（翻译外语对白和招牌）的那条放最后；简繁写法对得上的优先，说不准的次之
-                score(!it.isForced, 32) + it.scriptScore(wanted) + score(!it.isHearingImpaired, 2) + score(it.isDefault, 1)
+                score(!it.isForced, 32) + it.scriptScore(wanted) + score(!it.isHearingImpaired, 2) + score(
+                    it.isDefault,
+                    1,
+                )
             }
         return when {
             match != null -> SubtitleChoice.Track(match.index)

@@ -45,7 +45,12 @@ import kotlinx.coroutines.delay
 // 控制栏里普通播放页（PlayerControls）和投屏（CastControls）一样的几块
 
 /** 控制栏上显示的进度：拖动时是拖动到的位置。 */
-internal class OsdProgress(val positionMillis: Long, val bufferedMillis: Long, val durationMillis: Long?, val scrubTarget: Long?) {
+internal class OsdProgress(
+    val positionMillis: Long,
+    val bufferedMillis: Long,
+    val durationMillis: Long?,
+    val scrubTarget: Long?,
+) {
     val remainingMillis: Long? get() = durationMillis?.let { OsdTime.remainingMillis(positionMillis, it) }
 }
 
@@ -70,7 +75,11 @@ internal fun rememberOsdProgress(player: Player, scrubTarget: Long?, storedMilli
 
 /** 上下两块的摆法：顶部左边是标题 [title]，右边是时钟；底部 [bottom] 是进度条、时间和按钮。都从屏幕边缘向里渐隐。 */
 @Composable
-internal fun OsdFrame(clock: @Composable () -> Unit, title: @Composable ColumnScope.() -> Unit, bottom: @Composable ColumnScope.() -> Unit) {
+internal fun OsdFrame(
+    clock: @Composable () -> Unit,
+    title: @Composable ColumnScope.() -> Unit,
+    bottom: @Composable ColumnScope.() -> Unit,
+) {
     val scrim = KoiTheme.colors.playerScrim
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -143,7 +152,12 @@ internal fun ColumnScope.OsdSeekBar(
         val duration = progress.durationMillis
         if (target != null && duration != null) {
             AboveAnchor(fraction = (target.toFloat() / duration).coerceIn(0f, 1f)) {
-                ScrubPreview(positionMillis = target, chapters = chapters, trickplay = trickplay, loadThumbnail = loadThumbnail)
+                ScrubPreview(
+                    positionMillis = target,
+                    chapters = chapters,
+                    trickplay = trickplay,
+                    loadThumbnail = loadThumbnail,
+                )
             }
         }
         SeekBar(

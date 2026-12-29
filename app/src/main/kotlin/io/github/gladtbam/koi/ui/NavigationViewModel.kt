@@ -62,25 +62,28 @@ class NavigationViewModel @Inject constructor(
     private var shownAccount: String? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val allLibraries: Flow<List<MediaLibrary>> = combine(readySession.session, reloads) { session, _ -> session }
-        .transformLatest { session ->
-            // 还没选账号，或者正在重新核对服务器的地址：页面还在，列表先留着
-            if (session == null) return@transformLatest
-            // 换账号时先清空，不要在新账号的页面上显示上一个账号的媒体库
-            if (session.key != shownAccount) emit(emptyList())
-            shownAccount = session.key
-            failed = false
-            when (val loaded = mediaLibraries.get(session)) {
-                is ServerResult.Success -> emit(loaded.value.filter { it.type.browseKind != null })
-                is ServerResult.Failure -> failed = true
+    private val allLibraries: Flow<List<MediaLibrary>> =
+        combine(readySession.session, reloads) { session, _ -> session }
+            .transformLatest { session ->
+                // 还没选账号，或者正在重新核对服务器的地址：页面还在，列表先留着
+                if (session == null) return@transformLatest
+                // 换账号时先清空，不要在新账号的页面上显示上一个账号的媒体库
+                if (session.key != shownAccount) emit(emptyList())
+                shownAccount = session.key
+                failed = false
+                when (val loaded = mediaLibraries.get(session)) {
+                    is ServerResult.Success -> emit(loaded.value.filter { it.type.browseKind != null })
+                    is ServerResult.Failure -> failed = true
+                }
             }
-        }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val hiddenLibraries: Flow<Set<String>> = sessionRepository.activeSession
         .map { it?.key }
         .distinctUntilChanged()
-        .flatMapLatest { key -> key?.let { homeLayouts.layout(it).map { layout -> layout.hiddenLibraries } } ?: flowOf(emptySet()) }
+        .flatMapLatest { key ->
+            key?.let { homeLayouts.layout(it).map { layout -> layout.hiddenLibraries } } ?: flowOf(emptySet())
+        }
 
     val libraries: StateFlow<List<MediaLibrary>> = combine(allLibraries, hiddenLibraries) { libraries, hidden ->
         libraries.filter { it.id !in hidden }

@@ -122,7 +122,11 @@ internal data class StoredSync(
         if (loaded == accountKey) StoredSync(accounts - accountKey) else copy(accounts = accounts - accountKey)
 }
 
-internal object StoredSyncSerializer : Serializer<StoredSync> by StoredJsonSerializer(StoredSync.serializer(), StoredSync(), "同步进度")
+internal object StoredSyncSerializer : Serializer<StoredSync> by StoredJsonSerializer(
+    StoredSync.serializer(),
+    StoredSync(),
+    "同步进度",
+)
 
 /**
  * 什么时候同步：打开 Koi、切回来、换到这个账号时读一次服务器，改了设置后过一小会儿写上去，写完再读一次确认。
@@ -162,7 +166,8 @@ internal class DefaultSettingsSync(
             readySession.whileVisible.collectLatest { session ->
                 if (session == null) return@collectLatest
                 // 换上了这个账号的那一套才开始，见 [activate]
-                store.data.map { it.isLoaded(session.key) }.distinctUntilChanged().collectLatest { if (it) keepSynced(session) }
+                store.data.map { it.isLoaded(session.key) }.distinctUntilChanged()
+                    .collectLatest { if (it) keepSynced(session) }
             }
         }
     }
@@ -181,7 +186,14 @@ internal class DefaultSettingsSync(
         var written = false
         while (true) {
             // 写完过一会儿要读一次，看有没有被另一台同时写的盖掉
-            if (written) withTimeoutOrNull(CONFIRM_MS) { awaitWork(session.key, pull) } else awaitWork(session.key, pull)
+            if (written) {
+                withTimeoutOrNull(CONFIRM_MS) { awaitWork(session.key, pull) }
+            } else {
+                awaitWork(
+                    session.key,
+                    pull,
+                )
+            }
             var outcome = round(session)
             while (outcome is Round.Failed) {
                 log("Settings not synced: ${outcome.error}")
@@ -273,7 +285,9 @@ internal class DefaultSettingsSync(
             if (saved is ServerResult.Failure) return TurnOnResult.Failed(saved.error)
             // 服务器说存下了却没有的话，开着也不会同步，现在就说
             when (val check = service.read(session)) {
-                is ServerResult.Success -> if (ServerSettings(check.value.values).content.isEmpty()) return TurnOnResult.Failed(ServerError.UNKNOWN)
+                is ServerResult.Success -> if (ServerSettings(check.value.values).content.isEmpty()) {
+                    return TurnOnResult.Failed(ServerError.UNKNOWN)
+                }
                 is ServerResult.Failure -> return TurnOnResult.Failed(check.error)
             }
         }
@@ -332,7 +346,11 @@ internal class DefaultSettingsSync(
         val target = accountKey.takeIf { it in stored.accounts }
         if (stored.loaded == target && !stored.switching) return
         val current = settings.current(accountKey)
-        val switching = (if (stored.switching) stored else stored.parked(rules.shared(current))).copy(loaded = target, switching = true)
+        val switching =
+            (if (stored.switching) stored else stored.parked(rules.shared(current))).copy(
+                loaded = target,
+                switching = true,
+            )
         store.updateData { switching }
         val shared = if (target == null) switching.own else switching.accounts.getValue(target).shared
         if (shared != null) settings.update(accountKey, current, rules.withShared(current, shared))
@@ -351,7 +369,8 @@ internal class DefaultSettingsSync(
     }
 
     /** 几处存储要一起改完，换了账号、离开了页面也不停在一半。 */
-    private suspend fun <T> changeLocally(block: suspend () -> T): T = changing.withLock { withContext(NonCancellable) { block() } }
+    private suspend fun <T> changeLocally(block: suspend () -> T): T =
+        changing.withLock { withContext(NonCancellable) { block() } }
 
     internal companion object {
         private const val TAG = "SettingsSync"

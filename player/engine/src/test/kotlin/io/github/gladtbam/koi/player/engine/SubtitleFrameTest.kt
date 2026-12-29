@@ -16,7 +16,8 @@ class SubtitleFrameTest {
                 intArrayOf(0, 0, 1920, 1080), // 整屏的遮罩，中心在下半
             ),
         )
-        val composed = SubtitleFrame.compose(listOf(SubtitleFrame.Part(frame, topDy = 20, bottomDy = -100)), layouts = null)
+        val composed =
+            SubtitleFrame.compose(listOf(SubtitleFrame.Part(frame, topDy = 20, bottomDy = -100)), layouts = null)
         assertEquals(listOf(70, 850, 0), composed.y.toList())
     }
 

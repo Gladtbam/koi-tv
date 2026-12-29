@@ -45,7 +45,14 @@ class LiveSettingsTest {
     private val nights = mutableListOf<Boolean>()
 
     private fun TestScope.live() = LiveSettings(
-        stage, this, this, settings, memory, night, soundOutput = { SoundOutput(SoundOutputKind.SPEAKER) }, onNightChanged = { nights += it },
+        stage,
+        this,
+        this,
+        settings,
+        memory,
+        night,
+        soundOutput = { SoundOutput(SoundOutputKind.SPEAKER) },
+        onNightChanged = { nights += it },
     )
 
     @Test

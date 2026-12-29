@@ -62,7 +62,10 @@ class BitmapSubtitleLayoutTest {
         // 1920×1080 的画布缩到 1440×810，上下各留 135
         val fitted = BitmapSubtitleLayout.fit(placement, 1920f, 1080f, 1440f, 1080f)
 
-        assertPlacement(Placement(left = 0.25f, top = (135f + 0.9f * 810) / 1080, width = 0.5f, height = 81f / 1080), fitted)
+        assertPlacement(
+            Placement(left = 0.25f, top = (135f + 0.9f * 810) / 1080, width = 0.5f, height = 81f / 1080),
+            fitted,
+        )
         // 宽高比和原来一样：0.5×1440 比 81，等于 0.5×1920 比 108
         assertEquals(0.5f * 1920 / 108, fitted.width * 1440 / (fitted.height * 1080), 1e-3f)
     }

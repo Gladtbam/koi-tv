@@ -99,7 +99,9 @@ internal fun List<FacetCount>.sortedFor(sort: FacetSort, collator: Collator): Li
     val byName = compareBy<Pair<FacetCount, CollationKey>> { it.second }
     val sorted = when (sort) {
         FacetSort.NAME -> keyed.sortedWith(byName)
-        FacetSort.COUNT -> keyed.sortedWith(compareByDescending<Pair<FacetCount, CollationKey>> { it.first.count }.then(byName))
+        FacetSort.COUNT -> keyed.sortedWith(
+            compareByDescending<Pair<FacetCount, CollationKey>> { it.first.count }.then(byName),
+        )
     }
     return sorted.map { it.first }
 }

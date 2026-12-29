@@ -60,7 +60,8 @@ internal object DecoderLogger : AnalyticsListener {
         Log.i(
             TAG,
             "audio output: ${encodingName(audioTrackConfig.encoding)}, " +
-                "${audioTrackConfig.sampleRate} Hz, channel mask 0x${Integer.toHexString(audioTrackConfig.channelConfig)}",
+                "${audioTrackConfig.sampleRate} Hz, channel mask " +
+                "0x${Integer.toHexString(audioTrackConfig.channelConfig)}",
         )
     }
 

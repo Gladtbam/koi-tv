@@ -183,8 +183,11 @@ internal val LicenseEntries: List<LicenseEntry> = listOf(
         asset = APACHE_2,
         source = "github.com/JetBrains/kotlin",
         includes = listOf(
-            "Kotlin Standard Library", "kotlinx.coroutines", "kotlinx.serialization",
-            "Compose Multiplatform", "JetBrains Annotations",
+            "Kotlin Standard Library",
+            "kotlinx.coroutines",
+            "kotlinx.serialization",
+            "Compose Multiplatform",
+            "JetBrains Annotations",
         ),
     ),
     LicenseEntry(
@@ -240,7 +243,12 @@ internal val LicenseEntries: List<LicenseEntry> = listOf(
         asset = APACHE_2,
         source = null,
         includes = listOf(
-            "JSpecify", "Error Prone Annotations", "J2ObjC Annotations", "JSR 305", "javax.inject", "Jakarta Inject",
+            "JSpecify",
+            "Error Prone Annotations",
+            "J2ObjC Annotations",
+            "JSR 305",
+            "javax.inject",
+            "Jakarta Inject",
         ),
     ),
     LicenseEntry(

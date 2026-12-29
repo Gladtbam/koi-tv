@@ -6,12 +6,7 @@ package io.github.gladtbam.koi.core.fonts
  *
  * 都是 SIL Open Font License 1.1 的字体，许可证见 https://github.com/notofonts/noto-cjk/blob/main/LICENSE 。
  */
-enum class FontPack(
-    val fileName: String,
-    val url: String,
-    val sizeBytes: Long,
-    val sha256: String,
-) {
+enum class FontPack(val fileName: String, val url: String, val sizeBytes: Long, val sha256: String) {
     /**
      * 黑体粗体。和内置的常规字重是同一个字体名，字幕要粗体时就用它，不用把常规字重加粗来模拟。
      * 来自 notofonts/noto-cjk 的 Sans2.004 版本。

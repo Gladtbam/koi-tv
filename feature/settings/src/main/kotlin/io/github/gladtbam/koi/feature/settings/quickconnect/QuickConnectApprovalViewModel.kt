@@ -84,7 +84,8 @@ class QuickConnectApprovalViewModel @Inject constructor(
         return checked
     }
 
-    fun enterCode(code: String) = _step.update { if (it is ApprovalStep.EnterCode) ApprovalStep.Confirm(it.session, code) else it }
+    fun enterCode(code: String) =
+        _step.update { if (it is ApprovalStep.EnterCode) ApprovalStep.Confirm(it.session, code) else it }
 
     /** 代码没输对，重新输入。 */
     fun retype() = _step.update { step ->
@@ -98,7 +99,14 @@ class QuickConnectApprovalViewModel @Inject constructor(
         if (!_step.compareAndSet(confirmed, ApprovalStep.Sending(session))) return
         viewModelScope.launch {
             _step.value = when (val result = authenticator.approveQuickConnect(session, confirmed.code)) {
-                is ServerResult.Success -> if (result.value) ApprovalStep.Approved(session) else ApprovalStep.Failed(session, error = null)
+                is ServerResult.Success -> if (result.value) {
+                    ApprovalStep.Approved(session)
+                } else {
+                    ApprovalStep.Failed(
+                        session,
+                        error = null,
+                    )
+                }
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
                     sessions.expire(session.key)
                     null

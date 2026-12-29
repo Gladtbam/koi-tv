@@ -45,7 +45,8 @@ class SettingsSyncTest {
     private class MemoryStore<T>(initial: T) : DataStore<T> {
         override val data = MutableStateFlow(initial)
 
-        override suspend fun updateData(transform: suspend (t: T) -> T): T = transform(data.value).also { data.value = it }
+        override suspend fun updateData(transform: suspend (t: T) -> T): T =
+            transform(data.value).also { data.value = it }
     }
 
     /** 每个账号在服务器上各有一份。 */
@@ -71,7 +72,11 @@ class SettingsSyncTest {
             return ServerResult.Success(ClientSettings(stored[session.key].orEmpty(), "原文"))
         }
 
-        override suspend fun save(session: Session, read: ClientSettings, changes: Map<String, String?>): ServerResult<Unit> {
+        override suspend fun save(
+            session: Session,
+            read: ClientSettings,
+            changes: Map<String, String?>,
+        ): ServerResult<Unit> {
             requests += "write ${session.accessToken}"
             (error ?: writeError)?.let { return ServerResult.Failure(it) }
             assertEquals("原文", read.raw)
@@ -86,7 +91,9 @@ class SettingsSyncTest {
 
     private fun session(user: String, token: String = "token-$user") = Session(
         ServerInfo("server-1", "家里的服务器", "12.0.0", ServerType.JELLYFIN, "http://192.168.1.10:8096"),
-        userId = "id-$user", userName = user, accessToken = token,
+        userId = "id-$user",
+        userName = user,
+        accessToken = token,
     )
 
     private val xiaoming = session("ming")
@@ -112,8 +119,14 @@ class SettingsSyncTest {
         suspend fun open(): Tv = apply {
             ready = test.readySession(active)
             sync = DefaultSettingsSync(
-                progress, SyncedSettingsStore(playback, layouts, fonts, theme, posters, titles), server, ready, playing,
-                background = EmptyCoroutineContext, newId = { "tv-${hashCode()}-${ids++}" }, log = { logged += it },
+                progress,
+                SyncedSettingsStore(playback, layouts, fonts, theme, posters, titles),
+                server,
+                ready,
+                playing,
+                background = EmptyCoroutineContext,
+                newId = { "tv-${hashCode()}-${ids++}" },
+                log = { logged += it },
             )
             val job = Job(test.backgroundScope.coroutineContext[Job])
             running = job
@@ -176,7 +189,9 @@ class SettingsSyncTest {
         tv.change(short)
         assertEquals(TurnOnResult.Done, tv.sync.turnOn(xiaoming))
         assertEquals(SyncStatus.ON, tv.status())
-        assertTrue(server.stored.getValue(xiaoming.key).keys.containsAll(SyncedSettingsCodec.SECTIONS.map { "koi.$it" }))
+        assertTrue(
+            server.stored.getValue(xiaoming.key).keys.containsAll(SyncedSettingsCodec.SECTIONS.map { "koi.$it" }),
+        )
         confirmed()
         val requests = server.requests.size
         advanceTimeBy(DefaultSettingsSync.RETRY_MAX_MS)

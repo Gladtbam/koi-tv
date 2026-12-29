@@ -42,8 +42,11 @@ class ServerConnectionTest {
         return "http://127.0.0.1:${server.address.port}"
     }
 
-    private fun open(url: String, routes: ServerRoutes = NoHeaders, credentials: Map<String, String> = mapOf(TOKEN to "secret")) =
-        openServerConnection(URL(url), credentials, routes) { it.connectTimeout = 2_000 }
+    private fun open(
+        url: String,
+        routes: ServerRoutes = NoHeaders,
+        credentials: Map<String, String> = mapOf(TOKEN to "secret"),
+    ) = openServerConnection(URL(url), credentials, routes) { it.connectTimeout = 2_000 }
 
     private fun headersFor(address: String, name: String = CUSTOM) =
         KnownServerRoutes(listOf(ServerRoute(listOf(URI(address).toURL()), listOf(ServerHeader(name, "custom")))))
@@ -83,7 +86,14 @@ class ServerConnectionTest {
     fun `地址本身就在别的主机上时不带登录请求头`() {
         val other = server()
 
-        val result = openServerConnection(URL("$other/segment.ts"), mapOf(TOKEN to "secret"), NoHeaders, server = URL(server())) {}
+        val result =
+            openServerConnection(
+                URL("$other/segment.ts"),
+                mapOf(TOKEN to "secret"),
+                NoHeaders,
+                server = URL(server()),
+            ) {
+            }
 
         assertEquals(listOf("/segment.ts" to null), received.toList())
         assertFalse(result.onServer)
@@ -105,7 +115,8 @@ class ServerConnectionTest {
         val koi = server()
         val other = server()
 
-        openServerConnection(URI("$other/segment.ts").toURL(), emptyMap(), headersFor(koi), server = URI(koi).toURL()) {}
+        openServerConnection(URI("$other/segment.ts").toURL(), emptyMap(), headersFor(koi), server = URI(koi).toURL()) {
+        }
 
         assertEquals(listOf<String?>(null), custom.toList())
     }

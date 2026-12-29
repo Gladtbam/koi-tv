@@ -57,7 +57,9 @@ fun readAppVersion(context: Context): AppVersionInfo {
     val versionCode = when {
         packageInfo == null -> null
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> packageInfo.longVersionCode
-        else -> @Suppress("DEPRECATION") packageInfo.versionCode.toLong()
+        else ->
+            @Suppress("DEPRECATION")
+            packageInfo.versionCode.toLong()
     }
     val metaData = try {
         packageManager.applicationInfoWithMetaData(context.packageName).metaData

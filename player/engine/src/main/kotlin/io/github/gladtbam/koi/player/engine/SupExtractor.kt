@@ -31,10 +31,7 @@ import androidx.media3.extractor.text.pgs.PgsParser
  *
  * 认出是 .sup、开始读之前调用 [onRecognized]。
  */
-internal class SupExtractor(
-    private val declared: Format,
-    private val onRecognized: () -> Unit = {},
-) : Extractor {
+internal class SupExtractor(private val declared: Format, private val onRecognized: () -> Unit = {}) : Extractor {
     private val header = ByteArray(SupFormat.HEADER_SIZE)
     private val assembler = SupDisplaySetAssembler()
     private val index = SupSeekIndex()

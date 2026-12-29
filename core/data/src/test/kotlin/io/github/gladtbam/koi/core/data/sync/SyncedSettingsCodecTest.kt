@@ -36,7 +36,11 @@ import org.junit.Test
 
 class SyncedSettingsCodecTest {
 
-    private val codec = SyncedSettingsCodec(isKnownTheme = { it in setOf("blue", "matcha", "mint") }, isKnownThemeMode = { it in setOf("fixed", "time") })
+    private val codec =
+        SyncedSettingsCodec(
+            isKnownTheme = { it in setOf("blue", "matcha", "mint") },
+            isKnownThemeMode = { it in setOf("fixed", "time") },
+        )
 
     /** 每一样都和默认的不同。 */
     private val customized = SyncedSettings(
@@ -63,7 +67,12 @@ class SyncedSettingsCodecTest {
             hiddenRows = setOf("suggestions", "favorites"),
             hiddenLibraries = setOf("lib-2", "lib-1"),
             customRows = listOf(
-                CustomHomeRow("", "动画", BrowseKind.entries.last(), facet = TitleFacet(TitleFacet.Kind.GENRE, "g1", "动画")),
+                CustomHomeRow(
+                    "",
+                    "动画",
+                    BrowseKind.entries.last(),
+                    facet = TitleFacet(TitleFacet.Kind.GENRE, "g1", "动画"),
+                ),
                 CustomHomeRow("box-1", "合集", BrowseKind.entries.first(), landscape = true),
                 unseen,
             ),
@@ -79,24 +88,47 @@ class SyncedSettingsCodecTest {
 
     /** 一行带筛选的。 */
     private val unseen
-        get() = CustomHomeRow("lib-1", "没看过的", BrowseKind.TV_SHOWS, view = HomeRowView(BrowseSort.RATING, BrowseFilter(played = PlayedFilter.UNPLAYED)))
+        get() = CustomHomeRow(
+            "lib-1",
+            "没看过的",
+            BrowseKind.TV_SHOWS,
+            view = HomeRowView(BrowseSort.RATING, BrowseFilter(played = PlayedFilter.UNPLAYED)),
+        )
 
     @Test
     fun `带筛选的行旧版本读不懂，不会把筛选弄丢`() {
-        val home = codec.encode(SyncedSettings(home = HomeLayout(customRows = listOf(unseen)))).getValue("home").jsonObject
+        val home =
+            codec.encode(SyncedSettings(home = HomeLayout(customRows = listOf(unseen)))).getValue("home").jsonObject
         val written = home.getValue("customRows").jsonObject.getValue(unseen.key).jsonObject
         assertEquals(setOf("filtered"), written.keys)
     }
 
     @Test
     fun `一个媒体库里的一类，旧版本读不懂，键不对的行不显示`() {
-        val inLibrary = CustomHomeRow("lib-1", "动画", BrowseKind.TV_SHOWS, facet = TitleFacet(TitleFacet.Kind.GENRE, "g1", "动画"))
+        val inLibrary =
+            CustomHomeRow("lib-1", "动画", BrowseKind.TV_SHOWS, facet = TitleFacet(TitleFacet.Kind.GENRE, "g1", "动画"))
         val whole = inLibrary.copy(parentId = "", kind = BrowseKind.ALL_TITLES)
-        val rows = codec.encode(SyncedSettings(home = HomeLayout(customRows = listOf(inLibrary, whole)))).getValue("home").jsonObject.getValue("customRows").jsonObject
-        assertEquals(listOf(true, false), listOf(inLibrary, whole).map { "filtered" in rows.getValue(it.key).jsonObject })
+        val rows =
+            codec.encode(SyncedSettings(home = HomeLayout(customRows = listOf(inLibrary, whole))))
+                .getValue("home").jsonObject.getValue("customRows").jsonObject
+        assertEquals(
+            listOf(true, false),
+            listOf(inLibrary, whole).map { "filtered" in rows.getValue(it.key).jsonObject },
+        )
 
         // 更新的版本另有内容、键也不同的行：显示出来删不掉
-        val content = JsonObject(mapOf("home" to JsonObject(mapOf("customRows" to JsonObject(rows.mapKeys { if (it.key == whole.key) it.key + "~new" else it.key })))))
+        val content =
+            JsonObject(
+                mapOf(
+                    "home" to JsonObject(
+                        mapOf(
+                            "customRows" to JsonObject(
+                                rows.mapKeys { if (it.key == whole.key) it.key + "~new" else it.key },
+                            ),
+                        ),
+                    ),
+                ),
+            )
         assertEquals(listOf(inLibrary), codec.decode(content, SyncedSettings()).home.customRows)
     }
 
@@ -110,14 +142,23 @@ class SyncedSettingsCodecTest {
         // 从服务器上来时是文字
         assertEquals(customized, codec.decode(json(content.toString()), SyncedSettings(theme = "blue")))
         // 也能改回默认
-        assertEquals(SyncedSettings(theme = "blue"), codec.decode(codec.encode(SyncedSettings(theme = "blue")), customized))
+        assertEquals(
+            SyncedSettings(theme = "blue"),
+            codec.decode(codec.encode(SyncedSettings(theme = "blue")), customized),
+        )
     }
 
     @Test
     fun `集合的先后不同不算不同`() {
         val other = customized.copy(
-            playback = customized.playback.copy(languages = customized.playback.languages.copy(understood = setOf("en", "zh"))),
-            home = customized.home.copy(hiddenRows = setOf("favorites", "suggestions"), hiddenLibraries = setOf("lib-1", "lib-2"), screensaverExcluded = setOf("lib-1", "lib-3")),
+            playback = customized.playback.copy(
+                languages = customized.playback.languages.copy(understood = setOf("en", "zh")),
+            ),
+            home = customized.home.copy(
+                hiddenRows = setOf("favorites", "suggestions"),
+                hiddenLibraries = setOf("lib-1", "lib-2"),
+                screensaverExcluded = setOf("lib-1", "lib-3"),
+            ),
         )
         assertEquals(codec.encode(customized), codec.encode(other))
     }
@@ -125,13 +166,26 @@ class SyncedSettingsCodecTest {
     @Test
     fun `跟着设备的设置不写出去，换上别处的设置时也不变`() {
         val local = SyncedSettings(
-            PlaybackSettings(autoFrameRate = false, bufferSize = BufferSize.MAX, nightMode = true, defaultQuality = StreamQuality.entries.last()),
+            PlaybackSettings(
+                autoFrameRate = false,
+                bufferSize = BufferSize.MAX,
+                nightMode = true,
+                defaultQuality = StreamQuality.entries.last(),
+            ),
         )
         val sent = codec.encode(local).toString()
         val unsynced = SettingScope.OF_PLAYBACK_SETTINGS.filterValues { it.section == null }.keys
         for (name in unsynced) assertFalse(name, "\"$name\"" in sent)
         val updated = codec.decode(codec.encode(customized), local)
-        assertEquals(customized.playback.copy(autoFrameRate = false, bufferSize = BufferSize.MAX, nightMode = true, defaultQuality = local.playback.defaultQuality), updated.playback)
+        assertEquals(
+            customized.playback.copy(
+                autoFrameRate = false,
+                bufferSize = BufferSize.MAX,
+                nightMode = true,
+                defaultQuality = local.playback.defaultQuality,
+            ),
+            updated.playback,
+        )
     }
 
     @Test
@@ -162,7 +216,10 @@ class SyncedSettingsCodecTest {
         assertEquals(SubstituteRules(mapOf(SubtitleFontStyle.KAI to "楷体"), customized.fonts.fonts), updated.fonts)
         assertEquals("matcha", updated.theme)
         // 空的是没单独选过，读得懂
-        assertEquals(ThemeSwitching("time", light = "", dark = "blue", dayStartHour = 8, dayEndHour = 21), updated.themeSwitching)
+        assertEquals(
+            ThemeSwitching("time", light = "", dark = "blue", dayStartHour = 8, dayEndHour = 21),
+            updated.themeSwitching,
+        )
         assertEquals(PosterSize.LARGE, updated.posterSize)
         assertEquals(TitleDisplay.BOTH, updated.titleDisplay)
     }

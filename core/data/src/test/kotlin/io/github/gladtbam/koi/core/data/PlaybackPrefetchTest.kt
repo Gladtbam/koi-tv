@@ -52,7 +52,10 @@ class PlaybackPrefetchTest {
         probe = object : BandwidthProbe {
             override suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress> {
                 downloads += file.url
-                return listOf(ProbeProgress(nanos = 300_000_000L, bytes = 256 * 1024L), ProbeProgress(nanos = 600_000_000L, bytes = 512 * 1024L))
+                return listOf(
+                    ProbeProgress(nanos = 300_000_000L, bytes = 256 * 1024L),
+                    ProbeProgress(nanos = 600_000_000L, bytes = 512 * 1024L),
+                )
             }
 
             override suspend fun roundTrips(file: RemoteFile, count: Int): List<Long> = error("没用到")
@@ -99,13 +102,23 @@ class PlaybackPrefetchTest {
 
     @Test
     fun `默认画质不是原画时不量`() = runTest {
-        settings.settings.value = PlaybackSettings(defaultQuality = StreamQuality.entries.first { it != StreamQuality.AUTO })
+        settings.settings.value = PlaybackSettings(
+            defaultQuality = StreamQuality.entries.first { it != StreamQuality.AUTO },
+        )
         assertEquals(false, measuredAfterShowing(koi, movie))
     }
 
     @Test
     fun `账号不能转码视频时不量`() = runTest {
-        assertEquals(false, measuredAfterShowing(koi.copy(permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true)), movie))
+        assertEquals(
+            false,
+            measuredAfterShowing(
+                koi.copy(
+                    permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true),
+                ),
+                movie,
+            ),
+        )
     }
 
     @Test
@@ -133,10 +146,12 @@ class PlaybackPrefetchTest {
             arrayOf(PlaybackService::class.java),
         ) { _, method, args ->
             when (method.name) {
-                "bitrateTestFile" -> RemoteFile("${(args[0] as Session).server.baseUrl}/Playback/BitrateTest?size=${args[1]}", emptyMap())
+                "bitrateTestFile" -> RemoteFile(
+                    "${(args[0] as Session).server.baseUrl}/Playback/BitrateTest?size=${args[1]}",
+                    emptyMap(),
+                )
                 else -> error("测试里用不到：${method.name}")
             }
         } as PlaybackService
-
     }
 }

@@ -28,12 +28,14 @@ class WatchHistoryViewModelTest {
     private val service = FakeMediaLibraryService()
     private val events = PlaybackEvents()
 
-    private fun viewModel() = WatchHistoryViewModel(FakeSessionRepository(), service, events).also { showing(it.uiState) }
+    private fun viewModel() =
+        WatchHistoryViewModel(FakeSessionRepository(), service, events).also { showing(it.uiState) }
 
     private fun item(id: String, played: Boolean = true, resume: Long? = null) =
         MediaItem(id, MediaType.EPISODE, id, played = played, resumePositionMillis = resume)
 
-    private fun time(day: Int, hour: Int): Instant = LocalDateTime.of(2026, 12, day, hour, 0).atZone(ZoneId.systemDefault()).toInstant()
+    private fun time(day: Int, hour: Int): Instant =
+        LocalDateTime.of(2026, 12, day, hour, 0).atZone(ZoneId.systemDefault()).toInstant()
 
     private fun page(ids: IntRange, next: Int?) =
         ServerResult.Success(WatchHistoryPage(ids.map { WatchedItem(item("e$it"), time(20, 12)) }, next))
@@ -53,7 +55,9 @@ class WatchHistoryViewModelTest {
         assertEquals(63, full.nextStart)
 
         // 后面是从没放过的
-        assertNull(WatchHistoryPage.of(items + (item("never", played = false) to null), startIndex = 0, limit = 4).nextStart)
+        assertNull(
+            WatchHistoryPage.of(items + (item("never", played = false) to null), startIndex = 0, limit = 4).nextStart,
+        )
         assertNull(WatchHistoryPage.of(items, startIndex = 0, limit = 10).nextStart)
     }
 
@@ -61,7 +65,11 @@ class WatchHistoryViewModelTest {
     fun `按天分组，保持服务器的先后`() = runTest {
         service.history[0] = ServerResult.Success(
             WatchHistoryPage(
-                listOf(WatchedItem(item("a"), time(22, 21)), WatchedItem(item("b"), time(22, 1)), WatchedItem(item("c"), time(20, 9))),
+                listOf(
+                    WatchedItem(item("a"), time(22, 21)),
+                    WatchedItem(item("b"), time(22, 1)),
+                    WatchedItem(item("c"), time(20, 9)),
+                ),
                 nextStart = null,
             ),
         )
@@ -149,7 +157,9 @@ class WatchHistoryViewModelTest {
 
     @Test
     fun `一直没有能列的也不会没完没了地读`() = runTest {
-        for (start in 0..60_000 step 60) service.history[start] = ServerResult.Success(WatchHistoryPage(emptyList(), nextStart = start + 60))
+        for (start in 0..60_000 step 60) {
+            service.history[start] = ServerResult.Success(WatchHistoryPage(emptyList(), nextStart = start + 60))
+        }
         viewModel()
         assertEquals(WatchHistoryViewModel.MAX_PAGES_WHILE_EMPTY, service.historyRequests.size)
     }

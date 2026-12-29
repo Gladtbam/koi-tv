@@ -64,7 +64,8 @@ import org.jellyfin.sdk.model.api.VideoRangeType
  * 服务器偶尔会把同一项列两次（同一个文件在两个媒体库里、插件自己拼的列表），列表页用 ID 区分各项，重复的会让页面崩溃。
  * 分页的列表要按服务器给的数量算下一页从哪里开始，不能在这里去重。
  */
-internal fun List<CardItemDto>.toMediaItems(baseUrl: String): List<MediaItem> = map { it.toMediaItem(baseUrl) }.distinctBy { it.id }
+internal fun List<CardItemDto>.toMediaItems(baseUrl: String): List<MediaItem> =
+    map { it.toMediaItem(baseUrl) }.distinctBy { it.id }
 
 internal fun CardItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
     id = id.toString(),
@@ -97,7 +98,13 @@ private fun CardItemDto.cardImage(baseUrl: String, image: CardImage): ItemImage?
     CardImage.LOGO -> image(baseUrl, id, ImageType.LOGO, imageTags?.get(ImageType.LOGO))
     CardImage.SERIES_PRIMARY -> image(baseUrl, seriesId, ImageType.PRIMARY, seriesPrimaryImageTag)
     CardImage.PARENT_THUMB -> image(baseUrl, parentThumbItemId, ImageType.THUMB, parentThumbImageTag)
-    CardImage.PARENT_BACKDROP -> image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
+    CardImage.PARENT_BACKDROP -> image(
+        baseUrl,
+        parentBackdropItemId,
+        ImageType.BACKDROP,
+        parentBackdropImageTags?.firstOrNull(),
+        index = 0,
+    )
 }
 
 /** 没有首播日期的排不进日历，返回 null。 */
@@ -109,7 +116,8 @@ internal fun CardItemDto.toUpcomingEpisode(baseUrl: String): UpcomingEpisode? {
 internal fun CardItemDto.toMissingEpisode(baseUrl: String): MissingEpisode =
     MissingEpisode(toMediaItem(baseUrl), seasonName = seasonName?.takeIf { it.isNotBlank() }, airDate = airDate())
 
-private fun CardItemDto.airDate(): LocalDate? = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate()
+private fun CardItemDto.airDate(): LocalDate? =
+    premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate()
 
 internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCard()): ItemDetail = ItemDetail(
     item = card.toMediaItem(baseUrl),
@@ -125,7 +133,9 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCar
     continuing = status.equals("Continuing", ignoreCase = true),
     backdrop = backdropOf { card.cardImage(baseUrl, it) },
     // 没有文件的单集也给一个空壳版本，放不了
-    versions = mediaSources.orEmpty().filter { it.type != MediaSourceType.PLACEHOLDER }.map { it.toMediaVersion(trickplay) },
+    versions = mediaSources.orEmpty().filter {
+        it.type != MediaSourceType.PLACEHOLDER
+    }.map { it.toMediaVersion(trickplay) },
     chapters = chapters.orEmpty().toChapters { index, tag -> card.image(baseUrl, id, ImageType.CHAPTER, tag, index) },
     people = people.orEmpty().map { it.toCastMember(baseUrl) }.mergedByPerson(),
     facets = TitleFacet.of(
@@ -138,7 +148,8 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCar
     lastPlayed = card.lastPlayed,
 )
 
-private val CardItemDto.lastPlayed: Instant? get() = userData?.lastPlayedDate?.atZone(ZoneId.systemDefault())?.toInstant()
+private val CardItemDto.lastPlayed: Instant? get() = userData?.lastPlayedDate?.atZone(ZoneId.systemDefault())
+    ?.toInstant()
 
 internal fun CardItemDto.toFilmPart(baseUrl: String): FilmPart {
     val item = toMediaItem(baseUrl)
@@ -190,14 +201,15 @@ internal fun BaseItemDto.toPersonDetail(baseUrl: String): PersonDetail = PersonD
  * 只有一个从头开始的章节时等于没有章节。章节图片按服务器列表里的序号取，所以先编号再排序；
  * [image] 由序号和图片标签给出图片。
  */
-internal fun List<ChapterInfo>.toChapters(image: (index: Int, tag: String) -> ItemImage? = { _, _ -> null }): List<Chapter> =
-    mapIndexed { index, chapter ->
-        Chapter(
-            startMillis = chapter.startPositionTicks / TICKS_PER_MILLISECOND,
-            name = chapter.name?.trim()?.ifEmpty { null },
-            image = chapter.imageTag?.let { image(index, it) },
-        )
-    }.normalizedChapters()
+internal fun List<ChapterInfo>.toChapters(
+    image: (index: Int, tag: String) -> ItemImage? = { _, _ -> null },
+): List<Chapter> = mapIndexed { index, chapter ->
+    Chapter(
+        startMillis = chapter.startPositionTicks / TICKS_PER_MILLISECOND,
+        name = chapter.name?.trim()?.ifEmpty { null },
+        image = chapter.imageTag?.let { image(index, it) },
+    )
+}.normalizedChapters()
 
 /**
  * 服务器按版本 ID 和宽度给出缩略图信息。版本 ID 在这里可能带也可能不带连字符，比较时统一去掉；
@@ -213,7 +225,10 @@ internal fun trickplayFor(
         ?: trickplay.values.singleOrNull()
         ?: return emptyList()
     return byWidth.values
-        .filter { it.width > 0 && it.height > 0 && it.tileWidth > 0 && it.tileHeight > 0 && it.thumbnailCount > 0 && it.interval > 0 }
+        .filter {
+            it.width > 0 && it.height > 0 && it.tileWidth > 0 && it.tileHeight > 0 && it.thumbnailCount > 0 &&
+                it.interval > 0
+        }
         .map {
             TrickplayInfo(
                 width = it.width,
@@ -410,5 +425,8 @@ internal fun RemoteSubtitleInfo.toRemoteSubtitle(): RemoteSubtitle? {
 internal fun jellyfinIdOrNull(id: String): UUID? {
     val hex = id.replace("-", "")
     if (hex.length != 32 || !hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
-    return UUID.fromString("${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}")
+    return UUID.fromString(
+        "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-" +
+            "${hex.substring(16, 20)}-${hex.substring(20)}",
+    )
 }

@@ -108,7 +108,10 @@ class SignOutTest {
     fun `退出唯一的账号后没有可换的`() = runTest {
         saved.value = listOf(xiaoming)
         signOut(xiaoming)
-        assertEquals(listOf("forget sync ${xiaoming.key} last true", "leave ${xiaoming.key} next null"), calls.takeLast(2))
+        assertEquals(
+            listOf("forget sync ${xiaoming.key} last true", "leave ${xiaoming.key} next null"),
+            calls.takeLast(2),
+        )
     }
 
     @Test

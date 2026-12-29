@@ -20,9 +20,9 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.ui.clockFormat
 import io.github.gladtbam.koi.core.ui.notSpoken
-import kotlinx.coroutines.delay
 import java.util.Date
 import java.util.TimeZone
+import kotlinx.coroutines.delay
 
 private const val MINUTE_MS = 60_000L
 private const val HOUR_MS = 60 * MINUTE_MS

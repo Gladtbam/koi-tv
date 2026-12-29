@@ -9,25 +9,54 @@ import org.junit.Test
 
 class LanguagePreferenceTest {
 
-    private fun audio(index: Int, language: String?, title: String? = null, external: Boolean = false, default: Boolean = false) =
-        AudioTrack(index, codec = "aac", profile = null, language, title, channels = 2, isDefault = default, isExternal = external)
-
-    private fun subtitle(index: Int, language: String?, title: String? = null, forced: Boolean = false, default: Boolean = false) =
-        SubtitleTrack(
-            index, codec = "ass", language, title,
-            isDefault = default, isForced = forced, isExternal = false, isHearingImpaired = false,
-        )
-
-    private fun version(audio: List<AudioTrack> = emptyList(), subtitles: List<SubtitleTrack> = emptyList()) = MediaVersion(
-        id = "v", name = "v", container = "mkv", sizeBytes = null, bitrate = null, video = null,
-        audioTracks = audio, subtitleTracks = subtitles, defaultAudioIndex = null, defaultSubtitleIndex = null,
+    private fun audio(
+        index: Int,
+        language: String?,
+        title: String? = null,
+        external: Boolean = false,
+        default: Boolean = false,
+    ) = AudioTrack(
+        index,
+        codec = "aac",
+        profile = null,
+        language,
+        title,
+        channels = 2,
+        isDefault = default,
+        isExternal = external,
     )
+
+    private fun subtitle(
+        index: Int,
+        language: String?,
+        title: String? = null,
+        forced: Boolean = false,
+        default: Boolean = false,
+    ) = SubtitleTrack(
+        index,
+        codec = "ass",
+        language,
+        title,
+        isDefault = default,
+        isForced = forced,
+        isExternal = false,
+        isHearingImpaired = false,
+    )
+
+    private fun version(audio: List<AudioTrack> = emptyList(), subtitles: List<SubtitleTrack> = emptyList()) =
+        MediaVersion(
+            id = "v", name = "v", container = "mkv", sizeBytes = null, bitrate = null, video = null,
+            audioTracks = audio, subtitleTracks = subtitles, defaultAudioIndex = null, defaultSubtitleIndex = null,
+        )
 
     private fun audioIn(language: String?, vararg tracks: AudioTrack) =
         LanguagePreference(audio = language).audioIn(version(audio = tracks.toList()))
 
     private fun subtitleIn(language: String?, vararg tracks: SubtitleTrack, hideOthers: Boolean = false) =
-        LanguagePreference(subtitle = language, hideOtherSubtitles = hideOthers).subtitleIn(version(subtitles = tracks.toList()), audioIndex = null)
+        LanguagePreference(subtitle = language, hideOtherSubtitles = hideOthers).subtitleIn(
+            version(subtitles = tracks.toList()),
+            audioIndex = null,
+        )
 
     @Test
     fun `没设首选语言时听服务器的`() {
@@ -39,7 +68,13 @@ class LanguagePreferenceTest {
     fun `音轨避开评论音轨，内嵌的优先于外挂的`() {
         assertEquals(
             3,
-            audioIn("ja", audio(1, "jpn", "Staff Commentary", default = true), audio(2, "jpn", external = true), audio(3, "jpn"), audio(4, "eng")),
+            audioIn(
+                "ja",
+                audio(1, "jpn", "Staff Commentary", default = true),
+                audio(2, "jpn", external = true),
+                audio(3, "jpn"),
+                audio(4, "eng"),
+            ),
         )
         // 只有评论音轨时也比别的语言强
         assertEquals(1, audioIn("ja", audio(1, "jpn", "评论音轨"), audio(2, "eng")))
@@ -56,7 +91,13 @@ class LanguagePreferenceTest {
 
     @Test
     fun `简体、繁体按语言代码和标题认，说不准的次之`() {
-        val tracks = arrayOf(subtitle(1, "chi", "繁體中文"), subtitle(2, "chi", "中文"), subtitle(3, "chi", "简日双语"), subtitle(4, "jpn"))
+        val tracks =
+            arrayOf(
+                subtitle(1, "chi", "繁體中文"),
+                subtitle(2, "chi", "中文"),
+                subtitle(3, "chi", "简日双语"),
+                subtitle(4, "jpn"),
+            )
         assertEquals(SubtitleChoice.Track(3), subtitleIn("zh-Hans", *tracks))
         assertEquals(SubtitleChoice.Track(1), subtitleIn("zh-Hant", *tracks))
         assertEquals(SubtitleChoice.Track(2), subtitleIn("zh-Hans", tracks[0], tracks[1]))
@@ -115,17 +156,28 @@ class LanguagePreferenceTest {
         subtitle(14, "eng", "Full", default = true),
         subtitle(15, "eng", "Forced", forced = true),
     )
-    private val languagesAudio = listOf(audio(1, "eng"), audio(2, "jpn"), audio(3, "chi", "粤语"), audio(4, "chi", "国语"), audio(5, null))
+    private val languagesAudio =
+        listOf(audio(1, "eng"), audio(2, "jpn"), audio(3, "chi", "粤语"), audio(4, "chi", "国语"), audio(5, null))
 
-    private fun understoodIn(audioIndex: Int?, subtitle: String?, vararg understood: String, subtitles: List<SubtitleTrack> = forcedAndFull) =
-        LanguagePreference(subtitle = subtitle, understood = understood.toSet()).subtitleIn(version(languagesAudio, subtitles), audioIndex)
+    private fun understoodIn(
+        audioIndex: Int?,
+        subtitle: String?,
+        vararg understood: String,
+        subtitles: List<SubtitleTrack> = forcedAndFull,
+    ) = LanguagePreference(subtitle = subtitle, understood = understood.toSet()).subtitleIn(
+        version(languagesAudio, subtitles),
+        audioIndex,
+    )
 
     @Test
     fun `音轨听得懂时只显示首选语言的强制字幕，没有就不显示`() {
         assertEquals(SubtitleChoice.Track(12), understoodIn(1, "zh-Hans", "en"))
         assertEquals(SubtitleChoice.Track(13), understoodIn(1, "zh-Hant", "en", "zh"))
         assertEquals(SubtitleChoice.Off, understoodIn(1, "ko", "en"))
-        assertEquals(SubtitleChoice.Off, understoodIn(1, "zh-Hans", "en", subtitles = forcedAndFull.filter { !it.isForced }))
+        assertEquals(
+            SubtitleChoice.Off,
+            understoodIn(1, "zh-Hans", "en", subtitles = forcedAndFull.filter { !it.isForced }),
+        )
     }
 
     @Test

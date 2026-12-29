@@ -54,9 +54,11 @@ internal class ChildLock {
     /** 播放页收到的每个按键都先到这里。返回 true 表示不再往下传。 */
     fun onKey(key: KeyInput): Boolean {
         val keyCode = key.keyCode
-        if (!_active.value) return isUnlockingPress(key) || run {
-            if (key.down) passed += keyCode else passed -= keyCode
-            false
+        if (!_active.value) {
+            return isUnlockingPress(key) || run {
+                if (key.down) passed += keyCode else passed -= keyCode
+                false
+            }
         }
         if (keyCode in POWER_KEYS || (!key.down && passed.remove(keyCode))) return false
         if (key.isFirstDown) {

@@ -6,8 +6,12 @@ import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 data class SubtitleBox(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     val centerY: Float get() = (top + bottom) / 2
 
-    fun union(other: SubtitleBox): SubtitleBox =
-        SubtitleBox(minOf(left, other.left), minOf(top, other.top), maxOf(right, other.right), maxOf(bottom, other.bottom))
+    fun union(other: SubtitleBox): SubtitleBox = SubtitleBox(
+        minOf(left, other.left),
+        minOf(top, other.top),
+        maxOf(right, other.right),
+        maxOf(bottom, other.bottom),
+    )
 
     fun overlaps(other: SubtitleBox): Boolean =
         left < other.right && other.left < right && top < other.bottom && other.top < bottom
@@ -89,7 +93,11 @@ object SubtitlePlacement {
     /** 下半的字幕没有遮挡、不用上移时的 bottomLimit。 */
     const val NO_LIMIT = 1f
 
-    private fun arrange(primary: SubtitleLayout, secondary: SubtitleLayout, position: SecondarySubtitlePosition): SubtitleShifts {
+    private fun arrange(
+        primary: SubtitleLayout,
+        secondary: SubtitleLayout,
+        position: SecondarySubtitlePosition,
+    ): SubtitleShifts {
         if (secondary.isEmpty) return SubtitleShifts.ZERO
         // 上半：只在撞上时把第二条挪到第一条下面
         val secondaryTop = avoidDown(secondary.top, primary.top)
@@ -97,20 +105,27 @@ object SubtitlePlacement {
         val s = secondary.bottom
         return when (position) {
             SecondarySubtitlePosition.AVOID ->
-                SubtitleShifts(secondaryTop = secondaryTop, secondaryBottom = if (p != null && s != null && s.overlaps(p)) above(s, p) else 0f)
-
+                SubtitleShifts(
+                    secondaryTop = secondaryTop,
+                    secondaryBottom = if (p != null && s != null && s.overlaps(p)) above(s, p) else 0f,
+                )
             SecondarySubtitlePosition.ABOVE ->
-                SubtitleShifts(secondaryTop = secondaryTop, secondaryBottom = if (p != null && s != null) above(s, p) else 0f)
-
+                SubtitleShifts(
+                    secondaryTop = secondaryTop,
+                    secondaryBottom = if (p != null && s != null) above(s, p) else 0f,
+                )
             SecondarySubtitlePosition.BELOW -> {
                 if (p == null || s == null) return SubtitleShifts(secondaryTop = secondaryTop)
                 // 两条叠成一摞，底边放在两条里更低的那个位置：第二条在下，第一条紧贴在它上方
                 val blockBottom = maxOf(p.bottom, s.bottom)
                 val secondaryBottom = blockBottom - s.bottom
                 val primaryBottom = (s.top + secondaryBottom - GAP) - p.bottom
-                SubtitleShifts(primaryBottom = primaryBottom, secondaryTop = secondaryTop, secondaryBottom = secondaryBottom)
+                SubtitleShifts(
+                    primaryBottom = primaryBottom,
+                    secondaryTop = secondaryTop,
+                    secondaryBottom = secondaryBottom,
+                )
             }
-
             SecondarySubtitlePosition.TOP -> {
                 if (s == null) return SubtitleShifts(secondaryTop = secondaryTop)
                 // 挪到顶部，第一条上面也有字时放在它下面；第二条自己上半的字也让开

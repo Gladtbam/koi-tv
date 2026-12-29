@@ -59,8 +59,9 @@ internal class KoiMediaSourceFactory(
 
     private val subtitleLoadErrorHandlingPolicy = SubtitleLoadErrorHandlingPolicy()
 
-    override fun setDrmSessionManagerProvider(drmSessionManagerProvider: DrmSessionManagerProvider): MediaSource.Factory =
-        apply { delegate.setDrmSessionManagerProvider(drmSessionManagerProvider) }
+    override fun setDrmSessionManagerProvider(
+        drmSessionManagerProvider: DrmSessionManagerProvider,
+    ): MediaSource.Factory = apply { delegate.setDrmSessionManagerProvider(drmSessionManagerProvider) }
 
     override fun setLoadErrorHandlingPolicy(loadErrorHandlingPolicy: LoadErrorHandlingPolicy): MediaSource.Factory =
         apply { delegate.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy) }
@@ -70,7 +71,8 @@ internal class KoiMediaSourceFactory(
 
     override fun getSupportedTypes(): IntArray = delegate.supportedTypes
 
-    override fun createMediaSource(mediaItem: MediaItem): MediaSource = BackBufferSource(mergedSource(mediaItem), bufferBytes)
+    override fun createMediaSource(mediaItem: MediaItem): MediaSource =
+        BackBufferSource(mergedSource(mediaItem), bufferBytes)
 
     private fun mergedSource(mediaItem: MediaItem): MediaSource {
         val subtitles = mediaItem.localConfiguration?.subtitleConfigurations.orEmpty()
@@ -106,7 +108,9 @@ internal class KoiMediaSourceFactory(
             // .sup 边读边解码出图片；每次少读一点，免得一次解码太多组画面，在弱设备上和视频抢 CPU
             .setContinueLoadingCheckIntervalBytes(CONTINUE_LOADING_CHECK_INTERVAL_BYTES)
             .setLoadErrorHandlingPolicy(subtitleLoadErrorHandlingPolicy)
-        return ExternalSubtitleSource(factory.createMediaSource(MediaItem.fromUri(subtitle.uri))) { subtitleDelay(subtitle.id) }
+        return ExternalSubtitleSource(factory.createMediaSource(MediaItem.fromUri(subtitle.uri))) {
+            subtitleDelay(subtitle.id)
+        }
     }
 
     /**
@@ -125,10 +129,8 @@ internal class KoiMediaSourceFactory(
     }
 
     /** 读到文件末尾时调用 [onRead]，这时字幕已经交给 libass 或者 Media3 了。 */
-    private class NotifyingExtractor(
-        private val delegate: Extractor,
-        private val onRead: () -> Unit,
-    ) : Extractor by delegate {
+    private class NotifyingExtractor(private val delegate: Extractor, private val onRead: () -> Unit) :
+        Extractor by delegate {
         override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int =
             delegate.read(input, seekPosition).also { if (it == Extractor.RESULT_END_OF_INPUT) onRead() }
 
@@ -155,9 +157,7 @@ internal class KoiMediaSourceFactory(
      * 字幕文本，和 Media3 一样交给 [SubtitleExtractor]，只是确定用它时才创建解析器：
      * libass 创建解析器时就建好字幕轨，文件其实是 MKS 时，这条轨道 ID 会被 MKS 里的字幕轨顶替。
      */
-    private class TextSubtitleExtractor(
-        private val createParser: () -> SubtitleParser,
-    ) : Extractor {
+    private class TextSubtitleExtractor(private val createParser: () -> SubtitleParser) : Extractor {
         private var delegate: Extractor? = null
 
         // 排在最后，什么文件都接

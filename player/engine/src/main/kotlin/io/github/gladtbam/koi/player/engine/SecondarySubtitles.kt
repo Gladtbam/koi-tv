@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** 两条字幕各自此刻的范围（没挪之前的原始位置）。 */
-data class SubtitleLayouts(val primary: SubtitleLayout = SubtitleLayout.EMPTY, val secondary: SubtitleLayout = SubtitleLayout.EMPTY) {
+data class SubtitleLayouts(
+    val primary: SubtitleLayout = SubtitleLayout.EMPTY,
+    val secondary: SubtitleLayout = SubtitleLayout.EMPTY,
+) {
     companion object {
         val EMPTY = SubtitleLayouts()
     }

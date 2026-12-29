@@ -9,10 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** 把接收 DLNA 投屏接到应用上：手机投来视频时打开投屏的播放页。 */
-internal class CastLauncher(
-    private val application: Application,
-    private val castReceiver: CastReceiver,
-) {
+internal class CastLauncher(private val application: Application, private val castReceiver: CastReceiver) {
 
     fun start(scope: CoroutineScope) {
         castReceiver.start(scope)

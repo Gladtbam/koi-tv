@@ -36,7 +36,10 @@ private data class ProxyLogin(private val proxy: ServerProxy) : Authenticator {
         // 已经带着还回 407，是用户名或密码不对
         if (response.request.header(PROXY_AUTHORIZATION) != null) return null
         if (proxy.type != ProxyType.HTTP || proxy.user.isEmpty()) return null
-        return response.request.newBuilder().header(PROXY_AUTHORIZATION, Credentials.basic(proxy.user, proxy.password, Charsets.UTF_8)).build()
+        return response.request.newBuilder().header(
+            PROXY_AUTHORIZATION,
+            Credentials.basic(proxy.user, proxy.password, Charsets.UTF_8),
+        ).build()
     }
 }
 

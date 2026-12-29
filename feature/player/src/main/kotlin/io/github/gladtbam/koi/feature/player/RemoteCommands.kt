@@ -42,11 +42,15 @@ internal class RemoteCommands(
             }
             is RemoteCommand.Playstate -> onPlaystate(command)
             is RemoteCommand.SetAudioStream ->
-                if (ready?.audioOptions?.any { it.track.index == command.index } == true) actions.selectAudio(command.index)
+                if (ready?.audioOptions?.any { it.track.index == command.index } == true) {
+                    actions.selectAudio(command.index)
+                }
             is RemoteCommand.SetSubtitleStream -> when {
                 // 还在加载时改的是上一集的
                 command.index == PlaybackRequest.SUBTITLES_OFF -> if (ready != null) actions.selectSubtitle(null)
-                ready?.subtitleOptions?.any { it.track.index == command.index } == true -> actions.selectSubtitle(command.index)
+                ready?.subtitleOptions?.any { it.track.index == command.index } == true ->
+                    actions
+                        .selectSubtitle(command.index)
             }
             is RemoteCommand.DisplayMessage -> notices.show(command)
         }

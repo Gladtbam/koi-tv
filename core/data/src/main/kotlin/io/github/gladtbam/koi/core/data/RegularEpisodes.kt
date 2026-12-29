@@ -12,8 +12,10 @@ internal val MediaItem.isRegular: Boolean get() = seasonNumber != 0
 private val SeasonOrder = compareBy(nullsLast<Int>()) { season: MediaItem -> season.seasonNumber }
 
 /** 剧集 [seriesId] 的第一集正片，没有时为 null。 */
-internal suspend fun MediaLibraryService.firstRegularEpisode(session: Session, seriesId: String): ServerResult<MediaItem?> =
-    findRegularEpisode(session, seriesId, { true }) { it.firstOrNull() }
+internal suspend fun MediaLibraryService.firstRegularEpisode(
+    session: Session,
+    seriesId: String,
+): ServerResult<MediaItem?> = findRegularEpisode(session, seriesId, { true }) { it.firstOrNull() }
 
 /**
  * [seriesId] 里排在 [position] 那一集之后的第一集正片，没有时为 null。[orItself] 为 true 时，集号和它一样的也算。
@@ -40,7 +42,7 @@ private fun MediaItem.isAfter(season: Int, episode: Int?, orItself: Boolean): Bo
     if (ownSeason != season) return ownSeason > season
     // 没有集号的不知道在前在后，跳过这一季
     val own = episodeNumbers ?: return false
-    return episode != null && (own.first > episode || orItself && episode in own)
+    return episode != null && (own.first > episode || (orItself && episode in own))
 }
 
 /** 按季号一季一季找，[pick] 从一季的正片里挑，挑到为止。 */
@@ -56,7 +58,9 @@ private suspend fun MediaLibraryService.findRegularEpisode(
     }
     for (season in seasons) {
         when (val result = episodes(session, seriesId, season.id)) {
-            is ServerResult.Success -> pick(result.value.filter { it.isRegular })?.let { return ServerResult.Success(it) }
+            is ServerResult.Success -> pick(result.value.filter { it.isRegular })?.let {
+                return ServerResult.Success(it)
+            }
             is ServerResult.Failure -> return result
         }
     }

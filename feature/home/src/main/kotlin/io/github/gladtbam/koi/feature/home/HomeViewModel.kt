@@ -84,7 +84,8 @@ sealed interface HomeRow {
         val more: CustomHomeRow? = null,
     ) : HomeRow {
         /** 这一行要不要标出新入库的：收藏、推荐和自己加的行不是为了看有什么新的，不标。 */
-        val marksNew: Boolean get() = title == RowTitle.ContinueWatching || title == RowTitle.NextUp || title is RowTitle.Latest
+        val marksNew: Boolean get() = title == RowTitle.ContinueWatching || title == RowTitle.NextUp ||
+            title is RowTitle.Latest
     }
 }
 
@@ -157,7 +158,11 @@ class HomeViewModel @Inject constructor(
             playbackEvents.refreshOnChange(_uiState) { cause ->
                 val fromServer = cause == RefreshCause.SERVER_CHANGE
                 // 第一次还没读完时不用打断，这时读到的就是新的
-                if (fromServer && _uiState.value.content == HomeContent.Loading && loadJob?.isActive == true) return@refreshOnChange
+                if (fromServer && _uiState.value.content == HomeContent.Loading &&
+                    loadJob?.isActive == true
+                ) {
+                    return@refreshOnChange
+                }
                 refresh(quiet = true, keepSuggestions = fromServer)
             }
         }
@@ -239,19 +244,31 @@ class HomeViewModel @Inject constructor(
         val librariesCall = async { mediaLibraries.get(session) }
         val resumeCall = fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.resumeItems(session, RESUME_LIMIT) }
         val merged = layout.mergeNextUp
-        val nextUpCall = fetchIf(if (merged) HomeRowKeys.CONTINUE_WATCHING else HomeRowKeys.NEXT_UP) { nextUp.get(session, NEXT_UP_LIMIT) }
-        val historyCall = if (merged) fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.watchHistory(session, 0, HISTORY_LIMIT) } else null
+        val nextUpCall =
+            fetchIf(if (merged) HomeRowKeys.CONTINUE_WATCHING else HomeRowKeys.NEXT_UP) {
+                nextUp.get(session, NEXT_UP_LIMIT)
+            }
+        val historyCall = if (merged) {
+            fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.watchHistory(session, 0, HISTORY_LIMIT) }
+        } else {
+            null
+        }
         val favoritesCall = fetchIf(HomeRowKeys.FAVORITES) { libraryService.favorites(session, FAVORITES_LIMIT) }
         val suggestionsCall = fetchIf(HomeRowKeys.SUGGESTIONS) { suggestions.get(session, keepSuggestions) }
         val customCalls = layout.customRows.mapNotNull { row ->
-            fetchIf(row.key) { libraryService.browse(session, row.parentId, row.kind, row.sort, row.filter, 0, CUSTOM_LIMIT) }
+            fetchIf(row.key) {
+                libraryService.browse(session, row.parentId, row.kind, row.sort, row.filter, 0, CUSTOM_LIMIT)
+            }
                 ?.let { row to it }
         }
 
         val libraries = when (val result = librariesCall.await()) {
             is ServerResult.Success -> result.value
             is ServerResult.Failure -> {
-                (listOfNotNull(resumeCall, nextUpCall, historyCall, favoritesCall, suggestionsCall) + customCalls.map { it.second }).forEach { it.cancel() }
+                (
+                    listOfNotNull(resumeCall, nextUpCall, historyCall, favoritesCall, suggestionsCall) +
+                        customCalls.map { it.second }
+                    ).forEach { it.cancel() }
                 if (result.error == ServerError.SESSION_EXPIRED) {
                     sessionRepository.expire(session.key)
                 } else {
@@ -279,7 +296,13 @@ class HomeViewModel @Inject constructor(
         }
         val defaultKeys = layout.defaultKeys(libraries)
         val continued = if (merged) {
-            mergedRow(session, resume, following, historyCall?.await(), hasOld = HomeRowKeys.CONTINUE_WATCHING in fallback)
+            mergedRow(
+                session,
+                resume,
+                following,
+                historyCall?.await(),
+                hasOld = HomeRowKeys.CONTINUE_WATCHING in fallback,
+            )
         } else {
             resume
         }
@@ -288,19 +311,32 @@ class HomeViewModel @Inject constructor(
             if (!merged) putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, following, fallback)
             putItemsRow(HomeRowKeys.FAVORITES, RowTitle.Favorites, CardStyle.POSTER, favorites, fallback)
             for ((library, result) in latest) {
-                putItemsRow(HomeRowKeys.latest(library.id), RowTitle.Latest(library.name), library.type.latestStyle, result, fallback)
+                putItemsRow(
+                    HomeRowKeys.latest(library.id),
+                    RowTitle.Latest(library.name),
+                    library.type.latestStyle,
+                    result,
+                    fallback,
+                )
             }
             for ((row, result) in custom) putCustomRow(row, result, fallback)
         }
         fun rows(built: Map<String, HomeRow>) = layout.order(defaultKeys).mapNotNull { built[it] }
 
-        if (!hasSuggestions && built.isNotEmpty() && suggestionsCall?.isActive == true) show(HomeContent.Rows(rows(built)))
+        if (!hasSuggestions && built.isNotEmpty() && suggestionsCall?.isActive == true) {
+            show(HomeContent.Rows(rows(built)))
+        }
         val suggested = suggestionsCall?.await()
         if (suggested?.isExpired == true) {
             sessionRepository.expire(session.key)
             return@coroutineScope
         }
-        val rows = rows(built + buildMap { putItemsRow(HomeRowKeys.SUGGESTIONS, RowTitle.Suggestions, CardStyle.POSTER, suggested, fallback) })
+        val rows =
+            rows(
+                built + buildMap {
+                    putItemsRow(HomeRowKeys.SUGGESTIONS, RowTitle.Suggestions, CardStyle.POSTER, suggested, fallback)
+                },
+            )
         show(
             when {
                 libraries.isEmpty() -> HomeContent.Empty
@@ -325,7 +361,8 @@ class HomeViewModel @Inject constructor(
         history: ServerResult<WatchHistoryPage>?,
         hasOld: Boolean,
     ): ServerResult<List<MediaItem>>? {
-        val failed = listOf(resume, following, history).filterIsInstance<ServerResult.Failure>().firstOrNull { it.failedForNow }
+        val failed =
+            listOf(resume, following, history).filterIsInstance<ServerResult.Failure>().firstOrNull { it.failedForNow }
         if (resume == null || (failed != null && hasOld)) return failed
         return ServerResult.Success(
             nextUp.merge(
@@ -351,14 +388,27 @@ class HomeViewModel @Inject constructor(
         if (items.isNotEmpty()) put(key, HomeRow.Items(key, title, style, items))
     }
 
-    private fun MutableMap<String, HomeRow>.putCustomRow(row: CustomHomeRow, result: ServerResult<ItemPage>, fallback: Map<String, HomeRow>) {
+    private fun MutableMap<String, HomeRow>.putCustomRow(
+        row: CustomHomeRow,
+        result: ServerResult<ItemPage>,
+        fallback: Map<String, HomeRow>,
+    ) {
         if (result.failedForNow) fallback[row.key]?.let { put(row.key, it) }
         val page = (result as? ServerResult.Success)?.value ?: return
         // 文件夹里可能有 Koi 打不开的（音乐、图片）
         val items = page.items.filter { it.type != MediaType.OTHER }.distinctBy { it.id }
         if (items.isEmpty()) return
         val style = if (row.landscape) CardStyle.THUMB else CardStyle.POSTER
-        put(row.key, HomeRow.Items(row.key, RowTitle.Custom(row.name), style, items, row.takeIf { page.totalCount > page.items.size }))
+        put(
+            row.key,
+            HomeRow.Items(
+                row.key,
+                RowTitle.Custom(row.name),
+                style,
+                items,
+                row.takeIf { page.totalCount > page.items.size },
+            ),
+        )
     }
 
     /** 只是这次没读到，不是以后都读不到了（比如合集删掉了）。 */

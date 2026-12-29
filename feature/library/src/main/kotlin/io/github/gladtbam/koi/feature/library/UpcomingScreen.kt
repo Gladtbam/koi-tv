@@ -93,7 +93,10 @@ internal fun UpcomingContent(
                     )
                 }
                 when (uiState) {
-                    UpcomingUiState.Loading -> StatusMessage(text = stringResource(R.string.library_loading), loading = true)
+                    UpcomingUiState.Loading -> StatusMessage(
+                        text = stringResource(R.string.library_loading),
+                        loading = true,
+                    )
                     is UpcomingUiState.Error -> StatusMessage(
                         text = stringResource(uiState.error.loadErrorMessage()),
                         primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),
@@ -122,7 +125,12 @@ private fun DayList(
     val keys = remember(state.days) { state.days.flatMap { it.episodes }.map { it.key } }
     var focusedIndex by remember { mutableIntStateOf(0) }
     var focusedKey by remember { mutableStateOf<String?>(null) }
-    KeepFocusedInPlace(listState, keys = remember(state.days) { state.days.flatMap { day -> listOf(dayKey(day.date)) + day.episodes.map { it.key } } }) {
+    KeepFocusedInPlace(
+        listState,
+        keys = remember(state.days) {
+            state.days.flatMap { day -> listOf(dayKey(day.date)) + day.episodes.map { it.key } }
+        },
+    ) {
         focusedKey
     }
     LazyColumn(
@@ -132,7 +140,9 @@ private fun DayList(
             // 在后台刷新后焦点所在的那一集不在了（改了播出日期，或者有了文件换了 ID）：放到顶上它位置的那一集
             .refocusWhenGone(
                 memory = focusMemory,
-                replacement = { gone -> if (gone in keys) null else keys.getOrNull(focusedIndex.coerceAtMost(keys.lastIndex)) },
+                replacement = { gone ->
+                    if (gone in keys) null else keys.getOrNull(focusedIndex.coerceAtMost(keys.lastIndex))
+                },
             )
             .returnFocusOnEnter(focusMemory),
         contentPadding = PaddingValues(

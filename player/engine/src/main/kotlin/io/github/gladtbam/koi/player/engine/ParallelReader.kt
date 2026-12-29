@@ -10,7 +10,9 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /** 读视频的一个连接。 */
-internal interface VideoConnection : DataReader, Closeable {
+internal interface VideoConnection :
+    DataReader,
+    Closeable {
     /** 连上，等服务器回应。 */
     @Throws(IOException::class)
     fun open()
@@ -64,7 +66,8 @@ internal class ParallelReader(
     private val connect: (position: Long, length: Long?) -> VideoConnection,
     private val onChunkFailed: (IOException) -> Unit,
     private val executor: Executor,
-) : DataReader, Closeable {
+) : DataReader,
+    Closeable {
     private val lock = ReentrantLock()
 
     /** 哪一块多了数据，或者出错了。 */
@@ -216,7 +219,13 @@ internal class ParallelReader(
             try {
                 connect(start, size.toLong()).use { opened ->
                     // 打开之前就记下：服务器迟迟不回应时，也能马上断开
-                    if (lock.withLock { connection = opened; cancelled }) return
+                    if (lock.withLock {
+                            connection = opened
+                            cancelled
+                        }
+                    ) {
+                        return
+                    }
                     opened.open()
                     var count = 0
                     while (count < size) {

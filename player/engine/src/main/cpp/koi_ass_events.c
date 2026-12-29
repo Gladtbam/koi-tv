@@ -73,8 +73,8 @@ static size_t collect(const track_t *track, bool dialogue_only, jlong *out) {
 }
 
 // 调用时要拿着这条字幕轨的锁。一句对白都没有时（有的字幕给每句对白都写了位置）改列所有看得见的文字
-JNIEXPORT jlongArray JNICALL
-Java_io_github_gladtbam_koi_player_engine_AssDialogue_nativeLines(JNIEnv *env, jclass clazz, jlong pointer) {
+JNIEXPORT jlongArray JNICALL Java_io_github_gladtbam_koi_player_engine_AssDialogue_nativeLines(
+    JNIEnv *env, jclass clazz, jlong pointer) {
     (void) clazz;
     const track_t *track = (const track_t *) (intptr_t) pointer;
     if (track == NULL || track->events == NULL || track->event_count <= 0) return (*env)->NewLongArray(env, 0);

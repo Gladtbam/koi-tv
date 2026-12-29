@@ -45,7 +45,10 @@ fun <T> MultiChoicePanel(
                 .padding(start = 16.dp, end = 16.dp, top = KoiDimens.SafeAreaVertical),
         ) {
             SidePanelHeader(title, description)
-            LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical)) {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
+            ) {
                 itemsIndexed(options) { index, option ->
                     val selected = isSelected(option)
                     SwitchListItem(

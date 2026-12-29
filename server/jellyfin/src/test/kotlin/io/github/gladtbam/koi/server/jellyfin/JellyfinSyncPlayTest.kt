@@ -54,8 +54,10 @@ class JellyfinSyncPlayTest {
         val event = groupUpdate(
             "PlayQueue",
             """{"Reason":"NextItem","LastUpdate":"2026-12-21T03:33:18.079Z",""" +
-                """"Playlist":[{"ItemId":"$item1","PlaylistItemId":"$playlistItem1"},{"ItemId":"$item2","PlaylistItemId":"$playlistItem2"}],""" +
-                """"PlayingItemIndex":1,"StartPositionTicks":1295770000,"IsPlaying":true,"ShuffleMode":"Sorted","RepeatMode":"RepeatNone"}""",
+                """"Playlist":[{"ItemId":"$item1","PlaylistItemId":"$playlistItem1"},{"ItemId":"$item2",""" +
+                """"PlaylistItemId":"$playlistItem2"}],""" +
+                """"PlayingItemIndex":1,"StartPositionTicks":1295770000,"IsPlaying":true,"ShuffleMode":"Sorted",""" +
+                """"RepeatMode":"RepeatNone"}""",
         )
 
         val queue = SyncPlayQueue(

@@ -44,7 +44,9 @@ internal fun AudioSettingsPage(
                 options = listOf(null) + LanguagePreference.AUDIO_LANGUAGES,
                 isSelected = { it == uiState.playback.languages.audio },
                 label = { preferredLanguageText(it) },
-                onSelect = { value -> viewModel.updatePlayback { it.copy(languages = it.languages.copy(audio = value)) } },
+                onSelect = { value ->
+                    viewModel.updatePlayback { it.copy(languages = it.languages.copy(audio = value)) }
+                },
                 panelDescription = stringResource(R.string.settings_audio_language_detail),
                 modifier = Modifier.settingRow(focusMemory, "audioLanguage", isDefault = true),
             )
@@ -55,7 +57,9 @@ internal fun AudioSettingsPage(
                 options = PassthroughMode.entries,
                 selected = passthrough.mode,
                 text = ::passthroughModeText,
-                onSelect = { mode -> viewModel.updatePlayback { it.copy(audioPassthrough = it.audioPassthrough.copy(mode = mode)) } },
+                onSelect = { mode ->
+                    viewModel.updatePlayback { it.copy(audioPassthrough = it.audioPassthrough.copy(mode = mode)) }
+                },
                 panelDescription = stringResource(R.string.settings_passthrough_description),
                 modifier = Modifier.settingRow(focusMemory, "passthrough"),
             )
@@ -66,7 +70,11 @@ internal fun AudioSettingsPage(
                 SwitchSettingRow(
                     title = stringResource(R.string.settings_passthrough_format, passthroughFormatText(format)),
                     checked = passthrough.isSelected(format),
-                    onChange = { selected -> viewModel.updatePlayback { it.copy(audioPassthrough = it.audioPassthrough.withSelected(format, selected)) } },
+                    onChange = { selected ->
+                        viewModel.updatePlayback {
+                            it.copy(audioPassthrough = it.audioPassthrough.withSelected(format, selected))
+                        }
+                    },
                     modifier = Modifier.settingRow(focusMemory, "passthrough/$format"),
                 )
             }
@@ -75,7 +83,9 @@ internal fun AudioSettingsPage(
             val ac3Allowed = passthrough.allows(PassthroughFormat.AC3)
             SwitchSettingRow(
                 title = stringResource(R.string.settings_dolby_digital),
-                detail = stringResource(if (ac3Allowed) R.string.settings_dolby_digital_detail else R.string.settings_dolby_digital_ac3_off),
+                detail = stringResource(
+                    if (ac3Allowed) R.string.settings_dolby_digital_detail else R.string.settings_dolby_digital_ac3_off,
+                ),
                 checked = uiState.playback.dolbyDigitalOutput,
                 onChange = { enabled -> viewModel.updatePlayback { it.copy(dolbyDigitalOutput = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "dolbyDigitalOutput"),
@@ -92,10 +102,16 @@ internal fun AudioSettingsPage(
                 isSelected = { it == selected },
                 label = { pcmChannelsText(it) },
                 optionDetail = { option ->
-                    reportedChannels?.takeIf { option == PcmChannels.AUTO }?.let { stringResource(R.string.settings_pcm_channels_reported, it) }
+                    reportedChannels?.takeIf {
+                        option == PcmChannels.AUTO
+                    }?.let { stringResource(R.string.settings_pcm_channels_reported, it) }
                 },
                 onSelect = { channels -> viewModel.updatePlayback { it.copy(pcmChannels = channels) } },
-                detail = if (selected == PcmChannels.STEREO) stringResource(R.string.settings_pcm_channels_stereo_detail) else null,
+                detail = if (selected == PcmChannels.STEREO) {
+                    stringResource(R.string.settings_pcm_channels_stereo_detail)
+                } else {
+                    null
+                },
                 panelDescription = stringResource(R.string.settings_pcm_channels_detail),
                 modifier = Modifier.settingRow(focusMemory, "pcmChannels"),
             )
@@ -187,4 +203,5 @@ private fun passthroughFormatText(format: PassthroughFormat): String = when (for
 /** 首选的音轨或字幕语言；null 是按服务器的选择。 */
 @Composable
 internal fun preferredLanguageText(language: String?): String =
-    languageDisplayName(language, LocalConfiguration.current.locales[0]) ?: stringResource(R.string.settings_language_server)
+    languageDisplayName(language, LocalConfiguration.current.locales[0])
+        ?: stringResource(R.string.settings_language_server)

@@ -60,8 +60,12 @@ class ElsewhereViewModelTest {
     private val library = Library()
     private val viewModel by lazy { ElsewhereViewModel(FakeSessionRepository(), remote, library) }
 
-    private fun phone(position: Long = 60_000, item: String = "e1", session: String = "phone", canStop: Boolean = true) =
-        PlayingElsewhere(session, "Pixel 9", item, position, canStop)
+    private fun phone(
+        position: Long = 60_000,
+        item: String = "e1",
+        session: String = "phone",
+        canStop: Boolean = true,
+    ) = PlayingElsewhere(session, "Pixel 9", item, position, canStop)
 
     private fun playing(vararg all: PlayingElsewhere) {
         remote.playing = ServerResult.Success(all.toList())

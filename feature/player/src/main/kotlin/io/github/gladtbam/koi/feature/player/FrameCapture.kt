@@ -65,7 +65,10 @@ internal data class CaptureLayout(val region: IntRect, val scale: Float) {
         val topLeft = rect.topLeft - region.topLeft
         return IntRect(
             offset = IntOffset((topLeft.x * scale).roundToInt(), (topLeft.y * scale).roundToInt()),
-            size = IntSize((rect.width * scale).roundToInt().coerceAtLeast(1), (rect.height * scale).roundToInt().coerceAtLeast(1)),
+            size = IntSize(
+                (rect.width * scale).roundToInt().coerceAtLeast(1),
+                (rect.height * scale).roundToInt().coerceAtLeast(1),
+            ),
         )
     }
 
@@ -123,7 +126,12 @@ internal class FrameCapture(
             video = videoBounds,
             videoWidth = videoWidth(),
             // libass 的字幕层平时和画面看得见的部分一样大，字幕放进黑边时才更高
-            wholeScreen = views.subtitlesOnWholeScreen || (libassBounds != null && libassBounds.bottom > minOf(videoBounds.bottom, screen.height) + 1),
+            wholeScreen = views.subtitlesOnWholeScreen || (
+                libassBounds != null && libassBounds.bottom > minOf(
+                    videoBounds.bottom,
+                    screen.height,
+                ) + 1
+                ),
             maxPixels = maxPixels,
         ) ?: return null
         val result = drawing { createBitmap(layout.size) }
@@ -185,7 +193,8 @@ internal class FrameCapture(
         }
     }
 
-    private fun createBitmap(size: IntSize): Bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+    private fun createBitmap(size: IntSize): Bitmap =
+        Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
 
     private fun View.bounds(): IntRect {
         val own = IntArray(2).also(::getLocationInWindow)

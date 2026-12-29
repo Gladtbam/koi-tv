@@ -86,7 +86,10 @@ data class HomeLayout(
 
     /** 加上 [row]，排在最后；已经加过的只是重新显示。 */
     fun withCustomRow(row: CustomHomeRow): HomeLayout =
-        (if (customRows.any { it.key == row.key }) this else copy(customRows = customRows + row)).withRowShown(row.key, true)
+        (if (customRows.any { it.key == row.key }) this else copy(customRows = customRows + row)).withRowShown(
+            row.key,
+            true,
+        )
 
     /** 给自己加的行 [key] 换个标题。 */
     fun withCustomRowNamed(key: String, name: String): HomeLayout =
@@ -160,7 +163,11 @@ object HomeRowKeys {
     /** 自己加的行，见 [CustomHomeRow]。 */
     fun custom(parentId: String, facet: TitleFacet?, view: HomeRowView? = null): String {
         // 同一个媒体库用不同的筛选可以加好几行：由选了什么算出来，加过的认得出
-        val chosen = if (view == null) "" else "~" + StoredJson.encodeToString(HomeRowView.serializer(), view).hashCode().toUInt().toString(16)
+        val chosen = if (view == null) {
+            ""
+        } else {
+            "~" + StoredJson.encodeToString(HomeRowView.serializer(), view).hashCode().toUInt().toString(16)
+        }
         if (facet == null) return CUSTOM_PREFIX + parentId + chosen
         // 整个服务器上的一类没有 [parentId]，和某个媒体库里的同一类是两行
         val library = if (parentId.isEmpty()) "" else "@$parentId"
@@ -184,9 +191,8 @@ internal object StoredHomeLayoutsSerializer :
     Serializer<StoredHomeLayouts> by StoredJsonSerializer(StoredHomeLayouts.serializer(), StoredHomeLayouts(), "首页布局")
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件。改回默认布局的账号不留记录。 */
-internal class DataStoreHomeLayoutRepository(
-    private val dataStore: DataStore<StoredHomeLayouts>,
-) : HomeLayoutRepository {
+internal class DataStoreHomeLayoutRepository(private val dataStore: DataStore<StoredHomeLayouts>) :
+    HomeLayoutRepository {
 
     override fun layout(accountKey: String): Flow<HomeLayout> =
         dataStore.data.map { it.accounts[accountKey] ?: HomeLayout() }.distinctUntilChanged()
@@ -194,7 +200,11 @@ internal class DataStoreHomeLayoutRepository(
     override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) {
         dataStore.updateData { stored ->
             val updated = transform(stored.accounts[accountKey] ?: HomeLayout())
-            val accounts = if (updated == HomeLayout()) stored.accounts - accountKey else stored.accounts + (accountKey to updated)
+            val accounts = if (updated == HomeLayout()) {
+                stored.accounts - accountKey
+            } else {
+                stored.accounts + (accountKey to updated)
+            }
             stored.copy(accounts = accounts)
         }
     }

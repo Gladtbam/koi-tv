@@ -28,7 +28,14 @@ class HomeRowNameTest {
     private var button = HomeRowButton(adding = false) {}
 
     private fun show(opened: HomeRowView? = null) = screen.show {
-        button = rememberToggleHomeRow(state, BrowseKind.MOVIES, title = "周末看", listName = "电影", opened = opened, onHome = false) { names += it }
+        button = rememberToggleHomeRow(
+            state,
+            BrowseKind.MOVIES,
+            title = "周末看",
+            listName = "电影",
+            opened = opened,
+            onHome = false,
+        ) { names += it }
     }
 
     private fun pressButton() {

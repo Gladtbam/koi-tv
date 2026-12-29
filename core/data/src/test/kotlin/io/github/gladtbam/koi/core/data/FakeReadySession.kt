@@ -32,7 +32,9 @@ internal class FakeAddresses : ServerAddresses {
 /** 当前会话就是选好的账号，时间用测试的虚拟时间。 */
 internal fun TestScope.readySession(
     activeSession: Flow<Session?>,
-    gateState: Flow<AccountGateState> = activeSession.map { it?.let { s -> AccountGateState.Entered(s.key) } ?: AccountGateState.SignedOut },
+    gateState: Flow<AccountGateState> = activeSession.map {
+        it?.let { s -> AccountGateState.Entered(s.key) } ?: AccountGateState.SignedOut
+    },
     addresses: ServerAddresses = FakeAddresses(),
     settlingLocalNetwork: Flow<Boolean> = flowOf(false),
     proxyOf: (String) -> Flow<ServerProxy?> = { flowOf(null) },
@@ -57,5 +59,11 @@ internal class FakeCertificates : ServerCertificates {
     fun reject(certificate: ServerCertificate) = rejected.update { it + (certificate.endpoint to certificate) }
 }
 
-internal fun testCertificate(endpoint: String, sha256: String = "aa") =
-    ServerCertificate(endpoint, sha256, subject = "NAS", validFromMillis = 0, validUntilMillis = 1, replacesTrusted = false)
+internal fun testCertificate(endpoint: String, sha256: String = "aa") = ServerCertificate(
+    endpoint,
+    sha256,
+    subject = "NAS",
+    validFromMillis = 0,
+    validUntilMillis = 1,
+    replacesTrusted = false,
+)

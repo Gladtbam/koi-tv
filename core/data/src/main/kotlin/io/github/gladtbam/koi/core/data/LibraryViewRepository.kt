@@ -38,7 +38,11 @@ internal data class StoredLibraryViews(
     /** 改回默认值的不留记录。 */
     fun with(accountKey: String, parentId: String, view: LibraryView): StoredLibraryViews {
         val others = accounts[accountKey].orEmpty() - parentId
-        val views = if (view == LibraryView()) others else (others + (parentId to view)).entries.toList().takeLast(LIMIT).associate { it.toPair() }
+        val views = if (view == LibraryView()) {
+            others
+        } else {
+            (others + (parentId to view)).entries.toList().takeLast(LIMIT).associate { it.toPair() }
+        }
         return StoredLibraryViews(if (views.isEmpty()) accounts - accountKey else accounts + (accountKey to views))
     }
 
@@ -49,12 +53,15 @@ internal data class StoredLibraryViews(
 }
 
 internal object StoredLibraryViewsSerializer :
-    Serializer<StoredLibraryViews> by StoredJsonSerializer(StoredLibraryViews.serializer(), StoredLibraryViews(), "媒体库的排序和筛选")
+    Serializer<StoredLibraryViews> by StoredJsonSerializer(
+        StoredLibraryViews.serializer(),
+        StoredLibraryViews(),
+        "媒体库的排序和筛选",
+    )
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件。 */
-internal class DataStoreLibraryViewRepository(
-    private val dataStore: DataStore<StoredLibraryViews>,
-) : LibraryViewRepository {
+internal class DataStoreLibraryViewRepository(private val dataStore: DataStore<StoredLibraryViews>) :
+    LibraryViewRepository {
 
     override suspend fun view(accountKey: String, parentId: String): LibraryView =
         dataStore.data.first().accounts[accountKey]?.get(parentId) ?: LibraryView()

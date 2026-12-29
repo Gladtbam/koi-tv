@@ -240,7 +240,8 @@ class SearchViewModel @Inject constructor(
      * 只搜当前账号：每台服务器都要多一个请求，而同一位演员哪台上都有，多半只是重复。
      */
     private suspend fun searchPeople(session: Session, query: String): List<Person> =
-        (libraryService.searchPeople(session, query, LIMIT) as? ServerResult.Success)?.value.orEmpty().distinctBy { it.id }
+        (libraryService.searchPeople(session, query, LIMIT) as? ServerResult.Success)?.value.orEmpty()
+            .distinctBy { it.id }
 
     /** 同时搜其他服务器，搜完一台显示一台。 */
     private suspend fun searchOthers(session: Session, query: String) = coroutineScope {

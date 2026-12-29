@@ -91,8 +91,14 @@ fun MediaVersion.preferredAudio(preferences: List<TrackPreference>, languages: L
     preferences.firstNotNullOfOrNull { it.audioIn(this) } ?: languages.audioIn(this) ?: initialAudio()
 
 /** 选字幕，null 表示不显示字幕。顺序同 [preferredAudio]；[audioIndex] 是这次要播的音轨，听得懂时可能不用字幕。 */
-fun MediaVersion.preferredSubtitle(preferences: List<TrackPreference>, languages: LanguagePreference, audioIndex: Int?): Int? {
-    val choices = preferences.asSequence().map { it.subtitleIn(this) } + sequenceOf(languages).map { it.subtitleIn(this, audioIndex) }
+fun MediaVersion.preferredSubtitle(
+    preferences: List<TrackPreference>,
+    languages: LanguagePreference,
+    audioIndex: Int?,
+): Int? {
+    val choices = preferences.asSequence().map {
+        it.subtitleIn(this)
+    } + sequenceOf(languages).map { it.subtitleIn(this, audioIndex) }
     return when (val choice = choices.firstOrNull { it != SubtitleChoice.Default }) {
         SubtitleChoice.Off -> null
         is SubtitleChoice.Track -> choice.index
@@ -110,31 +116,29 @@ fun TrackPreference.secondarySubtitleIn(version: MediaVersion, primary: Int?): I
 }
 
 /** 语言相同的音轨里最像的一条：标题、完整的语言代码、格式、声道数，依次越像越好；一样像时取靠前的。 */
-fun AudioTrackTraits.closestIn(candidates: List<AudioTrack>): AudioTrack? =
-    candidates
-        .filter { sameLanguage(language, it.language) }
-        .maxByOrNull {
-            score(sameText(title, it.title), 8) +
-                score(sameText(language, it.language), 4) +
-                score(sameText(codec, it.codec), 2) +
-                score(channels == it.channels, 1)
-        }
+fun AudioTrackTraits.closestIn(candidates: List<AudioTrack>): AudioTrack? = candidates
+    .filter { sameLanguage(language, it.language) }
+    .maxByOrNull {
+        score(sameText(title, it.title), 8) +
+            score(sameText(language, it.language), 4) +
+            score(sameText(codec, it.codec), 2) +
+            score(channels == it.channels, 1)
+    }
 
 /**
  * 语言相同的字幕里最像的一条：标题最要紧（字幕组靠它区分简体、繁体、双语），
  * 其次是否只含强制字幕、完整的语言代码、格式，最后是否外挂、是否听障字幕。
  */
-fun SubtitleTrackTraits.closestIn(candidates: List<SubtitleTrack>): SubtitleTrack? =
-    candidates
-        .filter { sameLanguage(language, it.language) }
-        .maxByOrNull {
-            score(sameText(title, it.title), 32) +
-                score(isForced == it.isForced, 16) +
-                score(sameText(language, it.language), 8) +
-                score(sameText(codec, it.codec), 4) +
-                score(isExternal == it.isExternal, 2) +
-                score(isHearingImpaired == it.isHearingImpaired, 1)
-        }
+fun SubtitleTrackTraits.closestIn(candidates: List<SubtitleTrack>): SubtitleTrack? = candidates
+    .filter { sameLanguage(language, it.language) }
+    .maxByOrNull {
+        score(sameText(title, it.title), 32) +
+            score(isForced == it.isForced, 16) +
+            score(sameText(language, it.language), 8) +
+            score(sameText(codec, it.codec), 4) +
+            score(isExternal == it.isExternal, 2) +
+            score(isHearingImpaired == it.isHearingImpaired, 1)
+    }
 
 internal fun score(matches: Boolean, points: Int) = if (matches) points else 0
 
@@ -149,7 +153,8 @@ private fun languageKey(code: String?): String? {
     val primary = code?.trim()?.lowercase(Locale.ROOT)?.split('-', '_')?.first()?.takeIf { it.isNotEmpty() }
         ?: return null
     return when (primary.length) {
-        2 -> runCatching { Locale.forLanguageTag(primary).isO3Language }.getOrNull()?.takeIf { it.isNotEmpty() } ?: primary
+        2 -> runCatching { Locale.forLanguageTag(primary).isO3Language }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: primary
         else -> BIBLIOGRAPHIC_TO_TERMINOLOGY[primary] ?: primary
     }
 }

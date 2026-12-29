@@ -73,7 +73,13 @@ fun TitleLogoImage(logo: TitleLogo, alignment: Alignment, modifier: Modifier = M
     }
 }
 
-private suspend fun loadLogo(context: PlatformContext, image: ItemImage, width: Int, height: Int, onLight: Boolean): ImageBitmap? {
+private suspend fun loadLogo(
+    context: PlatformContext,
+    image: ItemImage,
+    width: Int,
+    height: Int,
+    onLight: Boolean,
+): ImageBitmap? {
     val request = ImageRequest.Builder(context)
         .data(image)
         .size(width, height)

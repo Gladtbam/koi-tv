@@ -28,7 +28,8 @@ internal class AppForeground(
     /** 系统的隐藏类，只能按名字认。 */
     private val Activity.isDream: Boolean get() = javaClass.name.startsWith("android.service.dreams.")
 
-    private fun isIgnored(activity: Activity): Boolean = (activity.isDream && !countDream) || (only != null && !only.isInstance(activity))
+    private fun isIgnored(activity: Activity): Boolean =
+        (activity.isDream && !countDream) || (only != null && !only.isInstance(activity))
 
     override fun onActivityStarted(activity: Activity) {
         if (isIgnored(activity)) return

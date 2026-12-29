@@ -252,16 +252,15 @@ class FallbackFonts internal constructor(
     /** 放在字体文件夹外面，fontconfig 不用去读它。 */
     private fun indexFile(serverId: String) = File(root, FontDirs.fallbackDir(root, serverId).name + INDEX_SUFFIX)
 
-    private fun readIndex(serverId: String): FallbackIndex? =
-        try {
-            indexFile(serverId).takeIf { it.exists() }?.readText()?.let { json.decodeFromString<FallbackIndex>(it) }
-        } catch (e: IOException) {
-            Log.w(TAG, "同步记录读不了", e)
-            null
-        } catch (e: SerializationException) {
-            Log.w(TAG, "同步记录损坏", e)
-            null
-        }
+    private fun readIndex(serverId: String): FallbackIndex? = try {
+        indexFile(serverId).takeIf { it.exists() }?.readText()?.let { json.decodeFromString<FallbackIndex>(it) }
+    } catch (e: IOException) {
+        Log.w(TAG, "同步记录读不了", e)
+        null
+    } catch (e: SerializationException) {
+        Log.w(TAG, "同步记录损坏", e)
+        null
+    }
 
     private fun writeIndex(serverId: String, index: FallbackIndex) {
         try {

@@ -35,7 +35,8 @@ class ServerProxyViewModelTest {
 
     private val home = "http://192.168.1.10:8096"
     private val away = "https://nas.example.com"
-    private val session = testSession.copy(server = testSession.server.copy(baseUrl = home, addresses = listOf(home, away)))
+    private val session =
+        testSession.copy(server = testSession.server.copy(baseUrl = home, addresses = listOf(home, away)))
     private val proxies = FakeServerProxies()
     private val saved get() = proxies.stored.value[session.server.id]
 
@@ -51,12 +52,15 @@ class ServerProxyViewModelTest {
 
     private val routes = object : ServerRoutes {
         override fun headersFor(server: URL, current: URL) = emptyList<ServerHeader>()
-        override fun proxyFor(server: URL) = ServerRoute(listOf(home, away).map { URI(it).toURL() }, emptyList(), saved).proxyTo(server)
+        override fun proxyFor(server: URL) =
+            ServerRoute(listOf(home, away).map { URI(it).toURL() }, emptyList(), saved).proxyTo(server)
     }
 
-    private fun viewModel() = ServerProxyViewModel(FakeSessionRepository(session), proxies, routes, authenticator, FakeLocalNetworkAccess())
+    private fun viewModel() =
+        ServerProxyViewModel(FakeSessionRepository(session), proxies, routes, authenticator, FakeLocalNetworkAccess())
 
-    private fun input(address: String, user: String = "", password: String = "") = ProxyInput(ProxyType.HTTP, address, user, password)
+    private fun input(address: String, user: String = "", password: String = "") =
+        ProxyInput(ProxyType.HTTP, address, user, password)
 
     private val ServerProxyViewModel.shown get() = uiState.value.result?.kind
 
@@ -68,7 +72,10 @@ class ServerProxyViewModelTest {
         assertEquals(listOf(away), connected)
         assertEquals(ProxyEdit.Kind.CONNECTED, viewModel.shown)
         // 密码不到界面上来
-        assertEquals(SavedProxy(ProxyType.HTTP, "192.168.1.2:7890", "koi", hasPassword = true), viewModel.uiState.value.saved)
+        assertEquals(
+            SavedProxy(ProxyType.HTTP, "192.168.1.2:7890", "koi", hasPassword = true),
+            viewModel.uiState.value.saved,
+        )
 
         answer = { ServerResult.Failure(ServerError.UNREACHABLE) }
         viewModel.save(input("192.168.1.3:7890"))

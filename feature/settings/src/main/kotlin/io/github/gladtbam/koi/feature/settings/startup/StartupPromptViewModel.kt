@@ -47,7 +47,8 @@ internal fun startupPromptState(
 ): StartupPromptState = when {
     !noticeAcknowledged -> StartupPromptState.Notice(errorReportsAvailable)
     // 看说明页时这个版本还没有错误报告，后来的版本有了：再看一次，好选开不开
-    errorReportsAvailable && consent == TelemetryConsent.UNASKED -> StartupPromptState.Notice(errorReportsAvailable = true)
+    errorReportsAvailable &&
+        consent == TelemetryConsent.UNASKED -> StartupPromptState.Notice(errorReportsAvailable = true)
     errorReportsAvailable && crash != null && consent != TelemetryConsent.ENABLED -> StartupPromptState.SendCrash(crash)
     update != null -> StartupPromptState.Update(update)
     else -> StartupPromptState.None
@@ -62,7 +63,8 @@ class StartupPromptViewModel @Inject constructor(
 ) : ViewModel() {
 
     /** 设置上了锁时不能在提示里打开错误报告，那是设置里的一项。 */
-    val canAlwaysSend: StateFlow<Boolean> = settingsLock.enabled.map { !it }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val canAlwaysSend: StateFlow<Boolean> =
+        settingsLock.enabled.map { !it }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val state: StateFlow<StartupPromptState> = combine(
         notice.acknowledged,

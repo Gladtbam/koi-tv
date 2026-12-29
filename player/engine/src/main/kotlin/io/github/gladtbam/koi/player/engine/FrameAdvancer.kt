@@ -197,10 +197,8 @@ internal class FrameAdvancer(
 /**
  * 包在视频渲染器外面，让 [FrameAdvancer] 能在暂停时单独往前走一帧，并记下每一帧的时间。平时只是原样转交。
  */
-internal class FrameAdvancingRenderer(
-    renderer: Renderer,
-    private val advancer: FrameAdvancer,
-) : ForwardingRenderer(renderer) {
+internal class FrameAdvancingRenderer(renderer: Renderer, private val advancer: FrameAdvancer) :
+    ForwardingRenderer(renderer) {
 
     private var stream: SampleStream? = null
     private var offsetUs = 0L
@@ -310,11 +308,14 @@ internal class FrameAdvancingRenderer(
 }
 
 /** 记下读过的每一帧的时间。 */
-private class TimeRecordingStream(private val stream: SampleStream, private val timeline: FrameTimeline) : SampleStream by stream {
+private class TimeRecordingStream(private val stream: SampleStream, private val timeline: FrameTimeline) :
+    SampleStream by stream {
 
     override fun readData(formatHolder: FormatHolder, buffer: DecoderInputBuffer, readFlags: Int): Int {
         val result = stream.readData(formatHolder, buffer, readFlags)
-        val taken = result == C.RESULT_BUFFER_READ && readFlags and (SampleStream.FLAG_PEEK or SampleStream.FLAG_OMIT_SAMPLE_DATA) == 0
+        val taken =
+            result == C.RESULT_BUFFER_READ &&
+                readFlags and (SampleStream.FLAG_PEEK or SampleStream.FLAG_OMIT_SAMPLE_DATA) == 0
         if (taken && !buffer.isEndOfStream) timeline.add(buffer.timeUs)
         return result
     }

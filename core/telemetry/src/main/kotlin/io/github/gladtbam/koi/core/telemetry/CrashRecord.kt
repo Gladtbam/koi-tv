@@ -6,20 +6,16 @@ import io.sentry.protocol.Mechanism
 import io.sentry.protocol.SentryException
 import io.sentry.protocol.SentryStackFrame
 import io.sentry.protocol.SentryStackTrace
+import java.util.Date
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.util.Date
 
 /**
  * 没开错误报告时记在电视上的一次崩溃。只记异常和调用栈，等用户决定发不发；发的时候再转成 Sentry 的事件。
  * [exceptions] 从最外层的异常到最里层的原因。
  */
 @Serializable
-internal data class CrashRecord(
-    val timeMillis: Long,
-    val thread: String,
-    val exceptions: List<ExceptionRecord>,
-) {
+internal data class CrashRecord(val timeMillis: Long, val thread: String, val exceptions: List<ExceptionRecord>) {
 
     /** 显示给用户看的一句话：最外层的异常和信息，已经去掉网址和令牌。 */
     fun summary(): String {

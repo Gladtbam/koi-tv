@@ -83,7 +83,11 @@ internal fun ItemGrid(
     LaunchedEffect(gridState) {
         snapshotFlow {
             val visible = gridState.layoutInfo.visibleItemsInfo
-            Triple(visible.firstOrNull()?.index ?: -1, visible.lastOrNull()?.index ?: -1, gridState.layoutInfo.totalItemsCount)
+            Triple(
+                visible.firstOrNull()?.index ?: -1,
+                visible.lastOrNull()?.index ?: -1,
+                gridState.layoutInfo.totalItemsCount,
+            )
         }.collect { (firstVisible, lastVisible, total) ->
             if (total > 0 && lastVisible >= total - LOAD_AHEAD) currentActions.onLoadMore()
             if (firstVisible in 0 until LOAD_AHEAD && currentContent.hasEarlier) currentActions.onLoadEarlier()
@@ -141,7 +145,9 @@ internal fun ItemGrid(
                     focusedItemId = target.id
                     scope.launch {
                         val index = shown.gridIndexOf(target.id)
-                        if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
+                        if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                            gridState.scrollToItem(index)
+                        }
                         withFrameNanos { }
                         lastFocusedRequester.tryRequestFocus()
                     }

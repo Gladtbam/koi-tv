@@ -52,7 +52,8 @@ object NameInitials {
                     append(codePoint.toChar())
                     inLatinWord = false
                 }
-                Character.isLetter(codePoint) && Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.LATIN -> {
+                Character.isLetter(codePoint) &&
+                    Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.LATIN -> {
                     // 一个拉丁字母的词只取第一个字母；带重音的字母（é）也按它的组算
                     if (!inLatinWord) ofCodePoint(codePoint).takeIf { it != OTHER }?.let(::append)
                     inLatinWord = true

@@ -44,7 +44,9 @@ internal fun DeleteButton(
 ) {
     if (!detail.canDelete) return
     val step by viewModel.step.collectAsStateWithLifecycle()
-    OutlinedButton(onClick = { viewModel.ask(detail.item.id) }, modifier = modifier) { Text(stringResource(R.string.detail_delete)) }
+    OutlinedButton(onClick = {
+        viewModel.ask(detail.item.id)
+    }, modifier = modifier) { Text(stringResource(R.string.detail_delete)) }
     LaunchedEffect(step) { if (step == DeleteStep.Deleted) onDeleted() }
     step?.let {
         DeleteDialog(
@@ -107,13 +109,23 @@ internal fun ConfirmPrompt(
     dismissText: Int? = R.string.detail_delete_cancel.takeIf { confirm != null },
 ) {
     RefuseRemoteInput()
-    PromptDialog(spoken = spokenList(title, body), onDismiss = onDismiss, maxWidth = 760.dp) { initialFocus: FocusRequester ->
+    PromptDialog(
+        spoken = spokenList(title, body),
+        onDismiss = onDismiss,
+        maxWidth = 760.dp,
+    ) { initialFocus: FocusRequester ->
         Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(text = body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (dismissText == null) return@PromptDialog
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onDismiss, modifier = Modifier.focusRequester(initialFocus)) { Text(stringResource(dismissText)) }
+            Button(onClick = onDismiss, modifier = Modifier.focusRequester(initialFocus)) {
+                Text(stringResource(dismissText))
+            }
             confirm?.let { (text, onConfirm) -> OutlinedButton(onClick = onConfirm) { Text(stringResource(text)) } }
         }
     }
@@ -121,8 +133,11 @@ internal fun ConfirmPrompt(
 
 /** 单集写上剧名和集号，免得删错。 */
 @Composable
-internal fun fullName(item: MediaItem): String =
-    if (item.type == MediaType.EPISODE) joinWithDot(listOfNotNull(seriesTitle(item), episodeCode(item), item.name)) else workTitle(item)
+internal fun fullName(item: MediaItem): String = if (item.type == MediaType.EPISODE) {
+    joinWithDot(listOfNotNull(seriesTitle(item), episodeCode(item), item.name))
+} else {
+    workTitle(item)
+}
 
 /**
  * 会删掉什么。服务器列出了文件时照着列；没列出时按服务器的规则说明：单集只删自己的文件，
@@ -133,10 +148,20 @@ private fun whatIsDeleted(detail: ItemDetail, paths: List<String>): String {
     if (paths.isNotEmpty()) {
         val shown = paths.take(MAX_PATHS).joinToString("\n")
         val more = paths.size - MAX_PATHS
-        val list = if (more > 0) shown + "\n" + pluralStringResource(R.plurals.detail_delete_more_paths, more, more) else shown
+        val list = if (more > 0) {
+            shown + "\n" + pluralStringResource(R.plurals.detail_delete_more_paths, more, more)
+        } else {
+            shown
+        }
         return stringResource(R.string.detail_delete_paths) + "\n" + list
     }
-    return stringResource(if (detail.item.type == MediaType.EPISODE) R.string.detail_delete_episode_body else R.string.detail_delete_film_body)
+    return stringResource(
+        if (detail.item.type == MediaType.EPISODE) {
+            R.string.detail_delete_episode_body
+        } else {
+            R.string.detail_delete_film_body
+        },
+    )
 }
 
 /** 列太多时放不下，剩下的只写数量。 */

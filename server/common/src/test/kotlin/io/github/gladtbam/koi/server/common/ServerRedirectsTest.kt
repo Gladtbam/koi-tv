@@ -15,7 +15,13 @@ import org.junit.Test
 
 class ServerRedirectsTest {
 
-    private data class Received(val method: String, val path: String, val authorization: String?, val token: String?, val body: String)
+    private data class Received(
+        val method: String,
+        val path: String,
+        val authorization: String?,
+        val token: String?,
+        val body: String,
+    )
 
     private class Redirect(val status: Int, val location: String)
 
@@ -48,7 +54,8 @@ class ServerRedirectsTest {
         return "http://127.0.0.1:${server.address.port}"
     }
 
-    private fun request(url: String) = Request.Builder().url(url).header("Authorization", "secret").header("X-Emby-Token", "secret")
+    private fun request(url: String) =
+        Request.Builder().url(url).header("Authorization", "secret").header("X-Emby-Token", "secret")
 
     @Test
     fun `跳到别的主机时令牌请求头都不带`() {
@@ -100,7 +107,11 @@ class ServerRedirectsTest {
 
     @Test
     fun `WebSocket 只跟着跳到同一台服务器`() {
-        val socketClient = OkHttpClient.Builder().followRedirects(false).addInterceptor(SameServerRedirects { _, _ -> emptyList() }).build()
+        val socketClient =
+            OkHttpClient.Builder()
+                .followRedirects(false)
+                .addInterceptor(SameServerRedirects { _, _ -> emptyList() })
+                .build()
         val other = server()
         val koi = server(mapOf("/socket" to Redirect(301, "/emby/socket"), "/away" to Redirect(302, "$other/socket")))
 

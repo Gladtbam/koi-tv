@@ -18,7 +18,8 @@ import androidx.media3.extractor.text.SubtitleParser
 internal object CueRecording {
 
     /** 从文件里边读边解析的字幕（片子里的 SRT、PGS，外挂的 MKS、SUP），在解析结果交给播放器时记下。 */
-    fun ExtractorsFactory.recordingCues(timeline: CueTimeline): ExtractorsFactory = wrappingOutput { RecordingOutput(it, timeline) }
+    fun ExtractorsFactory.recordingCues(timeline: CueTimeline): ExtractorsFactory =
+        wrappingOutput { RecordingOutput(it, timeline) }
 
     /**
      * 整个文件一次解析的外挂字幕文本，在解析器这里记下：从中间开始播时，
@@ -32,17 +33,20 @@ internal object CueRecording {
         private val formatId: String?,
         private val timeline: CueTimeline,
     ) : SubtitleParser by delegate {
-        override fun parse(data: ByteArray, offset: Int, length: Int, options: SubtitleParser.OutputOptions, output: Consumer<CuesWithTiming>) =
-            delegate.parse(data, offset, length, options) { cues ->
-                if (cues.startTimeUs != C.TIME_UNSET && cues.cues.isNotEmpty()) timeline.add(formatId, cues.startTimeUs)
-                output.accept(cues)
-            }
+        override fun parse(
+            data: ByteArray,
+            offset: Int,
+            length: Int,
+            options: SubtitleParser.OutputOptions,
+            output: Consumer<CuesWithTiming>,
+        ) = delegate.parse(data, offset, length, options) { cues ->
+            if (cues.startTimeUs != C.TIME_UNSET && cues.cues.isNotEmpty()) timeline.add(formatId, cues.startTimeUs)
+            output.accept(cues)
+        }
     }
 
-    private class RecordingOutput(
-        private val delegate: ExtractorOutput,
-        private val timeline: CueTimeline,
-    ) : ExtractorOutput by delegate {
+    private class RecordingOutput(private val delegate: ExtractorOutput, private val timeline: CueTimeline) :
+        ExtractorOutput by delegate {
         override fun track(id: Int, type: Int): TrackOutput {
             val output = delegate.track(id, type)
             return if (type == C.TRACK_TYPE_TEXT) RecordingTrackOutput(output, timeline) else output
@@ -52,10 +56,8 @@ internal object CueRecording {
 
 /** 记下解析好的字幕样本的时间。没有内容的（PGS 清屏的那组）不算一句。 */
 @OptIn(UnstableApi::class)
-internal class RecordingTrackOutput(
-    private val delegate: TrackOutput,
-    private val timeline: CueTimeline,
-) : TrackOutput by delegate {
+internal class RecordingTrackOutput(private val delegate: TrackOutput, private val timeline: CueTimeline) :
+    TrackOutput by delegate {
     private val decoder = CueDecoder()
     private var formatId: String? = null
     private var decoded = false
@@ -71,7 +73,11 @@ internal class RecordingTrackOutput(
 
     override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
         if (decoded) {
-            small = if (length <= SMALL_SAMPLE_BYTES) data.data.copyOfRange(data.position, data.position + length) else null
+            small = if (length <= SMALL_SAMPLE_BYTES) {
+                data.data.copyOfRange(data.position, data.position + length)
+            } else {
+                null
+            }
         }
         delegate.sampleData(data, length, sampleDataPart)
     }
@@ -83,7 +89,8 @@ internal class RecordingTrackOutput(
     }
 
     /** 带图片或文字的样本都不小；小的才解开来看。 */
-    private fun isEmpty(timeUs: Long): Boolean = small?.let { decoder.decode(timeUs, it, 0, it.size).cues.isEmpty() } == true
+    private fun isEmpty(timeUs: Long): Boolean =
+        small?.let { decoder.decode(timeUs, it, 0, it.size).cues.isEmpty() } == true
 
     private companion object {
         const val SMALL_SAMPLE_BYTES = 1024

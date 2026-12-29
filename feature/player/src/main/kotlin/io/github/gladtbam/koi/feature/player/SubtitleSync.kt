@@ -71,7 +71,9 @@ internal class SubtitleSync(
     fun keep() {
         val playing = stage.playing ?: return
         val (key, settled) = playing.subtitleTimings.settle() ?: return
-        applicationScope.launch { memory.rememberAlignedSubtitle(playing.session, playing.id, playing.version.id, key, settled) }
+        applicationScope.launch {
+            memory.rememberAlignedSubtitle(playing.session, playing.id, playing.version.id, key, settled)
+        }
     }
 
     /** 换了字幕：换成这条字幕自己的时间；前一条字幕手动对准的那一处不能和后一条的一起算。 */
@@ -113,7 +115,13 @@ internal class SubtitleSync(
         playing.subtitleSaveJobs[aligned] = applicationScope.launch {
             delay(SAVE_DELAY_MS)
             if (aligned != null) {
-                memory.rememberAlignedSubtitle(playing.session, playing.id, playing.version.id, aligned, AlignedSubtitle(timing, settled))
+                memory.rememberAlignedSubtitle(
+                    playing.session,
+                    playing.id,
+                    playing.version.id,
+                    aligned,
+                    AlignedSubtitle(timing, settled),
+                )
             } else {
                 memory.rememberSubtitleDelay(playing.session, playing.id, playing.version.id, timing.delayMillis)
             }

@@ -25,10 +25,19 @@ class CaptureLayoutTest {
     @Test
     fun `低端设备上不超过 1080p`() {
         val maxPixels = PlayerScreenshots.maxPixels(DeviceTier.LOW)
-        assertEquals(IntSize(1920, 1080), CaptureLayout.of(screen, fullScreen, 3840, wholeScreen = false, maxPixels = maxPixels)!!.size)
+        assertEquals(
+            IntSize(1920, 1080),
+            CaptureLayout.of(screen, fullScreen, 3840, wholeScreen = false, maxPixels = maxPixels)!!.size,
+        )
         // 界面按 4K 画的设备也一样
         val uhdScreen = IntSize(3840, 2160)
-        val layout = CaptureLayout.of(uhdScreen, IntRect(IntOffset.Zero, uhdScreen), 3840, wholeScreen = false, maxPixels = maxPixels)!!
+        val layout = CaptureLayout.of(
+            uhdScreen,
+            IntRect(IntOffset.Zero, uhdScreen),
+            3840,
+            wholeScreen = false,
+            maxPixels = maxPixels,
+        )!!
         assertEquals(IntSize(1920, 1080), layout.size)
     }
 
@@ -63,7 +72,11 @@ class CaptureLayoutTest {
 
     @Test
     fun `画面不在屏幕上时没有`() {
-        assertNull(CaptureLayout.of(screen, IntRect(IntOffset.Zero, IntSize.Zero), 1920, wholeScreen = false, maxPixels = uhd))
-        assertNull(CaptureLayout.of(screen, IntRect(IntOffset(2000, 0), screen), 1920, wholeScreen = false, maxPixels = uhd))
+        assertNull(
+            CaptureLayout.of(screen, IntRect(IntOffset.Zero, IntSize.Zero), 1920, wholeScreen = false, maxPixels = uhd),
+        )
+        assertNull(
+            CaptureLayout.of(screen, IntRect(IntOffset(2000, 0), screen), 1920, wholeScreen = false, maxPixels = uhd),
+        )
     }
 }

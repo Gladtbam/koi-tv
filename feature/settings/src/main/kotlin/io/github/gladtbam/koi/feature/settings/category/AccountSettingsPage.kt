@@ -145,7 +145,11 @@ internal fun AccountSettingsPage(
                 LinkSettingRow(
                     title = stringResource(R.string.settings_local_network),
                     detail = stringResource(
-                        if (localNetworkBlocked) R.string.settings_local_network_detail else R.string.settings_local_network_allowed,
+                        if (localNetworkBlocked) {
+                            R.string.settings_local_network_detail
+                        } else {
+                            R.string.settings_local_network_allowed
+                        },
                     ),
                     onClick = viewModel::allowLocalNetwork,
                     modifier = Modifier.settingRow(focusMemory, "localNetwork"),
@@ -165,7 +169,11 @@ internal fun AccountSettingsPage(
                 LinkSettingRow(
                     title = stringResource(R.string.server_wake_title),
                     detail = stringResource(
-                        if (account.wakesServer) R.string.settings_server_wake_on else R.string.settings_server_wake_off,
+                        if (account.wakesServer) {
+                            R.string.settings_server_wake_on
+                        } else {
+                            R.string.settings_server_wake_off
+                        },
                         account.serverName,
                     ),
                     onClick = { onOpen(SettingsDestination.SERVER_WAKE) },
@@ -269,7 +277,11 @@ private fun AccountRow(account: AccountItem, onClick: () -> Unit, modifier: Modi
             Text(
                 text = joinWithDot(
                     // 起了名字的，还看得到是服务器上的哪个用户
-                    listOfNotNull(account.userName.takeIf { it != account.name }, account.serverName, account.serverAddress),
+                    listOfNotNull(
+                        account.userName.takeIf { it != account.name },
+                        account.serverName,
+                        account.serverAddress,
+                    ),
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

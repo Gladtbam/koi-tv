@@ -56,7 +56,8 @@ class LocalSubtitlesTest {
         listOf(0, 3, -1, -1000, -1002).forEach { assertFalse(LocalSubtitles.isLocal(it)) }
 
         val version = MediaVersion(
-            id = "v", name = "", container = null, sizeBytes = null, bitrate = null, video = null, audioTracks = emptyList(),
+            id = "v", name = "", container = null, sizeBytes = null, bitrate = null, video = null,
+            audioTracks = emptyList(),
             subtitleTracks = emptyList(), defaultAudioIndex = null, defaultSubtitleIndex = null,
         )
         val once = version.withLocalSubtitles(listOf(a, b))
@@ -76,8 +77,10 @@ class LocalSubtitlesTest {
 
     @Test
     fun `内嵌字体很大的 ASS 只改了后面的时间，序号也不一样`() = runTest {
-        fun withFonts(time: String) = ("[Script Info]\nScriptType: v4.00+\n\n[Fonts]\nfontname: a.ttf\n" + "!".repeat(600_000) +
-            "\n\n[Events]\nFormat: Layer, Start, End, Style, Text\nDialogue: 0,$time,0:09:00.00,Default,字\n").toByteArray()
+        fun withFonts(time: String) = (
+            "[Script Info]\nScriptType: v4.00+\n\n[Fonts]\nfontname: a.ttf\n" + "!".repeat(600_000) +
+                "\n\n[Events]\nFormat: Layer, Start, End, Style, Text\nDialogue: 0,$time,0:09:00.00,Default,字\n"
+            ).toByteArray()
         val wrong = subtitles.add(first, "a.ass", withFonts("0:00:01.00"))
         subtitles.delete(first, wrong.id)
         assertNotEquals(wrong.id, subtitles.add(first, "a.ass", withFonts("0:00:06.00")).id)
@@ -102,12 +105,16 @@ class LocalSubtitlesTest {
 
     @Test
     fun `不是字幕的、太大的、空间不够时不收，也不留下东西`() = runTest {
-        fun reason(name: String, bytes: ByteArray) = (subtitles.import(first, name, file(bytes)) as SubtitleImport.Rejected).reason
+        fun reason(name: String, bytes: ByteArray) =
+            (subtitles.import(first, name, file(bytes)) as SubtitleImport.Rejected).reason
         assertEquals(SubtitleRejection.NOT_A_SUBTITLE, reason("小说.srt", "很久很久以前".toByteArray()))
         assertEquals(SubtitleRejection.NOT_A_SUBTITLE, reason("空.ass", ByteArray(0)))
         val large = folder.newFile()
         java.io.RandomAccessFile(large, "rw").use { it.setLength(LocalSubtitles.MAX_TEXT_BYTES + 1) }
-        assertEquals(SubtitleRejection.TOO_LARGE, (subtitles.import(first, "a.ass", large) as SubtitleImport.Rejected).reason)
+        assertEquals(
+            SubtitleRejection.TOO_LARGE,
+            (subtitles.import(first, "a.ass", large) as SubtitleImport.Rejected).reason,
+        )
         free = 1024
         assertEquals(SubtitleRejection.NO_SPACE, reason("a.srt", srt.toByteArray()))
         assertEquals(0, subtitles.sizeBytes())

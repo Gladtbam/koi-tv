@@ -71,7 +71,8 @@ class ProxiedConnectionsTest {
         return server.address.port
     }
 
-    private fun http(port: Int, user: String = "", password: String = "") = ServerProxy(ProxyType.HTTP, "127.0.0.1", port, user, password)
+    private fun http(port: Int, user: String = "", password: String = "") =
+        ServerProxy(ProxyType.HTTP, "127.0.0.1", port, user, password)
 
     private fun get(url: String): Int = client.newCall(Request.Builder().url(url).build()).execute().use { it.code }
 
@@ -132,7 +133,10 @@ class ProxiedConnectionsTest {
         finish.countDown()
         slow.get()
         repeat(3) { get("$nas/b") }
-        assertEquals(listOf("服务器 /slow null") + listOf("a", "b", "b", "b").map { "代理 $nas/$it null" }, received.toList())
+        assertEquals(
+            listOf("服务器 /slow null") + listOf("a", "b", "b", "b").map { "代理 $nas/$it null" },
+            received.toList(),
+        )
     }
 
     @Test

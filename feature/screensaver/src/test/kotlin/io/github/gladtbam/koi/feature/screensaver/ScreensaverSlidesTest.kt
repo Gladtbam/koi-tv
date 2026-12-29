@@ -37,7 +37,13 @@ import org.junit.Test
 class ScreensaverSlidesTest {
 
     private val session = Session(
-        server = ServerInfo(id = "s", name = "NAS", version = "10.11.0", type = ServerType.JELLYFIN, baseUrl = "http://nas:8096"),
+        server = ServerInfo(
+            id = "s",
+            name = "NAS",
+            version = "10.11.0",
+            type = ServerType.JELLYFIN,
+            baseUrl = "http://nas:8096",
+        ),
         userId = "u",
         userName = "koi",
         accessToken = "t",
@@ -64,7 +70,11 @@ class ScreensaverSlidesTest {
         override suspend fun libraries(session: Session) = libraries
 
         /** 限定了媒体库的，图的 id 是媒体库的 id。 */
-        override suspend fun randomBackdrops(session: Session, limit: Int, libraryId: String?): ServerResult<List<MediaItem>> {
+        override suspend fun randomBackdrops(
+            session: Session,
+            limit: Int,
+            libraryId: String?,
+        ): ServerResult<List<MediaItem>> {
             calls++
             if (libraryId != null) return ServerResult.Success(listOf(item(libraryId)))
             return pending.removeFirstOrNull() ?: ServerResult.Success(emptyList())
@@ -132,7 +142,8 @@ class ScreensaverSlidesTest {
 
     @Test
     fun `下载失败的图和没有背景图的条目跳过`() = runTest {
-        val library = Library(ServerResult.Success(listOf(item("a"), item("b", backdrop = false), item("c"), item("d"))))
+        val library =
+            Library(ServerResult.Success(listOf(item("a"), item("b", backdrop = false), item("c"), item("d"))))
         val slides = screensaver(Sessions(session), Gate(), library)
 
         val shown = slides.slides { image -> "/c/" !in image.url }.take(2).toList()
@@ -192,7 +203,10 @@ class ScreensaverSlidesTest {
         val slides = screensaver(Sessions(session), Gate(), library)
         var attempts = 0
 
-        val first = slides.slides { attempts++; false }.take(1).toList()
+        val first = slides.slides {
+            attempts++
+            false
+        }.take(1).toList()
 
         assertNull(first.single().item)
         assertEquals(ScreensaverSlides.MAX_ATTEMPTS, attempts)
@@ -200,7 +214,13 @@ class ScreensaverSlidesTest {
 
     @Test
     fun `去掉的媒体库的图不放，其余的各取几张`() = runTest {
-        val all = listOf("anime" to LibraryType.TV_SHOWS, "movies" to LibraryType.MOVIES, "private" to LibraryType.MOVIES, "music" to LibraryType.MUSIC)
+        val all =
+            listOf(
+                "anime" to LibraryType.TV_SHOWS,
+                "movies" to LibraryType.MOVIES,
+                "private" to LibraryType.MOVIES,
+                "music" to LibraryType.MUSIC,
+            )
         val library = Library(batch("private")).apply {
             libraries = ServerResult.Success(all.map { (id, type) -> MediaLibrary(id, id, type, image = null) })
         }
@@ -214,7 +234,9 @@ class ScreensaverSlidesTest {
         layouts.update(session.key) { it.copy(screensaverExcluded = setOf("private")) }
         val library = Library(batch("private")).apply { libraries = ServerResult.Failure(ServerError.UNREACHABLE) }
         assertNull(screensaver(Sessions(session), Gate(), library).slides(allLoad).first().item)
-        library.libraries = ServerResult.Success(listOf(MediaLibrary("private", "private", LibraryType.MOVIES, image = null)))
+        library.libraries = ServerResult.Success(
+            listOf(MediaLibrary("private", "private", LibraryType.MOVIES, image = null)),
+        )
         assertNull(screensaver(Sessions(session), Gate(), library).slides(allLoad).first().item)
         assertEquals(0, library.calls)
     }

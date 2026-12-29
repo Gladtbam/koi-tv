@@ -3,10 +3,10 @@ package io.github.gladtbam.koi.player.engine
 import androidx.media3.common.C
 import androidx.media3.exoplayer.source.MediaPeriod
 import io.github.gladtbam.koi.core.model.SubtitleTiming
+import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
-import java.lang.reflect.Proxy
 
 class ExternalSubtitlePeriodTest {
     private val asked = mutableListOf<String>()
@@ -18,13 +18,20 @@ class ExternalSubtitlePeriodTest {
     private var seekResult: Long? = null
 
     /** 重新下载过的字幕：要求跳到 0。 */
-    private val period = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(MediaPeriod::class.java)) { _, method, args ->
+    private val period = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(MediaPeriod::class.java)) {
+            _,
+            method,
+            args,
+        ->
         asked += method.name
         when (method.name) {
             "readDiscontinuity" -> 0L
             "prepare" -> prepared = args[0] as MediaPeriod.Callback
             "setEndPositionUs" -> 7L
-            "seekToUs" -> (args[0] as Long).let { asked[asked.lastIndex] = "跳到 $it"; seekResult ?: it }
+            "seekToUs" -> (args[0] as Long).let {
+                asked[asked.lastIndex] = "跳到 $it"
+                seekResult ?: it
+            }
             "discardBuffer" -> asked[asked.lastIndex] = "丢掉 ${args[0]} 之前"
             "getBufferedPositionUs", "getNextLoadPositionUs" -> buffered
             else -> error("没想到会调用 ${method.name}")

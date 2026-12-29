@@ -25,7 +25,12 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
  * 内容不能获得焦点，读屏要念的由外面用 [remoteKeyHelpSpeech] 给。
  */
 @Composable
-fun RemoteKeyHelpCard(rows: List<RemoteKeyHelp>, seekSeconds: SeekSeconds, hint: String, modifier: Modifier = Modifier) {
+fun RemoteKeyHelpCard(
+    rows: List<RemoteKeyHelp>,
+    seekSeconds: SeekSeconds,
+    hint: String,
+    modifier: Modifier = Modifier,
+) {
     StopSpeakingWhenGone()
     // 不在 Surface 里，文字颜色要自己给
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -62,7 +67,12 @@ fun RemoteKeyHelpCard(rows: List<RemoteKeyHelp>, seekSeconds: SeekSeconds, hint:
                 press = stringResource(R.string.ui_remote_help_back_action),
                 longPress = null,
             )
-            Text(text = hint, style = MaterialTheme.typography.bodyMedium, color = secondary, modifier = Modifier.padding(top = 8.dp))
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = secondary,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }
@@ -87,7 +97,14 @@ private fun HelpRow(
             color = color,
             style = style,
         )
-        if (longPress != null) Text(longPress, Modifier.weight(LONG_PRESS_WEIGHT).alignByBaseline(), color = color, style = style)
+        if (longPress != null) {
+            Text(
+                longPress,
+                Modifier.weight(LONG_PRESS_WEIGHT).alignByBaseline(),
+                color = color,
+                style = style,
+            )
+        }
     }
 }
 
@@ -102,7 +119,8 @@ fun remoteKeyHelpSpeech(rows: List<RemoteKeyHelp>, seekSeconds: SeekSeconds, hin
             row.longPress?.let { "$longPress ${remoteActionText(it, seekSeconds)}" },
         )
     }
-    val back = spokenList(stringResource(R.string.ui_remote_help_back), stringResource(R.string.ui_remote_help_back_action))
+    val back =
+        spokenList(stringResource(R.string.ui_remote_help_back), stringResource(R.string.ui_remote_help_back_action))
     return (listOf(stringResource(R.string.ui_remote_help_title)) + keys + back + hint).joinToString("\n")
 }
 

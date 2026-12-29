@@ -74,10 +74,15 @@ private class AndroidStartOnBootPlatform(private val context: Context) : StartOn
     private val receiver = ComponentName(context, BootReceiver::class.java)
 
     override var receiverEnabled: Boolean
-        get() = context.packageManager.getComponentEnabledSetting(receiver) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        get() = context.packageManager.getComponentEnabledSetting(receiver) ==
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         set(value) = context.packageManager.setComponentEnabledSetting(
             receiver,
-            if (value) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+            if (value) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+            },
             PackageManager.DONT_KILL_APP,
         )
 

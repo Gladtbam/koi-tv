@@ -12,7 +12,14 @@ import java.net.URL
 fun isSameServer(from: URL, to: URL): Boolean =
     isSameServer(from.protocol, from.host, from.effectivePort, to.protocol, to.host, to.effectivePort)
 
-fun isSameServer(fromScheme: String, fromHost: String, fromPort: Int, toScheme: String, toHost: String, toPort: Int): Boolean {
+fun isSameServer(
+    fromScheme: String,
+    fromHost: String,
+    fromPort: Int,
+    toScheme: String,
+    toHost: String,
+    toPort: Int,
+): Boolean {
     if (!fromHost.equals(toHost, ignoreCase = true)) return false
     val upgraded = fromScheme.equals("http", ignoreCase = true) && toScheme.equals("https", ignoreCase = true)
     return upgraded || (fromScheme.equals(toScheme, ignoreCase = true) && fromPort == toPort)
@@ -42,14 +49,21 @@ fun openServerConnection(
     var current = url
     val proxy = routes.proxyFor(server)?.toJavaProxy()
     repeat(MAX_REDIRECTS + 1) {
-        val connection = (if (proxy == null) current.openConnection() else current.openConnection(proxy)) as HttpURLConnection
+        val connection = (
+            if (proxy == null) current.openConnection() else current.openConnection(proxy)
+            ) as HttpURLConnection
         setUp(connection)
         connection.instanceFollowRedirects = false
         val onServer = isSameServer(server, current)
         if (onServer) credentials.forEach { (name, value) -> connection.setRequestProperty(name, value) }
         for (header in routes.headersFor(server, current)) {
             // Koi 自己的登录请求头优先
-            if (credentials.keys.none { it.equals(header.name, ignoreCase = true) }) connection.setRequestProperty(header.name, header.value)
+            if (credentials.keys.none {
+                    it.equals(header.name, ignoreCase = true)
+                }
+            ) {
+                connection.setRequestProperty(header.name, header.value)
+            }
         }
         try {
             if (connection.responseCode !in REDIRECT_CODES) return ServerConnection(connection, onServer)

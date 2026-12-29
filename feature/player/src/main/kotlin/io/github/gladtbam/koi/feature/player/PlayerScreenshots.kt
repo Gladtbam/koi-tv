@@ -53,7 +53,11 @@ class PlayerScreenshots internal constructor(
         job = scope.launch {
             notify(
                 when (val captured = source.capture(maxPixels(tier))) {
-                    is Captured.Picture -> if (save(captured.bitmap)) PlayerNotice.SCREENSHOT_SAVED else PlayerNotice.SCREENSHOT_FAILED
+                    is Captured.Picture -> if (save(captured.bitmap)) {
+                        PlayerNotice.SCREENSHOT_SAVED
+                    } else {
+                        PlayerNotice.SCREENSHOT_FAILED
+                    }
                     Captured.Refused -> PlayerNotice.SCREENSHOT_REFUSED
                     Captured.OutOfMemory -> PlayerNotice.SCREENSHOT_FAILED
                 },

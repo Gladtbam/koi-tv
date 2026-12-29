@@ -52,9 +52,11 @@ class PinnedCertificatesTest {
 
     /** 开一台用 [identity] 的服务器，返回端口。 */
     private fun serve(identity: KeyStore, port: Int = 0): Int {
-        val keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(identity, PASSWORD) }
+        val keys =
+            KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(identity, PASSWORD) }
         val context = SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, null) }
-        val server = context.serverSocketFactory.createServerSocket(port, 5, InetAddress.getLoopbackAddress()) as SSLServerSocket
+        val server = context.serverSocketFactory
+            .createServerSocket(port, 5, InetAddress.getLoopbackAddress()) as SSLServerSocket
         servers += server
         thread(isDaemon = true) {
             while (!server.isClosed) {
@@ -153,13 +155,19 @@ class PinnedCertificatesTest {
 
     @Test
     fun `启动时去掉没有账号在用的地址`() {
-        pins.pins += mapOf("nas.local:8920" to "a", "home.example.com:443" to "b", "nas.local:443" to "c", "old.local:443" to "d")
+        pins.pins += mapOf(
+            "nas.local:8920" to "a",
+            "home.example.com:443" to "b",
+            "nas.local:443" to "c",
+            "old.local:443" to "d",
+        )
         // 没写端口的地址也可能连到默认端口上，都留着
         certificates().keepOnly(listOf(session("https://nas.local:8920"), session("https://home.example.com/jellyfin")))
         assertEquals(setOf("nas.local:8920", "home.example.com:443"), pins.endpoints())
     }
 
-    private fun session(url: String) = Session(ServerInfo(url, "NAS", "12.0.0", ServerType.JELLYFIN, url), "user", "小明", "token")
+    private fun session(url: String) =
+        Session(ServerInfo(url, "NAS", "12.0.0", ServerType.JELLYFIN, url), "user", "小明", "token")
 
     private companion object {
         val PASSWORD = "changeit".toCharArray()
@@ -180,7 +188,8 @@ class PinnedCertificatesTest {
             val process = ProcessBuilder(
                 File(System.getProperty("java.home"), "bin/keytool").path,
                 "-J-Dsun.jnu.encoding=UTF-8", "-J-Dfile.encoding=UTF-8",
-                "-genkeypair", "-alias", name, "-dname", subject, "-keyalg", "EC", "-groupname", "secp256r1", "-validity", "30",
+                "-genkeypair", "-alias", name, "-dname", subject, "-keyalg", "EC", "-groupname", "secp256r1",
+                "-validity", "30",
                 "-storetype", "PKCS12", "-keystore", file.path, "-storepass", String(PASSWORD),
             ).redirectErrorStream(true).start()
             val output = process.inputStream.bufferedReader().readText()

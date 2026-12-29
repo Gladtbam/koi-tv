@@ -35,10 +35,8 @@ sealed interface GroupList {
  * 加入、新建的结果从服务器的消息回来（[SyncPlay.state]），这里只发请求。
  */
 @HiltViewModel
-class SyncPlayViewModel @Inject constructor(
-    sessionRepository: SessionRepository,
-    private val syncPlay: SyncPlay,
-) : ViewModel() {
+class SyncPlayViewModel @Inject constructor(sessionRepository: SessionRepository, private val syncPlay: SyncPlay) :
+    ViewModel() {
 
     val access: StateFlow<SyncPlayAccess> = syncPlay.access
 

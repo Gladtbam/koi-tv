@@ -9,7 +9,8 @@ import org.junit.Test
 class SubtitlePlacementTest {
 
     /** 底部一行对白：从 [top] 到 [bottom]。 */
-    private fun line(top: Float, bottom: Float, left: Float = 0.3f, right: Float = 0.7f) = SubtitleBox(left, top, right, bottom)
+    private fun line(top: Float, bottom: Float, left: Float = 0.3f, right: Float = 0.7f) =
+        SubtitleBox(left, top, right, bottom)
 
     private val primaryLine = line(0.85f, 0.92f)
     private val primary = SubtitleLayout(bottom = primaryLine)
@@ -29,7 +30,10 @@ class SubtitlePlacementTest {
 
     @Test
     fun `nothing moves without a second subtitle`() {
-        assertEquals(SubtitleShifts.ZERO, SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.ABOVE))
+        assertEquals(
+            SubtitleShifts.ZERO,
+            SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.ABOVE),
+        )
     }
 
     @Test
@@ -100,19 +104,31 @@ class SubtitlePlacementTest {
     @Test
     fun `second subtitle alone stays where it is`() {
         val secondary = SubtitleLayout(bottom = line(0.86f, 0.93f))
-        for (position in listOf(SecondarySubtitlePosition.AVOID, SecondarySubtitlePosition.ABOVE, SecondarySubtitlePosition.BELOW)) {
-            assertEquals(position.name, SubtitleShifts.ZERO, SubtitlePlacement.shifts(SubtitleLayout.EMPTY, secondary, position))
+        for (position in listOf(
+            SecondarySubtitlePosition.AVOID,
+            SecondarySubtitlePosition.ABOVE,
+            SecondarySubtitlePosition.BELOW,
+        )) {
+            assertEquals(
+                position.name,
+                SubtitleShifts.ZERO,
+                SubtitlePlacement.shifts(SubtitleLayout.EMPTY, secondary, position),
+            )
         }
     }
 
     @Test
     fun `without a limit nothing moves for one subtitle`() {
-        assertEquals(SubtitleShifts.ZERO, SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID))
+        assertEquals(
+            SubtitleShifts.ZERO,
+            SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID),
+        )
     }
 
     @Test
     fun `open controls lift the bottom dialogue just above them`() {
-        val shifts = SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f)
+        val shifts =
+            SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f)
         assertNear(0.8f - SubtitlePlacement.GAP - 0.92f, shifts.primaryBottom)
         assertNear(0f, shifts.primaryTop)
     }
@@ -120,7 +136,13 @@ class SubtitlePlacementTest {
     @Test
     fun `signs at the top stay put while the dialogue moves up`() {
         val withSign = SubtitleLayout(top = line(0.03f, 0.1f), bottom = primaryLine)
-        val shifts = SubtitlePlacement.shifts(withSign, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f)
+        val shifts =
+            SubtitlePlacement.shifts(
+                withSign,
+                SubtitleLayout.EMPTY,
+                SecondarySubtitlePosition.AVOID,
+                bottomLimit = 0.8f,
+            )
         assertNear(0f, shifts.primaryTop)
         assertTrue(shifts.primaryBottom < 0f)
     }
@@ -128,7 +150,10 @@ class SubtitlePlacementTest {
     @Test
     fun `dialogue already above the controls does not move`() {
         val high = SubtitleLayout(bottom = line(0.6f, 0.7f))
-        assertEquals(SubtitleShifts.ZERO, SubtitlePlacement.shifts(high, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f))
+        assertEquals(
+            SubtitleShifts.ZERO,
+            SubtitlePlacement.shifts(high, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f),
+        )
     }
 
     @Test
@@ -153,7 +178,13 @@ class SubtitlePlacementTest {
     @Test
     fun `a second subtitle alone also moves above the controls`() {
         val secondary = SubtitleLayout(bottom = line(0.86f, 0.93f))
-        val shifts = SubtitlePlacement.shifts(SubtitleLayout.EMPTY, secondary, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f)
+        val shifts =
+            SubtitlePlacement.shifts(
+                SubtitleLayout.EMPTY,
+                secondary,
+                SecondarySubtitlePosition.AVOID,
+                bottomLimit = 0.8f,
+            )
         assertNear(0.8f - SubtitlePlacement.GAP - 0.93f, shifts.secondaryBottom)
     }
 }

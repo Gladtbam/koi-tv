@@ -15,7 +15,8 @@ import androidx.media3.exoplayer.upstream.Allocator
  * 不知道文件多大时（请求失败、服务器没给长度），Media3 重试时当成直播：从 0 重新读，读到后让整个播放跳到 0。
  * 单独播放一个文件时没错，和视频合在一起后，字幕第一次没下载成、重试成功的那一刻，片子就从头放了。
  */
-internal class ExternalSubtitleSource(source: MediaSource, private val delayNow: () -> SubtitleDelay) : WrappingMediaSource(source) {
+internal class ExternalSubtitleSource(source: MediaSource, private val delayNow: () -> SubtitleDelay) :
+    WrappingMediaSource(source) {
 
     override fun createPeriod(id: MediaSource.MediaPeriodId, allocator: Allocator, startPositionUs: Long): MediaPeriod =
         ExternalSubtitlePeriod(super.createPeriod(id, allocator, startPositionUs), delayNow)
@@ -28,7 +29,8 @@ internal class ExternalSubtitleSource(source: MediaSource, private val delayNow:
  * 对外都按视频的时间说，[period] 里是字幕文件自己的时间，按 [delayNow] 换算。不换算的话，字幕往后挪了几十秒时，
  * 每次跳转后都要等几十秒才有字幕：播放器只要从视频位置往后的，前面那几句当作过去了。
  */
-internal class ExternalSubtitlePeriod(period: MediaPeriod, private val delayNow: () -> SubtitleDelay) : ForwardingPeriod(period) {
+internal class ExternalSubtitlePeriod(period: MediaPeriod, private val delayNow: () -> SubtitleDelay) :
+    ForwardingPeriod(period) {
 
     private fun subtitleUs(positionUs: Long): Long = (positionUs - delayNow().atUs(positionUs)).coerceAtLeast(0)
 
@@ -48,11 +50,13 @@ internal class ExternalSubtitlePeriod(period: MediaPeriod, private val delayNow:
         streams: Array<out SampleStream?>,
         streamResetFlags: BooleanArray,
         positionUs: Long,
-    ): Long = moveTo(positionUs) { period.selectTracks(selections, mayRetainStreamFlags, streams, streamResetFlags, it) }
+    ): Long =
+        moveTo(positionUs) { period.selectTracks(selections, mayRetainStreamFlags, streams, streamResetFlags, it) }
 
     override fun seekToUs(positionUs: Long): Long = moveTo(positionUs) { period.seekToUs(it) }
 
-    override fun discardBuffer(positionUs: Long, toKeyframe: Boolean) = period.discardBuffer(subtitleUs(positionUs), toKeyframe)
+    override fun discardBuffer(positionUs: Long, toKeyframe: Boolean) =
+        period.discardBuffer(subtitleUs(positionUs), toKeyframe)
 
     override fun getBufferedPositionUs(): Long = videoUs(period.bufferedPositionUs)
 
@@ -67,5 +71,6 @@ internal class ExternalSubtitlePeriod(period: MediaPeriod, private val delayNow:
         return C.TIME_UNSET
     }
 
-    override fun prepare(callback: MediaPeriod.Callback, positionUs: Long) = super.prepare(callback, subtitleUs(positionUs))
+    override fun prepare(callback: MediaPeriod.Callback, positionUs: Long) =
+        super.prepare(callback, subtitleUs(positionUs))
 }

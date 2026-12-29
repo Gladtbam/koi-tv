@@ -10,10 +10,8 @@ import java.io.OutputStream
 import javax.inject.Inject
 
 /** 在局域网里把截图给手机看、下载。播放页的“在手机上查看截图”面板显示时启动，离开时停止。 */
-class ScreenshotServer internal constructor(
-    private val screenshots: Screenshots,
-    tempDir: File,
-) : LanServer("Koi:Screenshots", tempDir, maxConnections = MAX_CONNECTIONS) {
+class ScreenshotServer internal constructor(private val screenshots: Screenshots, tempDir: File) :
+    LanServer("Koi:Screenshots", tempDir, maxConnections = MAX_CONNECTIONS) {
 
     @Inject
     constructor(screenshots: Screenshots, @ApplicationContext context: Context) :

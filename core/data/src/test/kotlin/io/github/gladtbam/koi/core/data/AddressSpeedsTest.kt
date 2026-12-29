@@ -54,19 +54,40 @@ class AddressSpeedsTest {
 
     private inner class Koi(scope: TestScope) {
         val repository = SessionStores(
-            DataStoreFactory.create(StoredSessionsSerializer, scope = scope.backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
+            DataStoreFactory.create(
+                StoredSessionsSerializer,
+                scope = scope.backgroundScope,
+                produceFile = { File(tmp.root, "sessions.json") },
+            ),
         )
         val addresses = DefaultServerAddresses(
-            repository, repository, authenticator, FakeCertificates(), {}, { scope.currentTime }, {}, FakeLocalNetworkAccess(),
+            repository,
+            repository,
+            authenticator,
+            FakeCertificates(),
+            {},
+            { scope.currentTime },
+            {},
+            FakeLocalNetworkAccess(),
         )
+
         /** 和 [ReadySession] 一样，只在换了连接时变。 */
-        private val ready = repository.activeSession.distinctUntilChangedBy { it?.run { Triple(key, accessToken, server.baseUrl) } }
+        private val ready =
+            repository.activeSession.distinctUntilChangedBy { it?.run { Triple(key, accessToken, server.baseUrl) } }
         val speeds = DefaultAddressSpeeds(
-            repository, repository, addresses, authenticator, ready, playing, { START + scope.currentTime },
+            repository,
+            repository,
+            addresses,
+            authenticator,
+            ready,
+            playing,
+            { START + scope.currentTime },
         ) { session ->
             delay(2.seconds)
             measured += session.server.baseUrl
-            network[session.server.baseUrl]?.let { AddressSpeed.Measured(latencyMillis = 10, bitsPerSecond = it * 1_000_000) }
+            network[session.server.baseUrl]?.let {
+                AddressSpeed.Measured(latencyMillis = 10, bitsPerSecond = it * 1_000_000)
+            }
         }
 
         suspend fun current() = repository.activeSession.first()?.server?.baseUrl

@@ -130,7 +130,15 @@ private fun PinDots(entered: Int, length: Int) {
                 Modifier
                     .size(14.dp)
                     .then(
-                        if (index < entered) Modifier.background(color, CircleShape) else Modifier.border(1.5.dp, color, CircleShape),
+                        if (index < entered) {
+                            Modifier.background(color, CircleShape)
+                        } else {
+                            Modifier.border(
+                                1.5.dp,
+                                color,
+                                CircleShape,
+                            )
+                        },
                     ),
             )
         }

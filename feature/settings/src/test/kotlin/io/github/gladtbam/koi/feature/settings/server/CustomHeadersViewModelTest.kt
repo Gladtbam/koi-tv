@@ -23,8 +23,10 @@ class CustomHeadersViewModelTest {
     private val headers = FakeCustomHeaders()
     private val serverId = testSession.server.id
 
-    private fun viewModel(type: ServerType = ServerType.JELLYFIN) =
-        CustomHeadersViewModel(FakeSessionRepository(testSession.copy(server = testSession.server.copy(type = type))), headers)
+    private fun viewModel(type: ServerType = ServerType.JELLYFIN) = CustomHeadersViewModel(
+        FakeSessionRepository(testSession.copy(server = testSession.server.copy(type = type))),
+        headers,
+    )
 
     private val CustomHeadersViewModel.problem get() = (uiState.value.result as? HeaderEdit.Refused)?.problem
 

@@ -88,7 +88,8 @@ internal fun RemoteKeysContent(
     var choosing by remember { mutableStateOf<List<Int>?>(null) }
     var editing by remember { mutableStateOf<KeyEdit?>(null) }
     val rows = remember(overrides, longPressOverrides) { keyRows(overrides, longPressOverrides) }
-    val bindings = remember(overrides, longPressOverrides) { RemoteKeyBindings.resolveAll(overrides, longPressOverrides) }
+    val bindings =
+        remember(overrides, longPressOverrides) { RemoteKeyBindings.resolveAll(overrides, longPressOverrides) }
     fun open(keys: List<Int>) {
         if (RemoteKeyBindings.hasLongPress(bindings.press[keys.first()])) {
             choosing = keys
@@ -161,7 +162,11 @@ internal fun RemoteKeysContent(
             onSelect = { editing = KeyEdit(keys, longPress = it) },
             onDismiss = { choosing = null },
             description = stringResource(
-                if (RemoteKeyBindings.isNavigation(key)) R.string.remote_keys_navigation_note else R.string.remote_keys_other_note,
+                if (RemoteKeyBindings.isNavigation(key)) {
+                    R.string.remote_keys_navigation_note
+                } else {
+                    R.string.remote_keys_other_note
+                },
             ),
             showSelection = false,
         )
@@ -173,7 +178,11 @@ internal fun RemoteKeysContent(
         val hasChoice = RemoteKeyBindings.hasLongPress(bindings.press[key])
         ChoicePanel(
             title = if (hasChoice) joinWithDot(listOf(keyRowName(edit.keys), mode)) else keyRowName(edit.keys),
-            options = if (edit.longPress) RemoteKeyBindings.longPressActionsFor(key) else RemoteKeyBindings.actionsFor(key),
+            options = if (edit.longPress) {
+                RemoteKeyBindings.longPressActionsFor(key)
+            } else {
+                RemoteKeyBindings.actionsFor(key)
+            },
             isSelected = { it == current },
             label = { remoteActionText(it, seekSeconds) },
             optionDetail = { remoteActionDetail(it)?.let { res -> stringResource(res) } },
@@ -255,5 +264,4 @@ private fun KeyCaptureDialog(onCaptured: (Int) -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun keyRowName(keys: List<Int>): String =
-    remoteKeyName(keys.map(RemoteKeyBindings::canonical))
+private fun keyRowName(keys: List<Int>): String = remoteKeyName(keys.map(RemoteKeyBindings::canonical))

@@ -35,7 +35,9 @@ class ThemeStyleTest {
             assertContrast(style, "强调色上的字", palette.onPrimary, palette.primary, if (style.isLight) 6f else 7f)
             if (style.isLight) assertContrast(style, "焦点上的强调色", scheme.inversePrimary, scheme.inverseSurface, 7f)
             assertContrast(style, "选中的一项", scheme.onSecondaryContainer, scheme.secondaryContainer, 7f)
-            listOf(text.success, text.warning, text.error).forEach { assertContrast(style, "状态/面板", it, palette.panel, 5f) }
+            listOf(text.success, text.warning, text.error).forEach {
+                assertContrast(style, "状态/面板", it, palette.panel, 5f)
+            }
             // 层级之间要分得出来：深色主题的面板比表面亮，表面不比背景暗（纯黑那套两个都是纯黑）；浅色主题的面板比背景暗
             if (style.isLight) {
                 assertTrue("$style 层级", palette.panel.luminance() < palette.background.luminance())

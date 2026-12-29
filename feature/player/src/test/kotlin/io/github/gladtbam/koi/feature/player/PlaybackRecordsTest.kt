@@ -27,7 +27,8 @@ class PlaybackRecordsTest {
     private val item = playing(episode("e1"))
     private val key = "${item.session.key}/${item.group}"
 
-    private fun font(name: String, partial: Boolean = false) = FontSubstitution(name, listOf("Noto"), partial, missingGlyphs = 0)
+    private fun font(name: String, partial: Boolean = false) =
+        FontSubstitution(name, listOf("Noto"), partial, missingGlyphs = 0)
 
     private fun TestScope.records() = PlaybackRecords(fontRules, memory, this)
 

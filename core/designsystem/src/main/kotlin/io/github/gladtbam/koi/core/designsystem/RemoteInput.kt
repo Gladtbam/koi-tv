@@ -50,7 +50,10 @@ object RemoteInput {
         val downTime = SystemClock.uptimeMillis()
         fun send(action: Int, repeat: Int = 0, flags: Int = 0) = inputMethods.dispatchKeyEventFromInputMethod(
             view,
-            KeyEvent(downTime, SystemClock.uptimeMillis(), action, keyCode, repeat, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags, InputDevice.SOURCE_DPAD),
+            KeyEvent(
+                downTime, SystemClock.uptimeMillis(), action, keyCode, repeat, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                flags, InputDevice.SOURCE_DPAD,
+            ),
         )
         send(KeyEvent.ACTION_DOWN)
         if (long) send(KeyEvent.ACTION_DOWN, repeat = 1, flags = KeyEvent.FLAG_LONG_PRESS)
@@ -62,7 +65,9 @@ object RemoteInput {
     fun enterText(text: String): Boolean {
         val window = focusedWindow()?.takeUnless { isRefused } ?: return false
         val fields = (window.view as? RootForTest)?.semanticsOwner?.unmergedRootSemanticsNode?.textFields().orEmpty()
-        val field = fields.firstOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true } ?: fields.singleOrNull() ?: return false
+        val field = fields.firstOrNull {
+            it.config.getOrNull(SemanticsProperties.Focused) == true
+        } ?: fields.singleOrNull() ?: return false
         window.stayAwake()
         return field.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString(text)) == true
     }
@@ -91,8 +96,9 @@ object RemoteInput {
         return context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
     }
 
-    private fun SemanticsNode.textFields(): List<SemanticsNode> =
-        children.flatMap { it.textFields() } + listOfNotNull(takeIf { SemanticsActions.SetText in config && layoutInfo.isPlaced })
+    private fun SemanticsNode.textFields(): List<SemanticsNode> = children.flatMap {
+        it.textFields()
+    } + listOfNotNull(takeIf { SemanticsActions.SetText in config && layoutInfo.isPlaced })
 }
 
 /** 一个能接收手机上按的键的窗口。 */

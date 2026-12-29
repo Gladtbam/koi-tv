@@ -39,9 +39,18 @@ class SubtitleRenderConfigTest {
     @Test
     fun `分辨率比平时高时，提前画的帧能多占一些内存`() {
         val mib = 1024L * 1024
-        assertEquals(12 * mib, SubtitleRenderConfig.of(DeviceTier.LOW, SubtitleResolution.P1080).prerender.maxQueueBytes)
-        assertEquals(48 * mib, SubtitleRenderConfig.of(DeviceTier.HIGH, SubtitleResolution.P2160).prerender.maxQueueBytes)
-        assertEquals(24 * mib, SubtitleRenderConfig.of(DeviceTier.HIGH, SubtitleResolution.P720).prerender.maxQueueBytes)
+        assertEquals(
+            12 * mib,
+            SubtitleRenderConfig.of(DeviceTier.LOW, SubtitleResolution.P1080).prerender.maxQueueBytes,
+        )
+        assertEquals(
+            48 * mib,
+            SubtitleRenderConfig.of(DeviceTier.HIGH, SubtitleResolution.P2160).prerender.maxQueueBytes,
+        )
+        assertEquals(
+            24 * mib,
+            SubtitleRenderConfig.of(DeviceTier.HIGH, SubtitleResolution.P720).prerender.maxQueueBytes,
+        )
     }
 
     @Test

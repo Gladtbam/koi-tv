@@ -95,7 +95,15 @@ class FontPacksTest {
     @Test
     fun `空间不够时不下载`() = runTest {
         var opened = false
-        val packs = packs(this, open = { opened = true; ByteArrayInputStream(content) }, free = content.size + FontPacks.RESERVE_BYTES - 1)
+        val packs =
+            packs(
+                this,
+                open = {
+                    opened = true
+                    ByteArrayInputStream(content)
+                },
+                free = content.size + FontPacks.RESERVE_BYTES - 1,
+            )
         packs.download(FontPack.SERIF)
         assertEquals(FontPackState.Failed(FontPackError.NO_SPACE), state(packs))
         assertFalse(opened)
@@ -137,6 +145,7 @@ class FontPacksTest {
         assertEquals(FontPackState.Missing, state(reopened))
         assertFalse(File(dir, FontPack.SERIF.fileName).exists())
     }
+
     @Test
     fun `全部清除时以前的版本留下的文件也删掉`() = runTest {
         val packs = packs(this).apply { download(FontPack.SERIF) }

@@ -10,12 +10,25 @@ import org.junit.Test
 
 class TrackMatcherTest {
 
-    private fun audio(index: Int, language: String?) =
-        AudioTrack(index, codec = "aac", profile = null, language = language, title = null, channels = 2, isDefault = false)
+    private fun audio(index: Int, language: String?) = AudioTrack(
+        index,
+        codec = "aac",
+        profile = null,
+        language = language,
+        title = null,
+        channels = 2,
+        isDefault = false,
+    )
 
     private fun subtitle(index: Int, language: String?, external: Boolean = false) = SubtitleTrack(
-        index, codec = "ass", language = language, title = null,
-        isDefault = false, isForced = false, isExternal = external, isHearingImpaired = false,
+        index,
+        codec = "ass",
+        language = language,
+        title = null,
+        isDefault = false,
+        isForced = false,
+        isExternal = external,
+        isHearingImpaired = false,
     )
 
     private fun version(audio: List<AudioTrack>, subtitles: List<SubtitleTrack>) = MediaVersion(
@@ -156,7 +169,10 @@ class TrackMatcherTest {
             mapOf(TrackMatcher.playerOnlyIndex(0) to 0, TrackMatcher.playerOnlyIndex(1) to 1),
             match.playerOnlyAudio().mapValues { it.value.groupIndex },
         )
-        assertEquals(mapOf(TrackMatcher.playerOnlyIndex(2) to 2), match.playerOnlySubtitles().mapValues { it.value.groupIndex })
+        assertEquals(
+            mapOf(TrackMatcher.playerOnlyIndex(2) to 2),
+            match.playerOnlySubtitles().mapValues { it.value.groupIndex },
+        )
         assertEquals(3, match.subtitles.getValue(9).groupIndex)
         assertTrue(match.audio.keys.all { TrackMatcher.isPlayerOnly(it) })
     }
@@ -169,7 +185,10 @@ class TrackMatcherTest {
         )
 
         assertEquals(1, match.audio.getValue(1).groupIndex)
-        assertEquals(mapOf(TrackMatcher.playerOnlyIndex(0) to 0), match.playerOnlyAudio().mapValues { it.value.groupIndex })
+        assertEquals(
+            mapOf(TrackMatcher.playerOnlyIndex(0) to 0),
+            match.playerOnlyAudio().mapValues { it.value.groupIndex },
+        )
     }
 
     @Test

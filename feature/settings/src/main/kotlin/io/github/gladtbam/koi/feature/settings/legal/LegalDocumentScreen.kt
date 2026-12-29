@@ -44,7 +44,10 @@ fun LegalDocumentScreen(document: LegalDocument, modifier: Modifier = Modifier) 
     }
     Surface(modifier = modifier.fillMaxSize().announced(parsed?.title)) {
         Column(
-            modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            modifier = Modifier.padding(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             val doc = parsed

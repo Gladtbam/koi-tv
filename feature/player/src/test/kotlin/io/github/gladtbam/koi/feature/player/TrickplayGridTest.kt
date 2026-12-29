@@ -8,7 +8,15 @@ import org.junit.Test
 class TrickplayGridTest {
 
     // Jellyfin 默认：320 宽、10×10 一张拼图、10 秒一张
-    private val info = TrickplayInfo(width = 320, height = 180, tileWidth = 10, tileHeight = 10, thumbnailCount = 143, intervalMillis = 10_000)
+    private val info =
+        TrickplayInfo(
+            width = 320,
+            height = 180,
+            tileWidth = 10,
+            tileHeight = 10,
+            thumbnailCount = 143,
+            intervalMillis = 10_000,
+        )
 
     @Test
     fun `按位置取第几张缩略图`() {

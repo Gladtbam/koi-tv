@@ -101,7 +101,11 @@ internal fun upcomingDays(episodes: List<UpcomingEpisode>, today: LocalDate): Li
             UpcomingDay(
                 date,
                 sameDay.sortedWith(
-                    compareBy({ it.item.seriesName.orEmpty() }, { it.item.seasonNumber ?: 0 }, { it.item.episodeNumber ?: 0 }),
+                    compareBy(
+                        { it.item.seriesName.orEmpty() },
+                        { it.item.seasonNumber ?: 0 },
+                        { it.item.episodeNumber ?: 0 },
+                    ),
                 ),
             )
         }

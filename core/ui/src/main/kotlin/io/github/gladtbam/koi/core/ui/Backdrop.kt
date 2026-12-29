@@ -62,7 +62,11 @@ fun Backdrop(image: ItemImage?, modifier: Modifier = Modifier, dim: Float = 0f) 
                 }
             },
     ) {
-        Crossfade(targetState = image, animationSpec = tween<Float>(CROSSFADE_MILLIS).unlessDisabled(), label = "backdrop") { shown ->
+        Crossfade(
+            targetState = image,
+            animationSpec = tween<Float>(CROSSFADE_MILLIS).unlessDisabled(),
+            label = "backdrop",
+        ) { shown ->
             if (shown != null) BackdropImage(shown)
         }
     }

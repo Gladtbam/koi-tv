@@ -8,11 +8,19 @@ import org.junit.Test
 
 class HeaderRulesTest {
 
-    private fun problem(name: String, value: String = "x", type: ServerType? = null) = HeaderRules.problem(ServerHeader(name, value), type)
+    private fun problem(name: String, value: String = "x", type: ServerType? = null) =
+        HeaderRules.problem(ServerHeader(name, value), type)
 
     @Test
     fun `常见代理要求的请求头都能填`() {
-        for (name in listOf("CF-Access-Client-Id", "CF-Access-Client-Secret", "X-Api-Key", "Cookie", "X-Forwarded-User", "P_T~1")) {
+        for (name in listOf(
+            "CF-Access-Client-Id",
+            "CF-Access-Client-Secret",
+            "X-Api-Key",
+            "Cookie",
+            "X-Forwarded-User",
+            "P_T~1",
+        )) {
             assertNull(name, problem(name))
         }
         assertNull(problem("X-Token", "a b:c=\"d\"; ~"))
@@ -34,8 +42,10 @@ class HeaderRulesTest {
     fun `Koi 和网络库自己设的不能填，不分大小写`() {
         for (
         name in listOf(
-            "Host", "content-length", "Transfer-Encoding", "Connection", "UPGRADE", "TE", "Range", "If-Range", "User-Agent", "Accept",
-            "Accept-Encoding", "X-Emby-Token", "x-emby-authorization", "X-MediaBrowser-Token", "Sec-WebSocket-Key", "Proxy-Authorization",
+            "Host", "content-length", "Transfer-Encoding", "Connection", "UPGRADE", "TE", "Range", "If-Range",
+            "User-Agent", "Accept",
+            "Accept-Encoding", "X-Emby-Token", "x-emby-authorization", "X-MediaBrowser-Token", "Sec-WebSocket-Key",
+            "Proxy-Authorization",
         )
         ) {
             assertEquals(name, HeaderProblem.RESERVED_NAME, problem(name))
@@ -58,7 +68,8 @@ class HeaderRulesTest {
 
     @Test
     fun `一行一个，去掉两头的空白，同名的后面的算`() {
-        val parsed = HeaderRules.parse("CF-Access-Client-Id:  abc.access \r\n\n X-Key : a:b \ncf-access-client-id: new\n")
+        val parsed =
+            HeaderRules.parse("CF-Access-Client-Id:  abc.access \r\n\n X-Key : a:b \ncf-access-client-id: new\n")
         assertNull(parsed.problem)
         assertEquals(listOf(ServerHeader("X-Key", "a:b"), ServerHeader("cf-access-client-id", "new")), parsed.headers)
         assertTrue(HeaderRules.parse(" \n").headers.isEmpty())
@@ -71,7 +82,10 @@ class HeaderRulesTest {
         assertEquals(3, parsed.line)
         assertTrue(parsed.headers.isEmpty())
         assertEquals(HeaderProblem.INCOMPLETE, HeaderRules.parse("没有冒号").problem)
-        assertEquals(HeaderProblem.TOO_MANY, HeaderRules.parse((0..HeaderRules.MAX_HEADERS).joinToString("\n") { "X-$it: a" }).problem)
+        assertEquals(
+            HeaderProblem.TOO_MANY,
+            HeaderRules.parse((0..HeaderRules.MAX_HEADERS).joinToString("\n") { "X-$it: a" }).problem,
+        )
     }
 
     @Test

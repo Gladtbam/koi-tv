@@ -29,7 +29,8 @@ class CuePlacementTest {
 
     @Test
     fun `设置里换了字号和位置，估算跟着换，字幕自己指定的字号不变`() {
-        val metrics = TextCueMetrics.of(TextSubtitleStyle(size = TextSubtitleSize.EXTRA_LARGE, margin = TextSubtitleMargin.HIGH))
+        val metrics =
+            TextCueMetrics.of(TextSubtitleStyle(size = TextSubtitleSize.EXTRA_LARGE, margin = TextSubtitleMargin.HIGH))
         val box = checkNotNull(CuePlacement.box(text("你好").build(), metrics))
         assertNear(0.85f, box.bottom)
         assertNear(0.85f - 0.075f * 1.45f, box.top)
@@ -41,7 +42,12 @@ class CuePlacementTest {
 
     @Test
     fun `指定了位置的按锚点算`() {
-        val top = checkNotNull(CuePlacement.box(text("注释").setLine(0.1f, Cue.LINE_TYPE_FRACTION).setLineAnchor(Cue.ANCHOR_TYPE_START).build()))
+        val top =
+            checkNotNull(
+                CuePlacement.box(
+                    text("注释").setLine(0.1f, Cue.LINE_TYPE_FRACTION).setLineAnchor(Cue.ANCHOR_TYPE_START).build(),
+                ),
+            )
         assertNear(0.1f, top.top)
         val byLine = checkNotNull(CuePlacement.box(text("第一行").setLine(0f, Cue.LINE_TYPE_NUMBER).build()))
         assertNear(0f, byLine.top)

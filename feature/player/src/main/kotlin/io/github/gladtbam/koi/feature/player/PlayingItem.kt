@@ -129,7 +129,13 @@ internal class PlayingItem(
 
     /** 改用 [decoding]，重新试一次：之前解码出错、软解跟不上的不算了。连着换几次时，要退回的还是最开始那种。 */
     fun changeDecoding(decoding: VideoDecoding) {
-        if (decodingBeforeSwitch == null) decodingBeforeSwitch = DecodingState(videoDecoding, decodeFailure, softwareFallback)
+        if (decodingBeforeSwitch == null) {
+            decodingBeforeSwitch = DecodingState(
+                videoDecoding,
+                decodeFailure,
+                softwareFallback,
+            )
+        }
         videoDecoding = decoding
         decodeFailure = null
         softwareFallback = false

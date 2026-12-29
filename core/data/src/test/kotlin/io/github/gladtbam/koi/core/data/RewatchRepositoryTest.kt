@@ -8,7 +8,8 @@ import org.junit.Test
 
 class RewatchRepositoryTest {
 
-    private fun rewatch(seriesId: String) = Rewatch(seriesId, "$seriesId-e1", 1, 1, finished = false, watchedAtMillis = 1_000)
+    private fun rewatch(seriesId: String) =
+        Rewatch(seriesId, "$seriesId-e1", 1, 1, finished = false, watchedAtMillis = 1_000)
 
     @Test
     fun `按账号分别记，全部停止后不留这个账号`() {
@@ -24,7 +25,8 @@ class RewatchRepositoryTest {
 
     @Test
     fun `写进文件再读回来不变`() = runTest {
-        val stored = StoredRewatches().with("a", listOf(rewatch("s1"), rewatch("s2").copy(seasonNumber = null, finished = true)))
+        val stored =
+            StoredRewatches().with("a", listOf(rewatch("s1"), rewatch("s2").copy(seasonNumber = null, finished = true)))
         val bytes = ByteArrayOutputStream().also { StoredRewatchesSerializer.writeTo(stored, it) }.toByteArray()
         assertEquals(stored, StoredRewatchesSerializer.readFrom(ByteArrayInputStream(bytes)))
     }

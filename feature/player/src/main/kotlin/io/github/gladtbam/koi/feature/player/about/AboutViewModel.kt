@@ -67,7 +67,11 @@ class AboutViewModel @Inject constructor(
             // 很多单集只写了导演和客串，主要演员写在剧集上
             val series = item.seriesId?.let { people(session, it) }
             val people = own.await()
-            val loaded = if (people == null && series == null) Loadable.Failed else Loadable.Loaded(castOf(people.orEmpty(), series.orEmpty()))
+            val loaded = if (people == null && series == null) {
+                Loadable.Failed
+            } else {
+                Loadable.Loaded(castOf(people.orEmpty(), series.orEmpty()))
+            }
             _uiState.update { it.copy(people = loaded) }
         }
     }

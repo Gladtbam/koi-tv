@@ -58,10 +58,18 @@ internal class StateVariable(
 /** 参数名和它对应的状态变量名。 */
 internal typealias UpnpArgument = Pair<String, String>
 
-internal class UpnpAction(val name: String, val inputs: List<UpnpArgument> = emptyList(), val outputs: List<UpnpArgument> = emptyList())
+internal class UpnpAction(
+    val name: String,
+    val inputs: List<UpnpArgument> = emptyList(),
+    val outputs: List<UpnpArgument> = emptyList(),
+)
 
 /** 投屏接收端（MediaRenderer:1）的三个服务。服务说明和回应里参数的顺序都从这里来，两边不会对不上。 */
-internal enum class UpnpService(serviceName: String, val actions: List<UpnpAction>, val variables: List<StateVariable>) {
+internal enum class UpnpService(
+    serviceName: String,
+    val actions: List<UpnpAction>,
+    val variables: List<StateVariable>,
+) {
     AV_TRANSPORT(
         "AVTransport",
         actions = listOf(
@@ -191,7 +199,10 @@ internal enum class UpnpService(serviceName: String, val actions: List<UpnpActio
     CONNECTION_MANAGER(
         "ConnectionManager",
         actions = listOf(
-            UpnpAction("GetProtocolInfo", outputs = listOf("Source" to "SourceProtocolInfo", "Sink" to "SinkProtocolInfo")),
+            UpnpAction(
+                "GetProtocolInfo",
+                outputs = listOf("Source" to "SourceProtocolInfo", "Sink" to "SinkProtocolInfo"),
+            ),
             UpnpAction("GetCurrentConnectionIDs", outputs = listOf("ConnectionIDs" to "CurrentConnectionIDs")),
             UpnpAction(
                 "GetCurrentConnectionInfo",
@@ -213,7 +224,13 @@ internal enum class UpnpService(serviceName: String, val actions: List<UpnpActio
             StateVariable("CurrentConnectionIDs", events = true),
             StateVariable(
                 "A_ARG_TYPE_ConnectionStatus",
-                allowed = listOf("OK", "ContentFormatMismatch", "InsufficientBandwidth", "UnreliableChannel", "Unknown"),
+                allowed = listOf(
+                    "OK",
+                    "ContentFormatMismatch",
+                    "InsufficientBandwidth",
+                    "UnreliableChannel",
+                    "Unknown",
+                ),
             ),
             StateVariable("A_ARG_TYPE_ConnectionManager"),
             StateVariable("A_ARG_TYPE_Direction", allowed = listOf("Input", "Output")),
@@ -237,7 +254,10 @@ internal enum class UpnpService(serviceName: String, val actions: List<UpnpActio
     /** 服务说明（SCPD）。 */
     fun description(): String = buildString {
         append(XML_DECLARATION)
-        append("<scpd xmlns=\"urn:schemas-upnp-org:service-1-0\"><specVersion><major>1</major><minor>0</minor></specVersion><actionList>")
+        append(
+            "<scpd xmlns=\"urn:schemas-upnp-org:service-1-0\"><specVersion><major>1</major><minor>0</minor>" +
+                "</specVersion><actionList>",
+        )
         actions.forEach { action ->
             append("<action><name>").append(action.name).append("</name>")
             if (action.inputs.isNotEmpty() || action.outputs.isNotEmpty()) {
@@ -268,7 +288,9 @@ internal enum class UpnpService(serviceName: String, val actions: List<UpnpActio
 
     private fun StringBuilder.appendArgument(argument: UpnpArgument, direction: String) {
         append("<argument><name>").append(argument.first).append("</name><direction>").append(direction)
-        append("</direction><relatedStateVariable>").append(argument.second).append("</relatedStateVariable></argument>")
+        append("</direction><relatedStateVariable>").append(argument.second).append(
+            "</relatedStateVariable></argument>",
+        )
     }
 }
 
@@ -293,22 +315,32 @@ internal class RendererDevice(val uuid: String, name: String, val version: Strin
     /** 设备说明，手机按 SSDP 里的地址来取。 */
     fun description(): String = buildString {
         append(XML_DECLARATION)
-        append("<root xmlns=\"urn:schemas-upnp-org:device-1-0\"><specVersion><major>1</major><minor>0</minor></specVersion><device>")
+        append(
+            "<root xmlns=\"urn:schemas-upnp-org:device-1-0\"><specVersion><major>1</major><minor>0</minor>" +
+                "</specVersion><device>",
+        )
         append("<deviceType>").append(DEVICE_TYPE).append("</deviceType>")
         append("<friendlyName>").append(xmlEscape(name)).append("</friendlyName>")
-        append("<manufacturer>Koi</manufacturer><modelDescription>Koi for Android TV</modelDescription><modelName>Koi</modelName>")
+        append(
+            "<manufacturer>Koi</manufacturer><modelDescription>Koi for Android TV</modelDescription><modelName>" +
+                "Koi</modelName>",
+        )
         append("<modelNumber>").append(xmlEscape(version)).append("</modelNumber>")
         append("<UDN>uuid:").append(uuid).append("</UDN>")
         append("<dlna:X_DLNADOC xmlns:dlna=\"urn:schemas-dlna-org:device-1-0\">DMR-1.50</dlna:X_DLNADOC><serviceList>")
         UpnpService.entries.forEach { service ->
             append("<service><serviceType>").append(service.type).append("</serviceType><serviceId>").append(service.id)
-            append("</serviceId><SCPDURL>").append(service.descriptionPath).append("</SCPDURL><controlURL>").append(service.controlPath)
+            append("</serviceId><SCPDURL>")
+                .append(service.descriptionPath)
+                .append("</SCPDURL><controlURL>")
+                .append(service.controlPath)
             append("</controlURL><eventSubURL>").append(service.eventPath).append("</eventSubURL></service>")
         }
         append("</serviceList></device></root>")
     }
 
-    private fun String.headerSafe(): String = filter { it.isLetterOrDigit() && it.code < 0x80 || it in ".-_" }.ifEmpty { "0" }
+    private fun String.headerSafe(): String =
+        filter { (it.isLetterOrDigit() && it.code < 0x80) || it in ".-_" }.ifEmpty { "0" }
 
     companion object {
         const val DEVICE_TYPE = "urn:schemas-upnp-org:device:MediaRenderer:1"

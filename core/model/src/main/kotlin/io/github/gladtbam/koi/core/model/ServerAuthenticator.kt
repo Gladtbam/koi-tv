@@ -22,11 +22,7 @@ interface ServerAuthenticator {
     suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck
 
     /** 用用户名和密码登录。密码可以为空。 */
-    suspend fun authenticateByName(
-        server: ServerInfo,
-        username: String,
-        password: String,
-    ): ServerResult<Session>
+    suspend fun authenticateByName(server: ServerInfo, username: String, password: String): ServerResult<Session>
 
     /** 服务器是否开启了快速连接。查询失败时按未开启处理。 */
     suspend fun isQuickConnectEnabled(server: ServerInfo): Boolean

@@ -22,7 +22,11 @@ class DataStoreFontRulesRepositoryTest {
     private var clock = 1_000L
 
     private fun repository(scope: CoroutineScope) = DataStoreFontRulesRepository(
-        DataStoreFactory.create(serializer = StoredFontRulesSerializer, scope = scope, produceFile = { File(tmp.root, "font_rules.json") }),
+        DataStoreFactory.create(
+            serializer = StoredFontRulesSerializer,
+            scope = scope,
+            produceFile = { File(tmp.root, "font_rules.json") },
+        ),
         now = { clock },
     )
 
@@ -40,14 +44,20 @@ class DataStoreFontRulesRepositoryTest {
         val repository = repository(CoroutineScope(coroutineContext + second))
         assertEquals(
             SubstituteRules(
-                styles = mapOf(SubtitleFontStyle.ROUNDED to "Zen Maru Gothic", SubtitleFontStyle.SERIF to SubstituteRules.NOTO_SERIF_CJK),
+                styles = mapOf(
+                    SubtitleFontStyle.ROUNDED to "Zen Maru Gothic",
+                    SubtitleFontStyle.SERIF to SubstituteRules.NOTO_SERIF_CJK,
+                ),
                 fonts = mapOf("方正准圆_GBK" to "Zen Maru Gothic"),
             ),
             repository.rules.first(),
         )
         repository.setStyle(SubtitleFontStyle.SERIF, null)
         repository.setFont("方正准圆_gbk", null)
-        assertEquals(SubstituteRules(styles = mapOf(SubtitleFontStyle.ROUNDED to "Zen Maru Gothic")), repository.rules.first())
+        assertEquals(
+            SubstituteRules(styles = mapOf(SubtitleFontStyle.ROUNDED to "Zen Maru Gothic")),
+            repository.rules.first(),
+        )
         second.cancelAndJoin()
     }
 
@@ -81,12 +91,16 @@ class DataStoreFontRulesRepositoryTest {
 
     @Test
     fun `读不出的风格名跳过`() = runTest {
-        val stored = StoredFontRulesSerializer.readFrom("""{"styles":{"GOTHIC":"X","KAI":"Y"},"extra":1}""".byteInputStream())
+        val stored =
+            StoredFontRulesSerializer.readFrom("""{"styles":{"GOTHIC":"X","KAI":"Y"},"extra":1}""".byteInputStream())
         File(tmp.root, "font_rules.json").writeBytes(
             java.io.ByteArrayOutputStream().also { StoredFontRulesSerializer.writeTo(stored, it) }.toByteArray(),
         )
         val job = Job()
-        assertEquals(mapOf(SubtitleFontStyle.KAI to "Y"), repository(CoroutineScope(coroutineContext + job)).rules.first().styles)
+        assertEquals(
+            mapOf(SubtitleFontStyle.KAI to "Y"),
+            repository(CoroutineScope(coroutineContext + job)).rules.first().styles,
+        )
         job.cancelAndJoin()
     }
 
@@ -113,5 +127,4 @@ class DataStoreFontRulesRepositoryTest {
         const val MING = "server/ming"
         const val HONG = "server/hong"
     }
-
 }

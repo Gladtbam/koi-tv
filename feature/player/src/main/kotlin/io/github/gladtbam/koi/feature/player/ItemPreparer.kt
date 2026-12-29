@@ -62,7 +62,11 @@ class ItemPreparer @Inject constructor(
         val group = detail.item.trackPreferenceGroup
         val settings = settings.settings.first()
         val tracks = StartingTracks.choose(
-            request, version, uploaded.selected?.trackIndex, memory.trackPreference(session, group), settings.languages,
+            request,
+            version,
+            uploaded.selected?.trackIndex,
+            memory.trackPreference(session, group),
+            settings.languages,
         )
         val sameSeries = previous?.takeIf { it.group == group }
         val playing = PlayingItem(

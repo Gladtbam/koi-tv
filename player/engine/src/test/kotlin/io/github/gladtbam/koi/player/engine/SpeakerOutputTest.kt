@@ -18,7 +18,15 @@ class SpeakerOutputTest {
         passthrough: AudioPassthrough = AudioPassthrough(),
         dolbyDigital: Boolean = false,
     ) = SpeakerOutput.of(
-        PlaybackTuning(SubtitleResolution.entries.first(), BufferSize.entries.first(), bufferToStorage = false, channels, passthrough, dolbyDigital, LeadingSilence.OFF),
+        PlaybackTuning(
+            SubtitleResolution.entries.first(),
+            BufferSize.entries.first(),
+            bufferToStorage = false,
+            channels,
+            passthrough,
+            dolbyDigital,
+            LeadingSilence.OFF,
+        ),
         reported,
         supportsAc3,
     )
@@ -52,13 +60,27 @@ class SpeakerOutputTest {
 
     @Test
     fun `转成杜比数字时能测 5_1，哪怕 PCM 只有立体声`() {
-        assertEquals(SpeakerOutput(6, dolbyDigital = true), output(reported = 2, supportsAc3 = true, dolbyDigital = true))
+        assertEquals(
+            SpeakerOutput(6, dolbyDigital = true),
+            output(reported = 2, supportsAc3 = true, dolbyDigital = true),
+        )
         // 功放不支持、没有打开，或者关掉了 AC-3 直通时用不了
-        assertEquals(SpeakerOutput(2, dolbyDigital = false), output(reported = 2, supportsAc3 = false, dolbyDigital = true))
-        assertEquals(SpeakerOutput(2, dolbyDigital = false), output(reported = 2, supportsAc3 = true, dolbyDigital = false))
         assertEquals(
             SpeakerOutput(2, dolbyDigital = false),
-            output(reported = 2, supportsAc3 = true, dolbyDigital = true, passthrough = AudioPassthrough(mode = PassthroughMode.OFF)),
+            output(reported = 2, supportsAc3 = false, dolbyDigital = true),
+        )
+        assertEquals(
+            SpeakerOutput(2, dolbyDigital = false),
+            output(reported = 2, supportsAc3 = true, dolbyDigital = false),
+        )
+        assertEquals(
+            SpeakerOutput(2, dolbyDigital = false),
+            output(
+                reported = 2,
+                supportsAc3 = true,
+                dolbyDigital = true,
+                passthrough = AudioPassthrough(mode = PassthroughMode.OFF),
+            ),
         )
     }
 }

@@ -82,7 +82,15 @@ private fun TrackCheckbox(checked: Boolean, enabled: Boolean) {
                 checkedColor = if (focused) colors.inversePrimary else colors.primary,
                 uncheckedColor = content,
                 // 获得焦点时方框在深色和浅色主题里都是浅的，勾用深的那个颜色
-                checkmarkColor = if (focused) minOf(colors.inverseSurface, colors.inverseOnSurface, compareBy { it.luminance() }) else colors.surface,
+                checkmarkColor = if (focused) {
+                    minOf(
+                        colors.inverseSurface,
+                        colors.inverseOnSurface,
+                        compareBy { it.luminance() },
+                    )
+                } else {
+                    colors.surface
+                },
             ),
         )
     }
@@ -100,7 +108,11 @@ private fun TrackRadio(selected: Boolean, enabled: Boolean) {
             onClick = null,
             enabled = enabled,
             colors = RadioButtonDefaults.colors(
-                selectedColor = if (content.copy(alpha = 1f) == colors.inverseOnSurface) colors.inversePrimary else colors.primary,
+                selectedColor = if (content.copy(alpha = 1f) == colors.inverseOnSurface) {
+                    colors.inversePrimary
+                } else {
+                    colors.primary
+                },
                 unselectedColor = content,
             ),
         )

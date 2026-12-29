@@ -19,10 +19,8 @@ import java.util.zip.Inflater
  * 样本数据先攒起来，等 [sampleMetadata] 说明哪一段属于这个样本时再解压。解压失败的样本原样交出，
  * 和没有这层时一样，第一次失败时调用 [onNotZlib]。
  */
-internal class ZlibTrackOutput(
-    private val delegate: TrackOutput,
-    private val onNotZlib: () -> Unit = {},
-) : TrackOutput {
+internal class ZlibTrackOutput(private val delegate: TrackOutput, private val onNotZlib: () -> Unit = {}) :
+    TrackOutput {
 
     private var pending = ByteArray(INITIAL_CAPACITY)
     private var pendingLength = 0

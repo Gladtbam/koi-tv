@@ -120,7 +120,10 @@ class SettingsSyncViewModelTest {
         viewModel.setEnabled(true)
         sync.clearError = ServerError.UNREACHABLE
         viewModel.clearServer()
-        assertEquals(SettingsSyncUiState(SyncStatus.ON, SyncStep.NOT_CLEARED, unreachable = true, canClear = true), state)
+        assertEquals(
+            SettingsSyncUiState(SyncStatus.ON, SyncStep.NOT_CLEARED, unreachable = true, canClear = true),
+            state,
+        )
 
         sync.clearError = null
         viewModel.clearServer()

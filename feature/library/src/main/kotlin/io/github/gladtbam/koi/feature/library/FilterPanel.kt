@@ -153,7 +153,13 @@ internal fun FilterPanel(
         }
         if (options.genres.isNotEmpty() && fixed != TitleFacet.Kind.GENRE) {
             item(key = "genre") {
-                AnyOfRow(R.string.library_filter_genre, options.genres.map { it.id }, filter.genreIds, label = { options.genreName(it) }, onChange = { change -> onChange { it.copy(genreIds = change(it.genreIds)) } })
+                AnyOfRow(
+                    R.string.library_filter_genre,
+                    options.genres.map { it.id },
+                    filter.genreIds,
+                    label = { options.genreName(it) },
+                    onChange = { change -> onChange { it.copy(genreIds = change(it.genreIds)) } },
+                )
             }
         }
         if (options.years.isNotEmpty()) {
@@ -180,12 +186,24 @@ internal fun FilterPanel(
         }
         if (options.tags.isNotEmpty() && fixed != TitleFacet.Kind.TAG) {
             item(key = "tag") {
-                AnyOfRow(R.string.library_filter_tag, options.tags, filter.tags, label = { it }, onChange = { change -> onChange { it.copy(tags = change(it.tags)) } })
+                AnyOfRow(
+                    R.string.library_filter_tag,
+                    options.tags,
+                    filter.tags,
+                    label = { it },
+                    onChange = { change -> onChange { it.copy(tags = change(it.tags)) } },
+                )
             }
         }
         if (options.studios.isNotEmpty() && fixed != TitleFacet.Kind.STUDIO) {
             item(key = "studio") {
-                AnyOfRow(R.string.library_filter_studio, options.studios.map { it.id }, filter.studioIds, label = { options.studioName(it) }, onChange = { change -> onChange { it.copy(studioIds = change(it.studioIds)) } })
+                AnyOfRow(
+                    R.string.library_filter_studio,
+                    options.studios.map { it.id },
+                    filter.studioIds,
+                    label = { options.studioName(it) },
+                    onChange = { change -> onChange { it.copy(studioIds = change(it.studioIds)) } },
+                )
             }
         }
         if (options.officialRatings.isNotEmpty()) {
@@ -246,15 +264,39 @@ private fun <T> FilterRow(
 
 /** 可以选几个的条件：第一项是“全部”，选了它就都不选；选一个面板不收起，接着选别的。 */
 @Composable
-private fun AnyOfRow(@StringRes title: Int, options: List<String>, selected: Set<String>, label: (String) -> String?, onChange: ((Set<String>) -> Set<String>) -> Unit) {
+private fun AnyOfRow(
+    @StringRes title: Int,
+    options: List<String>,
+    selected: Set<String>,
+    label: (String) -> String?,
+    onChange: ((Set<String>) -> Set<String>) -> Unit,
+) {
     val all = stringResource(R.string.library_filter_all)
     ChoiceSettingRow(
         title = stringResource(title),
-        value = if (selected.isEmpty()) all else chosenNames(selected, label) ?: pluralStringResource(R.plurals.library_filter_chosen, selected.size, selected.size),
+        value = if (selected.isEmpty()) {
+            all
+        } else {
+            chosenNames(selected, label) ?: pluralStringResource(
+                R.plurals.library_filter_chosen,
+                selected.size,
+                selected.size,
+            )
+        },
         options = listOf(null) + options,
         isSelected = { if (it == null) selected.isEmpty() else it in selected },
         label = { it?.let(label) ?: all },
-        onSelect = { id -> onChange { chosen -> if (id == null) emptySet() else if (id in chosen) chosen - id else chosen + id } },
+        onSelect = { id ->
+            onChange { chosen ->
+                if (id == null) {
+                    emptySet()
+                } else if (id in chosen) {
+                    chosen - id
+                } else {
+                    chosen + id
+                }
+            }
+        },
         panelDescription = stringResource(R.string.library_filter_any_of),
         closeOnSelect = false,
         multiple = true,
@@ -264,7 +306,11 @@ private fun AnyOfRow(@StringRes title: Int, options: List<String>, selected: Set
 /** 选了一两个时写出名字，比如“悬疑/推理”；再多就写有几个，比如“类型（3）”。[title] 是这个条件的名字。 */
 @Composable
 internal fun anyOfLabel(@StringRes title: Int, selected: Set<String>, label: (String) -> String?): String =
-    chosenNames(selected, label) ?: stringResource(R.string.library_filter_several, stringResource(title), selected.size)
+    chosenNames(selected, label) ?: stringResource(
+        R.string.library_filter_several,
+        stringResource(title),
+        selected.size,
+    )
 
 /** 选得多、写不下，或者还没读到名字时为 null。 */
 private fun chosenNames(selected: Set<String>, label: (String) -> String?): String? =

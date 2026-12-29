@@ -29,7 +29,11 @@ internal object DolbyVisionBaseLayer {
 
     /** [format] 是 Profile 7 时，它的 HDR10 基础层的格式；不是时为 null。 */
     fun of(format: Format): Format? {
-        if (format.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION || !PROFILE_7.matches(format.codecs.orEmpty())) return null
+        if (format.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION ||
+            !PROFILE_7.matches(format.codecs.orEmpty())
+        ) {
+            return null
+        }
         return format.buildUpon()
             .setSampleMimeType(MimeTypes.VIDEO_H265)
             .setCodecs(NalUnitUtil.getH265BaseLayerCodecsString(format.initializationData))
@@ -39,23 +43,24 @@ internal object DolbyVisionBaseLayer {
     /** 比如 dvhe.07.06，后一段是 level。 */
     private val PROFILE_7 = Regex("dvh[e1]\\.07(\\..*)?")
 
-    internal class Output(
-        private val delegate: ExtractorOutput,
-        private val playable: (Format) -> Boolean,
-    ) : ExtractorOutput by delegate {
+    internal class Output(private val delegate: ExtractorOutput, private val playable: (Format) -> Boolean) :
+        ExtractorOutput by delegate {
         override fun track(id: Int, type: Int): TrackOutput {
             val output = delegate.track(id, type)
             return if (type == C.TRACK_TYPE_VIDEO) VideoOutput(output, playable) else output
         }
     }
 
-    private class VideoOutput(
-        delegate: TrackOutput,
-        private val playable: (Format) -> Boolean,
-    ) : ForwardingTrackOutput(delegate) {
+    private class VideoOutput(delegate: TrackOutput, private val playable: (Format) -> Boolean) :
+        ForwardingTrackOutput(delegate) {
         override fun format(format: Format) {
             val baseLayer = of(format)?.takeUnless { playable(format) }
-            if (baseLayer != null) Log.i(TAG, "No decoder for ${format.codecs}, playing its HDR10 base layer ${baseLayer.codecs}")
+            if (baseLayer != null) {
+                Log.i(
+                    TAG,
+                    "No decoder for ${format.codecs}, playing its HDR10 base layer ${baseLayer.codecs}",
+                )
+            }
             super.format(baseLayer ?: format)
         }
     }

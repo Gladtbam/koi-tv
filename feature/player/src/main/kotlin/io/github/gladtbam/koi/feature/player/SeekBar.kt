@@ -100,7 +100,8 @@ internal fun SeekBar(
                 when (event.key) {
                     Key.DirectionLeft -> onScrub(false, event.nativeKeyEvent.repeatCount)
                     Key.DirectionRight -> onScrub(true, event.nativeKeyEvent.repeatCount)
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (event.nativeKeyEvent.repeatCount == 0) onCenter()
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter ->
+                        if (event.nativeKeyEvent.repeatCount == 0) onCenter()
                     else -> return@onKeyEvent false
                 }
                 true
@@ -121,7 +122,11 @@ internal fun SeekBar(
             val gap = 2.dp.toPx()
             chapters.forEach { chapter ->
                 if (chapter.startMillis > 0) {
-                    drawRect(colors.videoBackground, Offset(xOf(chapter.startMillis) - gap / 2, top), Size(gap, barHeight))
+                    drawRect(
+                        colors.videoBackground,
+                        Offset(xOf(chapter.startMillis) - gap / 2, top),
+                        Size(gap, barHeight),
+                    )
                 }
             }
             val markHeight = 3.dp.toPx()

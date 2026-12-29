@@ -62,12 +62,19 @@ class GitHubUpdatesTest {
         }
     }
 
-    private fun releaseJson(tag: String, vararg names: String, target: String = "main", digest: Boolean = true): String {
+    private fun releaseJson(
+        tag: String,
+        vararg names: String,
+        target: String = "main",
+        digest: Boolean = true,
+    ): String {
         val assets = names.joinToString(",") { name ->
             val digestField = if (digest && name.endsWith(".apk")) ""","digest":"sha256:$apkSha"""" else ""
-            """{"name":"$name","size":${apk.size},"browser_download_url":"https://dl.example.invalid/$name"$digestField}"""
+            """{"name":"$name","size":${apk.size},"browser_download_url":"https://dl.example.invalid/$name""" +
+                """"$digestField}"""
         }
-        return """{"tag_name":"$tag","target_commitish":"$target","published_at":"2026-12-21T08:00:00Z","assets":[$assets]}"""
+        return """{"tag_name":"$tag","target_commitish":"$target","published_at":"2026-12-21T08:00:00Z",""" +
+            """"assets":[$assets]}"""
     }
 
     private var clock = 1_000_000_000_000L
@@ -88,7 +95,12 @@ class GitHubUpdatesTest {
             installed += it.copyTo(File(folder.root, "installed-${installed.size}.apk"))
         },
     ) = GitHubUpdates(
-        target = UpdateTarget(apiBase = apiBase, versionName = "0.8.0", commit = commit, assetSuffix = "-arm64-v8a.apk"),
+        target = UpdateTarget(
+            apiBase = apiBase,
+            versionName = "0.8.0",
+            commit = commit,
+            assetSuffix = "-arm64-v8a.apk",
+        ),
         prefs = prefs,
         scope = scope,
         io = io,
@@ -204,7 +216,8 @@ class GitHubUpdatesTest {
         val sumsUrl = "https://dl.example.invalid/SHA256SUMS"
         val http = FakeHttp(
             texts = mutableMapOf(
-                "$api/releases/latest" to releaseJson("v0.9.0", "koi-0.9.0-arm64-v8a.apk", "SHA256SUMS", digest = false),
+                "$api/releases/latest" to
+                    releaseJson("v0.9.0", "koi-0.9.0-arm64-v8a.apk", "SHA256SUMS", digest = false),
                 sumsUrl to "$apkSha  koi-0.9.0-arm64-v8a.apk\n",
             ),
         )
@@ -497,9 +510,17 @@ class GitHubUpdatesTest {
         val mirror = "https://gh.example.com"
         val name = "koi-0.9.0-arm64-v8a.apk"
         // 有的镜像把下载地址也改写成经过它的
-        val json = releaseJson("v0.9.0", name).replace("https://dl.example.invalid/", "$mirror/https://github.com/o/r/releases/download/v0.9.0/")
+        val json =
+            releaseJson("v0.9.0", name).replace(
+                "https://dl.example.invalid/",
+                "$mirror/https://github.com/o/r/releases/download/v0.9.0/",
+            )
         val file = "https://github.com/o/r/releases/download/v0.9.0/$name"
-        val http = FakeHttp(texts = mutableMapOf("$mirror/$api/releases/latest" to json), failing = mutableSetOf("$api/releases/latest", file))
+        val http =
+            FakeHttp(
+                texts = mutableMapOf("$mirror/$api/releases/latest" to json),
+                failing = mutableSetOf("$api/releases/latest", file),
+            )
         val updates = updates(this, http, mirror = mirror)
         updates.check()
         advanceUntilIdle()
@@ -507,7 +528,10 @@ class GitHubUpdatesTest {
         updates.startDownload(available(updates))
         advanceUntilIdle()
         assertEquals(UpdateDownload.Installing, updates.download.value)
-        assertEquals(listOf("$api/releases/latest", "$mirror/$api/releases/latest", file, "$mirror/$file"), http.requested)
+        assertEquals(
+            listOf("$api/releases/latest", "$mirror/$api/releases/latest", file, "$mirror/$file"),
+            http.requested,
+        )
     }
 
     @Test
@@ -527,7 +551,9 @@ class GitHubUpdatesTest {
         val own = "fedcba9876543210fedcba9876543210fedcba98"
         val compareUrl = "$api/compare/${own.take(7)}...$ciCommit?per_page=1&page=2"
         val http = FakeHttp(
-            texts = mutableMapOf("$api/releases/tags/ci" to releaseJson("ci", "koi-ci-0.9.0-arm64-v8a.apk", target = ciCommit)),
+            texts = mutableMapOf(
+                "$api/releases/tags/ci" to releaseJson("ci", "koi-ci-0.9.0-arm64-v8a.apk", target = ciCommit),
+            ),
             failing = mutableSetOf(compareUrl),
         )
         val updates = updates(this, http, commit = own.take(7), mirror = mirror)

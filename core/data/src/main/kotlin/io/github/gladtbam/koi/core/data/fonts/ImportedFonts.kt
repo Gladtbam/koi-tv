@@ -96,9 +96,13 @@ class ImportedFonts internal constructor(
             in WEB_FONT_EXTENSIONS -> rejected(name, FontRejection.UNSUPPORTED_FORMAT)
             else -> {
                 // 没有扩展名或扩展名不对时，按文件头判断
-                val looksLikeFont = extension in FONT_EXTENSIONS || readHeader(file)?.let(FontFileInfo::isFontHeader) == true
-                if (looksLikeFont) file.inputStream().use { importOne(name, it, file.length()) }
-                else rejected(name, FontRejection.NOT_A_FONT)
+                val looksLikeFont =
+                    extension in FONT_EXTENSIONS || readHeader(file)?.let(FontFileInfo::isFontHeader) == true
+                if (looksLikeFont) {
+                    file.inputStream().use { importOne(name, it, file.length()) }
+                } else {
+                    rejected(name, FontRejection.NOT_A_FONT)
+                }
             }
         }
         _fonts.value = listFonts(dir)
@@ -119,21 +123,20 @@ class ImportedFonts internal constructor(
         _fonts.value = listFonts(dir)
     }
 
-    private fun importZip(name: String, file: File): FontImportReport =
+    private fun importZip(name: String, file: File): FontImportReport = try {
+        importZip(name, file, Charsets.UTF_8)
+    } catch (_: IllegalArgumentException) {
+        // 中文系统上打的包，文件名常常是 GBK 编码，按 UTF-8 读会出错
         try {
-            importZip(name, file, Charsets.UTF_8)
-        } catch (_: IllegalArgumentException) {
-            // 中文系统上打的包，文件名常常是 GBK 编码，按 UTF-8 读会出错
-            try {
-                importZip(name, file, Charset.forName("GBK"))
-            } catch (e: IllegalArgumentException) {
-                Log.w(TAG, "压缩包读不了：$name", e)
-                rejected(name, FontRejection.FAILED)
-            }
-        } catch (e: IOException) {
+            importZip(name, file, Charset.forName("GBK"))
+        } catch (e: IllegalArgumentException) {
             Log.w(TAG, "压缩包读不了：$name", e)
             rejected(name, FontRejection.FAILED)
-        }.let { if (it.imported.isEmpty() && it.rejected.isEmpty()) rejected(name, FontRejection.NOT_A_FONT) else it }
+        }
+    } catch (e: IOException) {
+        Log.w(TAG, "压缩包读不了：$name", e)
+        rejected(name, FontRejection.FAILED)
+    }.let { if (it.imported.isEmpty() && it.rejected.isEmpty()) rejected(name, FontRejection.NOT_A_FONT) else it }
 
     private fun importZip(packName: String, file: File, charset: Charset): FontImportReport {
         var report = FontImportReport(emptyList(), emptyList())
@@ -182,7 +185,11 @@ class ImportedFonts internal constructor(
             if (copied > MAX_FONT_BYTES) return rejected(name, FontRejection.TOO_LARGE)
             val info = FontFileInfo.read(temp) ?: return rejected(
                 name,
-                if (readHeader(temp) in WEB_FONT_HEADERS) FontRejection.UNSUPPORTED_FORMAT else FontRejection.NOT_A_FONT,
+                if (readHeader(temp) in WEB_FONT_HEADERS) {
+                    FontRejection.UNSUPPORTED_FORMAT
+                } else {
+                    FontRejection.NOT_A_FONT
+                },
             )
             val target = targetFor(safeFileName(name), info)
             // 改名会直接替换原来那一份；先删旧的的话，改名失败时旧的也没了
@@ -190,7 +197,10 @@ class ImportedFonts internal constructor(
             return FontImportReport(listOf(LocalFont(target.name, target.length(), info.faces)), emptyList())
         } catch (e: IOException) {
             Log.w(TAG, "导入失败：$name", e)
-            return rejected(name, if (freeBytes(staging) < RESERVED_SPACE_BYTES) FontRejection.NO_SPACE else FontRejection.FAILED)
+            return rejected(
+                name,
+                if (freeBytes(staging) < RESERVED_SPACE_BYTES) FontRejection.NO_SPACE else FontRejection.FAILED,
+            )
         } finally {
             temp.delete()
         }
@@ -239,11 +249,10 @@ class ImportedFonts internal constructor(
         private val WEB_FONT_HEADERS = setOf(0x774F4646, 0x774F4632)
 
         /** 文件夹里的字体，读不出名字的（比如别处放进来的坏文件）不列出。 */
-        internal fun listFonts(dir: File): List<LocalFont> =
-            dir.listFiles().orEmpty()
-                .filter { it.isFile && !it.name.startsWith(".") }
-                .mapNotNull { file -> FontFileInfo.read(file)?.let { LocalFont(file.name, file.length(), it.faces) } }
-                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.faces.first().family })
+        internal fun listFonts(dir: File): List<LocalFont> = dir.listFiles().orEmpty()
+            .filter { it.isFile && !it.name.startsWith(".") }
+            .mapNotNull { file -> FontFileInfo.read(file)?.let { LocalFont(file.name, file.length(), it.faces) } }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.faces.first().family })
 
         /** 算上系统需要时可以清掉的缓存，比 [File.getUsableSpace] 准。读不了时退回 [File.getUsableSpace]。 */
         internal fun allocatableBytes(context: Context): (File) -> Long {
@@ -262,7 +271,8 @@ class ImportedFonts internal constructor(
 
         /** 存成文件时的名字：去掉文件系统不允许的字符，不以点开头，不太长。 */
         internal fun safeFileName(name: String): String {
-            val cleaned = baseName(name).map { if (it.code < 0x20 || it in "/\\:*?\"<>|") '_' else it }.joinToString("").trim()
+            val cleaned =
+                baseName(name).map { if (it.code < 0x20 || it in "/\\:*?\"<>|") '_' else it }.joinToString("").trim()
             val extension = cleaned.substringAfterLast('.', "").take(8)
             val stem = cleaned.removeSuffix(".$extension").take(MAX_NAME_CHARS)
             val safe = if (extension.isEmpty()) stem else "$stem.$extension"
@@ -274,17 +284,19 @@ class ImportedFonts internal constructor(
 
         private const val MAX_NAME_CHARS = 120
 
-        private fun readHeader(file: File): Int? =
-            try {
-                file.inputStream().use { input ->
-                    val bytes = ByteArray(4)
-                    if (input.readNBytesCompat(bytes) < 4) null
-                    else ((bytes[0].toInt() and 0xFF) shl 24) or ((bytes[1].toInt() and 0xFF) shl 16) or
+        private fun readHeader(file: File): Int? = try {
+            file.inputStream().use { input ->
+                val bytes = ByteArray(4)
+                if (input.readNBytesCompat(bytes) < 4) {
+                    null
+                } else {
+                    ((bytes[0].toInt() and 0xFF) shl 24) or ((bytes[1].toInt() and 0xFF) shl 16) or
                         ((bytes[2].toInt() and 0xFF) shl 8) or (bytes[3].toInt() and 0xFF)
                 }
-            } catch (_: IOException) {
-                null
             }
+        } catch (_: IOException) {
+            null
+        }
 
         private fun InputStream.readNBytesCompat(buffer: ByteArray): Int {
             var total = 0

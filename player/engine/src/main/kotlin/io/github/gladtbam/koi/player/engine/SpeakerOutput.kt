@@ -23,7 +23,12 @@ data class SpeakerOutput(
         }
 
         internal fun of(tuning: PlaybackTuning, reportedChannels: Int, supportsAc3: Boolean): SpeakerOutput {
-            if (tuning.dolbyDigital && supportsAc3 && tuning.passthrough.allows(PassthroughFormat.AC3)) return SpeakerOutput(SURROUND_5_1, dolbyDigital = true)
+            if (tuning.dolbyDigital && supportsAc3 && tuning.passthrough.allows(PassthroughFormat.AC3)) {
+                return SpeakerOutput(
+                    SURROUND_5_1,
+                    dolbyDigital = true,
+                )
+            }
             val most = minOf(reportedChannels, tuning.pcmChannels.maxChannels ?: Int.MAX_VALUE)
             val channels = listOf(SURROUND_7_1, SURROUND_5_1).firstOrNull { it <= most } ?: STEREO
             return SpeakerOutput(channels, dolbyDigital = false)

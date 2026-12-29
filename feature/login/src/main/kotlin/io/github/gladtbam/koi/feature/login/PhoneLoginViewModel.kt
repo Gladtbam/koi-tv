@@ -127,7 +127,11 @@ class PhoneLoginViewModel @AssistedInject constructor(
                 it.copy(
                     signingIn = null,
                     error = (outcome as? PhoneLoginResult.Failed)?.error,
-                    untrusted = if (outcome == PhoneLoginResult.AskingCertificate) certificates.rejectedAt(address) else null,
+                    untrusted = if (outcome == PhoneLoginResult.AskingCertificate) {
+                        certificates.rejectedAt(address)
+                    } else {
+                        null
+                    },
                     newAddress = unconfirmed?.server,
                 )
             }
@@ -153,7 +157,11 @@ class PhoneLoginViewModel @AssistedInject constructor(
         return form.address
     }
 
-    private suspend fun login(form: PhoneLoginForm, address: String, onSaved: (PhoneLoginResult) -> Unit): PhoneLoginResult {
+    private suspend fun login(
+        form: PhoneLoginForm,
+        address: String,
+        onSaved: (PhoneLoginResult) -> Unit,
+    ): PhoneLoginResult {
         certificates.forgetRejected(address)
         val server = when (val connected = authenticator.connect(address)) {
             is ServerResult.Success -> connected.value.also(headers::connected)
@@ -179,13 +187,15 @@ class PhoneLoginViewModel @AssistedInject constructor(
     }
 
     /** 会话一存好应用就切到首页，这个 ViewModel 随之清除：存的过程不能取消，存好马上告诉手机。 */
-    private suspend fun save(session: Session, onSaved: (PhoneLoginResult) -> Unit): PhoneLoginResult = withContext(NonCancellable) {
-        when (val saved = gate.trySignIn(session)) {
-            is ServerResult.Failure -> PhoneLoginResult.Failed(saved.error)
-            is ServerResult.Success -> PhoneLoginResult.SignedIn(session.userName, session.server.name).also { success ->
-                onSaved(success)
-                _uiState.update { it.copy(savedAccount = session.key) }
+    private suspend fun save(session: Session, onSaved: (PhoneLoginResult) -> Unit): PhoneLoginResult =
+        withContext(NonCancellable) {
+            when (val saved = gate.trySignIn(session)) {
+                is ServerResult.Failure -> PhoneLoginResult.Failed(saved.error)
+                is ServerResult.Success -> PhoneLoginResult.SignedIn(session.userName, session.server.name)
+                    .also { success ->
+                        onSaved(success)
+                        _uiState.update { it.copy(savedAccount = session.key) }
+                    }
             }
         }
-    }
 }

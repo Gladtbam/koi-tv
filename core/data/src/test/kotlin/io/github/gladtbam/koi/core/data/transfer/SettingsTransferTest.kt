@@ -77,7 +77,13 @@ class SettingsTransferTest {
     private val xiaohong = session("xiaohong")
 
     private fun session(user: String) = Session(
-        server = ServerInfo(id = "server-id-1", name = "家里", version = "10.11.0", baseUrl = "http://192.168.1.10:8096", type = ServerType.JELLYFIN),
+        server = ServerInfo(
+            id = "server-id-1",
+            name = "家里",
+            version = "10.11.0",
+            baseUrl = "http://192.168.1.10:8096",
+            type = ServerType.JELLYFIN,
+        ),
         userId = "id-of-$user",
         userName = user,
         accessToken = "secret-$user",
@@ -86,16 +92,27 @@ class SettingsTransferTest {
     /** 一台电视：自己的设置文件、登录的账号和主题。 */
     private inner class Tv(name: String, model: String = "Mi Box S") {
         private val dir = folder.newFolder(name)
-        val sessions = SessionStores(DataStoreFactory.create(StoredSessionsSerializer, scope = scope) { File(dir, "s") })
-        val playback = DataStorePlaybackSettingsRepository(DataStoreFactory.create(PlaybackSettingsSerializer, scope = scope) { File(dir, "p") })
-        val layouts = DataStoreHomeLayoutRepository(DataStoreFactory.create(StoredHomeLayoutsSerializer, scope = scope) { File(dir, "h") })
-        val fonts = DataStoreFontRulesRepository(DataStoreFactory.create(StoredFontRulesSerializer, scope = scope) { File(dir, "f") })
+        val sessions =
+            SessionStores(DataStoreFactory.create(StoredSessionsSerializer, scope = scope) { File(dir, "s") })
+        val playback =
+            DataStorePlaybackSettingsRepository(
+                DataStoreFactory.create(PlaybackSettingsSerializer, scope = scope) { File(dir, "p") },
+            )
+        val layouts =
+            DataStoreHomeLayoutRepository(
+                DataStoreFactory.create(StoredHomeLayoutsSerializer, scope = scope) { File(dir, "h") },
+            )
+        val fonts =
+            DataStoreFontRulesRepository(
+                DataStoreFactory.create(StoredFontRulesSerializer, scope = scope) { File(dir, "f") },
+            )
         val theme = FakeTheme()
         val posters = FakePosterSize()
         val uiScale = FakeUiScale()
         val titles = FakeTitleDisplay()
         var hasSpace = true
-        val transfer = SettingsTransfer(sessions, playback, layouts, fonts, theme, posters, uiScale, titles, model) { hasSpace }
+        val transfer =
+            SettingsTransfer(sessions, playback, layouts, fonts, theme, posters, uiScale, titles, model) { hasSpace }
     }
 
     /** 各样设置都改过的电视。 */
@@ -193,7 +210,12 @@ class SettingsTransferTest {
     @Test
     fun `旧版本读不懂的首页行另外写，新版本照原来的顺序导入`() = runTest {
         val rows = listOf(
-            CustomHomeRow("lib", "没看过的", BrowseKind.TV_SHOWS, view = HomeRowView(BrowseSort.RATING, BrowseFilter(genreIds = setOf("1", "2")))),
+            CustomHomeRow(
+                "lib",
+                "没看过的",
+                BrowseKind.TV_SHOWS,
+                view = HomeRowView(BrowseSort.RATING, BrowseFilter(genreIds = setOf("1", "2"))),
+            ),
             CustomHomeRow("box", "合集", BrowseKind.FOLDER),
             CustomHomeRow("lib", "动画", BrowseKind.TV_SHOWS, facet = TitleFacet(TitleFacet.Kind.GENRE, "g1", "动画")),
         )
@@ -203,8 +225,13 @@ class SettingsTransferTest {
         }
         val exported = old.transfer.export()
         // v0.22 只读 homeLayouts
-        val layouts = Json.parseToJsonElement(exported.decodeToString()).jsonObject.getValue("homeLayouts").jsonObject.values.single().jsonObject
-        assertEquals(listOf("合集"), layouts.getValue("customRows").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content })
+        val layouts =
+            Json.parseToJsonElement(exported.decodeToString()).jsonObject.getValue("homeLayouts").jsonObject.values
+                .single().jsonObject
+        assertEquals(
+            listOf("合集"),
+            layouts.getValue("customRows").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content },
+        )
 
         val new = Tv("new").apply { sessions.setActive(xiaoming) }
         assertEquals(SettingsImport.Done(skippedHomeLayouts = 0), new.transfer.import(exported))
@@ -245,7 +272,10 @@ class SettingsTransferTest {
     @Test
     fun `文件里没有账号、地址、令牌和片名`() = runTest {
         val text = Tv("old").apply { customize() }.transfer.export().decodeToString()
-        for (secret in listOf("xiaoming", "xiaohong", "server-id-1", "192.168", "家里", "secret", "CF-Access", "header-value", "芙莉莲", "华康少女")) {
+        for (secret in listOf(
+            "xiaoming", "xiaohong", "server-id-1", "192.168", "家里", "secret", "CF-Access", "header-value", "芙莉莲",
+            "华康少女",
+        )) {
             assertFalse(secret, secret in text)
         }
     }
@@ -291,7 +321,9 @@ class SettingsTransferTest {
     fun `在网页上下载，再上传回来`() = runTest {
         val tv = Tv("tv").apply { customize() }
         val server = SettingsTransferServer(tv.transfer, File(folder.root, "upload")) { LocalDate.of(2026, 12, 22) }
-        fun request(raw: String) = ByteArrayOutputStream().also { server.handle(ByteArrayInputStream(raw.toByteArray()), it) }.toString(Charsets.UTF_8.name())
+        fun request(raw: String) = ByteArrayOutputStream().also {
+            server.handle(ByteArrayInputStream(raw.toByteArray()), it)
+        }.toString(Charsets.UTF_8.name())
 
         val page = request("GET / HTTP/1.1\r\nAccept-Language: zh-CN\r\n\r\n")
         assertTrue(page.contains("下载设置文件"))
@@ -300,7 +332,8 @@ class SettingsTransferTest {
         val file = download.substringAfter("\r\n\r\n")
 
         fun upload(content: String): String {
-            val body = "--b\r\nContent-Disposition: form-data; name=\"settings\"; filename=\"koi.json\"\r\n\r\n$content\r\n--b--\r\n"
+            val body = "--b\r\nContent-Disposition: form-data; name=\"settings\"; filename=\"koi.json\"\r\n\r\n" +
+                "$content\r\n--b--\r\n"
             return request(
                 "POST /upload HTTP/1.1\r\nAccept-Language: zh-CN\r\nContent-Type: multipart/form-data; boundary=b\r\n" +
                     "Content-Length: ${body.toByteArray().size}\r\n\r\n" + body,

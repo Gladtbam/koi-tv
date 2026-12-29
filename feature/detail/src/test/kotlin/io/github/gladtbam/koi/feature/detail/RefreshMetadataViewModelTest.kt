@@ -28,7 +28,11 @@ class RefreshMetadataViewModelTest {
     private var answer = CompletableDeferred<ServerResult<Unit>>()
 
     private val library = object : MediaLibraryService by unused() {
-        override suspend fun refreshMetadata(session: Session, item: MediaItem, replaceAll: Boolean): ServerResult<Unit> {
+        override suspend fun refreshMetadata(
+            session: Session,
+            item: MediaItem,
+            replaceAll: Boolean,
+        ): ServerResult<Unit> {
             requested += replaceAll
             return answer.await()
         }
@@ -38,7 +42,9 @@ class RefreshMetadataViewModelTest {
 
     /** 一创建就读账号，要等主线程的调度器换好以后。 */
     private val viewModel by lazy {
-        RefreshMetadataViewModel(ServerAdmin(FakeSessionRepository(), library, PlaybackEvents(), CoroutineScope(Dispatchers.Unconfined)))
+        RefreshMetadataViewModel(
+            ServerAdmin(FakeSessionRepository(), library, PlaybackEvents(), CoroutineScope(Dispatchers.Unconfined)),
+        )
     }
 
     @Test

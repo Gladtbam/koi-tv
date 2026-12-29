@@ -81,7 +81,8 @@ internal class LiveSettings(
         val before = followedNight
         if (before != night.active) {
             followedNight = night.active
-            val changed = now.pictureBrightnessPercent != pictureBrightnessPercent || now.nightMode != adjustments.nightMode
+            val changed =
+                now.pictureBrightnessPercent != pictureBrightnessPercent || now.nightMode != adjustments.nightMode
             pictureBrightnessPercent = now.pictureBrightnessPercent
             stage.update { it.copy(pictureBrightnessPercent = pictureBrightnessPercent, nightAdjusted = night.active) }
             if (before != null && changed) onNightChanged(night.active)
@@ -120,7 +121,9 @@ internal class LiveSettings(
 
     /** 改声音正在用的设备的音画同步：正数让声音晚出现，负数让声音早出现。马上生效，见 [AudioSync]。 */
     fun updateAudioDelay(transform: (Long) -> Long) {
-        audioSync.change(adjustments.audioDelays, soundOutput(), transform)?.let { adjust(adjustments.copy(audioDelays = it)) }
+        audioSync.change(adjustments.audioDelays, soundOutput(), transform)?.let {
+            adjust(adjustments.copy(audioDelays = it))
+        }
     }
 
     /** 换画面比例，这部剧以后都用它。 */

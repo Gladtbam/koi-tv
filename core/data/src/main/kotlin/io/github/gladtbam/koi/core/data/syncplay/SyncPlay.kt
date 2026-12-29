@@ -148,9 +148,12 @@ class SyncPlay internal constructor(
 
     /** 权限存在会话里，打开 Koi 时和转码权限一起读，变了会跟着变。没有权限了就断开。 */
     private suspend fun follow(current: Session) = coroutineScope {
-        val access = activeSession.map { it?.takeIf { session -> session.key == current.key }?.syncPlay ?: SyncPlayAccess.NONE }
+        val access =
+            activeSession.map { it?.takeIf { session -> session.key == current.key }?.syncPlay ?: SyncPlayAccess.NONE }
         launch { access.collect { _access.value = it } }
-        access.map { it != SyncPlayAccess.NONE }.distinctUntilChanged().collectLatest { allowed -> if (allowed) connect(current) }
+        access.map {
+            it != SyncPlayAccess.NONE
+        }.distinctUntilChanged().collectLatest { allowed -> if (allowed) connect(current) }
     }
 
     private suspend fun connect(current: Session) {
@@ -236,13 +239,23 @@ class SyncPlay internal constructor(
             SyncPlayEvent.LibraryAccessDenied -> _notices.tryEmit(SyncPlayNotice.LibraryAccessDenied)
             is SyncPlayEvent.UserJoined -> {
                 // 服务器的成员名单里同一个用户只出现一次（同一账号的几台设备算一个），这里也一样
-                updateGroup { if (event.userName in it.participants) it else it.copy(participants = it.participants + event.userName) }
+                updateGroup {
+                    if (event.userName in it.participants) {
+                        it
+                    } else {
+                        it.copy(participants = it.participants + event.userName)
+                    }
+                }
                 _notices.tryEmit(SyncPlayNotice.UserJoined(event.userName))
             }
             is SyncPlayEvent.UserLeft -> {
                 updateGroup { group ->
                     val index = group.participants.indexOf(event.userName)
-                    if (index < 0) group else group.copy(participants = group.participants.filterIndexed { i, _ -> i != index })
+                    if (index < 0) {
+                        group
+                    } else {
+                        group.copy(participants = group.participants.filterIndexed { i, _ -> i != index })
+                    }
                 }
                 _notices.tryEmit(SyncPlayNotice.UserLeft(event.userName))
             }
@@ -273,7 +286,11 @@ class SyncPlay internal constructor(
             toPlayer.tryEmit(GroupPlayerEvent.Load(current, queue.startPositionMillis))
         } else {
             _playRequests.tryEmit(
-                PlaybackRequest(itemId = current.itemId, startPositionMillis = queue.startPositionMillis, exactPosition = true),
+                PlaybackRequest(
+                    itemId = current.itemId,
+                    startPositionMillis = queue.startPositionMillis,
+                    exactPosition = true,
+                ),
             )
         }
     }

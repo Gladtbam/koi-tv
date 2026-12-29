@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.fonts
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -7,7 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
 
 class FontFileInfoTest {
 
@@ -31,7 +31,10 @@ class FontFileInfoTest {
         )
         val faces = FontFileInfo.read(file)!!.faces
         assertEquals(listOf("源ノ角ゴシック" to "Regular"), faces.map { it.family to it.style })
-        assertEquals(setOf("FZLanTingHei-B-GBK", "方正兰亭黑_GBK", "Regular", "Source Han Sans", "源ノ角ゴシック"), faces.single().names)
+        assertEquals(
+            setOf("FZLanTingHei-B-GBK", "方正兰亭黑_GBK", "Regular", "Source Han Sans", "源ノ角ゴシック"),
+            faces.single().names,
+        )
     }
 
     @Test
@@ -60,7 +63,8 @@ class FontFileInfoTest {
     @Test
     fun `粗细和可变字体能调的范围，那张表坏了时不影响名字`() {
         val names = listOf(win(0x0409, 1, "Some Font"))
-        fun read(vararg tables: Pair<Int, ByteArray>) = FontFileInfo.read(write(face(names, tables = tables.toMap())))!!.faces.single()
+        fun read(vararg tables: Pair<Int, ByteArray>) =
+            FontFileInfo.read(write(face(names, tables = tables.toMap())))!!.faces.single()
         assertEquals(700 to null, read(weightTable(700)).run { weight to weights })
         assertEquals(400, read(weightTable(4)).weight)
         assertNull(read(weightTable(0)).weight)

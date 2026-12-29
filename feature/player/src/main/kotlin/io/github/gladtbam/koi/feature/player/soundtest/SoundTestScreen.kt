@@ -91,7 +91,10 @@ private fun SoundTestContent(
     val spoken = remember(output != null) { output }
     Surface(modifier = modifier.fillMaxSize().announced(spoken?.let { spokenList(title, it) })) {
         Row(
-            modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            modifier = Modifier.padding(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             horizontalArrangement = Arrangement.spacedBy(32.dp),
         ) {
             Column(
@@ -107,11 +110,19 @@ private fun SoundTestContent(
                 }
                 if (state.failed) {
                     val failed = stringResource(R.string.sound_test_failed)
-                    Text(failed, Modifier.spokenNow(failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        failed,
+                        Modifier.spokenNow(failed),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
                 SyncControls(state, onStartSync, onStop, onDelayChange)
             }
-            SyncPicture(player.takeIf { state.test == SoundTest.Sync }, Modifier.weight(1f).align(Alignment.CenterVertically))
+            SyncPicture(
+                player.takeIf { state.test == SoundTest.Sync },
+                Modifier.weight(1f).align(Alignment.CenterVertically),
+            )
         }
     }
 }
@@ -128,7 +139,10 @@ private fun SpeakerButtons(
     val speakers = speakersOf(channels)
     val playingAll = test != null && test.speakers.size > 1
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = { if (playingAll) onStop() else onPlay(speakers) }, modifier = Modifier.focusRequester(firstFocus)) {
+        Button(
+            onClick = { if (playingAll) onStop() else onPlay(speakers) },
+            modifier = Modifier.focusRequester(firstFocus),
+        ) {
             Text(stringResource(if (playingAll) R.string.sound_test_stop else R.string.sound_test_all))
         }
         speakers.forEach { speaker ->
@@ -140,7 +154,12 @@ private fun SpeakerButtons(
 }
 
 @Composable
-private fun SyncControls(state: SoundTestUiState, onStart: () -> Unit, onStop: () -> Unit, onDelayChange: ((Long) -> Long) -> Unit) {
+private fun SyncControls(
+    state: SoundTestUiState,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onDelayChange: ((Long) -> Long) -> Unit,
+) {
     val syncing = state.test == SoundTest.Sync
     SecondaryText(stringResource(R.string.sound_test_sync_detail), Modifier.padding(top = 16.dp))
     Button(onClick = if (syncing) onStop else onStart) {
@@ -164,7 +183,10 @@ private fun SyncControls(state: SoundTestUiState, onStart: () -> Unit, onStop: (
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun SyncPicture(player: Player?, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f).background(KoiTheme.colors.videoBackground), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = modifier.fillMaxWidth().aspectRatio(16f / 9f).background(KoiTheme.colors.videoBackground),
+        contentAlignment = Alignment.Center,
+    ) {
         if (player != null) {
             PlayerSurface(player, surfaceType = SURFACE_TYPE_SURFACE_VIEW, modifier = Modifier.fillMaxSize())
         } else {
@@ -180,8 +202,12 @@ private fun SyncPicture(player: Player?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SecondaryText(text: String, modifier: Modifier = Modifier) =
-    Text(text = text, modifier = modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SecondaryText(text: String, modifier: Modifier = Modifier) = Text(
+    text = text,
+    modifier = modifier,
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
 
 @Composable
 private fun outputText(output: SoundOutput, speakers: SpeakerOutput): String {

@@ -115,7 +115,11 @@ fun CustomHeadersPage(
                 items(names, key = { "header/$it" }) { header ->
                     ActionListItem(
                         onClick = { editing = header },
-                        modifier = Modifier.restorableFocus(focusMemory, key = "header/$header", isDefault = header == names.first()),
+                        modifier = Modifier.restorableFocus(
+                            focusMemory,
+                            key = "header/$header",
+                            isDefault = header == names.first(),
+                        ),
                         headlineContent = { Text(header, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = { Text(stringResource(R.string.ui_headers_value_hidden)) },
                     )
@@ -126,7 +130,11 @@ fun CustomHeadersPage(
                         label = stringResource(R.string.ui_headers_name),
                         placeholder = stringResource(R.string.ui_headers_name_placeholder),
                         keyboardType = KeyboardType.Ascii,
-                        modifier = Modifier.padding(top = 8.dp).restorableFocus(focusMemory, key = "name", isDefault = names.isEmpty()),
+                        modifier = Modifier.padding(top = 8.dp).restorableFocus(
+                            focusMemory,
+                            key = "name",
+                            isDefault = names.isEmpty(),
+                        ),
                     )
                 }
                 item(key = "value") {
@@ -178,7 +186,11 @@ private fun ResultText(result: HeaderEdit) {
         text = result.text(),
         modifier = Modifier.bringIntoViewRequester(shown),
         style = MaterialTheme.typography.bodyLarge,
-        color = if (result is HeaderEdit.Refused) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (result is HeaderEdit.Refused) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
     )
 }
 

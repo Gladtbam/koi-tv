@@ -23,7 +23,11 @@ import io.github.gladtbam.koi.feature.settings.category.SwitchSettingRow
 
 /** 设置里的“屏保”：预览，多久换一张，显示什么，用哪些媒体库的图。 */
 @Composable
-fun ScreensaverSettingsScreen(onPreview: () -> Unit, modifier: Modifier = Modifier, viewModel: ScreensaverSettingsViewModel = hiltViewModel()) {
+fun ScreensaverSettingsScreen(
+    onPreview: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: ScreensaverSettingsViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ScreensaverSettingsContent(state, onPreview, viewModel::update, viewModel::setLibraryUsed, modifier)
 }
@@ -97,12 +101,11 @@ internal fun ScreensaverSettingsContent(
 }
 
 @Composable
-private fun intervalText(seconds: Int): String =
-    if (seconds % 60 == 0) {
-        pluralStringResource(R.plurals.screensaver_settings_minutes, seconds / 60, seconds / 60)
-    } else {
-        pluralStringResource(R.plurals.screensaver_settings_seconds, seconds, seconds)
-    }
+private fun intervalText(seconds: Int): String = if (seconds % 60 == 0) {
+    pluralStringResource(R.plurals.screensaver_settings_minutes, seconds / 60, seconds / 60)
+} else {
+    pluralStringResource(R.plurals.screensaver_settings_seconds, seconds, seconds)
+}
 
 @Preview(device = "id:tv_1080p")
 @Composable
@@ -110,7 +113,10 @@ private fun ScreensaverSettingsPreview() {
     KoiTheme {
         ScreensaverSettingsContent(
             state = ScreensaverSettingsUiState(
-                libraries = listOf(ScreensaverLibrary("1", "动画", used = true), ScreensaverLibrary("2", "电影", used = false)),
+                libraries = listOf(
+                    ScreensaverLibrary("1", "动画", used = true),
+                    ScreensaverLibrary("2", "电影", used = false),
+                ),
             ),
             onPreview = {},
             onChange = {},

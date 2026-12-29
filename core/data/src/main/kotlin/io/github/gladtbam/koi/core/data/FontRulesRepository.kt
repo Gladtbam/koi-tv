@@ -55,7 +55,9 @@ internal class DataStoreFontRulesRepository(
 
     override suspend fun setStyle(style: SubtitleFontStyle, family: String?) {
         dataStore.updateData { stored ->
-            stored.copy(styles = if (family == null) stored.styles - style.name else stored.styles + (style.name to family))
+            stored.copy(
+                styles = if (family == null) stored.styles - style.name else stored.styles + (style.name to family),
+            )
         }
     }
 
@@ -67,7 +69,9 @@ internal class DataStoreFontRulesRepository(
     }
 
     override suspend fun replace(rules: SubstituteRules) {
-        dataStore.updateData { it.copy(styles = rules.styles.mapKeys { (style, _) -> style.name }, fonts = rules.fonts) }
+        dataStore.updateData {
+            it.copy(styles = rules.styles.mapKeys { (style, _) -> style.name }, fonts = rules.fonts)
+        }
     }
 
     override suspend fun recordMissing(account: String, names: Collection<String>, item: String) {
@@ -77,13 +81,16 @@ internal class DataStoreFontRulesRepository(
             val time = now()
             val (own, others) = stored.missing.filter { it.account != null }.partition { it.account == account }
             val older = own.filter { old -> fresh.none { it.equals(old.name, ignoreCase = true) } }
-            val updated = (fresh.map { MissingFont(it, item, time, account) } + older).take(FontRulesRepository.MAX_MISSING)
+            val updated =
+                (fresh.map { MissingFont(it, item, time, account) } + older).take(FontRulesRepository.MAX_MISSING)
             stored.copy(missing = updated + others)
         }
     }
 
     override suspend fun clearMissing(account: String) {
-        dataStore.updateData { stored -> stored.copy(missing = stored.missing.filter { it.account != null && it.account != account }) }
+        dataStore.updateData { stored ->
+            stored.copy(missing = stored.missing.filter { it.account != null && it.account != account })
+        }
     }
 
     private fun StoredFontRules.toRules() = SubstituteRules(
@@ -102,4 +109,8 @@ internal data class StoredFontRules(
     val missing: List<MissingFont> = emptyList(),
 )
 
-internal object StoredFontRulesSerializer : Serializer<StoredFontRules> by StoredJsonSerializer(StoredFontRules.serializer(), StoredFontRules(), "字体替代规则")
+internal object StoredFontRulesSerializer : Serializer<StoredFontRules> by StoredJsonSerializer(
+    StoredFontRules.serializer(),
+    StoredFontRules(),
+    "字体替代规则",
+)

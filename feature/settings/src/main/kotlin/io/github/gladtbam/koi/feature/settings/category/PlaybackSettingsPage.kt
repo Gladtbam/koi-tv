@@ -73,7 +73,9 @@ internal fun PlaybackSettingsPage(
                 options = SkipMode.entries,
                 selected = uiState.playback.skipPreferences.intro,
                 text = ::skipModeText,
-                onSelect = { mode -> viewModel.updatePlayback { it.copy(skipPreferences = it.skipPreferences.copy(intro = mode)) } },
+                onSelect = { mode ->
+                    viewModel.updatePlayback { it.copy(skipPreferences = it.skipPreferences.copy(intro = mode)) }
+                },
                 modifier = Modifier.settingRow(focusMemory, "skipIntro"),
             )
         }
@@ -83,7 +85,9 @@ internal fun PlaybackSettingsPage(
                 options = SkipMode.entries,
                 selected = uiState.playback.skipPreferences.outro,
                 text = ::skipModeText,
-                onSelect = { mode -> viewModel.updatePlayback { it.copy(skipPreferences = it.skipPreferences.copy(outro = mode)) } },
+                onSelect = { mode ->
+                    viewModel.updatePlayback { it.copy(skipPreferences = it.skipPreferences.copy(outro = mode)) }
+                },
                 modifier = Modifier.settingRow(focusMemory, "skipOutro"),
                 panelDescription = stringResource(R.string.settings_skip_outro_detail),
             )
@@ -94,7 +98,9 @@ internal fun PlaybackSettingsPage(
                 options = SkipMode.entries,
                 selected = uiState.playback.skipPreferences.preview,
                 text = ::skipModeText,
-                onSelect = { mode -> viewModel.updatePlayback { it.copy(skipPreferences = it.skipPreferences.copy(preview = mode)) } },
+                onSelect = { mode ->
+                    viewModel.updatePlayback { it.copy(skipPreferences = it.skipPreferences.copy(preview = mode)) }
+                },
                 modifier = Modifier.settingRow(focusMemory, "skipPreview"),
             )
         }
@@ -160,7 +166,11 @@ internal fun PlaybackSettingsPage(
                 val selected = uiState.playback.bufferSize.takeIf { it in device.bufferSizes } ?: BufferSize.AUTO
                 ChoiceSettingRow(
                     title = stringResource(R.string.settings_buffer_size),
-                    value = stringResource(R.string.settings_buffer_value, bufferSizeText(selected), device.bufferSizes.getValue(selected)),
+                    value = stringResource(
+                        R.string.settings_buffer_value,
+                        bufferSizeText(selected),
+                        device.bufferSizes.getValue(selected),
+                    ),
                     options = device.bufferSizes.keys.toList(),
                     isSelected = { it == selected },
                     label = { bufferSizeText(it) },

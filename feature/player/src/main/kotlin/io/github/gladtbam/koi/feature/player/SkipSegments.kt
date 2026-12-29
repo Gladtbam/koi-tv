@@ -16,11 +16,14 @@ internal object SkipSegments {
      * 服务器给了片段就用服务器的；没有时从章节名推断。
      * 一直标到片尾的片头和前情回顾是标错了，跳过就等于整集看完、接着播下一集，所以不要。
      */
-    fun resolve(serverSegments: List<MediaSegment>, chapters: List<Chapter>, durationMillis: Long?): List<MediaSegment> =
-        serverSegments.ifEmpty { fromChapters(chapters, durationMillis) }.filterNot {
-            (it.type == SegmentType.INTRO || it.type == SegmentType.RECAP) &&
-                durationMillis != null && it.endMillis > durationMillis - TO_END_TOLERANCE_MS
-        }
+    fun resolve(
+        serverSegments: List<MediaSegment>,
+        chapters: List<Chapter>,
+        durationMillis: Long?,
+    ): List<MediaSegment> = serverSegments.ifEmpty { fromChapters(chapters, durationMillis) }.filterNot {
+        (it.type == SegmentType.INTRO || it.type == SegmentType.RECAP) &&
+            durationMillis != null && it.endMillis > durationMillis - TO_END_TOLERANCE_MS
+    }
 
     /**
      * 从章节名推断片段。只认明确的片头曲、片尾曲、预告和回顾的名字；“Intro”“アバン”“Prologue”
@@ -58,7 +61,8 @@ internal object SkipSegments {
         var end = segment.endMillis
         while (true) {
             end = segments.firstOrNull {
-                it.endMillis > end && it.startMillis - end in -ADJACENT_MS..ADJACENT_MS && preferences.modeOf(it.type) == SkipMode.AUTO
+                it.endMillis > end && it.startMillis - end in -ADJACENT_MS..ADJACENT_MS &&
+                    preferences.modeOf(it.type) == SkipMode.AUTO
             }?.endMillis ?: return segment.copy(endMillis = end)
         }
     }
@@ -102,7 +106,8 @@ internal object SkipSegments {
     )
     private val OUTRO_NAMES = setOf(
         "ed", "ending", "ending theme", "ed theme", "ending song", "エンディング", "エンディングテーマ",
-        "closing", "closing theme", "closing song", "closing credits", "片尾", "片尾曲", "credits", "end credits", "staff credits", "staff roll", "スタッフロール",
+        "closing", "closing theme", "closing song", "closing credits", "片尾", "片尾曲", "credits", "end credits",
+        "staff credits", "staff roll", "スタッフロール",
     )
     private val PREVIEW_NAMES = setOf(
         "preview", "next episode", "next episode preview", "next time", "trailer",

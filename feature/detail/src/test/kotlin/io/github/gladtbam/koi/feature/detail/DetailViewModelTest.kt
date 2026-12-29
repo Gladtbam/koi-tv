@@ -68,7 +68,13 @@ class DetailViewModelTest {
     private val versionChooser = VersionChooser(
         memory,
         settings,
-        { version, _, _ -> VersionSupport(direct = version.id in directVersions, reencodes = version.id !in directVersions, losesHdr = false) },
+        { version, _, _ ->
+            VersionSupport(
+                direct = version.id in directVersions,
+                reencodes = version.id !in directVersions,
+                losesHdr = false,
+            )
+        },
         { null },
     )
 
@@ -94,7 +100,9 @@ class DetailViewModelTest {
     fun `没有为这部片子选过时按设置里的首选语言`() = runTest {
         val dual = version("4k", audio = listOf(audio(1), audio(2).copy(language = "eng")), defaultAudio = 1)
         service.details["movie"] = ServerResult.Success(detail(movie, listOf(dual)))
-        settings.settings.value = PlaybackSettings(languages = LanguagePreference(audio = "en", subtitle = LanguagePreference.SUBTITLES_OFF))
+        settings.settings.value = PlaybackSettings(
+            languages = LanguagePreference(audio = "en", subtitle = LanguagePreference.SUBTITLES_OFF),
+        )
         val viewModel = viewModel("movie")
         assertEquals(2, viewModel.playable().audioIndex)
         assertNull(viewModel.playable().subtitleIndex)
@@ -102,7 +110,13 @@ class DetailViewModelTest {
 
     @Test
     fun `换音轨时自动选的字幕按听得懂的语言重新选，自己选的不动`() = runTest {
-        val dual = version("4k", audio = listOf(audio(1), audio(2).copy(language = "eng")), defaultAudio = 1, subtitles = listOf(subtitle(3), subtitle(4)))
+        val dual =
+            version(
+                "4k",
+                audio = listOf(audio(1), audio(2).copy(language = "eng")),
+                defaultAudio = 1,
+                subtitles = listOf(subtitle(3), subtitle(4)),
+            )
         service.details["movie"] = ServerResult.Success(detail(movie, listOf(dual)))
         settings.settings.value = PlaybackSettings(languages = LanguagePreference(understood = setOf("en")))
         val viewModel = viewModel("movie")
@@ -133,7 +147,11 @@ class DetailViewModelTest {
         val versions = listOf(
             // 服务器默认选 4（繁體）
             version("1080p", subtitles = listOf(simplified, subtitle(4).copy(title = "繁體"))),
-            version("4k", audio = listOf(audio(7), audio(8)), subtitles = listOf(subtitle(6).copy(title = "繁體"), subtitle(5).copy(title = "简体"))),
+            version(
+                "4k",
+                audio = listOf(audio(7), audio(8)),
+                subtitles = listOf(subtitle(6).copy(title = "繁體"), subtitle(5).copy(title = "简体")),
+            ),
         )
         service.details["movie"] = ServerResult.Success(detail(movie, versions))
         memory.tracks["${testSession.key}/movie"] = TrackPreference(subtitle = simplified.traits())
@@ -147,7 +165,9 @@ class DetailViewModelTest {
 
     @Test
     fun `默认选能直接播放的版本，选过的按剧记下，选回默认的就不记`() = runTest {
-        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("8k"), version("1080p"), version("720p"))))
+        service.details["movie"] = ServerResult.Success(
+            detail(movie, listOf(version("8k"), version("1080p"), version("720p"))),
+        )
         val viewModel = viewModel("movie")
         assertEquals("1080p", viewModel.playable().version?.id)
         assertEquals("1080p", viewModel.playRequest(fromStart = true)?.mediaSourceId)
@@ -160,7 +180,8 @@ class DetailViewModelTest {
 
     @Test
     fun `量好网速后重新挑版本，自己选过的不动`() = runTest {
-        val versions = listOf(version("8k"), version("1080p", audio = listOf(audio(7), audio(8)), defaultAudio = 8), version("4k"))
+        val versions =
+            listOf(version("8k"), version("1080p", audio = listOf(audio(7), audio(8)), defaultAudio = 8), version("4k"))
         service.details["movie"] = ServerResult.Success(detail(movie, versions))
         directVersions = setOf("4k")
         val measuring = Job()
@@ -185,7 +206,10 @@ class DetailViewModelTest {
         val viewModel = viewModel("movie")
         viewModel.selectAudio(1)
         viewModel.selectSubtitle(null)
-        assertEquals(TrackPreference(audio = audio(1).traits(), subtitlesOff = true), memory.tracks["${testSession.key}/movie"])
+        assertEquals(
+            TrackPreference(audio = audio(1).traits(), subtitlesOff = true),
+            memory.tracks["${testSession.key}/movie"],
+        )
         assertEquals(1, viewModel.playable().audioIndex)
         assertNull(viewModel.playable().subtitleIndex)
         // 再看一次时照着选
@@ -194,7 +218,10 @@ class DetailViewModelTest {
 
     @Test
     fun `服务器没选音轨时用文件里标为默认的，再没有就第一条`() {
-        assertEquals(2, version("a", audio = listOf(audio(1), audio(2, isDefault = true)), defaultAudio = null).initialAudio())
+        assertEquals(
+            2,
+            version("a", audio = listOf(audio(1), audio(2, isDefault = true)), defaultAudio = null).initialAudio(),
+        )
         assertEquals(1, version("b", defaultAudio = null).initialAudio())
         // 服务器给的序号不在这个版本里时不用它
         assertEquals(1, version("c", defaultAudio = 9).initialAudio())
@@ -208,7 +235,14 @@ class DetailViewModelTest {
 
     @Test
     fun `换版本时没选过的轨道用那个版本的默认，选过的找对应的`() = runTest {
-        val other = version("1080p", audio = listOf(audio(5)), subtitles = listOf(subtitle(6)), defaultAudio = 5, defaultSubtitle = null)
+        val other =
+            version(
+                "1080p",
+                audio = listOf(audio(5)),
+                subtitles = listOf(subtitle(6)),
+                defaultAudio = 5,
+                defaultSubtitle = null,
+            )
         service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"), other)))
         val viewModel = viewModel("movie")
 
@@ -231,7 +265,13 @@ class DetailViewModelTest {
         viewModel.selectAudio(1)
 
         assertEquals(
-            PlaybackRequest(itemId = "movie", mediaSourceId = "4k", startPositionMillis = 754_000, audioStreamIndex = 1, subtitleStreamIndex = 4),
+            PlaybackRequest(
+                itemId = "movie",
+                mediaSourceId = "4k",
+                startPositionMillis = 754_000,
+                audioStreamIndex = 1,
+                subtitleStreamIndex = 4,
+            ),
             viewModel.playRequest(fromStart = false),
         )
     }
@@ -380,7 +420,9 @@ class DetailViewModelTest {
     fun `电影显示所在合集里的其他电影和相似条目，单集不显示`() = runTest {
         val collection = MediaItem(id = "c1", type = MediaType.FOLDER, name = "某系列")
         val sequel = MediaItem(id = "movie2", type = MediaType.MOVIE, name = "续集")
-        service.collections = ServerResult.Success(listOf(collection, MediaItem(id = "c2", type = MediaType.FOLDER, name = "别的系列")))
+        service.collections = ServerResult.Success(
+            listOf(collection, MediaItem(id = "c2", type = MediaType.FOLDER, name = "别的系列")),
+        )
         service.collectionContents["c1"] = ServerResult.Success(listOf("movie", "movie2"))
         service.collectionContents["c2"] = ServerResult.Success(listOf("other"))
         service.itemsById["movie2"] = sequel
@@ -427,7 +469,10 @@ class DetailViewModelTest {
 
         assertEquals(listOf(trailer, featurette), viewModel.related.value.extras)
         assertEquals(PlaybackRequest(itemId = "t1"), viewModel.extraPlayRequest(trailer))
-        assertEquals(PlaybackRequest(itemId = "f1", startPositionMillis = 90_000L), viewModel.extraPlayRequest(featurette))
+        assertEquals(
+            PlaybackRequest(itemId = "f1", startPositionMillis = 90_000L),
+            viewModel.extraPlayRequest(featurette),
+        )
     }
 
     @Test
@@ -449,7 +494,9 @@ class DetailViewModelTest {
     @Test
     fun `合集还没读完时先显示更多类似`() = runTest {
         service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
-        service.similar["movie"] = ServerResult.Success(listOf(MediaItem(id = "m2", type = MediaType.MOVIE, name = "另一部")))
+        service.similar["movie"] = ServerResult.Success(
+            listOf(MediaItem(id = "m2", type = MediaType.MOVIE, name = "另一部")),
+        )
         service.collections = ServerResult.Success(listOf(MediaItem(id = "c1", type = MediaType.FOLDER, name = "系列")))
         service.collectionContents["c1"] = ServerResult.Success(listOf("movie", "m3"))
         service.itemsById["m3"] = MediaItem(id = "m3", type = MediaType.MOVIE, name = "第三部")
@@ -589,7 +636,8 @@ class DetailViewModelTest {
 
     // ---- 重看 ----
 
-    private fun watched(id: String, seasonId: String, number: Int) = episode(id, seasonId).copy(episodeNumber = number, played = true)
+    private fun watched(id: String, seasonId: String, number: Int) =
+        episode(id, seasonId).copy(episodeNumber = number, played = true)
 
     private fun watchedSeries() {
         service.details["series"] = ServerResult.Success(detail(series.copy(played = true)))
@@ -623,7 +671,9 @@ class DetailViewModelTest {
         watchedSeries()
         service.seasons = ServerResult.Success(listOf(season("s1", 1), season("s2", 2)))
         service.itemsById["e9"] = watched("e9", "s2", 9)
-        rewatchStore.accounts.value = mapOf(testSession.key to listOf(Rewatch("series", "e9", 2, 9, finished = false, watchedAtMillis = 0)))
+        rewatchStore.accounts.value = mapOf(
+            testSession.key to listOf(Rewatch("series", "e9", 2, 9, finished = false, watchedAtMillis = 0)),
+        )
 
         val state = viewModel("series").series()
 
@@ -656,7 +706,14 @@ class DetailViewModelTest {
     // ---- 缺失的单集 ----
 
     private fun missingEpisode(id: String, season: Int, number: Int) = MissingEpisode(
-        MediaItem(id = id, type = MediaType.EPISODE, name = "", seriesId = "series", seasonNumber = season, episodeNumber = number),
+        MediaItem(
+            id = id,
+            type = MediaType.EPISODE,
+            name = "",
+            seriesId = "series",
+            seasonNumber = season,
+            episodeNumber = number,
+        ),
         seasonName = null,
         airDate = null,
     )

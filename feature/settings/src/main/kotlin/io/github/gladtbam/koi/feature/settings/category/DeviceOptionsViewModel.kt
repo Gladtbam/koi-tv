@@ -23,10 +23,8 @@ import kotlinx.coroutines.flow.stateIn
 
 /** 随设备不同的播放设置在这台设备上能选哪些，以及选自动时实际是多少。 */
 @HiltViewModel
-class DeviceOptionsViewModel @Inject constructor(
-    @ApplicationContext context: Context,
-    tier: DeviceTier,
-) : ViewModel() {
+class DeviceOptionsViewModel @Inject constructor(@ApplicationContext context: Context, tier: DeviceTier) :
+    ViewModel() {
 
     internal val subtitleResolutions: List<SubtitleResolution> = tier.subtitleResolutions
     internal val autoSubtitleResolution: SubtitleResolution = tier.autoSubtitleResolution

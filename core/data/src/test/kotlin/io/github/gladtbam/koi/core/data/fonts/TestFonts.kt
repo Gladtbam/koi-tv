@@ -11,15 +11,24 @@ internal fun testFont(family: String, style: String = "Regular"): ByteArray {
     DataOutputStream(bytes).run {
         writeInt(0x00010000)
         writeShort(1)
-        writeShort(0); writeShort(0); writeShort(0)
-        writeInt(0x6E616D65); writeInt(0); writeInt(12 + 16); writeInt(0)
+        writeShort(0)
+        writeShort(0)
+        writeShort(0)
+        writeInt(0x6E616D65)
+        writeInt(0)
+        writeInt(12 + 16)
+        writeInt(0)
         writeShort(0)
         writeShort(names.size)
         writeShort(6 + 12 * names.size)
         var offset = 0
         names.forEachIndexed { i, (nameId, _) ->
-            writeShort(3); writeShort(1); writeShort(0x0409); writeShort(nameId)
-            writeShort(strings[i].size); writeShort(offset)
+            writeShort(3)
+            writeShort(1)
+            writeShort(0x0409)
+            writeShort(nameId)
+            writeShort(strings[i].size)
+            writeShort(offset)
             offset += strings[i].size
         }
         strings.forEach { write(it) }

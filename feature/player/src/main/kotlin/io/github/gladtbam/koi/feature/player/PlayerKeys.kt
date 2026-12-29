@@ -108,7 +108,8 @@ internal class PlayerKeys(
     }
 
     /** 右下角有按确认键的提示：跳过片段，或者对齐字幕。 */
-    private val showsPrompt: Boolean get() = overlays.skipPrompt != null || (state().subtitleOffer != null && state().autoSkipped == null)
+    private val showsPrompt: Boolean get() = overlays.skipPrompt != null ||
+        (state().subtitleOffer != null && state().autoSkipped == null)
 
     /** 照右下角的提示做，两个都有时先跳过，画面上显示的也是它。 */
     private fun acceptPrompt() {
@@ -128,7 +129,8 @@ internal class PlayerKeys(
     }
 
     /** 音量键这类归系统管的键；返回键虽然也归系统，这里要自己处理。 */
-    private fun isSystemKey(keyCode: Int): Boolean = keyCode != KeyEvent.KEYCODE_BACK && RemoteKeyBindings.isReserved(keyCode)
+    private fun isSystemKey(keyCode: Int): Boolean =
+        keyCode != KeyEvent.KEYCODE_BACK && RemoteKeyBindings.isReserved(keyCode)
 
     /** 逐帧看时左右键走一帧，确认键接着播放，上下键没有用；别的键照常。没在逐帧看、不是这些键时返回 false。 */
     private fun onFrameStepKey(key: KeyInput): Boolean {
@@ -148,9 +150,20 @@ internal class PlayerKeys(
     /** 跳到指定时间的面板打开时，数字键和退格键用来输入，不按绑定执行。不是这些键时返回 false。 */
     private fun onTimeKey(key: KeyInput): Boolean {
         val digit = RemoteKeyBindings.digit(key.keyCode)
-        if (overlays.panel != SidePanel.JumpToTime || (digit == null && key.keyCode != KeyEvent.KEYCODE_DEL)) return false
+        if (overlays.panel != SidePanel.JumpToTime ||
+            (digit == null && key.keyCode != KeyEvent.KEYCODE_DEL)
+        ) {
+            return false
+        }
         if (key.isFirstDown) {
-            overlays.typedTime = if (digit == null) TimeEntry.delete(overlays.typedTime) else TimeEntry.add(overlays.typedTime, digit)
+            overlays.typedTime = if (digit == null) {
+                TimeEntry.delete(overlays.typedTime)
+            } else {
+                TimeEntry.add(
+                    overlays.typedTime,
+                    digit,
+                )
+            }
             onTimeTyped()
         }
         return true
@@ -159,7 +172,9 @@ internal class PlayerKeys(
     override fun canPerform(action: RemoteAction): Boolean {
         val state = state()
         return when (action) {
-            RemoteAction.PREVIOUS_CHAPTER, RemoteAction.NEXT_CHAPTER, RemoteAction.CHAPTER_PANEL -> state.chapters.isNotEmpty()
+            RemoteAction.PREVIOUS_CHAPTER, RemoteAction.NEXT_CHAPTER,
+            RemoteAction.CHAPTER_PANEL,
+            -> state.chapters.isNotEmpty()
             RemoteAction.QUALITY_PANEL -> state.canPickQuality
             RemoteAction.NEXT_SUBTITLE -> state.subtitleOptions.any { it.available }
             RemoteAction.NEXT_AUDIO -> TrackCycling.nextAudio(state.audioOptions, state.selectedAudio) != null
@@ -175,7 +190,12 @@ internal class PlayerKeys(
         when (action) {
             RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD -> {
                 if (!overlays.frameStep && repeatCount == 0 && actions.openFrameStep()) overlays.openFrameStep()
-                if (overlays.frameStep) actions.stepFrame(forward = action == RemoteAction.FRAME_FORWARD, held = repeatCount > 0)
+                if (overlays.frameStep) {
+                    actions.stepFrame(
+                        forward = action == RemoteAction.FRAME_FORWARD,
+                        held = repeatCount > 0,
+                    )
+                }
             }
             RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER -> {
                 val direction = if (action == RemoteAction.SUBTITLE_LATER) 1 else -1

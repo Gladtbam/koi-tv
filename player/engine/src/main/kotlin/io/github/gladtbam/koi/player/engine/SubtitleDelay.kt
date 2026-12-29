@@ -178,7 +178,9 @@ internal class DelayedTextRenderer(
         val index = periodId?.let { timeline.getIndexOfPeriod(it.periodUid) } ?: return
         if (index == C.INDEX_UNSET) return
         val durationUs = timeline.getPeriod(index, period).durationUs
-        if (durationUs != C.TIME_UNSET) renderer.setFinalStreamEndPositionUs(offsetUs + durationUs - delay.atUs(durationUs))
+        if (durationUs != C.TIME_UNSET) {
+            renderer.setFinalStreamEndPositionUs(offsetUs + durationUs - delay.atUs(durationUs))
+        }
     }
 
     private val period = Timeline.Period()

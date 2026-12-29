@@ -32,7 +32,8 @@ class EmbyRemoteControlTest {
     @Test
     fun `播放指令`() {
         val text = """{"MessageType":"Play","Data":{"ItemIds":["101","102"],"StartPositionTicks":6000000000,""" +
-            """"PlayCommand":"PlayNext","MediaSourceId":"mediasource_101","AudioStreamIndex":1,"SubtitleStreamIndex":"3","StartIndex":1}}"""
+            """"PlayCommand":"PlayNext","MediaSourceId":"mediasource_101","AudioStreamIndex":1,""" +
+            """"SubtitleStreamIndex":"3","StartIndex":1}}"""
 
         assertEquals(
             RemoteCommand.Play(
@@ -53,7 +54,10 @@ class EmbyRemoteControlTest {
     fun `播放控制，包括 Emby 才有的相对跳转`() {
         assertEquals(
             RemoteCommand.Playstate(PlaystateAction.SEEK_RELATIVE, -100_000),
-            command("""{"MessageType":"Playstate","Data":{"Command":"SeekRelative","SeekPositionTicks":-1000000000}}"""),
+            command(
+                """{"MessageType":"Playstate","Data":{"Command":"SeekRelative",""" +
+                    """"SeekPositionTicks":-1000000000}}""",
+            ),
         )
         assertEquals(
             RemoteCommand.Playstate(PlaystateAction.STOP),
@@ -66,7 +70,10 @@ class EmbyRemoteControlTest {
     fun `通用指令和心跳`() {
         assertEquals(
             RemoteCommand.SetSubtitleStream(-1),
-            command("""{"MessageType":"GeneralCommand","Data":{"Name":"SetSubtitleStreamIndex","Arguments":{"Index":"-1"}}}"""),
+            command(
+                """{"MessageType":"GeneralCommand","Data":{"Name":"SetSubtitleStreamIndex",""" +
+                    """"Arguments":{"Index":"-1"}}}""",
+            ),
         )
         assertEquals(
             RemoteCommand.DisplayMessage(null, "开饭了", null),
@@ -74,11 +81,16 @@ class EmbyRemoteControlTest {
         )
         assertEquals(
             InterfaceCommand.EnterText("异国日记"),
-            command("""{"MessageType":"GeneralCommand","Data":{"Name":"SendString","ControllingUserId":"9F0C","Arguments":{"String":"异国日记"}}}"""),
+            command(
+                """{"MessageType":"GeneralCommand","Data":{"Name":"SendString","ControllingUserId":"9F0C",""" +
+                    """"Arguments":{"String":"异国日记"}}}""",
+            ),
         )
         assertEquals(
             InterfaceCommand.Press(RemoteButton.BACK),
-            command("""{"MessageType":"GeneralCommand","Data":{"Name":"Back","ControllingUserId":"9f0c","Arguments":{}}}"""),
+            command(
+                """{"MessageType":"GeneralCommand","Data":{"Name":"Back","ControllingUserId":"9f0c","Arguments":{}}}""",
+            ),
         )
         assertEquals(EmbySocketMessage.ForceKeepAlive(60), parse("""{"MessageType":"ForceKeepAlive","Data":60}"""))
         assertNull(parse("""{"MessageType":"SessionEnded","Data":{}}"""))
@@ -87,7 +99,12 @@ class EmbyRemoteControlTest {
 
     @Test
     fun `别的账号发来的、不知道是谁发来的按键都不接受`() {
-        assertNull(parse("""{"MessageType":"GeneralCommand","Data":{"Name":"Select","ControllingUserId":"1a2b","Arguments":{}}}"""))
+        assertNull(
+            parse(
+                """{"MessageType":"GeneralCommand","Data":{"Name":"Select","ControllingUserId":"1a2b",""" +
+                    """"Arguments":{}}}""",
+            ),
+        )
         assertNull(parse("""{"MessageType":"GeneralCommand","Data":{"Name":"Select","Arguments":{}}}"""))
     }
 
@@ -95,12 +112,16 @@ class EmbyRemoteControlTest {
     fun `内容变了的通知`() {
         assertEquals(
             ServerChange.UserDataChanged,
-            command("""{"MessageType":"UserDataChanged","Data":{"UserId":"1","UserDataList":[{"ItemId":"101","Played":true}]}}"""),
+            command(
+                """{"MessageType":"UserDataChanged","Data":{"UserId":"1","UserDataList":[{"ItemId":"101",""" +
+                    """"Played":true}]}}""",
+            ),
         )
         assertEquals(
             ServerChange.LibraryChanged(added = true, changedIds = setOf("102", "103"), libraryIds = setOf("4")),
             command(
-                """{"MessageType":"LibraryChanged","Data":{"FoldersAddedTo":["9"],"ItemsAdded":["101"],"ItemsUpdated":["102"],""" +
+                """{"MessageType":"LibraryChanged","Data":{"FoldersAddedTo":["9"],"ItemsAdded":["101"],""" +
+                    """"ItemsUpdated":["102"],""" +
                     """"ItemsRemoved":["103"],"CollectionFolders":["4"],"IsEmpty":false}}""",
             ),
         )
@@ -116,19 +137,39 @@ class EmbyRemoteControlTest {
         val urls = mutableListOf<HttpUrl>()
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             urls += chain.request().url
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(204).message("").body("".toResponseBody()).build()
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(204)
+                .message("")
+                .body("".toResponseBody())
+                .build()
         }.build()
         val remote = EmbyRemoteControl(EmbyHttp(client, EmbyClientInfo("Koi", "0.1.0", "dev1", "TV")))
-        val session = Session(ServerInfo("server", "家里", "4.10", ServerType.EMBY, "http://nas/emby"), me, "koi", "token")
-        val play = RemoteCommand.Play(listOf("101", "102"), startPositionMillis = 754_000, mediaSourceId = "mediasource_101", subtitleStreamIndex = 3)
-        assertEquals(ServerResult.Success(Unit), runBlocking { remote.playOn(session, OtherDevice("a/b", "Chrome", null), play) })
+        val session =
+            Session(ServerInfo("server", "家里", "4.10", ServerType.EMBY, "http://nas/emby"), me, "koi", "token")
+        val play =
+            RemoteCommand.Play(
+                listOf("101", "102"),
+                startPositionMillis = 754_000,
+                mediaSourceId = "mediasource_101",
+                subtitleStreamIndex = 3,
+            )
+        assertEquals(
+            ServerResult.Success(Unit),
+            runBlocking { remote.playOn(session, OtherDevice("a/b", "Chrome", null), play) },
+        )
         val url = urls.single()
         assertEquals("/emby/Sessions/a%2Fb/Playing", url.encodedPath)
         val query = url.queryParameterNames.filter { !it.startsWith("X-Emby") }.associateWith { url.queryParameter(it) }
         assertEquals(
             mapOf(
-                "PlayCommand" to "PlayNow", "ItemIds" to "101,102", "StartIndex" to "0", "StartPositionTicks" to "7540000000",
-                "MediaSourceId" to "mediasource_101", "SubtitleStreamIndex" to "3",
+                "PlayCommand" to "PlayNow",
+                "ItemIds" to "101,102",
+                "StartIndex" to "0",
+                "StartPositionTicks" to "7540000000",
+                "MediaSourceId" to "mediasource_101",
+                "SubtitleStreamIndex" to "3",
             ),
             query,
         )

@@ -34,12 +34,15 @@ internal data class StoredSearchHistory(
 )
 
 internal object StoredSearchHistorySerializer :
-    Serializer<StoredSearchHistory> by StoredJsonSerializer(StoredSearchHistory.serializer(), StoredSearchHistory(), "搜索历史")
+    Serializer<StoredSearchHistory> by StoredJsonSerializer(
+        StoredSearchHistory.serializer(),
+        StoredSearchHistory(),
+        "搜索历史",
+    )
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件。 */
-internal class DataStoreSearchHistoryRepository(
-    private val dataStore: DataStore<StoredSearchHistory>,
-) : SearchHistoryRepository {
+internal class DataStoreSearchHistoryRepository(private val dataStore: DataStore<StoredSearchHistory>) :
+    SearchHistoryRepository {
 
     override fun history(accountKey: String): Flow<List<String>> =
         dataStore.data.map { it.accounts[accountKey].orEmpty() }.distinctUntilChanged()
@@ -49,7 +52,10 @@ internal class DataStoreSearchHistoryRepository(
         if (text.isEmpty()) return
         dataStore.updateData { stored ->
             val others = stored.accounts[accountKey].orEmpty().filterNot { it.equals(text, ignoreCase = true) }
-            stored.copy(accounts = stored.accounts + (accountKey to (listOf(text) + others).take(SearchHistoryRepository.LIMIT)))
+            stored.copy(
+                accounts = stored.accounts +
+                    (accountKey to (listOf(text) + others).take(SearchHistoryRepository.LIMIT)),
+            )
         }
     }
 

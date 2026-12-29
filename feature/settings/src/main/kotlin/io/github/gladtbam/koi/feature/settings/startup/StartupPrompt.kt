@@ -85,7 +85,10 @@ private fun NoticeDialog(
     onOpenTerms: () -> Unit,
 ) {
     PromptDialog(
-        spoken = spokenList(stringResource(R.string.startup_notice_title), stringResource(R.string.startup_notice_server)),
+        spoken = spokenList(
+            stringResource(R.string.startup_notice_title),
+            stringResource(R.string.startup_notice_server),
+        ),
         onDismiss = onContinue,
         maxWidth = 760.dp,
     ) { initialFocus ->
@@ -118,7 +121,10 @@ private fun NoticeDialog(
 @Composable
 private fun CrashDialog(crash: PendingCrash, onSend: () -> Unit, onDiscard: () -> Unit, onAlwaysSend: (() -> Unit)?) {
     PromptDialog(
-        spoken = spokenList(stringResource(R.string.telemetry_crash_title), stringResource(R.string.telemetry_crash_body)),
+        spoken = spokenList(
+            stringResource(R.string.telemetry_crash_title),
+            stringResource(R.string.telemetry_crash_body),
+        ),
         onDismiss = onDiscard,
     ) { initialFocus ->
         Text(stringResource(R.string.telemetry_crash_title), style = MaterialTheme.typography.titleLarge)
@@ -136,7 +142,9 @@ private fun CrashDialog(crash: PendingCrash, onSend: () -> Unit, onDiscard: () -
                 Text(stringResource(R.string.telemetry_crash_send))
             }
             Button(onClick = onDiscard) { Text(stringResource(R.string.telemetry_crash_discard)) }
-            if (onAlwaysSend != null) OutlinedButton(onClick = onAlwaysSend) { Text(stringResource(R.string.telemetry_crash_always)) }
+            if (onAlwaysSend != null) {
+                OutlinedButton(onClick = onAlwaysSend) { Text(stringResource(R.string.telemetry_crash_always)) }
+            }
         }
     }
 }

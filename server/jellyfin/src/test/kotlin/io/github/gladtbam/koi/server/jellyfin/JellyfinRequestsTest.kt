@@ -27,12 +27,22 @@ class JellyfinRequestsTest {
     private fun id(number: Int) = "00000000-0000-0000-0000-%012d".format(number)
 
     private val session = Session(
-        server = ServerInfo(id = "server", name = "NAS", version = "10.11.0", baseUrl = "http://nas", type = ServerType.JELLYFIN),
-        userId = id(99), userName = "koi", accessToken = "token",
+        server = ServerInfo(
+            id = "server",
+            name = "NAS",
+            version = "10.11.0",
+            baseUrl = "http://nas",
+            type = ServerType.JELLYFIN,
+        ),
+        userId = id(99),
+        userName = "koi",
+        accessToken = "token",
     )
     private val library = MediaLibrary(id = id(1), name = "电影", type = LibraryType.MOVIES, image = null)
     private val everything = BrowseFilter(
-        played = PlayedFilter.UNPLAYED, favoritesOnly = true, genreIds = setOf(id(2), id(12)), year = 2019, tags = setOf("百合"), studioIds = setOf(id(3)), only4k = true,
+        played = PlayedFilter.UNPLAYED, favoritesOnly = true, genreIds = setOf(id(2), id(12)), year = 2019,
+        tags = setOf("百合"),
+        studioIds = setOf(id(3)), only4k = true,
         officialRating = "PG-13", hasSubtitles = false,
     )
 
@@ -49,19 +59,43 @@ class JellyfinRequestsTest {
         add("browse 电影 全部筛选" to { browse(session, id(1), BrowseKind.MOVIES, BrowseSort.DATE_ADDED, everything, 0, 60) })
         add(
             "browse 剧集 连载中" to {
-                browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(status = SeriesStatus.CONTINUING, hasSubtitles = true), 0, 60)
+                browse(
+                    session,
+                    id(1),
+                    BrowseKind.TV_SHOWS,
+                    BrowseSort.NAME,
+                    BrowseFilter(status = SeriesStatus.CONTINUING, hasSubtitles = true),
+                    0,
+                    60,
+                )
             },
         )
         add(
             "browse 剧集 首播季度" to {
-                browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER), 0, 60)
+                browse(
+                    session,
+                    id(1),
+                    BrowseKind.TV_SHOWS,
+                    BrowseSort.NAME,
+                    BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER),
+                    0,
+                    60,
+                )
             },
         )
-        add("browse 列表视图" to { browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(), 60, 60, details = true) })
+        add(
+            "browse 列表视图" to {
+                browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(), 60, 60, details = true)
+            },
+        )
         add("browse 所有作品" to { browse(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browse 文件夹" to { browse(session, id(1), BrowseKind.FOLDER, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browseNames 电影 全部筛选" to { browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, everything) })
-        add("browseNames 所有作品" to { browseNames(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter()) })
+        add(
+            "browseNames 所有作品" to {
+                browseNames(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter())
+            },
+        )
         add("filterOptions" to { filterOptions(session, id(1), BrowseKind.TV_SHOWS) })
         add("facetCounts" to { facetCounts(session, id(1), BrowseKind.TV_SHOWS) })
         add("upcomingEpisodes" to { upcomingEpisodes(session, id(1), 100) })
@@ -74,7 +108,9 @@ class JellyfinRequestsTest {
         add("nextEpisode" to { nextEpisode(session, id(4), id(6)) })
         add("previousEpisode" to { previousEpisode(session, id(4), id(8)) })
         add("seriesNextUp" to { seriesNextUp(session, id(4)) })
-        SearchCategory.entries.forEach { category -> add("search $category" to { search(session, "小书痴 & 1", category, 20) }) }
+        SearchCategory.entries.forEach { category ->
+            add("search $category" to { search(session, "小书痴 & 1", category, 20) })
+        }
         add("searchPeople" to { searchPeople(session, "小书痴 & 1", 20) })
         add("searchNames" to { searchNames(session) })
         add("itemsByIds" to { itemsByIds(session, listOf(id(6), id(7))) })
@@ -97,7 +133,8 @@ class JellyfinRequestsTest {
             if (ARRAYS.any(path::endsWith)) {
                 "[]"
             } else {
-                """{"Items":[{"Id":"${id(7)}","Type":"Episode"},{"Id":"${id(8)}","Type":"Episode"}],"TotalRecordCount":2,"StartIndex":0}"""
+                """{"Items":[{"Id":"${id(7)}","Type":"Episode"},{"Id":"${id(8)}","Type":"Episode"}],""" +
+                    """"TotalRecordCount":2,"StartIndex":0}"""
             }
         }
         val service = JellyfinLibraryService(api.clients)
@@ -131,7 +168,11 @@ class JellyfinRequestsTest {
 
     @Test
     fun `按 ID 读很多条目时分几次读，顺序不变`() {
-        val api = FakeJellyfinApi { "{\"Items\":[{\"Id\":\"${id(7)}\",\"Type\":\"Movie\"},{\"Id\":\"${id(150)}\",\"Type\":\"Movie\"}],\"TotalRecordCount\":2,\"StartIndex\":0}" }
+        val api =
+            FakeJellyfinApi {
+                "{\"Items\":[{\"Id\":\"${id(7)}\",\"Type\":\"Movie\"},{\"Id\":\"${id(150)}\",\"Type\":\"Movie\"}]," +
+                    "\"TotalRecordCount\":2,\"StartIndex\":0}"
+            }
         val ids = (250 downTo 1).map(::id)
         val result = runBlocking { JellyfinLibraryService(api.clients).itemsByIds(session, ids + id(7)) }
         assertEquals(listOf(100, 100, 50), api.requests.map { it.split("ids=").size - 1 })

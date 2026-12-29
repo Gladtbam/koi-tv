@@ -16,7 +16,8 @@ internal class SettingsMerge(private val defaults: JsonObject) {
      * 在 [server] 上放上这台电视改过的（[local] 和 [base] 不同的）几项，其余都照服务器的，包括这个版本不认识的。
      * [base] 为 null 时 [local] 的每一项都算改过。
      */
-    fun merge(server: JsonObject, base: JsonObject?, local: JsonObject): JsonObject = merge(server, base, local, defaults)
+    fun merge(server: JsonObject, base: JsonObject?, local: JsonObject): JsonObject =
+        merge(server, base, local, defaults)
 
     private fun merge(server: JsonObject, base: JsonObject?, local: JsonObject, defaults: JsonObject): JsonObject {
         val merged = server.toMutableMap()
@@ -47,7 +48,11 @@ internal class SettingsMerge(private val defaults: JsonObject) {
             val default = defaults[key] as? JsonObject
             when {
                 existing == null -> completed[key] = value
-                existing is JsonObject && value is JsonObject && default != null -> completed[key] = complete(existing, value, default)
+                existing is JsonObject && value is JsonObject && default != null -> completed[key] = complete(
+                    existing,
+                    value,
+                    default,
+                )
             }
         }
         return JsonObject(completed)

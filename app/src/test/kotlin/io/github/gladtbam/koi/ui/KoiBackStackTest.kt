@@ -69,7 +69,9 @@ class KoiBackStackTest {
         assertEquals(LibraryKey("lib", "周末看", BrowseKind.MOVIES, facet = mystery), stack.last())
 
         val unwatched = HomeRowView(filter = BrowseFilter(played = PlayedFilter.UNPLAYED))
-        stack.openRow(CustomHomeRow("lib", "周末看", BrowseKind.MOVIES, facet = mystery, view = unwatched, listName = "悬疑 · 电影"))
+        stack.openRow(
+            CustomHomeRow("lib", "周末看", BrowseKind.MOVIES, facet = mystery, view = unwatched, listName = "悬疑 · 电影"),
+        )
         assertEquals("悬疑 · 电影", (stack.last() as LibraryKey).listName)
         stack.openRow(CustomHomeRow("lib", "周日看", BrowseKind.MOVIES, facet = mystery, view = unwatched))
         assertEquals("悬疑", (stack.last() as LibraryKey).listName)

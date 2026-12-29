@@ -38,16 +38,21 @@ class ServerRoute(private val addresses: List<URL>, val headers: List<ServerHead
     fun isServer(url: URL): Boolean = addresses.any { isSameServer(it, url) }
 
     /** [url] 的协议、主机和端口和其中一个地址都一样。 */
-    internal fun isAt(url: URL): Boolean = addresses.any { it.protocol.equals(url.protocol, ignoreCase = true) && isSameServer(it, url) }
+    internal fun isAt(url: URL): Boolean =
+        addresses.any { it.protocol.equals(url.protocol, ignoreCase = true) && isSameServer(it, url) }
 
     /** 没写端口的地址，连接时还会同时试默认端口上的，见 [defaultServerPort]：[url] 是那样的一个。 */
     internal fun isDefaultPortOf(url: URL): Boolean = addresses.any {
-        it.port < 0 && it.protocol.equals(url.protocol, ignoreCase = true) && it.host.equals(url.host, ignoreCase = true) &&
+        it.port < 0 && it.protocol.equals(url.protocol, ignoreCase = true) && it.host.equals(
+            url.host,
+            ignoreCase = true,
+        ) &&
             url.port == defaultServerPort(url.protocol)
     }
 
     /** 用户填了代理、另外还有别处的地址时，局域网地址是在家里直接连的，不走代理；只有局域网地址时，就是要通过代理才到得了。 */
-    fun proxyTo(url: URL): ServerProxy? = proxy?.takeUnless { url.isLocal && addresses.any { address -> !address.isLocal } }
+    fun proxyTo(url: URL): ServerProxy? =
+        proxy?.takeUnless { url.isLocal && addresses.any { address -> !address.isLocal } }
 
     /** 加上一个还没有存下的地址。 */
     fun withAddress(url: URL) = ServerRoute(addresses + url, headers, proxy)
@@ -127,7 +132,8 @@ internal val URL.isLocal: Boolean
 fun hasLocalHost(address: String): Boolean = serverUrl(address)?.isLocal == true
 
 /** 只在局域网里有的主机名，如 nas、nas.local。IP 地址不算。 */
-fun isLocalName(host: String): Boolean = ':' !in host && ('.' !in host || LOCAL_SUFFIXES.any { host.endsWith(it, ignoreCase = true) })
+fun isLocalName(host: String): Boolean =
+    ':' !in host && ('.' !in host || LOCAL_SUFFIXES.any { host.endsWith(it, ignoreCase = true) })
 
 private val LOCAL_IPV4 = Regex("^(10|127|192\\.168|169\\.254|172\\.(1[6-9]|2[0-9]|3[01]))\\.")
 private val LOCAL_IPV6 = Regex("^(fe[89ab][0-9a-f]|f[cd][0-9a-f]{2}):")

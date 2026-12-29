@@ -86,7 +86,13 @@ interface PlaybackMemoryRepository {
     suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String): Map<String, AlignedSubtitle>
 
     /** 记下外挂字幕 [subtitle] 单独错开多少，别的字幕不受影响。 */
-    suspend fun rememberAlignedSubtitle(session: Session, itemId: String, versionId: String, subtitle: String, aligned: AlignedSubtitle)
+    suspend fun rememberAlignedSubtitle(
+        session: Session,
+        itemId: String,
+        versionId: String,
+        subtitle: String,
+        aligned: AlignedSubtitle,
+    )
 }
 
 /**
@@ -215,11 +221,15 @@ internal class DataStorePlaybackMemoryRepository(
 
     override suspend fun rememberLoudness(session: Session, group: String, loudness: Loudness) {
         val entry = trackKey(session, group) to RememberedLoudness(loudness.lufs, loudness.seconds, now())
-        dataStore.updateData { memory -> memory.copy(loudness = (memory.loudness + entry).newest(maxEntries) { it.updatedAt }) }
+        dataStore.updateData { memory ->
+            memory.copy(loudness = (memory.loudness + entry).newest(maxEntries) { it.updatedAt })
+        }
     }
 
     override suspend fun clearLoudness(accountKey: String) {
-        dataStore.updateData { memory -> memory.copy(loudness = memory.loudness.filterKeys { !it.startsWith("$accountKey/") }) }
+        dataStore.updateData { memory ->
+            memory.copy(loudness = memory.loudness.filterKeys { !it.startsWith("$accountKey/") })
+        }
     }
 
     override suspend fun stereoSide(session: Session, group: String): StereoSide =
@@ -246,7 +256,9 @@ internal class DataStorePlaybackMemoryRepository(
             val decodings = if (decoding == VideoDecoding.AUTO) {
                 memory.videoDecodings - key
             } else {
-                (memory.videoDecodings + (key to RememberedVideoDecoding(decoding, now()))).newest(maxEntries) { it.updatedAt }
+                (memory.videoDecodings + (key to RememberedVideoDecoding(decoding, now()))).newest(maxEntries) {
+                    it.updatedAt
+                }
             }
             memory.copy(videoDecodings = decodings)
         }
@@ -276,7 +288,9 @@ internal class DataStorePlaybackMemoryRepository(
             val delays = if (delayMillis == 0L) {
                 memory.subtitleDelays - key
             } else {
-                (memory.subtitleDelays + (key to RememberedDelay(delayMillis, now()))).newest(maxEntries) { it.updatedAt }
+                (memory.subtitleDelays + (key to RememberedDelay(delayMillis, now()))).newest(maxEntries) {
+                    it.updatedAt
+                }
             }
             memory.copy(subtitleDelays = delays)
         }
@@ -297,19 +311,31 @@ internal class DataStorePlaybackMemoryRepository(
         }
     }
 
-    override suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String): Map<String, AlignedSubtitle> {
+    override suspend fun alignedSubtitles(
+        session: Session,
+        itemId: String,
+        versionId: String,
+    ): Map<String, AlignedSubtitle> {
         val prefix = delayKey(session, itemId, versionId) + "/"
         return dataStore.data.first().alignedSubtitles
             .filterKeys { it.startsWith(prefix) }
             .entries.associate { (key, value) -> key.removePrefix(prefix) to value.toAligned() }
     }
 
-    override suspend fun rememberAlignedSubtitle(session: Session, itemId: String, versionId: String, subtitle: String, aligned: AlignedSubtitle) {
+    override suspend fun rememberAlignedSubtitle(
+        session: Session,
+        itemId: String,
+        versionId: String,
+        subtitle: String,
+        aligned: AlignedSubtitle,
+    ) {
         val key = delayKey(session, itemId, versionId) + "/" + subtitle
         dataStore.updateData { memory ->
             val timing = aligned.timing
             val remembered = RememberedAlignment(timing?.delayMillis, timing?.driftPpm ?: 0, aligned.settled, now())
-            memory.copy(alignedSubtitles = (memory.alignedSubtitles + (key to remembered)).newest(maxEntries) { it.updatedAt })
+            memory.copy(
+                alignedSubtitles = (memory.alignedSubtitles + (key to remembered)).newest(maxEntries) { it.updatedAt },
+            )
         }
     }
 
@@ -324,7 +350,8 @@ internal class DataStorePlaybackMemoryRepository(
 
     private fun trackKey(session: Session, group: String) = "${session.key}/$group"
 
-    private fun delayKey(session: Session, itemId: String, versionId: String) = "${session.server.id}/$itemId/$versionId"
+    private fun delayKey(session: Session, itemId: String, versionId: String) =
+        "${session.server.id}/$itemId/$versionId"
 
     private companion object {
         /** 一条几百字节，500 条也不到 0.5 MB。 */
@@ -334,6 +361,14 @@ internal class DataStorePlaybackMemoryRepository(
 
 /** 只留最新的 [limit] 条。 */
 private inline fun <V> Map<String, V>.newest(limit: Int, crossinline updatedAt: (V) -> Long): Map<String, V> =
-    if (size <= limit) this else entries.sortedByDescending { updatedAt(it.value) }.take(limit).associate { it.toPair() }
+    if (size <= limit) {
+        this
+    } else {
+        entries.sortedByDescending { updatedAt(it.value) }.take(limit).associate { it.toPair() }
+    }
 
-internal object PlaybackMemorySerializer : Serializer<PlaybackMemory> by StoredJsonSerializer(PlaybackMemory.serializer(), PlaybackMemory(), "播放记忆")
+internal object PlaybackMemorySerializer : Serializer<PlaybackMemory> by StoredJsonSerializer(
+    PlaybackMemory.serializer(),
+    PlaybackMemory(),
+    "播放记忆",
+)

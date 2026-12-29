@@ -46,23 +46,37 @@ class RemoteKeyBindingsTest {
         assertFalse(RemoteKeyBindings.hasLongPress(RemoteAction.SCRUB_FORWARD))
         assertTrue(RemoteKeyBindings.hasLongPress(null))
         // 给右键设了长按也不生效，因为右键按住是快进
-        val long = RemoteKeyBindings.withLongPressAction(emptyMap(), listOf(KeyEvent.KEYCODE_DPAD_RIGHT), RemoteAction.NEXT_EPISODE)
+        val long =
+            RemoteKeyBindings.withLongPressAction(
+                emptyMap(),
+                listOf(KeyEvent.KEYCODE_DPAD_RIGHT),
+                RemoteAction.NEXT_EPISODE,
+            )
         assertEquals(mapOf(KeyEvent.KEYCODE_DPAD_RIGHT to "NEXT_EPISODE"), long)
         assertNull(RemoteKeyBindings.resolveLongPress(emptyMap(), long)[KeyEvent.KEYCODE_DPAD_RIGHT])
         // 右键按一下改成后退 10 秒后，长按就生效了
-        val press = RemoteKeyBindings.withAction(emptyMap(), listOf(KeyEvent.KEYCODE_DPAD_RIGHT), RemoteAction.SEEK_FORWARD)
-        assertEquals(RemoteAction.NEXT_EPISODE, RemoteKeyBindings.resolveLongPress(press, long)[KeyEvent.KEYCODE_DPAD_RIGHT])
+        val press =
+            RemoteKeyBindings.withAction(emptyMap(), listOf(KeyEvent.KEYCODE_DPAD_RIGHT), RemoteAction.SEEK_FORWARD)
+        assertEquals(
+            RemoteAction.NEXT_EPISODE,
+            RemoteKeyBindings.resolveLongPress(press, long)[KeyEvent.KEYCODE_DPAD_RIGHT],
+        )
         // 上键按一下改成调字幕时间后，默认的长按换音轨也没了
-        val delay = RemoteKeyBindings.withAction(emptyMap(), listOf(KeyEvent.KEYCODE_DPAD_UP), RemoteAction.SUBTITLE_LATER)
+        val delay =
+            RemoteKeyBindings.withAction(emptyMap(), listOf(KeyEvent.KEYCODE_DPAD_UP), RemoteAction.SUBTITLE_LATER)
         assertNull(RemoteKeyBindings.resolveLongPress(delay, emptyMap())[KeyEvent.KEYCODE_DPAD_UP])
     }
 
     @Test
     fun 长按可以设成无操作_不能选按住连续执行的操作() {
-        val long = RemoteKeyBindings.withLongPressAction(emptyMap(), listOf(KeyEvent.KEYCODE_DPAD_UP), RemoteAction.NONE)
+        val long =
+            RemoteKeyBindings.withLongPressAction(emptyMap(), listOf(KeyEvent.KEYCODE_DPAD_UP), RemoteAction.NONE)
         assertEquals(mapOf(KeyEvent.KEYCODE_DPAD_UP to "NONE"), long)
         assertNull(RemoteKeyBindings.resolveLongPress(emptyMap(), long)[KeyEvent.KEYCODE_DPAD_UP])
-        assertEquals(emptyMap<Int, String>(), RemoteKeyBindings.withLongPressAction(long, listOf(KeyEvent.KEYCODE_DPAD_UP), RemoteAction.NEXT_AUDIO))
+        assertEquals(
+            emptyMap<Int, String>(),
+            RemoteKeyBindings.withLongPressAction(long, listOf(KeyEvent.KEYCODE_DPAD_UP), RemoteAction.NEXT_AUDIO),
+        )
         assertTrue(RemoteAction.NONE in RemoteKeyBindings.longPressActionsFor(KeyEvent.KEYCODE_DPAD_CENTER))
         for (hold in RemoteKeyBindings.HOLD_ACTIONS) {
             assertFalse(hold in RemoteKeyBindings.longPressActionsFor(KeyEvent.KEYCODE_MENU))
@@ -83,7 +97,8 @@ class RemoteKeyBindingsTest {
 
     @Test
     fun 改成默认的操作时不存_无操作只存默认键的() {
-        var overrides = RemoteKeyBindings.withAction(emptyMap(), listOf(KeyEvent.KEYCODE_CHANNEL_UP), RemoteAction.NEXT_EPISODE)
+        var overrides =
+            RemoteKeyBindings.withAction(emptyMap(), listOf(KeyEvent.KEYCODE_CHANNEL_UP), RemoteAction.NEXT_EPISODE)
         assertEquals(mapOf(KeyEvent.KEYCODE_CHANNEL_UP to "NEXT_EPISODE"), overrides)
         overrides = RemoteKeyBindings.withAction(overrides, listOf(KeyEvent.KEYCODE_MENU), RemoteAction.NONE)
         overrides = RemoteKeyBindings.withAction(overrides, listOf(KeyEvent.KEYCODE_CHANNEL_UP), RemoteAction.NONE)
@@ -101,26 +116,41 @@ class RemoteKeyBindingsTest {
             RemoteAction.SEEK_FORWARD,
         )
         assertEquals(RemoteAction.SEEK_FORWARD, RemoteKeyBindings.resolve(overrides)[KeyEvent.KEYCODE_DPAD_LEFT])
-        assertEquals(overrides, RemoteKeyBindings.withAction(overrides, listOf(KeyEvent.KEYCODE_DPAD_LEFT), RemoteAction.NONE))
+        assertEquals(
+            overrides,
+            RemoteKeyBindings.withAction(overrides, listOf(KeyEvent.KEYCODE_DPAD_LEFT), RemoteAction.NONE),
+        )
         assertFalse(RemoteAction.NONE in RemoteKeyBindings.actionsFor(KeyEvent.KEYCODE_DPAD_UP))
         // 文件里被改成无操作也不认
         val edited = mapOf(KeyEvent.KEYCODE_DPAD_UP to "NONE")
-        assertEquals(RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD, RemoteKeyBindings.resolve(edited)[KeyEvent.KEYCODE_DPAD_UP])
+        assertEquals(
+            RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD,
+            RemoteKeyBindings.resolve(edited)[KeyEvent.KEYCODE_DPAD_UP],
+        )
     }
 
     @Test
     fun 跳到几成只有数字键能选() {
         assertTrue(RemoteAction.JUMP_BY_DIGIT in RemoteKeyBindings.actionsFor(KeyEvent.KEYCODE_0))
         assertFalse(RemoteAction.JUMP_BY_DIGIT in RemoteKeyBindings.actionsFor(KeyEvent.KEYCODE_PROG_RED))
-        val overrides = RemoteKeyBindings.withAction(emptyMap(), listOf(KeyEvent.KEYCODE_PROG_RED), RemoteAction.JUMP_BY_DIGIT)
+        val overrides =
+            RemoteKeyBindings.withAction(emptyMap(), listOf(KeyEvent.KEYCODE_PROG_RED), RemoteAction.JUMP_BY_DIGIT)
         assertEquals(emptyMap<Int, String>(), overrides)
     }
 
     @Test
     fun 系统的键不能设置() {
-        for (key in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_POWER)) {
+        for (key in listOf(
+            KeyEvent.KEYCODE_BACK,
+            KeyEvent.KEYCODE_HOME,
+            KeyEvent.KEYCODE_VOLUME_UP,
+            KeyEvent.KEYCODE_POWER,
+        )) {
             assertTrue(RemoteKeyBindings.isReserved(key))
-            assertEquals(emptyMap<Int, String>(), RemoteKeyBindings.withAction(emptyMap(), listOf(key), RemoteAction.PLAY_PAUSE))
+            assertEquals(
+                emptyMap<Int, String>(),
+                RemoteKeyBindings.withAction(emptyMap(), listOf(key), RemoteAction.PLAY_PAUSE),
+            )
         }
         assertFalse(RemoteKeyBindings.isReserved(KeyEvent.KEYCODE_MENU))
     }
@@ -139,7 +169,10 @@ class RemoteKeyBindingsTest {
         val help = RemoteKeyBindings.help(RemoteKeyBindings.resolveAll(emptyMap(), emptyMap()))
 
         assertEquals(RemoteKeyBindings.NAVIGATION_KEYS + KeyEvent.KEYCODE_MENU, help.map { it.keys.single() })
-        assertEquals(RemoteKeyHelp(listOf(KeyEvent.KEYCODE_DPAD_CENTER), RemoteAction.PLAY_PAUSE, RemoteAction.SHOW_CONTROLS), help.first())
+        assertEquals(
+            RemoteKeyHelp(listOf(KeyEvent.KEYCODE_DPAD_CENTER), RemoteAction.PLAY_PAUSE, RemoteAction.SHOW_CONTROLS),
+            help.first(),
+        )
         // 左右键按住就是连续快退快进，没有长按
         assertEquals(RemoteKeyHelp(listOf(KeyEvent.KEYCODE_DPAD_LEFT), RemoteAction.SCRUB_BACK, null), help[3])
     }
@@ -153,7 +186,8 @@ class RemoteKeyBindingsTest {
             KeyEvent.KEYCODE_MEDIA_NEXT to RemoteAction.NEXT_EPISODE.name,
         )
         fun others(overrides: Map<Int, String>) =
-            RemoteKeyBindings.help(RemoteKeyBindings.resolveAll(overrides, emptyMap())).drop(RemoteKeyBindings.NAVIGATION_KEYS.size)
+            RemoteKeyBindings.help(RemoteKeyBindings.resolveAll(overrides, emptyMap()))
+                .drop(RemoteKeyBindings.NAVIGATION_KEYS.size)
 
         val help = RemoteKeyBindings.help(RemoteKeyBindings.resolveAll(changed + digits, emptyMap()))
         assertEquals(RemoteAction.SUBTITLE_PANEL, help[1].press)
@@ -169,15 +203,26 @@ class RemoteKeyBindingsTest {
             listOf(listOf(KeyEvent.KEYCODE_MEDIA_NEXT), listOf(KeyEvent.KEYCODE_5)),
             others(changed + (KeyEvent.KEYCODE_5 to RemoteAction.NEXT_AUDIO.name)).map { it.keys },
         )
-        val many = listOf(KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_PROG_GREEN, KeyEvent.KEYCODE_PROG_BLUE, KeyEvent.KEYCODE_INFO)
+        val many =
+            listOf(
+                KeyEvent.KEYCODE_PROG_RED,
+                KeyEvent.KEYCODE_PROG_GREEN,
+                KeyEvent.KEYCODE_PROG_BLUE,
+                KeyEvent.KEYCODE_INFO,
+            )
         assertEquals(2, others(many.associateWith { RemoteAction.PLAYBACK_INFO.name }).size)
     }
 
     @Test
     fun `导入的文件里给系统的键设的操作不算`() {
-        val bindings = RemoteKeyBindings.resolve(mapOf(KeyEvent.KEYCODE_VOLUME_UP to RemoteAction.PLAY_PAUSE.name, KeyEvent.KEYCODE_BACK to RemoteAction.PLAY_PAUSE.name))
+        val bindings =
+            RemoteKeyBindings.resolve(
+                mapOf(
+                    KeyEvent.KEYCODE_VOLUME_UP to RemoteAction.PLAY_PAUSE.name,
+                    KeyEvent.KEYCODE_BACK to RemoteAction.PLAY_PAUSE.name,
+                ),
+            )
         assertEquals(null, bindings[KeyEvent.KEYCODE_VOLUME_UP])
         assertEquals(null, bindings[KeyEvent.KEYCODE_BACK])
     }
-
 }

@@ -62,7 +62,10 @@ fun DetailScreen(
             is DetailUiState.Playable -> {
                 // 播放回来后按钮可能变了（比如从头播放后进度被清掉，“从头播放”按钮没了），
                 // 焦点所在的按钮消失时重新恢复焦点；焦点还在页面上时 RestoreFocusEffect 不会动它
-                RestoreFocusEffect(focusMemory, state.detail.item.id to (state.detail.item.resumePositionMillis != null))
+                RestoreFocusEffect(
+                    focusMemory,
+                    state.detail.item.id to (state.detail.item.resumePositionMillis != null),
+                )
                 PlayableContent(
                     state = state,
                     focusMemory = focusMemory,

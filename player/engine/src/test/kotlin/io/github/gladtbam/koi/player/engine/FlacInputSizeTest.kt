@@ -52,7 +52,9 @@ class FlacInputSizeTest {
         assertEquals(76864, FlacInputSize.of(flacFormat(codecPrivate(maxFrameSize = 0))))
         assertEquals(
             4608 * 2 * 17 / 8 + 64,
-            FlacInputSize.of(flacFormat(codecPrivate(maxBlockSize = 4608, maxFrameSize = 0, channels = 2, bitsPerSample = 16))),
+            FlacInputSize.of(
+                flacFormat(codecPrivate(maxBlockSize = 4608, maxFrameSize = 0, channels = 2, bitsPerSample = 16)),
+            ),
         )
     }
 
@@ -60,8 +62,14 @@ class FlacInputSizeTest {
     fun `ignores data that is not a FLAC stream header`() {
         val valid = codecPrivate(maxFrameSize = 52546)
         assertEquals(Format.NO_VALUE, FlacInputSize.fromInitializationData(valid.copyOfRange(0, 20)))
-        assertEquals(Format.NO_VALUE, FlacInputSize.fromInitializationData(byteArrayOf(0) + valid.copyOfRange(1, valid.size)))
-        assertEquals(Format.NO_VALUE, FlacInputSize.fromInitializationData(codecPrivate(maxFrameSize = 52546, blockType = 4)))
+        assertEquals(
+            Format.NO_VALUE,
+            FlacInputSize.fromInitializationData(byteArrayOf(0) + valid.copyOfRange(1, valid.size)),
+        )
+        assertEquals(
+            Format.NO_VALUE,
+            FlacInputSize.fromInitializationData(codecPrivate(maxFrameSize = 52546, blockType = 4)),
+        )
         // 最后一块的标志位不影响
         assertEquals(52546, FlacInputSize.fromInitializationData(codecPrivate(maxFrameSize = 52546, blockType = 0x80)))
     }
@@ -73,6 +81,9 @@ class FlacInputSizeTest {
             .setInitializationData(listOf(codecPrivate(maxFrameSize = 52546)))
             .build()
         assertEquals(Format.NO_VALUE, FlacInputSize.of(aac))
-        assertEquals(Format.NO_VALUE, FlacInputSize.of(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_FLAC).build()))
+        assertEquals(
+            Format.NO_VALUE,
+            FlacInputSize.of(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_FLAC).build()),
+        )
     }
 }

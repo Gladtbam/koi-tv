@@ -42,7 +42,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** 恢复哪些：某一个分类，或者全部。 */
-enum class ResetScope(internal val groups: Set<SettingsGroup>, @param:StringRes internal val title: Int, @param:StringRes internal val detail: Int) {
+enum class ResetScope(
+    internal val groups: Set<SettingsGroup>,
+    @param:StringRes internal val title: Int,
+    @param:StringRes internal val detail: Int,
+) {
     INTERFACE(setOf(SettingsGroup.INTERFACE), R.string.settings_interface, R.string.settings_reset_interface),
     PLAYBACK(setOf(SettingsGroup.PLAYBACK), R.string.settings_playback, R.string.settings_reset_playback),
     AUDIO(setOf(SettingsGroup.AUDIO), R.string.settings_audio, R.string.settings_reset_audio),
@@ -123,12 +127,22 @@ private fun ConfirmReset(scope: ResetScope, onConfirm: () -> Unit, onDismiss: ()
     val note = stringResource(R.string.settings_reset_note)
     PromptDialog(spoken = spokenList(title, body, note), onDismiss = onDismiss) { initialFocus ->
         Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(text = body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = note, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = note,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // 改回去以后找不回来，焦点先放在取消上
-            Button(onClick = onDismiss, modifier = Modifier.focusRequester(initialFocus)) { Text(stringResource(R.string.settings_reset_cancel)) }
+            Button(onClick = onDismiss, modifier = Modifier.focusRequester(initialFocus)) {
+                Text(stringResource(R.string.settings_reset_cancel))
+            }
             OutlinedButton(onClick = onConfirm) { Text(stringResource(R.string.settings_reset_do)) }
         }
     }

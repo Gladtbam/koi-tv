@@ -40,7 +40,10 @@ internal class KoiAssSubtitleParserFactory(private val assHandler: AssHandler) :
         when (format.sampleMimeType) {
             MimeTypes.TEXT_SSA -> Unit
             MimeTypes.APPLICATION_PGS -> return GuardedSubtitleParser(defaults.create(format), isPgs = true)
-            MimeTypes.APPLICATION_VOBSUB, MimeTypes.APPLICATION_DVBSUBS -> return GuardedSubtitleParser(defaults.create(format), isPgs = false)
+            MimeTypes.APPLICATION_VOBSUB, MimeTypes.APPLICATION_DVBSUBS -> return GuardedSubtitleParser(
+                defaults.create(format),
+                isPgs = false,
+            )
             else -> return defaults.create(format)
         }
         // 几条外挂字幕会同时在不同的线程上读，而 libass-android 记轨道的表不能同时改

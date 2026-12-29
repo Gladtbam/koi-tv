@@ -39,7 +39,12 @@ class ServerWakeViewModel @Inject constructor(
     private val result = MutableStateFlow<Pair<Int, ServerWakeResult>?>(null)
 
     val uiState: StateFlow<ServerWakeUiState> = combine(sessionRepository.activeSession, result) { session, result ->
-        ServerWakeUiState(session?.server?.name.orEmpty(), session?.server?.macAddress, result?.second, result?.first ?: 0)
+        ServerWakeUiState(
+            session?.server?.name.orEmpty(),
+            session?.server?.macAddress,
+            result?.second,
+            result?.first ?: 0,
+        )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ServerWakeUiState())
 
     fun save(text: String) {

@@ -21,8 +21,9 @@ class LoginProxyViewModel @Inject constructor(private val login: LoginProxy) : V
 
     private val result = MutableStateFlow<ProxyEdit?>(null)
 
-    val uiState: StateFlow<ProxyUiState> = combine(login.proxy, result) { proxy, result -> ProxyUiState(proxy?.toSaved(), loaded = true, result) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ProxyUiState())
+    val uiState: StateFlow<ProxyUiState> =
+        combine(login.proxy, result) { proxy, result -> ProxyUiState(proxy?.toSaved(), loaded = true, result) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, ProxyUiState())
 
     fun save(input: ProxyInput) {
         val proxy = input.toProxy(login.proxy.value)

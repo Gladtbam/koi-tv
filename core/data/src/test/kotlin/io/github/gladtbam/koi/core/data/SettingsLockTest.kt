@@ -24,14 +24,19 @@ class SettingsLockTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private val server = ServerInfo(id = "s", name = "NAS", version = "10.11", type = ServerType.JELLYFIN, baseUrl = "http://nas")
+    private val server =
+        ServerInfo(id = "s", name = "NAS", version = "10.11", type = ServerType.JELLYFIN, baseUrl = "http://nas")
     private val ming = Session(server, userId = "ming", userName = "小明", accessToken = "t1")
     private val hong = Session(server, userId = "hong", userName = "小红", accessToken = "t2")
 
     private var clock = 0L
 
     private fun TestScope.stores() = SessionStores(
-        DataStoreFactory.create(StoredSessionsSerializer, scope = backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
+        DataStoreFactory.create(
+            StoredSessionsSerializer,
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "sessions.json") },
+        ),
     )
 
     /** 每个锁相当于启动了一次 Koi。 */

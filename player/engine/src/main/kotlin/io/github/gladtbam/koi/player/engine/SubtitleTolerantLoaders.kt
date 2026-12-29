@@ -23,10 +23,7 @@ internal class SubtitleTolerantLoaders : CompositeSequenceableLoaderFactory {
     override fun createCompositeSequenceableLoader(vararg loaders: SequenceableLoader): SequenceableLoader =
         delegate.createCompositeSequenceableLoader(*loaders)
 
-    override fun create(
-        loaders: List<SequenceableLoader>,
-        loaderTrackTypes: List<List<Int>>,
-    ): SequenceableLoader {
+    override fun create(loaders: List<SequenceableLoader>, loaderTrackTypes: List<List<Int>>): SequenceableLoader {
         val merged = delegate.create(loaders, loaderTrackTypes)
         val (subtitles, media) = loaders.zip(loaderTrackTypes)
             .partition { (_, types) -> types.isNotEmpty() && types.all { it == C.TRACK_TYPE_TEXT } }
@@ -46,7 +43,8 @@ internal class SubtitleTolerantLoaders : CompositeSequenceableLoaderFactory {
         override fun continueLoading(loadingInfo: LoadingInfo): Boolean {
             var madeProgress = false
             do {
-                val mediaPosition = media.map { it.nextLoadPositionUs }.filter { it != C.TIME_END_OF_SOURCE }.minOrNull()
+                val mediaPosition =
+                    media.map { it.nextLoadPositionUs }.filter { it != C.TIME_END_OF_SOURCE }.minOrNull()
                 val limit = maxOf(mediaPosition ?: Long.MAX_VALUE, loadingInfo.playbackPositionUs)
                 // 每一个都要问到，不能有一个能读就停
                 val progressed = (media + subtitles)

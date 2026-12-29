@@ -98,7 +98,11 @@ internal fun ServerAddressesContent(
     SettingsListPage(
         title = stringResource(R.string.server_addresses_title),
         intro = stringResource(
-            if (state.automatic && state.hasSeveral) R.string.server_addresses_intro_fastest else R.string.server_addresses_intro,
+            if (state.automatic && state.hasSeveral) {
+                R.string.server_addresses_intro_fastest
+            } else {
+                R.string.server_addresses_intro
+            },
             state.serverName,
         ),
         focusMemory = focusMemory,
@@ -139,7 +143,11 @@ internal fun ServerAddressesContent(
             }
             item(key = "test") {
                 Button(onClick = onTestSpeeds, modifier = Modifier.restorableFocus(focusMemory, key = "test")) {
-                    Text(stringResource(if (state.testing) R.string.connection_testing else R.string.server_addresses_test))
+                    Text(
+                        stringResource(
+                            if (state.testing) R.string.connection_testing else R.string.server_addresses_test,
+                        ),
+                    )
                 }
             }
         }
@@ -159,7 +167,11 @@ internal fun ServerAddressesContent(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
                     Button(onClick = { onAdd(input.text.toString()) }, modifier = Modifier.focusRequester(addButton)) {
-                        Text(stringResource(if (state.adding) R.string.server_addresses_adding else R.string.server_addresses_add))
+                        Text(
+                            stringResource(
+                                if (state.adding) R.string.server_addresses_adding else R.string.server_addresses_add,
+                            ),
+                        )
                     }
                     if (canAddAnyway) {
                         // 添加后这个按钮会消失，先把焦点交给旁边的“添加”，免得焦点丢掉
@@ -186,7 +198,9 @@ internal fun ServerAddressesContent(
             onSelect = { action ->
                 // 删掉后这一行会消失，先把焦点移到相邻的一行
                 if (action == AddressAction.REMOVE) {
-                    focusManager.moveFocus(if (address == state.addresses.first()) FocusDirection.Down else FocusDirection.Up)
+                    focusManager.moveFocus(
+                        if (address == state.addresses.first()) FocusDirection.Down else FocusDirection.Up,
+                    )
                 }
                 onAction(address, action)
             },

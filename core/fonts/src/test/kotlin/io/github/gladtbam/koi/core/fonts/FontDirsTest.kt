@@ -15,8 +15,14 @@ class FontDirsTest {
     fun `只删很久没动过的半截文件，正在写的留着`() {
         val staging = folder.newFolder(".staging")
         val now = 10 * 60 * 60 * 1000L
-        val stale = File(staging, "import1.tmp").apply { writeText("x"); setLastModified(now - 2 * 60 * 60 * 1000L) }
-        val fresh = File(staging, "pack-a.part").apply { writeText("x"); setLastModified(now - 60 * 1000L) }
+        val stale = File(staging, "import1.tmp").apply {
+            writeText("x")
+            setLastModified(now - 2 * 60 * 60 * 1000L)
+        }
+        val fresh = File(staging, "pack-a.part").apply {
+            writeText("x")
+            setLastModified(now - 60 * 1000L)
+        }
         FontDirs.clearStaleStaging(staging, nowMillis = now)
         assertEquals(false, stale.exists())
         assertEquals(true, fresh.exists())

@@ -51,7 +51,8 @@ class PlayedUpToTest {
             return ServerResult.Success(Unit)
         }
 
-        suspend fun markUpTo(episode: MediaItem) = markPlayedUpTo(session, episode) { setPlayed(session, it, played = true) }
+        suspend fun markUpTo(episode: MediaItem) =
+            markPlayedUpTo(session, episode) { setPlayed(session, it, played = true) }
     }
 
     private val seasons = listOf(season(0), season(1, played = true), season(2), season(3), season(4))
@@ -61,7 +62,15 @@ class PlayedUpToTest {
         val service = Service(
             seasons,
             // 特别篇按播出时间插在第 3 季中间
-            mapOf("s3" to listOf(episode(3, 1, played = true), episode(0, 5).copy(seasonId = "s0"), episode(3, 2), episode(3, 3), episode(3, 4))),
+            mapOf(
+                "s3" to listOf(
+                    episode(3, 1, played = true),
+                    episode(0, 5).copy(seasonId = "s0"),
+                    episode(3, 2),
+                    episode(3, 3),
+                    episode(3, 4),
+                ),
+            ),
         )
         assertEquals(ServerResult.Success(Unit), service.markUpTo(episode(3, 3)))
         assertEquals(setOf("s2", "s3e2", "s3e3"), service.marked.toSet())
@@ -77,7 +86,12 @@ class PlayedUpToTest {
 
     @Test
     fun `有一项没存上时返回错误，其余的照样标记`() = runTest {
-        val service = Service(seasons, mapOf("s1" to listOf(episode(1, 1), episode(1, 2))), failing = mapOf("s1e1" to ServerError.UNKNOWN))
+        val service =
+            Service(
+                seasons,
+                mapOf("s1" to listOf(episode(1, 1), episode(1, 2))),
+                failing = mapOf("s1e1" to ServerError.UNKNOWN),
+            )
         assertEquals(ServerResult.Failure(ServerError.UNKNOWN), service.markUpTo(episode(1, 2)))
         assertEquals(listOf("s1e2"), service.marked.toList())
     }
@@ -106,7 +120,12 @@ class PlayedUpToTest {
 
     @Test
     fun `登录失效时不再接着试`() = runTest {
-        val service = Service(seasons, mapOf("s1" to List(9) { episode(1, it + 1) }), failing = mapOf("s1e2" to ServerError.SESSION_EXPIRED))
+        val service =
+            Service(
+                seasons,
+                mapOf("s1" to List(9) { episode(1, it + 1) }),
+                failing = mapOf("s1e2" to ServerError.SESSION_EXPIRED),
+            )
         assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), service.markUpTo(episode(1, 9)))
         assertEquals(listOf("s1e1"), service.marked.toList())
     }
@@ -126,6 +145,7 @@ class PlayedUpToTest {
     }
 
     private companion object {
-        val session = Session(ServerInfo("id", "server", "1", ServerType.JELLYFIN, "http://server"), "user", "name", "token")
+        val session =
+            Session(ServerInfo("id", "server", "1", ServerType.JELLYFIN, "http://server"), "user", "name", "token")
     }
 }

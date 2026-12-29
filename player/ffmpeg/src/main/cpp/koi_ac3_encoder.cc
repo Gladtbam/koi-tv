@@ -107,7 +107,7 @@ Encoder* create(int sampleRate, int channels) {
     if (result >= 0) result = av_frame_get_buffer(frame, 0);
     if (result >= 0) {
         result = swr_alloc_set_opts2(&encoder->resampler, &output, AV_SAMPLE_FMT_FLTP, kSampleRate, &input,
-                                     AV_SAMPLE_FMT_S16, sampleRate, 0, nullptr);
+                AV_SAMPLE_FMT_S16, sampleRate, 0, nullptr);
     }
     if (result >= 0) result = swr_init(encoder->resampler);
     if (result < 0) {
@@ -128,8 +128,7 @@ void fill(Encoder* encoder, const uint8_t* input, int sampleCount) {
     }
     // 第三个参数不能是空指针：那样表示后面没有了，swresample 会把留着滤波用的采样也吐出来
     const uint8_t* source[1] = {input};
-    const int result =
-            swr_convert(encoder->resampler, planes, kFrameSamples - encoder->filled, source, sampleCount);
+    const int result = swr_convert(encoder->resampler, planes, kFrameSamples - encoder->filled, source, sampleCount);
     if (result < 0) {
         logError("swr_convert", result);
         return;

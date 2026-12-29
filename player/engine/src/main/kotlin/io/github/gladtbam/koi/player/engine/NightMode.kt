@@ -79,7 +79,8 @@ internal class DynamicRangeCompressor {
                 for (c in 0 until channels) {
                     val multiplier = previous[c] + (targets[c] - previous[c]) * t
                     val value = samples[base + c] * multiplier
-                    samples[base + c] = value.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
+                    samples[base + c] =
+                        value.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
                 }
             }
             targets.copyInto(previous)

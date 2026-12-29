@@ -55,12 +55,18 @@ internal fun MorePanel(
         actionItem("handover", R.string.player_handover, onOpenHandover, focusedAfter(SidePanel.Handover)) {
             stringResource(R.string.player_handover_detail)
         }
-        actionItem("frame-step", R.string.player_frame_step, onFrameStep) { stringResource(R.string.player_frame_step_detail) }
-        actionItem("screenshot", R.string.player_screenshot, onScreenshot) { stringResource(R.string.player_screenshot_detail) }
+        actionItem("frame-step", R.string.player_frame_step, onFrameStep) {
+            stringResource(R.string.player_frame_step_detail)
+        }
+        actionItem("screenshot", R.string.player_screenshot, onScreenshot) {
+            stringResource(R.string.player_screenshot_detail)
+        }
         actionItem("screenshots", R.string.player_screenshots, onOpenScreenshots, focusedAfter(SidePanel.Screenshots)) {
             screenshotCountText(screenshotCount)
         }
-        actionItem("child-lock", R.string.player_child_lock, onChildLock) { stringResource(R.string.player_child_lock_detail) }
+        actionItem("child-lock", R.string.player_child_lock, onChildLock) {
+            stringResource(R.string.player_child_lock_detail)
+        }
     }
 }
 
@@ -81,12 +87,25 @@ private fun LazyListScope.actionItem(
 }
 
 @Composable
-private fun screenshotCountText(count: Int): String =
-    if (count == 0) stringResource(R.string.player_screenshots_none) else pluralStringResource(R.plurals.player_screenshots_count, count, count)
+private fun screenshotCountText(count: Int): String = if (count == 0) {
+    stringResource(R.string.player_screenshots_none)
+} else {
+    pluralStringResource(
+        R.plurals.player_screenshots_count,
+        count,
+        count,
+    )
+}
 
 /** “在手机上查看截图”：显示时开着给手机看的网页（[onOpen]），收起或离开 Koi 时关掉（[onClose]）。 */
 @Composable
-internal fun ScreenshotsPanel(page: LanPageState, count: Int, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ScreenshotsPanel(
+    page: LanPageState,
+    count: Int,
+    onOpen: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     LifecycleStartEffect(Unit) {
         onOpen()
         onStopOrDispose { onClose() }
@@ -100,8 +119,12 @@ internal fun ScreenshotsPanel(page: LanPageState, count: Int, onOpen: () -> Unit
             ActionListItem(
                 onClick = {},
                 modifier = Modifier.focusRequester(initialFocus),
-                headlineContent = { LanPageAddress(page, failed = stringResource(R.string.player_screenshots_page_failed)) },
-                supportingContent = { Text(screenshotCountText(count), style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+                headlineContent = {
+                    LanPageAddress(page, failed = stringResource(R.string.player_screenshots_page_failed))
+                },
+                supportingContent = {
+                    Text(screenshotCountText(count), style = LocalTextStyle.current.withoutShadowOnDarkContent())
+                },
             )
         }
         item(key = "note") {

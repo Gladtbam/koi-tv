@@ -25,7 +25,6 @@ android {
             version = libs.versions.cmake.get()
         }
     }
-
 }
 
 // 编译 FFmpeg 静态库，供 CMake 链接进 libffmpegJNI.so。

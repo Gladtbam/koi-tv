@@ -15,7 +15,10 @@ import org.junit.Test
 
 class EmbyBrokenAnswersTest {
     private val session = Session(
-        server = ServerInfo("bef2", "Emby", "4.10.3.0", ServerType.EMBY, "https://nas/emby"), userId = "u1", userName = "koi", accessToken = "t",
+        server = ServerInfo("bef2", "Emby", "4.10.3.0", ServerType.EMBY, "https://nas/emby"),
+        userId = "u1",
+        userName = "koi",
+        accessToken = "t",
     )
 
     @Volatile
@@ -23,7 +26,13 @@ class EmbyBrokenAnswersTest {
 
     private val http = EmbyHttp(
         OkHttpClient.Builder().addInterceptor { chain ->
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(answer.toResponseBody()).build()
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(answer.toResponseBody())
+                .build()
         }.build(),
         EmbyClientInfo("Koi", "1", "dev", "TV"),
     )
@@ -36,10 +45,13 @@ class EmbyBrokenAnswersTest {
     @Test(timeout = 60_000)
     fun `服务器推送的消息坏了时不理`() {
         val messages = listOf(
-            """{"MessageType":"Play","Data":{"ItemIds":["1","2"],"StartIndex":1,"StartPositionTicks":600000000,"PlayCommand":"PlayNow","AudioStreamIndex":1}}""",
+            """{"MessageType":"Play","Data":{"ItemIds":["1","2"],"StartIndex":1,"StartPositionTicks":600000000,""" +
+                """"PlayCommand":"PlayNow","AudioStreamIndex":1}}""",
             """{"MessageType":"Playstate","Data":{"Command":"Seek","SeekPositionTicks":"600000000"}}""",
-            """{"MessageType":"GeneralCommand","Data":{"Name":"DisplayMessage","ControllingUserId":"u1","Arguments":{"Header":"a","Text":"b","TimeoutMs":"5000"}}}""",
-            """{"MessageType":"LibraryChanged","Data":{"ItemsAdded":["1"],"ItemsUpdated":["2"],"ItemsRemoved":[],"CollectionFolders":["3"]}}""",
+            """{"MessageType":"GeneralCommand","Data":{"Name":"DisplayMessage","ControllingUserId":"u1",""" +
+                """"Arguments":{"Header":"a","Text":"b","TimeoutMs":"5000"}}}""",
+            """{"MessageType":"LibraryChanged","Data":{"ItemsAdded":["1"],"ItemsUpdated":["2"],"ItemsRemoved":[],""" +
+                """"CollectionFolders":["3"]}}""",
             """{"MessageType":"ForceKeepAlive","Data":60}""",
         )
         checkMangled(messages.map { it.toByteArray() }) { parseEmbySocketMessage(String(it), "u1") }
@@ -51,7 +63,11 @@ class EmbyBrokenAnswersTest {
     fun `缩略图文件坏了时当作没有`() {
         val images = listOf(ByteArray(30), ByteArray(20), ByteArray(10))
         val bytes = ByteBuffer.allocate(64 + 4 * 8 + 60).order(ByteOrder.LITTLE_ENDIAN)
-        bytes.put(byteArrayOf(0x89.toByte(), 0x42, 0x49, 0x46, 0x0D, 0x0A, 0x1A, 0x0A)).putInt(0).putInt(images.size).putInt(10_000).position(64)
+        bytes.put(byteArrayOf(0x89.toByte(), 0x42, 0x49, 0x46, 0x0D, 0x0A, 0x1A, 0x0A))
+            .putInt(0)
+            .putInt(images.size)
+            .putInt(10_000)
+            .position(64)
         var offset = 64 + 4 * 8
         images.forEachIndexed { index, image ->
             bytes.putInt(index).putInt(offset)

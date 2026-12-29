@@ -72,12 +72,11 @@ data class FontFileInfo(val faces: List<FontFace>) {
             header == TAG_TRUETYPE || header == TAG_OPENTYPE || header == TAG_APPLE_TRUE || header == TAG_COLLECTION
 
         /** 读不了或者不是支持的字体时返回 null。 */
-        fun read(file: File): FontFileInfo? =
-            try {
-                RandomAccessFile(file, "r").use { read(it) }
-            } catch (_: IOException) {
-                null
-            }
+        fun read(file: File): FontFileInfo? = try {
+            RandomAccessFile(file, "r").use { read(it) }
+        } catch (_: IOException) {
+            null
+        }
 
         private fun read(file: RandomAccessFile): FontFileInfo? {
             val header = file.readInt()
@@ -126,12 +125,11 @@ data class FontFileInfo(val faces: List<FontFace>) {
         }
 
         /** 读可有可无的一张表：没有、坏了时为 null，不影响别的。 */
-        private fun <T> optional(tableOffset: Long, read: (Long) -> T?): T? =
-            try {
-                if (tableOffset < 0) null else read(tableOffset)
-            } catch (_: IOException) {
-                null
-            }
+        private fun <T> optional(tableOffset: Long, read: (Long) -> T?): T? = try {
+            if (tableOffset < 0) null else read(tableOffset)
+        } catch (_: IOException) {
+            null
+        }
 
         private fun readWeight(file: RandomAccessFile, tableOffset: Long): Int? {
             file.seek(tableOffset + 4) // 版本和平均字宽
@@ -169,7 +167,14 @@ data class FontFileInfo(val faces: List<FontFace>) {
             file.readUnsignedShort() // 格式
             val count = file.readUnsignedShort().coerceAtMost(MAX_NAME_RECORDS)
             val stringsOffset = tableOffset + file.readUnsignedShort()
-            class Raw(val platform: Int, val encoding: Int, val language: Int, val nameId: Int, val length: Int, val offset: Int)
+            class Raw(
+                val platform: Int,
+                val encoding: Int,
+                val language: Int,
+                val nameId: Int,
+                val length: Int,
+                val offset: Int,
+            )
             val raws = List(count) {
                 Raw(
                     platform = file.readUnsignedShort(),
@@ -181,7 +186,12 @@ data class FontFileInfo(val faces: List<FontFace>) {
                 )
             }
             val wanted = setOf(
-                NAME_FAMILY, NAME_SUBFAMILY, NAME_FULL, NAME_POSTSCRIPT, NAME_TYPOGRAPHIC_FAMILY, NAME_TYPOGRAPHIC_SUBFAMILY,
+                NAME_FAMILY,
+                NAME_SUBFAMILY,
+                NAME_FULL,
+                NAME_POSTSCRIPT,
+                NAME_TYPOGRAPHIC_FAMILY,
+                NAME_TYPOGRAPHIC_SUBFAMILY,
             )
             return raws.filter { it.nameId in wanted && it.length <= MAX_NAME_BYTES }.mapNotNull { raw ->
                 val utf16 = raw.platform == PLATFORM_WINDOWS || raw.platform == PLATFORM_UNICODE

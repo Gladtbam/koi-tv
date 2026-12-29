@@ -69,7 +69,11 @@ internal fun InfoSection(
         if (item.type == MediaType.EPISODE) {
             val eyebrow = joinWithDot(listOfNotNull(seriesTitle(item), episodeCode(item)))
             if (eyebrow.isNotEmpty()) {
-                Text(eyebrow, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    eyebrow,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         val title = if (item.type == MediaType.EPISODE) item.name else workTitle(item)

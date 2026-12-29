@@ -30,14 +30,20 @@ internal class RendererControl(private val renderer: CastRenderer, private val v
         when (action) {
             "SetAVTransportURI" -> {
                 val url = call["CurrentURI"] ?: throw UpnpException(UpnpException.INVALID_ARGS)
-                if (url.isBlank()) renderer.clear() else renderer.setMedia(media(url, call["CurrentURIMetaData"].orEmpty()))
+                if (url.isBlank()) {
+                    renderer.clear()
+                } else {
+                    renderer.setMedia(media(url, call["CurrentURIMetaData"].orEmpty()))
+                }
             }
             "SetNextAVTransportURI" -> {
                 val url = call["NextURI"] ?: throw UpnpException(UpnpException.INVALID_ARGS)
                 renderer.setNext(if (url.isBlank()) null else media(url, call["NextURIMetaData"].orEmpty()))
             }
             "Play" -> {
-                if (call["Speed"].orEmpty().trim() !in NORMAL_SPEEDS) throw UpnpException(UpnpException.PLAY_SPEED_NOT_SUPPORTED)
+                if (call["Speed"].orEmpty().trim() !in NORMAL_SPEEDS) {
+                    throw UpnpException(UpnpException.PLAY_SPEED_NOT_SUPPORTED)
+                }
                 renderer.play()
             }
             "Pause" -> renderer.pause()
@@ -88,7 +94,11 @@ internal class RendererControl(private val renderer: CastRenderer, private val v
             // 只有一个视频，两种算法是一样的
             "REL_TIME", "ABS_TIME" ->
                 renderer.seek(UpnpTime.parse(target) ?: throw UpnpException(UpnpException.ILLEGAL_SEEK_TARGET))
-            "TRACK_NR" -> if (target.trim() == "1") renderer.seek(0) else throw UpnpException(UpnpException.ILLEGAL_SEEK_TARGET)
+            "TRACK_NR" -> if (target.trim() == "1") {
+                renderer.seek(0)
+            } else {
+                throw UpnpException(UpnpException.ILLEGAL_SEEK_TARGET)
+            }
             else -> throw UpnpException(UpnpException.SEEK_MODE_NOT_SUPPORTED)
         }
     }
@@ -128,11 +138,14 @@ internal class RendererControl(private val renderer: CastRenderer, private val v
         when (action) {
             "ListPresets" -> return mapOf("CurrentPresetNameList" to FACTORY_DEFAULTS)
             // 唯一的预设就是不改
-            "SelectPreset" -> if (call["PresetName"]?.trim() != FACTORY_DEFAULTS) throw UpnpException(UpnpException.INVALID_PRESET)
+            "SelectPreset" -> if (call["PresetName"]?.trim() != FACTORY_DEFAULTS) {
+                throw UpnpException(UpnpException.INVALID_PRESET)
+            }
             "GetVolume" -> return mapOf("CurrentVolume" to volume.volume.toString())
             "GetMute" -> return mapOf("CurrentMute" to if (volume.muted) "1" else "0")
             "SetVolume" -> {
-                val wanted = call["DesiredVolume"]?.trim()?.toIntOrNull() ?: throw UpnpException(UpnpException.INVALID_ARGS)
+                val wanted = call["DesiredVolume"]?.trim()?.toIntOrNull()
+                    ?: throw UpnpException(UpnpException.INVALID_ARGS)
                 volume.volume = wanted.coerceIn(0, MAX_VOLUME)
                 _volumeChanges.value++
             }
@@ -153,7 +166,9 @@ internal class RendererControl(private val renderer: CastRenderer, private val v
         "GetProtocolInfo" -> mapOf("Source" to "", "Sink" to SINK_PROTOCOLS)
         "GetCurrentConnectionIDs" -> mapOf("ConnectionIDs" to "0")
         "GetCurrentConnectionInfo" -> {
-            if (call["ConnectionID"].orEmpty().trim() !in DEFAULT_INSTANCES) throw UpnpException(UpnpException.INVALID_CONNECTION)
+            if (call["ConnectionID"].orEmpty().trim() !in DEFAULT_INSTANCES) {
+                throw UpnpException(UpnpException.INVALID_CONNECTION)
+            }
             mapOf(
                 "RcsID" to "0",
                 "AVTransportID" to "0",
@@ -179,7 +194,9 @@ internal class RendererControl(private val renderer: CastRenderer, private val v
         UpnpService.AV_TRANSPORT -> mapOf("LastChange" to transportChange())
         UpnpService.RENDERING_CONTROL -> mapOf("LastChange" to renderingChange())
         UpnpService.CONNECTION_MANAGER -> mapOf(
-            "SourceProtocolInfo" to "", "SinkProtocolInfo" to SINK_PROTOCOLS, "CurrentConnectionIDs" to "0",
+            "SourceProtocolInfo" to "",
+            "SinkProtocolInfo" to SINK_PROTOCOLS,
+            "CurrentConnectionIDs" to "0",
         )
     }
 
@@ -231,7 +248,11 @@ internal class RendererControl(private val renderer: CastRenderer, private val v
         get() = when (state) {
             TransportState.NO_MEDIA_PRESENT -> ""
             TransportState.STOPPED -> "Play,Seek"
-            TransportState.TRANSITIONING, TransportState.PLAYING -> if (next == null) "Pause,Stop,Seek" else "Pause,Stop,Seek,Next"
+            TransportState.TRANSITIONING, TransportState.PLAYING -> if (next == null) {
+                "Pause,Stop,Seek"
+            } else {
+                "Pause,Stop,Seek,Next"
+            }
             TransportState.PAUSED_PLAYBACK -> if (next == null) "Play,Stop,Seek" else "Play,Stop,Seek,Next"
         }
 
@@ -247,8 +268,10 @@ internal class RendererControl(private val renderer: CastRenderer, private val v
 
         /** 播放器认得的封装格式。没有 WMV、RMVB 和 DASH。 */
         val SINK_PROTOCOLS = listOf(
-            "video/mp4", "video/x-m4v", "video/quicktime", "video/3gpp", "video/x-matroska", "video/x-mkv", "video/webm",
-            "video/mp2t", "video/vnd.dlna.mpeg-tts", "video/mpeg", "video/x-flv", "video/flv", "video/avi", "video/x-msvideo",
+            "video/mp4", "video/x-m4v", "video/quicktime", "video/3gpp", "video/x-matroska", "video/x-mkv",
+            "video/webm",
+            "video/mp2t", "video/vnd.dlna.mpeg-tts", "video/mpeg", "video/x-flv", "video/flv", "video/avi",
+            "video/x-msvideo",
             "application/vnd.apple.mpegurl", "application/x-mpegURL",
         ).joinToString(",") { "http-get:*:$it:*" }
     }

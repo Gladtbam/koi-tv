@@ -51,10 +51,8 @@ import kotlinx.coroutines.flow.stateIn
 
 /** 每次打开都重新检测：可能刚换了电视或功放。 */
 @HiltViewModel
-class DeviceCapabilitiesViewModel @Inject constructor(
-    @ApplicationContext context: Context,
-    tier: DeviceTier,
-) : ViewModel() {
+class DeviceCapabilitiesViewModel @Inject constructor(@ApplicationContext context: Context, tier: DeviceTier) :
+    ViewModel() {
 
     /** 检测完之前为 null。 */
     internal val capabilities: StateFlow<DeviceCapabilities?> = flow { emit(DeviceCapabilities.detect(context, tier)) }
@@ -73,10 +71,17 @@ fun DeviceCapabilitiesScreen(modifier: Modifier = Modifier, viewModel: DeviceCap
 }
 
 @Composable
-private fun DeviceCapabilitiesContent(capabilities: DeviceCapabilities?, appVersion: String, modifier: Modifier = Modifier) {
+private fun DeviceCapabilitiesContent(
+    capabilities: DeviceCapabilities?,
+    appVersion: String,
+    modifier: Modifier = Modifier,
+) {
     Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.device_title))) {
         Column(
-            modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            modifier = Modifier.padding(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(text = stringResource(R.string.device_title), style = MaterialTheme.typography.headlineMedium)
@@ -93,11 +98,28 @@ private fun DeviceCapabilitiesContent(capabilities: DeviceCapabilities?, appVers
                         .fillMaxWidth(),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                        InfoSection(stringResource(R.string.device_video), VideoLabelWidth, Modifier.weight(1f), capabilities.videoRows())
+                        InfoSection(
+                            stringResource(R.string.device_video),
+                            VideoLabelWidth,
+                            Modifier.weight(1f),
+                            capabilities.videoRows(),
+                        )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            InfoSection(stringResource(R.string.device_device), LabelWidth, rows = capabilities.deviceRows(appVersion))
-                            InfoSection(stringResource(R.string.device_screen), LabelWidth, rows = capabilities.screenRows())
-                            InfoSection(stringResource(R.string.device_audio), LabelWidth, rows = capabilities.audioRows())
+                            InfoSection(
+                                stringResource(R.string.device_device),
+                                LabelWidth,
+                                rows = capabilities.deviceRows(appVersion),
+                            )
+                            InfoSection(
+                                stringResource(R.string.device_screen),
+                                LabelWidth,
+                                rows = capabilities.screenRows(),
+                            )
+                            InfoSection(
+                                stringResource(R.string.device_audio),
+                                LabelWidth,
+                                rows = capabilities.audioRows(),
+                            )
                         }
                     }
                 }
@@ -111,12 +133,20 @@ private val LabelWidth = 96.dp
 
 @Composable
 private fun DeviceCapabilities.videoRows(): List<Pair<String, String>> = videos.map { video ->
-    val name = if (video.format.tenBit) stringResource(R.string.device_ten_bit, video.format.label) else video.format.label
+    val name = if (video.format.tenBit) {
+        stringResource(R.string.device_ten_bit, video.format.label)
+    } else {
+        video.format.label
+    }
     val limit = video.limit
     val decoder = video.decoder
     name to if (limit == null || decoder == null) {
         stringResource(
-            if (video.format == VideoFormat.DOLBY_VISION) R.string.device_dolby_vision_unsupported else R.string.device_needs_transcode,
+            if (video.format == VideoFormat.DOLBY_VISION) {
+                R.string.device_dolby_vision_unsupported
+            } else {
+                R.string.device_needs_transcode
+            },
         )
     } else {
         joinWithDot(
@@ -138,7 +168,9 @@ private fun DeviceCapabilities.videoRows(): List<Pair<String, String>> = videos.
 private fun DeviceCapabilities.deviceRows(appVersion: String): List<Pair<String, String>> = listOf(
     stringResource(R.string.device_model) to "${Build.MANUFACTURER} ${Build.MODEL}",
     stringResource(R.string.device_system) to
-        joinWithDot(listOf(stringResource(R.string.device_android, Build.VERSION.RELEASE), Build.SUPPORTED_ABIS.first())),
+        joinWithDot(
+            listOf(stringResource(R.string.device_android, Build.VERSION.RELEASE), Build.SUPPORTED_ABIS.first()),
+        ),
     stringResource(R.string.device_memory) to "${gibibytes(memoryBytes)} GB",
     stringResource(R.string.device_tier) to stringResource(
         when (tier) {
@@ -157,7 +189,11 @@ private fun DeviceCapabilities.screenRows(): List<Pair<String, String>> {
         stringResource(R.string.device_resolution) to
             (screen?.let { "${it.width}×${it.height}" } ?: stringResource(R.string.device_unknown)),
         stringResource(R.string.device_refresh_rate) to
-            (refreshRates.joinToString(separator) { refreshRate(it) }.ifEmpty { null }?.let { "$it Hz" } ?: stringResource(R.string.device_unknown)),
+            (
+                refreshRates.joinToString(separator) {
+                    refreshRate(it)
+                }.ifEmpty { null }?.let { "$it Hz" } ?: stringResource(R.string.device_unknown)
+                ),
         "HDR" to hdr.joinToString(separator).ifEmpty { stringResource(R.string.device_unsupported) },
     )
 }
@@ -165,7 +201,8 @@ private fun DeviceCapabilities.screenRows(): List<Pair<String, String>> {
 @Composable
 private fun DeviceCapabilities.audioRows(): List<Pair<String, String>> = listOf(
     stringResource(R.string.device_passthrough) to
-        passthrough.joinToString(stringResource(R.string.device_list_separator)).ifEmpty { stringResource(R.string.device_unsupported) },
+        passthrough.joinToString(stringResource(R.string.device_list_separator))
+            .ifEmpty { stringResource(R.string.device_unsupported) },
     stringResource(R.string.device_pcm_channels) to stringResource(R.string.device_up_to, maxPcmChannels),
 )
 

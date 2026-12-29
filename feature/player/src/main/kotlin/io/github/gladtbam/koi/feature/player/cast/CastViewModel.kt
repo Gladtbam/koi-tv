@@ -83,7 +83,8 @@ class CastViewModel @Inject constructor(
     private val playerFactory: KoiPlayerFactory,
     private val playbackSettings: PlaybackSettingsRepository,
     private val fontRules: FontRulesRepository,
-) : ViewModel(), PlaybackActions {
+) : ViewModel(),
+    PlaybackActions {
 
     private val _uiState = MutableStateFlow(CastUiState())
     val uiState: StateFlow<CastUiState> = _uiState.asStateFlow()
@@ -104,7 +105,8 @@ class CastViewModel @Inject constructor(
 
     private val screen = receiver.attach()
 
-    private val notices = NoticeBoard(viewModelScope) { notice -> _uiState.update { it.copy(headphonesLost = notice != null) } }
+    private val notices =
+        NoticeBoard(viewModelScope) { notice -> _uiState.update { it.copy(headphonesLost = notice != null) } }
 
     private val soundLossPause = SoundLossPause(viewModelScope, ::playingPhase, ::pause, leaveGroup = {}, notices)
 
@@ -207,7 +209,9 @@ class CastViewModel @Inject constructor(
         formatSwitched = false
         softwareVideo = false
         ended = false
-        _uiState.update { CastUiState(title = target.media.title, wantsToPlay = target.playing, nightMode = it.nightMode) }
+        _uiState.update {
+            CastUiState(title = target.media.title, wantsToPlay = target.playing, nightMode = it.nightMode)
+        }
         start()
     }
 
@@ -296,7 +300,8 @@ class CastViewModel @Inject constructor(
                 target,
                 CastPlayback(
                     // 别的应用在出声时播放器会先停着
-                    playing = player.playWhenReady && player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE,
+                    playing = player.playWhenReady &&
+                        player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE,
                     buffering = player.playbackState == Player.STATE_BUFFERING,
                     positionMillis = player.currentPosition.coerceAtLeast(0),
                     durationMillis = player.duration.takeIf { it != C.TIME_UNSET && !player.isCurrentMediaItemLive },
@@ -318,8 +323,12 @@ class CastViewModel @Inject constructor(
         subtitleTracks = all.filter { it.type == PlayerTrack.Type.TEXT }
         _uiState.update { state ->
             state.copy(
-                audioOptions = audioTracks.mapIndexed { index, track -> AudioOption(track.toAudioTrack(index), available = track.supported) },
-                subtitleOptions = subtitleTracks.mapIndexed { index, track -> SubtitleOption(track.toSubtitleTrack(index), available = track.supported) },
+                audioOptions = audioTracks.mapIndexed { index, track ->
+                    AudioOption(track.toAudioTrack(index), available = track.supported)
+                },
+                subtitleOptions = subtitleTracks.mapIndexed { index, track ->
+                    SubtitleOption(track.toSubtitleTrack(index), available = track.supported)
+                },
                 selectedAudio = audioTracks.indexOfFirst { it.selected }.takeIf { it >= 0 },
                 selectedSubtitle = subtitleTracks.indexOfFirst { it.selected }.takeIf { it >= 0 },
             )
@@ -383,7 +392,10 @@ class CastViewModel @Inject constructor(
             it.copy(
                 isPlaying = false,
                 isBuffering = false,
-                error = PlayerError.Playback(playbackErrorKind(errorCode), PlaybackException.getErrorCodeName(errorCode)),
+                error = PlayerError.Playback(
+                    playbackErrorKind(errorCode),
+                    PlaybackException.getErrorCodeName(errorCode),
+                ),
             )
         }
         screen.failed(target)

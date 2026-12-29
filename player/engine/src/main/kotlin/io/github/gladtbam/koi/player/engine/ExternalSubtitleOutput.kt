@@ -29,10 +29,8 @@ internal class ExternalSubtitleOutput(
         return FormatOverride(delegate.track(trackId, type), format)
     }
 
-    private class FormatOverride(
-        private val delegate: TrackOutput,
-        private val declared: Format,
-    ) : TrackOutput by delegate {
+    private class FormatOverride(private val delegate: TrackOutput, private val declared: Format) :
+        TrackOutput by delegate {
         override fun format(format: Format) {
             val builder = format.buildUpon()
                 .setId(declared.id)

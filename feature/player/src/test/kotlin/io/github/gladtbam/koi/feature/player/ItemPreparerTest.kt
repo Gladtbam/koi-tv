@@ -57,7 +57,12 @@ class ItemPreparerTest {
     private val preparer by lazy {
         ItemPreparer(
             library,
-            VersionChooser(memory, settings, { _, _, _ -> VersionSupport(direct = true, reencodes = false, losesHdr = false) }, RecentBandwidth { null }),
+            VersionChooser(
+                memory,
+                settings,
+                { _, _, _ -> VersionSupport(direct = true, reencodes = false, losesHdr = false) },
+                RecentBandwidth { null },
+            ),
             uploaded,
             settings,
             memory,
@@ -67,17 +72,21 @@ class ItemPreparerTest {
         )
     }
 
-    private val version = mediaVersion(listOf(audioTrack(1, "jpn"), audioTrack(2, "eng")), listOf(subtitleTrack(3, "chi")))
+    private val version =
+        mediaVersion(listOf(audioTrack(1, "jpn"), audioTrack(2, "eng")), listOf(subtitleTrack(3, "chi")))
 
-    private suspend fun TestScope.prepare(detail: ItemDetail, request: PlaybackRequest = PlaybackRequest("e1"), previous: PlayingItem? = null) =
-        preparer.prepare(
-            testSession,
-            detail,
-            request,
-            PlayPlans(stage, this, settings, memory, RecentBandwidth { null }, { null }, {}),
-            TrackChoices(memory, uploaded, this),
-            previous,
-        )
+    private suspend fun TestScope.prepare(
+        detail: ItemDetail,
+        request: PlaybackRequest = PlaybackRequest("e1"),
+        previous: PlayingItem? = null,
+    ) = preparer.prepare(
+        testSession,
+        detail,
+        request,
+        PlayPlans(stage, this, settings, memory, RecentBandwidth { null }, { null }, {}),
+        TrackChoices(memory, uploaded, this),
+        previous,
+    )
 
     @Test
     fun `指定了版本就放它，没有能播的版本时返回 null`() = runTest {
@@ -90,13 +99,20 @@ class ItemPreparerTest {
     @Test
     fun `手机传来的字幕按电视上存着的加，不用详情页带来的`() = runTest {
         val file = folder.newFile().apply { writeText("1\n00:00:01,000 --> 00:00:02,000\n你好\n") }
-        val added = (uploaded.import(SubtitleItem(testSession.server.id, "e1"), "a.srt", file) as SubtitleImport.Added).subtitle
+        val added =
+            (uploaded.import(SubtitleItem(testSession.server.id, "e1"), "a.srt", file) as SubtitleImport.Added).subtitle
         val stale = version.withLocalSubtitles(listOf(added.copy(id = added.id + 1)))
         val item = prepare(itemDetail(episode("e1"), stale))!!
         assertEquals(listOf(added), item.playing.localSubtitles.files)
-        assertEquals(listOf(3, added.trackIndex), item.playing.version.subtitleTracks.map { it.index }.sortedDescending())
+        assertEquals(
+            listOf(3, added.trackIndex),
+            item.playing.version.subtitleTracks.map { it.index }.sortedDescending(),
+        )
         assertEquals(rules, item.substituteRules)
-        assertEquals(listOf(added), item.startingState(itemDetail(episode("e1"), stale), PlaybackRequest("e1")).localSubtitles)
+        assertEquals(
+            listOf(added),
+            item.startingState(itemDetail(episode("e1"), stale), PlaybackRequest("e1")).localSubtitles,
+        )
     }
 
     @Test
@@ -128,7 +144,8 @@ class ItemPreparerTest {
     // ---- 分段影片 ----
 
     private val film = itemDetail(movie("m"), version).copy(partCount = 2, lastPlayed = Instant.ofEpochSecond(10))
-    private val second = FilmPart("m2", runTimeMillis = 60_000, resumePositionMillis = 5_000, lastPlayed = Instant.ofEpochSecond(20))
+    private val second =
+        FilmPart("m2", runTimeMillis = 60_000, resumePositionMillis = 5_000, lastPlayed = Instant.ofEpochSecond(20))
 
     private suspend fun find(detail: ItemDetail, request: PlaybackRequest, inGroup: Boolean = false) =
         preparer.findParts(stage, testSession, detail, request, inGroup)

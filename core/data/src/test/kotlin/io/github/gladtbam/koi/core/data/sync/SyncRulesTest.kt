@@ -30,13 +30,25 @@ class SyncRulesTest {
         fun section(name: String): JsonObject = Json.parseToJsonElement(values.getValue("koi.$name")).jsonObject
 
         fun edit(name: String, transform: (Map<String, JsonElement>) -> Map<String, JsonElement>) {
-            values = values + ("koi.$name" to JsonObject(transform(values["koi.$name"]?.let { section(name) }.orEmpty())).toString())
+            values = values + (
+                "koi.$name" to JsonObject(transform(values["koi.$name"]?.let { section(name) }.orEmpty())).toString()
+                )
         }
     }
 
     /** 一台电视：设置、记着的进度，都在关掉 Koi 后留着。 */
-    private class Tv(private val server: Server, id: String, var settings: SyncedSettings = SyncedSettings(theme = "blue")) {
-        val rules = SyncRules(SyncedSettingsCodec(isKnownTheme = { it in setOf("blue", "matcha", "black") }, isKnownThemeMode = { it == "fixed" }))
+    private class Tv(
+        private val server: Server,
+        id: String,
+        var settings: SyncedSettings = SyncedSettings(theme = "blue"),
+    ) {
+        val rules =
+            SyncRules(
+                SyncedSettingsCodec(
+                    isKnownTheme = { it in setOf("blue", "matcha", "black") },
+                    isKnownThemeMode = { it == "fixed" },
+                ),
+            )
         var progress = SyncProgress(id)
         private var read = emptyMap<String, String>()
 
@@ -84,7 +96,9 @@ class SyncRulesTest {
         return living to Tv(server, "bedroom").join()
     }
 
-    private val skipIntro: (PlaybackSettings) -> PlaybackSettings = { it.copy(skipPreferences = it.skipPreferences.copy(intro = SkipMode.AUTO)) }
+    private val skipIntro: (PlaybackSettings) -> PlaybackSettings = {
+        it.copy(skipPreferences = it.skipPreferences.copy(intro = SkipMode.AUTO))
+    }
 
     @Test
     fun `第一台写上全部，服务器自己的几项不动，写完再读一次就确认了`() {
@@ -92,7 +106,10 @@ class SyncRulesTest {
         assertTrue(tv.hasChanges)
         tv.sync()
         assertEquals("stable", server.values["chromecastVersion"])
-        assertEquals(SyncedSettingsCodec.SECTIONS.map { "koi.$it" }.toSet() + "koi.sync", server.values.keys - "chromecastVersion")
+        assertEquals(
+            SyncedSettingsCodec.SECTIONS.map { "koi.$it" }.toSet() + "koi.sync",
+            server.values.keys - "chromecastVersion",
+        )
         assertFalse(tv.hasChanges)
         assertTrue(tv.progress.synced == null && tv.progress.unconfirmed != null)
 
@@ -103,8 +120,10 @@ class SyncRulesTest {
 
     @Test
     fun `第二台用服务器上的，换上以后不会又写回去`() {
-        val living = Tv(server, "living", SyncedSettings(PlaybackSettings(pauseInfo = false), theme = "matcha")).apply { sync() }
-        val bedroom = Tv(server, "bedroom", SyncedSettings(PlaybackSettings(autoPlayNext = false), theme = "blue")).join()
+        val living =
+            Tv(server, "living", SyncedSettings(PlaybackSettings(pauseInfo = false), theme = "matcha")).apply { sync() }
+        val bedroom =
+            Tv(server, "bedroom", SyncedSettings(PlaybackSettings(autoPlayNext = false), theme = "blue")).join()
         assertEquals(living.settings, bedroom.settings)
         assertFalse(bedroom.hasChanges)
 
@@ -119,7 +138,9 @@ class SyncRulesTest {
     fun `两台各改各的，都留得下来，同一组里的也是`() {
         val (living, bedroom) = twoTvs()
         living.change(skipIntro)
-        bedroom.change { it.copy(skipPreferences = it.skipPreferences.copy(outro = SkipMode.NEVER), autoPlayCollection = true) }
+        bedroom.change {
+            it.copy(skipPreferences = it.skipPreferences.copy(outro = SkipMode.NEVER), autoPlayCollection = true)
+        }
         bedroom.settings = bedroom.settings.copy(posterSize = PosterSize.SMALL)
         living.sync()
         bedroom.sync()
@@ -169,7 +190,9 @@ class SyncRulesTest {
         val (living, bedroom) = twoTvs()
         living.change { it.copy(remoteKeyBindings = mapOf(183 to "STOP", 184 to "NEXT"), resumeRewindSeconds = 10) }
         living.changeHome { it.withCustomRow(row("动画")).withCustomRow(row("纪录片")) }
-        living.settings = living.settings.copy(fonts = SubstituteRules(mapOf(SubtitleFontStyle.KAI to "楷体"), mapOf("甲" to "乙")))
+        living.settings = living.settings.copy(
+            fonts = SubstituteRules(mapOf(SubtitleFontStyle.KAI to "楷体"), mapOf("甲" to "乙")),
+        )
         living.sync()
         bedroom.sync()
         assertEquals(living.settings, bedroom.settings)
@@ -200,7 +223,13 @@ class SyncRulesTest {
         val two = bedroom.begin()
         living.send(one)
         bedroom.send(two)
-        assertEquals("ASK", (server.section("playback").getValue("skipPreferences").jsonObject.getValue("intro") as JsonPrimitive).content)
+        assertEquals(
+            "ASK",
+            (
+                server.section("playback").getValue("skipPreferences")
+                    .jsonObject.getValue("intro") as JsonPrimitive
+                ).content,
+        )
 
         living.sync()
         bedroom.sync()
@@ -297,7 +326,10 @@ class SyncRulesTest {
         bedroom.sync()
         val before = living.settings
         val plan = living.begin()
-        living.settings = living.rules.settle(plan, before.copy(playback = before.playback.copy(nightMode = true, audioDelayMillis = 150)))
+        living.settings = living.rules.settle(
+            plan,
+            before.copy(playback = before.playback.copy(nightMode = true, audioDelayMillis = 150)),
+        )
         assertFalse(living.settings.playback.pauseInfo)
         assertTrue(living.settings.playback.nightMode)
         assertEquals(150, living.settings.playback.audioDelayMillis)
@@ -307,11 +339,24 @@ class SyncRulesTest {
     fun `旧版本不认识的字段、选项和组不会丢，也不影响它`() {
         val (living, _) = twoTvs()
         // 新版本的电视写过
-        server.edit("playback") { it + ("spokenChapters" to JsonPrimitive(true)) + ("skipPreferences" to JsonObject(mapOf("intro" to JsonPrimitive("BY_VOICE"), "recap" to JsonPrimitive("AUTO")))) }
+        server.edit("playback") {
+            it + ("spokenChapters" to JsonPrimitive(true)) + (
+                "skipPreferences" to JsonObject(
+                    mapOf("intro" to JsonPrimitive("BY_VOICE"), "recap" to JsonPrimitive("AUTO")),
+                )
+                )
+        }
         server.edit("home") { home ->
             // 一行读不懂，一行读得懂但另有这个版本不认识的内容，所以键不同
             val newer = Json.parseToJsonElement("""{"parentId":"q","name":"更新的","kind":"FOLDER","later":1}""")
-            home + ("customRows" to JsonObject(mapOf("custom-new" to JsonObject(mapOf("kind" to JsonPrimitive("HOLOGRAM"))), "custom-q~later" to newer)))
+            home + (
+                "customRows" to JsonObject(
+                    mapOf(
+                        "custom-new" to JsonObject(mapOf("kind" to JsonPrimitive("HOLOGRAM"))),
+                        "custom-q~later" to newer,
+                    ),
+                )
+                )
         }
         server.edit("appearance") { it + ("theme" to JsonPrimitive("rainbow")) }
         server.edit("orchestra") { mapOf("size" to JsonPrimitive(80)) }
@@ -334,7 +379,10 @@ class SyncRulesTest {
             Json.parseToJsonElement("""{"intro":"BY_VOICE","recap":"AUTO","outro":"NEVER","preview":"ASK"}"""),
             playback["skipPreferences"],
         )
-        assertEquals(setOf("custom-new", "custom-q~later", row("动画").key), server.section("home").getValue("customRows").jsonObject.keys)
+        assertEquals(
+            setOf("custom-new", "custom-q~later", row("动画").key),
+            server.section("home").getValue("customRows").jsonObject.keys,
+        )
         assertEquals(JsonPrimitive("rainbow"), server.section("appearance")["theme"])
         assertEquals(orchestra, server.values["koi.orchestra"])
 
@@ -368,7 +416,8 @@ class SyncRulesTest {
         bedroom.change { it.copy(pauseInfo = false) }
         bedroom.sync()
         // 客厅的电视刚升级，之前记的进度里还没有 pauseInfo
-        fun JsonObject.withoutPauseInfo() = JsonObject(this + ("playback" to JsonObject(getValue("playback").jsonObject - "pauseInfo")))
+        fun JsonObject.withoutPauseInfo() =
+            JsonObject(this + ("playback" to JsonObject(getValue("playback").jsonObject - "pauseInfo")))
         living.progress = living.progress.copy(synced = living.progress.synced!!.withoutPauseInfo())
         assertFalse(living.hasChanges)
         living.sync()
@@ -385,7 +434,10 @@ class SyncRulesTest {
         // 客厅的电视刚升级，之前记的行里还没有 view 和 listName
         fun JsonObject.asBefore(): JsonObject {
             val home = getValue("home").jsonObject
-            val rows = home.getValue("customRows").jsonObject.mapValues { (_, row) -> JsonObject(row.jsonObject - "view" - "listName") }
+            val rows =
+                home.getValue("customRows").jsonObject.mapValues { (_, row) ->
+                    JsonObject(row.jsonObject - "view" - "listName")
+                }
             return JsonObject(this + ("home" to JsonObject(home + ("customRows" to JsonObject(rows)))))
         }
         living.progress = living.progress.copy(synced = living.progress.synced!!.asBefore())
@@ -401,7 +453,11 @@ class SyncRulesTest {
     @Test
     fun `坏了的内容当作没有，这一组有改动时才覆盖`() {
         val (living, bedroom) = twoTvs()
-        server.values = server.values + mapOf("koi.playback" to "{\"autoPlayNext\":fal", "koi.home" to "42", "koi.sync" to "[]")
+        server.values = server.values + mapOf(
+            "koi.playback" to "{\"autoPlayNext\":fal",
+            "koi.home" to "42",
+            "koi.sync" to "[]",
+        )
         val broken = server.values
         living.sync()
         assertEquals(broken, server.values)
@@ -435,7 +491,12 @@ class SyncRulesTest {
         living.sync()
         server.edit("playback") { it + ("spokenChapters" to JsonPrimitive(true)) }
 
-        val kitchen = Tv(server, "kitchen", SyncedSettings(PlaybackSettings(remoteKeyBindings = mapOf(200 to "NEXT")), theme = "black"))
+        val kitchen =
+            Tv(
+                server,
+                "kitchen",
+                SyncedSettings(PlaybackSettings(remoteKeyBindings = mapOf(200 to "NEXT")), theme = "black"),
+            )
         kitchen.sync()
         living.sync()
         bedroom.sync()
@@ -466,7 +527,9 @@ class SyncRulesTest {
                 val tv = tvs.random(random)
                 when (random.nextInt(6)) {
                     0 -> tv.change { it.copy(resumeRewindSeconds = step) }
-                    1 -> tv.change { it.copy(remoteKeyBindings = it.remoteKeyBindings + (random.nextInt(4) to "A$step")) }
+                    1 -> tv.change {
+                        it.copy(remoteKeyBindings = it.remoteKeyBindings + (random.nextInt(4) to "A$step"))
+                    }
                     2 -> tv.change { it.copy(remoteKeyBindings = it.remoteKeyBindings - random.nextInt(4)) }
                     3 -> tv.changeHome { it.withRowShown("row-${random.nextInt(3)}", random.nextBoolean()) }
                     // 读了以后过一会儿才写上去，或者一直没写成

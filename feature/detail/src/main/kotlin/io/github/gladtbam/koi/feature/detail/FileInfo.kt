@@ -63,10 +63,16 @@ private fun FileInfoPanel(version: MediaVersion, onDismiss: () -> Unit) {
                     modifier = Modifier.padding(bottom = KoiDimens.SafeAreaVertical),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    InfoBlock(stringResource(R.string.detail_file), listOf(TrackText(version.name, fileSummary(version).ifEmpty { null })))
+                    InfoBlock(
+                        stringResource(R.string.detail_file),
+                        listOf(TrackText(version.name, fileSummary(version).ifEmpty { null })),
+                    )
                     version.video?.let { InfoBlock(stringResource(R.string.detail_video), listOf(videoText(it))) }
                     InfoBlock(stringResource(R.string.detail_audio), version.audioTracks.map { audioTrackText(it) })
-                    InfoBlock(stringResource(R.string.detail_subtitles), version.subtitleTracks.map { subtitleTrackText(it) })
+                    InfoBlock(
+                        stringResource(R.string.detail_subtitles),
+                        version.subtitleTracks.map { subtitleTrackText(it) },
+                    )
                 }
             }
         }
@@ -80,9 +86,17 @@ private fun InfoBlock(title: String, rows: List<TrackText>) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text = title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         rows.forEach { row ->
-            Text(text = row.headline, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = row.headline,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             row.supporting?.let {
-                Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

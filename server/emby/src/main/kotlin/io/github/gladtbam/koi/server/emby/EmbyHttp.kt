@@ -39,12 +39,7 @@ import okhttp3.WebSocketListener
  * Koi 在 Emby 上的身份。服务器把令牌和设备 ID 绑在一起，所以设备 ID 存在本机、一直不变，
  * 放在不参与备份的目录里，免得恢复到另一台设备上后两台设备共用一个 ID。
  */
-class EmbyClientInfo(
-    val clientName: String,
-    val clientVersion: String,
-    val deviceId: String,
-    val deviceName: String,
-) {
+class EmbyClientInfo(val clientName: String, val clientVersion: String, val deviceId: String, val deviceName: String) {
     companion object {
         private const val DEVICE_ID_FILE = "emby-device-id"
 
@@ -95,19 +90,22 @@ internal class EmbyHttp(
         execute(baseUrl, "GET", path, token, query, body = null)
 
     /** 返回内容和服务器的时钟现在几点（Date 头）。 */
-    suspend fun getDated(baseUrl: String, path: String, token: String?): Pair<String, String?> = withContext(Dispatchers.IO) {
-        client.newCall(request(baseUrl, "GET", path, token, query = emptyMap(), body = null)).await().use { response ->
-            if (!response.isSuccessful) throw failure(response, baseUrl, "GET $path", token)
-            response.body.string() to response.header("Date")
+    suspend fun getDated(baseUrl: String, path: String, token: String?): Pair<String, String?> =
+        withContext(Dispatchers.IO) {
+            client.newCall(request(baseUrl, "GET", path, token, query = emptyMap(), body = null)).await()
+                .use { response ->
+                    if (!response.isSuccessful) throw failure(response, baseUrl, "GET $path", token)
+                    response.body.string() to response.header("Date")
+                }
         }
-    }
 
     /** 不带令牌请求 [path]，返回跟着重定向最后到的地址和内容。 */
     suspend fun getFollowing(baseUrl: String, path: String): Pair<String, String> = withContext(Dispatchers.IO) {
-        client.newCall(request(baseUrl, "GET", path, token = null, query = emptyMap(), body = null)).await().use { response ->
-            if (!response.isSuccessful) throw EmbyStatusException(response.code, "GET $path → ${response.code}")
-            response.request.url.toString() to response.body.string()
-        }
+        client.newCall(request(baseUrl, "GET", path, token = null, query = emptyMap(), body = null)).await()
+            .use { response ->
+                if (!response.isSuccessful) throw EmbyStatusException(response.code, "GET $path → ${response.code}")
+                response.request.url.toString() to response.body.string()
+            }
     }
 
     suspend fun post(
@@ -169,7 +167,12 @@ internal class EmbyHttp(
     }
 
     /** 带着令牌的请求回了 401 时，先弄清是不是前面的代理拒绝的，是的话当作 403：401 会让账号退出登录。 */
-    private suspend fun failure(response: Response, baseUrl: String, what: String, token: String?): EmbyStatusException {
+    private suspend fun failure(
+        response: Response,
+        baseUrl: String,
+        what: String,
+        token: String?,
+    ): EmbyStatusException {
         val refused = token != null && response.code == HTTP_UNAUTHORIZED && refusedBeforeServer(baseUrl)
         val status = if (refused) HTTP_FORBIDDEN else response.code
         return EmbyStatusException(status, "$what → $status")

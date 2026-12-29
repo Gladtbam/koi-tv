@@ -10,7 +10,8 @@ class ProxyInputTest {
 
     private val saved = ServerProxy(ProxyType.SOCKS5, "192.168.1.2", 1080, "koi", "old")
 
-    private fun input(address: String, user: String = "", password: String = "") = ProxyInput(ProxyType.SOCKS5, address, user, password)
+    private fun input(address: String, user: String = "", password: String = "") =
+        ProxyInput(ProxyType.SOCKS5, address, user, password)
 
     @Test
     fun `没填密码、主机和用户名没变时沿用原来的密码`() {

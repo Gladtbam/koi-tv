@@ -36,8 +36,7 @@ object AppLanguageSetting {
     @Volatile
     private var overridden = false
 
-    fun get(context: Context): AppLanguage =
-        AppLanguage.fromStored(prefs(context).getString(KEY, null))
+    fun get(context: Context): AppLanguage = AppLanguage.fromStored(prefs(context).getString(KEY, null))
 
     /**
      * 存下新的选择，返回是否真的变了。内存里的值马上更新，接着重建 Activity 就能读到；

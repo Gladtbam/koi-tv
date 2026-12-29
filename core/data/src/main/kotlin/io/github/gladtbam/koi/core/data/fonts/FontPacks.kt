@@ -78,7 +78,11 @@ class FontPacks internal constructor(
 ) {
 
     @Inject
-    constructor(@ApplicationContext context: Context, @ApplicationScope scope: CoroutineScope, mirror: DownloadMirror) : this(
+    constructor(
+        @ApplicationContext context: Context,
+        @ApplicationScope scope: CoroutineScope,
+        mirror: DownloadMirror,
+    ) : this(
         FontDirs.packs(context),
         scope,
         Dispatchers.IO,
@@ -132,7 +136,9 @@ class FontPacks internal constructor(
     private suspend fun fetch(pack: FontPack): FontPackState {
         val spec = file(pack)
         val staging = FontDirs.staging(dir).apply { mkdirs() }
-        if (allocatableBytes(staging) < spec.sizeBytes + RESERVE_BYTES) return FontPackState.Failed(FontPackError.NO_SPACE)
+        if (allocatableBytes(staging) < spec.sizeBytes + RESERVE_BYTES) {
+            return FontPackState.Failed(FontPackError.NO_SPACE)
+        }
         val temp = File(staging, "pack-${spec.fileName}.part")
         try {
             val check = requests.download(spec.url, open, temp, spec.sizeBytes, spec.sha256) { received ->
@@ -160,7 +166,11 @@ class FontPacks internal constructor(
     /** 文件在、大小对就算装好了：下载时核对过 SHA-256，这里不再把整个文件读一遍。 */
     private fun stateOnDisk(pack: FontPack): FontPackState {
         val spec = file(pack)
-        return if (File(dir, spec.fileName).length() == spec.sizeBytes) FontPackState.Installed else FontPackState.Missing
+        return if (File(dir, spec.fileName).length() == spec.sizeBytes) {
+            FontPackState.Installed
+        } else {
+            FontPackState.Missing
+        }
     }
 
     private fun set(pack: FontPack, state: FontPackState) = _states.update { it + (pack to state) }

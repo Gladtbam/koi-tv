@@ -37,8 +37,9 @@ interface RewatchRepository {
 @Serializable
 internal data class StoredRewatches(val accounts: Map<String, List<Rewatch>> = emptyMap()) {
 
-    fun with(accountKey: String, rewatches: List<Rewatch>): StoredRewatches =
-        StoredRewatches(if (rewatches.isEmpty()) accounts - accountKey else accounts + (accountKey to rewatches.takeLast(LIMIT)))
+    fun with(accountKey: String, rewatches: List<Rewatch>): StoredRewatches = StoredRewatches(
+        if (rewatches.isEmpty()) accounts - accountKey else accounts + (accountKey to rewatches.takeLast(LIMIT)),
+    )
 
     companion object {
         /** 每个账号最多记这么多部，再多时忘掉最久没看的。首页每次刷新都要问服务器这几部各看到哪了。 */

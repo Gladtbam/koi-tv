@@ -38,9 +38,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Emby 没有 Jellyfin 那样的快速连接；Emby Connect 要另有 emby.media 账号，Koi 不支持。 */
 @Singleton
-internal class EmbyAuthenticator @Inject constructor(
-    private val http: EmbyHttp,
-) : ServerAuthenticator {
+internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp) : ServerAuthenticator {
 
     override fun discoverLocalServers(): Flow<DiscoveredServer> = flow {
         DatagramSocket().use { socket ->
@@ -81,7 +79,9 @@ internal class EmbyAuthenticator @Inject constructor(
         // 排在前面的能用就不等后面的：没开的端口要等到超时才失败
         coroutineScope {
             val probes = candidates.map { base ->
-                async { withTimeoutOrNull(PROBE_TIMEOUT) { probe(base) } ?: ServerResult.Failure(ServerError.UNREACHABLE) }
+                async {
+                    withTimeoutOrNull(PROBE_TIMEOUT) { probe(base) } ?: ServerResult.Failure(ServerError.UNREACHABLE)
+                }
             }
             val errors = mutableListOf<ServerError>()
             for (probe in probes) {
@@ -100,35 +100,39 @@ internal class EmbyAuthenticator @Inject constructor(
     override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = withContext(Dispatchers.IO) {
         checkCandidates(server.id, embyCandidates(address)) { candidate ->
             when (val result = probe(candidate)) {
-                is ServerResult.Success -> ServerResult.Success(ServerAt(result.value.id, result.value.baseUrl.takeIf { sameHost(it, candidate) } ?: candidate))
+                is ServerResult.Success -> ServerResult.Success(
+                    ServerAt(result.value.id, result.value.baseUrl.takeIf { sameHost(it, candidate) } ?: candidate),
+                )
                 is ServerResult.Failure -> result
             }
         }
     }
 
-    private suspend fun probe(baseUrl: String): ServerResult<ServerInfo> = callEmby(TAG, notFound = ServerError.NOT_A_SERVER) {
-        val (finalUrl, body) = try {
-            http.getFollowing(baseUrl, EmbyHttp.PUBLIC_INFO)
-        } catch (e: EmbyStatusException) {
-            if (!isRefusedBeforeServer(e.status)) throw e
-            return@callEmby ServerResult.Failure(ServerError.NOT_A_SERVER)
+    private suspend fun probe(baseUrl: String): ServerResult<ServerInfo> =
+        callEmby(TAG, notFound = ServerError.NOT_A_SERVER) {
+            val (finalUrl, body) = try {
+                http.getFollowing(baseUrl, EmbyHttp.PUBLIC_INFO)
+            } catch (e: EmbyStatusException) {
+                if (!isRefusedBeforeServer(e.status)) throw e
+                return@callEmby ServerResult.Failure(ServerError.NOT_A_SERVER)
+            }
+            val info = try {
+                EmbyJson.decodeFromString<PublicSystemInfoDto>(body)
+            } catch (_: IllegalArgumentException) {
+                // 地址上是网页或别的服务
+                return@callEmby ServerResult.Failure(ServerError.NOT_A_SERVER)
+            }
+            // 从 http:// 转到 https:// 这类：以后直接用转过去的地址，不然密码和令牌每次都先用明文发一遍
+            checkServerInfo(info, redirectedBase(baseUrl, finalUrl, EmbyHttp.PUBLIC_INFO))
         }
-        val info = try {
-            EmbyJson.decodeFromString<PublicSystemInfoDto>(body)
-        } catch (_: IllegalArgumentException) {
-            // 地址上是网页或别的服务
-            return@callEmby ServerResult.Failure(ServerError.NOT_A_SERVER)
-        }
-        // 从 http:// 转到 https:// 这类：以后直接用转过去的地址，不然密码和令牌每次都先用明文发一遍
-        checkServerInfo(info, redirectedBase(baseUrl, finalUrl, EmbyHttp.PUBLIC_INFO))
-    }
 
     override suspend fun authenticateByName(
         server: ServerInfo,
         username: String,
         password: String,
     ): ServerResult<Session> = callEmby(TAG, unauthorized = ServerError.INVALID_CREDENTIALS) {
-        val body = EmbyJson.encodeToString(AuthenticateByNameDto.serializer(), AuthenticateByNameDto(username, password))
+        val body =
+            EmbyJson.encodeToString(AuthenticateByNameDto.serializer(), AuthenticateByNameDto(username, password))
         val response = http.post(server.baseUrl, "/Users/AuthenticateByName", token = null, body = body)
         val result = EmbyJson.decodeFromString<AuthenticationResultDto>(response)
         val token = result.accessToken
@@ -179,7 +183,9 @@ internal fun sameHost(a: String, b: String): Boolean {
 
 /** 请求 [baseUrl] 加 [path] 最后到了 [finalUrl]：没被转走时就是 [baseUrl]，转走了就去掉末尾的 [path]；转到别的页面上时不管。 */
 internal fun redirectedBase(baseUrl: String, finalUrl: String, path: String): String =
-    finalUrl.substringBefore('?').takeIf { it.endsWith(path, ignoreCase = true) }?.dropLast(path.length)?.takeIf { it.isNotEmpty() } ?: baseUrl
+    finalUrl.substringBefore('?').takeIf {
+        it.endsWith(path, ignoreCase = true)
+    }?.dropLast(path.length)?.takeIf { it.isNotEmpty() } ?: baseUrl
 
 /** 检查公开信息是不是来自 Emby，而且版本够新。Jellyfin 的这个接口带 ProductName，Emby 没有。 */
 internal fun checkServerInfo(info: PublicSystemInfoDto, baseUrl: String): ServerResult<ServerInfo> {
@@ -249,10 +255,9 @@ internal fun parseDiscoveryReply(text: String): DiscoveredServer? {
 }
 
 /** 所有候选地址都不可用时，挑最能说明问题的原因：真的连上了的地址给出的原因比“连不上”有用。 */
-private fun mostUseful(errors: List<ServerError>): ServerError =
-    listOf(
-        ServerError.UNSUPPORTED_VERSION,
-        ServerError.NOT_A_SERVER,
-        ServerError.SECURE_CONNECTION_FAILED,
-        ServerError.UNREACHABLE,
-    ).firstOrNull { it in errors } ?: ServerError.UNREACHABLE
+private fun mostUseful(errors: List<ServerError>): ServerError = listOf(
+    ServerError.UNSUPPORTED_VERSION,
+    ServerError.NOT_A_SERVER,
+    ServerError.SECURE_CONNECTION_FAILED,
+    ServerError.UNREACHABLE,
+).firstOrNull { it in errors } ?: ServerError.UNREACHABLE

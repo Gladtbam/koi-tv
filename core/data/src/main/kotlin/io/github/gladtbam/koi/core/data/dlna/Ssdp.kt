@@ -8,8 +8,11 @@ internal class Ssdp(private val device: RendererDevice) {
         listOf(ROOT_DEVICE, "uuid:${device.uuid}", RendererDevice.DEVICE_TYPE) + UpnpService.entries.map { it.type }
 
     /** 手机在找 [searchTarget] 时要回应的各项；不是在找投屏设备时为空。 */
-    fun matches(searchTarget: String): List<String> =
-        if (searchTarget.equals(ALL, ignoreCase = true)) targets else targets.filter { it.equals(searchTarget, ignoreCase = true) }
+    fun matches(searchTarget: String): List<String> = if (searchTarget.equals(ALL, ignoreCase = true)) {
+        targets
+    } else {
+        targets.filter { it.equals(searchTarget, ignoreCase = true) }
+    }
 
     /** 回应手机的查找。[location] 是设备说明的地址，要用手机连得上的那个网络接口的。 */
     fun response(target: String, location: String): ByteArray = message(
@@ -65,11 +68,20 @@ internal class Ssdp(private val device: RendererDevice) {
 
         /** 收到的查找（M-SEARCH）里要找的东西；别的消息返回 null。局域网里别的设备的通告很多，先看开头。 */
         fun searchTarget(data: ByteArray, length: Int): String? {
-            if (length < SEARCH.length || SEARCH.indices.any { data[it].toInt().toChar().uppercaseChar() != SEARCH[it] }) return null
+            if (length < SEARCH.length || SEARCH.indices.any {
+                    data[it].toInt().toChar().uppercaseChar() != SEARCH[it]
+                }
+            ) {
+                return null
+            }
             val lines = String(data, 0, length, Charsets.ISO_8859_1).split('\n')
             return lines.firstNotNullOfOrNull { line ->
                 val colon = line.indexOf(':')
-                if (colon > 0 && line.substring(0, colon).trim().equals("ST", ignoreCase = true)) line.substring(colon + 1).trim() else null
+                if (colon > 0 && line.substring(0, colon).trim().equals("ST", ignoreCase = true)) {
+                    line.substring(colon + 1).trim()
+                } else {
+                    null
+                }
             }?.takeIf { it.isNotEmpty() }
         }
 

@@ -106,10 +106,16 @@ internal class DefaultLocalNetworkAccess(
 ) : LocalNetworkAccess {
 
     @Inject
-    constructor(@ApplicationContext context: Context, sessions: SessionRepository, notice: FirstRunNotice, routes: ServerRoutes) :
+    constructor(
+        @ApplicationContext context: Context,
+        sessions: SessionRepository,
+        notice: FirstRunNotice,
+        routes: ServerRoutes,
+    ) :
         this(AndroidLocalNetworkPlatform(context), sessions, notice.acknowledged, routes, { isLocalAddress(it) })
 
-    private val _state = MutableStateFlow(if (platform.granted) LocalNetworkState.ALLOWED else LocalNetworkState.UNDECIDED)
+    private val _state =
+        MutableStateFlow(if (platform.granted) LocalNetworkState.ALLOWED else LocalNetworkState.UNDECIDED)
     override val state: StateFlow<LocalNetworkState> = _state.asStateFlow()
 
     private val _settling = MutableStateFlow(false)
@@ -166,7 +172,8 @@ internal class DefaultLocalNetworkAccess(
         if (platform.granted) _state.value = LocalNetworkState.ALLOWED
     }
 
-    private suspend fun SessionRepository.session(account: String): ServerInfo? = sessions.first().firstOrNull { it.key == account }?.server
+    private suspend fun SessionRepository.session(account: String): ServerInfo? =
+        sessions.first().firstOrNull { it.key == account }?.server
 }
 
 private class AndroidLocalNetworkPlatform(private val context: Context) : LocalNetworkPlatform {

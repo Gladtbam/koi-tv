@@ -28,15 +28,28 @@ class NewItemsTest {
     private val newItems = NewItems(
         object : MediaLibraryService by unused() {
             override suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>> =
-                if (failing) ServerResult.Failure(ServerError.UNREACHABLE) else ServerResult.Success(library.sortedByDescending { it.addedAt }.take(limit))
+                if (failing) {
+                    ServerResult.Failure(ServerError.UNREACHABLE)
+                } else {
+                    ServerResult.Success(library.sortedByDescending { it.addedAt }.take(limit))
+                }
         },
         visits,
         { now.toEpochMilli() },
     )
 
-    private fun add(id: String, series: String? = null, season: String? = null, position: Long? = null, at: Instant = now) {
+    private fun add(
+        id: String,
+        series: String? = null,
+        season: String? = null,
+        position: Long? = null,
+        at: Instant = now,
+    ) {
         val type = if (series == null) MediaType.MOVIE else MediaType.EPISODE
-        library += AddedItem(MediaItem(id, type, id, seriesId = series, seasonId = season, resumePositionMillis = position), at)
+        library += AddedItem(
+            MediaItem(id, type, id, seriesId = series, seasonId = season, resumePositionMillis = position),
+            at,
+        )
     }
 
     private fun pass(time: Duration) {

@@ -174,7 +174,8 @@ internal class MultipartReader(private val input: InputStream, boundary: String)
          * 没有文件名（普通的表单字段）时返回 null。
          */
         fun fileNameOf(disposition: String): String? {
-            val name = quotedFileName(disposition) ?: UNQUOTED_FILE_NAME.find(disposition)?.groupValues?.get(1) ?: return null
+            val name =
+                quotedFileName(disposition) ?: UNQUOTED_FILE_NAME.find(disposition)?.groupValues?.get(1) ?: return null
             return name.trim()
                 .replace("%22", "\"").replace("%0D", "").replace("%0A", "").replace("\\\"", "\"")
                 .takeIf { it.isNotEmpty() }

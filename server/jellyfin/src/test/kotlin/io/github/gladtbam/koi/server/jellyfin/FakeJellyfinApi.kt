@@ -52,7 +52,8 @@ internal class FakeJellyfinApi(private val respond: (path: String) -> String) {
     ) : ApiClient() {
         override val webSocket: SocketApi get() = error("测试里没有 WebSocket")
 
-        override fun update(baseUrl: String?, accessToken: String?, clientInfo: ClientInfo, deviceInfo: DeviceInfo) = Unit
+        override fun update(baseUrl: String?, accessToken: String?, clientInfo: ClientInfo, deviceInfo: DeviceInfo) =
+            Unit
 
         override suspend fun request(
             method: HttpMethod,
@@ -61,9 +62,16 @@ internal class FakeJellyfinApi(private val respond: (path: String) -> String) {
             queryParameters: Map<String, Any?>,
             requestBody: Any?,
         ): RawResponse {
-            val url = UrlBuilder.buildUrl("http://nas", pathTemplate, pathParameters, queryParameters).removePrefix("http://nas")
+            val url =
+                UrlBuilder.buildUrl("http://nas", pathTemplate, pathParameters, queryParameters)
+                    .removePrefix("http://nas")
             val path = url.substringBefore('?')
-            val query = url.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.sortedBy { it.substringBefore('=') }.joinToString("&")
+            val query =
+                url.substringAfter('?', "")
+                    .split('&')
+                    .filter { it.isNotEmpty() }
+                    .sortedBy { it.substringBefore('=') }
+                    .joinToString("&")
             requests += "$method $path $query".trim()
             bodies += requestBody
             return RawResponse(respond(path).toByteArray(), 200, emptyMap())

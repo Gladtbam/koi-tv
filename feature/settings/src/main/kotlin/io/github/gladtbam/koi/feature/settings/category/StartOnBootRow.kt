@@ -62,7 +62,11 @@ internal fun StartOnBootRow(modifier: Modifier = Modifier, viewModel: StartOnBoo
         },
         modifier = modifier,
         detail = stringResource(
-            if (state == StartOnBootState.NEEDS_PERMISSION) R.string.settings_start_on_boot_blocked else R.string.settings_start_on_boot_detail,
+            if (state == StartOnBootState.NEEDS_PERMISSION) {
+                R.string.settings_start_on_boot_blocked
+            } else {
+                R.string.settings_start_on_boot_detail
+            },
         ),
     )
     prompt?.let { shown ->
@@ -99,7 +103,11 @@ private fun BootPromptDialog(prompt: BootPrompt, onOpenSettings: () -> Unit, onD
     )
     PromptDialog(spoken = spokenList(title, detail), onDismiss = onDismiss) { initialFocus ->
         Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(text = detail, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             when (prompt) {
@@ -109,7 +117,10 @@ private fun BootPromptDialog(prompt: BootPrompt, onOpenSettings: () -> Unit, onD
                     }
                     Button(onClick = onDismiss) { Text(stringResource(R.string.settings_start_on_boot_cancel)) }
                 }
-                BootPrompt.NOT_SUPPORTED -> Button(onClick = onDismiss, modifier = Modifier.focusRequester(initialFocus)) {
+                BootPrompt.NOT_SUPPORTED -> Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.focusRequester(initialFocus),
+                ) {
                     Text(stringResource(R.string.settings_start_on_boot_close))
                 }
             }

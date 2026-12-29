@@ -33,19 +33,46 @@ class PlayerKeysTest {
         }
         var inGroup = false
 
-        override fun play() { log += "play" }
-        override fun pause() { log += "pause" }
-        override fun togglePlay() { log += "toggle" }
-        override fun seekTo(positionMillis: Long) { log += "seek $positionMillis" }
-        override fun skip(segment: MediaSegment) { log += "skip" }
-        override fun undoAutoSkip() { log += "undo" }
-        override fun dismissSleepPrompt() { log += "awake" }
-        override fun closeKeyHelp() { log += "helpRead" }
-        override fun selectSubtitle(index: Int?) { log += "subtitle $index" }
-        override fun lockForChild() { log += "lock" }
-        override fun openFrameStep(): Boolean { log += "openFrames"; return !inGroup }
-        override fun stepFrame(forward: Boolean, held: Boolean) { log += (if (forward) "frame+" else "frame-") + if (held) " held" else "" }
-        override fun updateSubtitleDelay(transform: (Long) -> Long) { log += "delay ${transform(0)}" }
+        override fun play() {
+            log += "play"
+        }
+        override fun pause() {
+            log += "pause"
+        }
+        override fun togglePlay() {
+            log += "toggle"
+        }
+        override fun seekTo(positionMillis: Long) {
+            log += "seek $positionMillis"
+        }
+        override fun skip(segment: MediaSegment) {
+            log += "skip"
+        }
+        override fun undoAutoSkip() {
+            log += "undo"
+        }
+        override fun dismissSleepPrompt() {
+            log += "awake"
+        }
+        override fun closeKeyHelp() {
+            log += "helpRead"
+        }
+        override fun selectSubtitle(index: Int?) {
+            log += "subtitle $index"
+        }
+        override fun lockForChild() {
+            log += "lock"
+        }
+        override fun openFrameStep(): Boolean {
+            log += "openFrames"
+            return !inGroup
+        }
+        override fun stepFrame(forward: Boolean, held: Boolean) {
+            log += (if (forward) "frame+" else "frame-") + if (held) " held" else ""
+        }
+        override fun updateSubtitleDelay(transform: (Long) -> Long) {
+            log += "delay ${transform(0)}"
+        }
     }
 
     private class FixedPlayer : Player by unused() {

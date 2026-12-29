@@ -74,17 +74,27 @@ internal fun LazyListScope.nightRows(
 }
 
 private val BRIGHTNESS_OPTIONS: List<Int> =
-    (PictureBrightness.DEFAULT_PERCENT downTo PictureBrightness.MIN_PERCENT step PictureBrightness.STEP_PERCENT).toList()
+    (PictureBrightness.DEFAULT_PERCENT downTo PictureBrightness.MIN_PERCENT step PictureBrightness.STEP_PERCENT)
+        .toList()
 
 @Composable
-private fun brightnessText(percent: Int): String =
-    if (percent == PictureBrightness.DEFAULT_PERCENT) stringResource(R.string.settings_night_brightness_off) else percentText(percent)
+private fun brightnessText(percent: Int): String = if (percent == PictureBrightness.DEFAULT_PERCENT) {
+    stringResource(R.string.settings_night_brightness_off)
+} else {
+    percentText(percent)
+}
 
 private fun percentText(percent: Int): String = NumberFormat.getPercentInstance().format(percent / 100.0)
 
 /** 选几点。 */
 @Composable
-internal fun HourSettingRow(title: String, hours: List<Int>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun HourSettingRow(
+    title: String,
+    hours: List<Int>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     ChoiceSettingRow(
         title = title,

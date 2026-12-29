@@ -55,7 +55,11 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
         // 换账号也一样：首页的键带着账号，换账号就是换起点，旧账号的页面全部清掉
         var trustedCertificates by remember { mutableIntStateOf(0) }
         CompositionLocalProvider(LocalTrustedCertificates provides trustedCertificates) {
-            KoiNavigation(root = root, onCertificateTrusted = { trustedCertificates++ }, promptsSuppressed = askingLocalNetwork)
+            KoiNavigation(
+                root = root,
+                onCertificateTrusted = { trustedCertificates++ },
+                promptsSuppressed = askingLocalNetwork,
+            )
         }
     }
     val connecting by viewModel.connecting.collectAsStateWithLifecycle()
@@ -80,9 +84,15 @@ private fun WakingDialog(onSkip: () -> Unit) {
     val detail = stringResource(R.string.app_waking_server_detail)
     PromptDialog(spoken = spokenList(title, detail), onDismiss = onSkip) { initialFocus ->
         Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(text = detail, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(8.dp))
-        Button(onClick = onSkip, modifier = Modifier.focusRequester(initialFocus)) { Text(stringResource(R.string.app_waking_skip)) }
+        Button(onClick = onSkip, modifier = Modifier.focusRequester(initialFocus)) {
+            Text(stringResource(R.string.app_waking_skip))
+        }
     }
 }
 

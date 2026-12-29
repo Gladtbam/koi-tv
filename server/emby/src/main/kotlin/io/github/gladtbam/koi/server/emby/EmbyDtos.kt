@@ -112,17 +112,10 @@ internal data class SubtitleDownloadResultDto(val newIndex: Int? = null)
 
 /** 局域网发现时服务器的回复。 */
 @Serializable
-internal data class DiscoveryReplyDto(
-    val id: String? = null,
-    val name: String? = null,
-    val address: String? = null,
-)
+internal data class DiscoveryReplyDto(val id: String? = null, val name: String? = null, val address: String? = null)
 
 @Serializable
-internal data class ItemsResultDto(
-    val items: List<BaseItemDto> = emptyList(),
-    val totalRecordCount: Int = 0,
-)
+internal data class ItemsResultDto(val items: List<BaseItemDto> = emptyList(), val totalRecordCount: Int = 0)
 
 @Serializable
 internal data class BaseItemDto(
@@ -278,10 +271,7 @@ internal data class ChapterDto(
 
 /** `/Items/{Id}/ThumbnailSet`：服务器生成的拖动预览缩略图，每张一个时间点。 */
 @Serializable
-internal data class ThumbnailSetDto(
-    val aspectRatio: Double? = null,
-    val thumbnails: List<ThumbnailDto> = emptyList(),
-)
+internal data class ThumbnailSetDto(val aspectRatio: Double? = null, val thumbnails: List<ThumbnailDto> = emptyList())
 
 @Serializable
 internal data class ThumbnailDto(val positionTicks: Long = 0)
@@ -332,11 +322,7 @@ internal data class TranscodingProfileDto(
 )
 
 @Serializable
-internal data class CodecProfileDto(
-    val type: String,
-    val codec: String,
-    val conditions: List<ProfileConditionDto>,
-)
+internal data class CodecProfileDto(val type: String, val codec: String, val conditions: List<ProfileConditionDto>)
 
 @Serializable
 internal data class ProfileConditionDto(
@@ -374,6 +360,4 @@ internal data class PlaybackProgressDto(
 
 /** 删除一个条目时会删掉的文件和文件夹。 */
 @Serializable
-internal data class DeleteInfoDto(
-    val paths: List<String>? = null,
-)
+internal data class DeleteInfoDto(val paths: List<String>? = null)

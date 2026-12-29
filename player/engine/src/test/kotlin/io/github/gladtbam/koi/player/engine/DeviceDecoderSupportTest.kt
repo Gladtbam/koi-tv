@@ -10,7 +10,13 @@ import org.junit.Test
 class DeviceDecoderSupportTest {
 
     private val koiFfmpeg =
-        setOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_H265, MimeTypes.VIDEO_VC1, MimeTypes.VIDEO_MPEG2, MimeTypes.VIDEO_MP4V)
+        setOf(
+            MimeTypes.VIDEO_H264,
+            MimeTypes.VIDEO_H265,
+            MimeTypes.VIDEO_VC1,
+            MimeTypes.VIDEO_MPEG2,
+            MimeTypes.VIDEO_MP4V,
+        )
 
     private fun canDecode(
         mimeType: String,

@@ -69,7 +69,8 @@ internal fun playableBefore(episodes: List<BaseItemDto>, episodeId: String): Bas
  * 服务器偶尔会把同一项列两次（同一个文件在两个媒体库里、插件自己拼的列表），列表页用 ID 区分各项，重复的会让页面崩溃。
  * 分页的列表要按服务器给的数量算下一页从哪里开始，不能在这里去重。
  */
-internal fun List<BaseItemDto>.toMediaItems(baseUrl: String): List<MediaItem> = map { it.toMediaItem(baseUrl) }.distinctBy { it.id }
+internal fun List<BaseItemDto>.toMediaItems(baseUrl: String): List<MediaItem> =
+    map { it.toMediaItem(baseUrl) }.distinctBy { it.id }
 
 internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
     id = id,
@@ -102,7 +103,13 @@ private fun BaseItemDto.cardImage(baseUrl: String, image: CardImage): ItemImage?
     CardImage.LOGO -> image(baseUrl, id, IMAGE_LOGO, imageTags?.get(IMAGE_LOGO))
     CardImage.SERIES_PRIMARY -> image(baseUrl, seriesId, IMAGE_PRIMARY, seriesPrimaryImageTag)
     CardImage.PARENT_THUMB -> image(baseUrl, parentThumbItemId, IMAGE_THUMB, parentThumbImageTag)
-    CardImage.PARENT_BACKDROP -> image(baseUrl, parentBackdropItemId, IMAGE_BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
+    CardImage.PARENT_BACKDROP -> image(
+        baseUrl,
+        parentBackdropItemId,
+        IMAGE_BACKDROP,
+        parentBackdropImageTags?.firstOrNull(),
+        index = 0,
+    )
 }
 
 /** 没有首播日期的排不进日历，返回 null。 */
@@ -136,7 +143,9 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     continuing = status.equals("Continuing", ignoreCase = true),
     backdrop = backdropOf { cardImage(baseUrl, it) },
     // 没有文件的单集也给一个空壳版本，放不了
-    versions = mediaSources.orEmpty().filterNot { it.type.equals("Placeholder", ignoreCase = true) }.map { it.toMediaVersion() },
+    versions = mediaSources.orEmpty().filterNot {
+        it.type.equals("Placeholder", ignoreCase = true)
+    }.map { it.toMediaVersion() },
     chapters = markerChapters.toChapters { index, tag -> image(baseUrl, id, IMAGE_CHAPTER, tag, index) },
     people = people.orEmpty().mapNotNull { it.toCastMember(baseUrl) }.mergedByPerson(),
     // 片头片尾也标在这些章节里，播放时不用为了它们再读一次条目
@@ -175,7 +184,8 @@ internal fun PersonDto.toCastMember(baseUrl: String): CastMember? {
         personId = personId,
         name = name.orEmpty(),
         kinds = listOf(kind),
-        character = role?.trim()?.ifEmpty { null }?.takeIf { kind == PersonKind.ACTOR || kind == PersonKind.GUEST_STAR },
+        character = role?.trim()?.ifEmpty { null }
+            ?.takeIf { kind == PersonKind.ACTOR || kind == PersonKind.GUEST_STAR },
         image = image(baseUrl, personId, IMAGE_PRIMARY, primaryImageTag),
     )
 }
@@ -225,16 +235,17 @@ internal fun instant(value: String?): Instant? {
  * 普通章节。Emby 把片头片尾的标记也放在章节列表里，这里去掉。只有一个从头开始的章节时等于没有章节。
  * 章节图片按服务器给的章节序号取，没有序号时用列表里的位置。
  */
-internal fun List<ChapterDto>.toChapters(image: (index: Int, tag: String) -> ItemImage? = { _, _ -> null }): List<Chapter> =
-    mapIndexedNotNull { position, chapter ->
-        if (!chapter.isPlainChapter) return@mapIndexedNotNull null
-        val index = chapter.chapterIndex ?: position
-        Chapter(
-            startMillis = chapter.startPositionTicks / TICKS_PER_MILLISECOND,
-            name = chapter.name?.trim()?.ifEmpty { null },
-            image = chapter.imageTag?.let { image(index, it) },
-        )
-    }.normalizedChapters()
+internal fun List<ChapterDto>.toChapters(
+    image: (index: Int, tag: String) -> ItemImage? = { _, _ -> null },
+): List<Chapter> = mapIndexedNotNull { position, chapter ->
+    if (!chapter.isPlainChapter) return@mapIndexedNotNull null
+    val index = chapter.chapterIndex ?: position
+    Chapter(
+        startMillis = chapter.startPositionTicks / TICKS_PER_MILLISECOND,
+        name = chapter.name?.trim()?.ifEmpty { null },
+        image = chapter.imageTag?.let { image(index, it) },
+    )
+}.normalizedChapters()
 
 private val ChapterDto.isPlainChapter: Boolean
     get() = markerType == null || markerType.equals("Chapter", ignoreCase = true)
@@ -246,12 +257,19 @@ private val ChapterDto.isPlainChapter: Boolean
  */
 internal fun markerSegments(chapters: List<ChapterDto>, runTimeTicks: Long?): List<MediaSegment> {
     val markers = chapters.filterNot { it.isPlainChapter }.sortedBy { it.startPositionTicks }
-    fun first(type: String, from: Long = 0) =
-        markers.firstOrNull { it.markerType.equals(type, ignoreCase = true) && it.startPositionTicks >= from }?.startPositionTicks
+    fun first(type: String, from: Long = 0) = markers.firstOrNull {
+        it.markerType.equals(type, ignoreCase = true) && it.startPositionTicks >= from
+    }?.startPositionTicks
     val segments = mutableListOf<MediaSegment>()
     fun add(type: SegmentType, start: Long, end: Long?) {
         val endTicks = end ?: return
-        if (endTicks > start) segments += MediaSegment(type, start / TICKS_PER_MILLISECOND, endTicks / TICKS_PER_MILLISECOND)
+        if (endTicks > start) {
+            segments += MediaSegment(
+                type,
+                start / TICKS_PER_MILLISECOND,
+                endTicks / TICKS_PER_MILLISECOND,
+            )
+        }
     }
     val introEnd = first(MARKER_INTRO_END)
     if (introEnd != null) {
@@ -260,7 +278,9 @@ internal fun markerSegments(chapters: List<ChapterDto>, runTimeTicks: Long?): Li
         }?.startPositionTicks ?: 0L
         add(SegmentType.INTRO, introStart, introEnd)
     }
-    first(MARKER_CREDITS_START)?.let { start -> add(SegmentType.OUTRO, start, first(MARKER_CREDITS_END, start) ?: runTimeTicks) }
+    first(MARKER_CREDITS_START)?.let { start ->
+        add(SegmentType.OUTRO, start, first(MARKER_CREDITS_END, start) ?: runTimeTicks)
+    }
     var from = 0L
     while (true) {
         val start = first(MARKER_COMMERCIALS_START, from) ?: break

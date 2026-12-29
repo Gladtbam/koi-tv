@@ -35,7 +35,9 @@ class SettingsReset @Inject constructor(
         if (SettingsGroup.SUBTITLES in groups) fontRules.replace(SubstituteRules())
         if (SettingsGroup.INTERFACE in groups) {
             // 首页布局每个账号各有各的，只改正在用的这个
-            sessions.activeSession.first()?.let { session -> homeLayouts.update(session.key) { it.reset().copy(screensaverExcluded = emptySet()) } }
+            sessions.activeSession.first()?.let { session ->
+                homeLayouts.update(session.key) { it.reset().copy(screensaverExcluded = emptySet()) }
+            }
             startOnBoot.set(false)
             posterSize.set(PosterSize.MEDIUM)
             titleDisplay.set(TitleDisplay.TRANSLATED)

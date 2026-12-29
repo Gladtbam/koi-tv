@@ -25,7 +25,9 @@ class DlnaHttpServerTest {
     private val control = RendererControl(renderer, volume)
     private val subscriptions = EventSubscriptions({ _, _, body -> events.add(String(body)) }, { now }, { "sub" })
     private val server = DlnaHttpServer(
-        RendererDevice("11111111-2222-3333-4444-555555555555", "Koi (<客厅> & \"电视\")", "0.22.0", "12"), control, subscriptions,
+        RendererDevice("11111111-2222-3333-4444-555555555555", "Koi (<客厅> & \"电视\")", "0.22.0", "12"),
+        control,
+        subscriptions,
         // 不占固定的端口：跑测试的电脑上可能有别的程序在用
         preferredPort = 0,
     )
@@ -45,11 +47,17 @@ class DlnaHttpServerTest {
         response.writeTo(out)
         response.afterwards?.invoke()
         val text = out.toString(Charsets.UTF_8.name())
-        return Answer(text.substringAfter(' ').take(3).toInt(), text.substringBefore("\r\n\r\n"), text.substringAfter("\r\n\r\n"))
+        return Answer(
+            text.substringAfter(' ').take(3).toInt(),
+            text.substringBefore("\r\n\r\n"),
+            text.substringAfter("\r\n\r\n"),
+        )
     }
 
-    private fun post(service: UpnpService, body: String, headers: String = "") =
-        request("POST ${service.controlPath} HTTP/1.1\r\nHost: 192.168.1.9:49790\r\n${headers}Content-Length: ${body.toByteArray().size}\r\n\r\n$body")
+    private fun post(service: UpnpService, body: String, headers: String = "") = request(
+        "POST ${service.controlPath} HTTP/1.1\r\nHost: 192.168.1.9:49790\r\n" +
+            "${headers}Content-Length: ${body.toByteArray().size}\r\n\r\n$body",
+    )
 
     private fun call(service: UpnpService, action: String, vararg arguments: Pair<String, String>): Answer {
         val inner = arguments.joinToString("") { (name, value) -> "<$name>${xmlEscape(value)}</$name>" }
@@ -111,9 +119,17 @@ class DlnaHttpServerTest {
 
     @Test
     fun `投一个视频，从头播到停`() {
-        val metadata = "<DIDL-Lite><item><dc:title>片名 & 1</dc:title><res protocolInfo=\"http-get:*:video/mp4:*\" duration=\"0:10:00\">http://a/1.mp4</res></item></DIDL-Lite>"
+        val metadata = "<DIDL-Lite><item><dc:title>片名 & 1</dc:title>" +
+            "<res protocolInfo=\"http-get:*:video/mp4:*\" duration=\"0:10:00\">http://a/1.mp4</res></item></DIDL-Lite>"
         assertEquals("NO_MEDIA_PRESENT", state)
-        assertEquals(200, transport("SetAVTransportURI", "CurrentURI" to "http://a/1.mp4?a=1&b=2", "CurrentURIMetaData" to metadata).status)
+        assertEquals(
+            200,
+            transport(
+                "SetAVTransportURI",
+                "CurrentURI" to "http://a/1.mp4?a=1&b=2",
+                "CurrentURIMetaData" to metadata,
+            ).status,
+        )
         assertEquals("STOPPED", state)
         val play = transport("Play", "Speed" to "1")
         assertEquals(200, play.status)
@@ -124,7 +140,11 @@ class DlnaHttpServerTest {
         assertEquals("http://a/1.mp4?a=1&b=2", target.media.url)
         assertEquals("片名 & 1", target.media.title)
         assertEquals("video/mp4", target.media.mimeType)
-        renderer.report(target.castId, target.revision, CastPlayback(playing = true, buffering = false, positionMillis = 0, durationMillis = null))
+        renderer.report(
+            target.castId,
+            target.revision,
+            CastPlayback(playing = true, buffering = false, positionMillis = 0, durationMillis = null),
+        )
         now += 65_000
         val position = transport("GetPositionInfo")
         assertEquals("00:01:05", position["RelTime"])
@@ -146,8 +166,10 @@ class DlnaHttpServerTest {
         // 没有命名空间、InstanceId 大小写不对、地址没转义、DIDL-Lite 直接放在里面、没有 SOAPACTION
         val answer = post(
             UpnpService.AV_TRANSPORT,
-            "<Envelope><Body><SetAVTransportURI><InstanceId>0</InstanceId><CurrentURI> http://a/1.m3u8?x=1&y=2 </CurrentURI>" +
-                "<CurrentURIMetaData><DIDL-Lite><item><title>片名</title></item></DIDL-Lite></CurrentURIMetaData></SetAVTransportURI></Body></Envelope>",
+            "<Envelope><Body><SetAVTransportURI><InstanceId>0</InstanceId><CurrentURI> http://a/1.m3u8?x=1&" +
+                "y=2 </CurrentURI>" +
+                "<CurrentURIMetaData><DIDL-Lite><item><title>片名</title></item></DIDL-Lite></CurrentURIMetaData>" +
+                "</SetAVTransportURI></Body></Envelope>",
         )
         assertEquals(200, answer.status)
         val media = renderer.status.value.media!!
@@ -173,7 +195,16 @@ class DlnaHttpServerTest {
         assertEquals(701, code(transport("Play")))
         assertEquals(701, code(transport("Pause")))
         assertEquals(716, code(transport("SetAVTransportURI", "CurrentURI" to "file:///sdcard/a.mp4")))
-        assertEquals(714, code(transport("SetAVTransportURI", "CurrentURI" to "http://a/1.jpg", "CurrentURIMetaData" to "<D><item><class>object.item.imageItem</class></item></D>")))
+        assertEquals(
+            714,
+            code(
+                transport(
+                    "SetAVTransportURI",
+                    "CurrentURI" to "http://a/1.jpg",
+                    "CurrentURIMetaData" to "<D><item><class>object.item.imageItem</class></item></D>",
+                ),
+            ),
+        )
         assertEquals(718, code(call(UpnpService.AV_TRANSPORT, "Stop", "InstanceID" to "7")))
         assertEquals(200, transport("SetAVTransportURI", "CurrentURI" to "http://a/1.mp4").status)
         assertEquals(717, code(transport("Play", "Speed" to "2")))
@@ -205,7 +236,11 @@ class DlnaHttpServerTest {
     @Test
     fun `订阅事件，先回应再发全部状态`() {
         val path = UpnpService.AV_TRANSPORT.eventPath
-        val answer = request("SUBSCRIBE $path HTTP/1.1\r\nCALLBACK: <http://192.168.1.20:5000/e>\r\nNT: upnp:event\r\nTIMEOUT: Second-300\r\n\r\n")
+        val answer =
+            request(
+                "SUBSCRIBE $path HTTP/1.1\r\nCALLBACK: <http://192.168.1.20:5000/e>\r\nNT: upnp:event\r\n" +
+                    "TIMEOUT: Second-300\r\n\r\n",
+            )
         assertEquals(200, answer.status)
         assertTrue(answer.headers.contains("\r\nSID: uuid:sub\r\n"))
         assertTrue(answer.headers.contains("\r\nTIMEOUT: Second-300\r\n"))
@@ -215,7 +250,10 @@ class DlnaHttpServerTest {
         assertEquals(200, request("SUBSCRIBE $path HTTP/1.1\r\nSID: uuid:sub\r\nTIMEOUT: Second-300\r\n\r\n").status)
         assertEquals(412, request("SUBSCRIBE $path HTTP/1.1\r\nSID: uuid:other\r\n\r\n").status)
         assertEquals(400, request("SUBSCRIBE $path HTTP/1.1\r\nSID: uuid:sub\r\nNT: upnp:event\r\n\r\n").status)
-        assertEquals(412, request("SUBSCRIBE $path HTTP/1.1\r\nCALLBACK: <http://192.168.1.1/e>\r\nNT: upnp:event\r\n\r\n").status)
+        assertEquals(
+            412,
+            request("SUBSCRIBE $path HTTP/1.1\r\nCALLBACK: <http://192.168.1.1/e>\r\nNT: upnp:event\r\n\r\n").status,
+        )
         assertEquals(412, request("SUBSCRIBE $path HTTP/1.1\r\nCALLBACK: <http://192.168.1.20:5000/e>\r\n\r\n").status)
         assertEquals(404, request("SUBSCRIBE /x HTTP/1.1\r\nSID: uuid:sub\r\n\r\n").status)
         assertEquals(200, request("UNSUBSCRIBE $path HTTP/1.1\r\nSID: uuid:sub\r\n\r\n").status)
@@ -225,11 +263,18 @@ class DlnaHttpServerTest {
 
     @Test
     fun `事件里的标题和地址转义了两层，读得回来`() {
-        transport("SetAVTransportURI", "CurrentURI" to "http://a/1.mp4?a=1&b=\"2\"", "CurrentURIMetaData" to "<D><item><title>a\"&lt;b</title></item></D>")
+        transport(
+            "SetAVTransportURI",
+            "CurrentURI" to "http://a/1.mp4?a=1&b=\"2\"",
+            "CurrentURIMetaData" to "<D><item><title>a\"&lt;b</title></item></D>",
+        )
         val body = control.events(UpnpService.AV_TRANSPORT).getValue("LastChange")
         val change = XmlReader.parse(body)!!
         assertEquals("http://a/1.mp4?a=1&b=\"2\"", change.find("AVTransportURI")!!.attributes["val"])
-        assertEquals("<D><item><title>a\"&lt;b</title></item></D>", change.find("CurrentTrackMetaData")!!.attributes["val"])
+        assertEquals(
+            "<D><item><title>a\"&lt;b</title></item></D>",
+            change.find("CurrentTrackMetaData")!!.attributes["val"],
+        )
         val rendering = XmlReader.parse(control.events(UpnpService.RENDERING_CONTROL).getValue("LastChange"))!!
         assertEquals(mapOf("channel" to "Master", "val" to "40"), rendering.find("Volume")!!.attributes)
     }
@@ -243,7 +288,10 @@ class DlnaHttpServerTest {
         assertEquals(413, request("POST $path HTTP/1.1\r\nContent-Length: 10000000\r\n\r\n").status)
         assertEquals(413, request("POST $path HTTP/1.1\r\nContent-Length: -1\r\n\r\n").status)
         assertEquals(400, request("POST $path HTTP/1.1\r\nContent-Length: 100\r\n\r\n<a/>").status)
-        assertEquals(400, post(UpnpService.AV_TRANSPORT, "<!DOCTYPE a><Envelope><Body><Stop/></Body></Envelope>").status)
+        assertEquals(
+            400,
+            post(UpnpService.AV_TRANSPORT, "<!DOCTYPE a><Envelope><Body><Stop/></Body></Envelope>").status,
+        )
         assertEquals(404, request("POST /x HTTP/1.1\r\nContent-Length: 0\r\n\r\n").status)
         assertEquals(404, request("GET /../etc HTTP/1.1\r\n\r\n").status)
         assertEquals(405, request("DELETE /description.xml HTTP/1.1\r\n\r\n").status)

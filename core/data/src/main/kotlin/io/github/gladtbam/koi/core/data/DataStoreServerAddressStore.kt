@@ -5,7 +5,8 @@ internal class DataStoreServerAddressStore(private val file: SessionFile) : Serv
 
     override suspend fun updateAddresses(serverId: String, transform: (List<String>) -> List<String>) {
         file.update { stored ->
-            val known = stored.sessions.filter { it.server.id == serverId }.flatMap { it.server.allAddresses }.distinct()
+            val known =
+                stored.sessions.filter { it.server.id == serverId }.flatMap { it.server.allAddresses }.distinct()
             if (known.isEmpty()) return@update stored
             val addresses = transform(known).distinct()
             require(addresses.isNotEmpty())
@@ -44,7 +45,14 @@ internal class DataStoreServerAddressStore(private val file: SessionFile) : Serv
 
     override suspend fun saveAddressSpeeds(serverId: String, speeds: MeasuredAddresses) {
         file.update { stored ->
-            if (stored.sessions.none { it.server.id == serverId }) stored else stored.copy(addressSpeeds = stored.addressSpeeds + (serverId to speeds))
+            if (stored.sessions.none {
+                    it.server.id == serverId
+                }
+            ) {
+                stored
+            } else {
+                stored.copy(addressSpeeds = stored.addressSpeeds + (serverId to speeds))
+            }
         }
     }
 }

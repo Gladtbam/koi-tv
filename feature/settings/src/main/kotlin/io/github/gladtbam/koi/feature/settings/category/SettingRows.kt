@@ -69,7 +69,9 @@ internal fun SettingsPage(
         }
         withFrameNanos { }
         // 第 0 项是标题
-        if (listState.layoutInfo.visibleItemsInfo.none { it.index == defaultRow + 1 }) listState.scrollToItem(defaultRow + 1)
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == defaultRow + 1 }) {
+            listState.scrollToItem(defaultRow + 1)
+        }
     }
     val opened = if (focusMemory.restoreKey == null) spokenList(title, info) else title
     val spoken = if (infoPending) null else remember { opened }
@@ -77,7 +79,10 @@ internal fun SettingsPage(
         LazyColumn(
             modifier = Modifier.focusMemoryContainer(focusMemory),
             state = listState,
-            contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            contentPadding = PaddingValues(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
@@ -181,7 +186,11 @@ internal fun SecondsSettingRow(
 @Composable
 internal fun InfoItem(label: String, value: String) {
     Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(text = value, style = MaterialTheme.typography.bodyLarge)
     }
 }

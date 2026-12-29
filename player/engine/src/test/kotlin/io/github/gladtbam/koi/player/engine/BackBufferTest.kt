@@ -12,7 +12,12 @@ import org.junit.Test
 class BackBufferTest {
 
     /** 一秒占多少 MB 由 [rate] 定、内存能放 [total] MB、每隔 [gop] 秒一个关键帧的片子，从 [start] 秒开始播。 */
-    private inner class Film(private val total: Int, private val start: Int = 0, private val gop: Int = 1, private val rate: (Int) -> Double) {
+    private inner class Film(
+        private val total: Int,
+        private val start: Int = 0,
+        private val gop: Int = 1,
+        private val rate: (Int) -> Double,
+    ) {
         private val back = BackBuffer(mib(total.toDouble())).apply { restart(seconds(start)) }
         private var buffered = start
         private var first = start
@@ -119,7 +124,11 @@ class BackBufferTest {
 
     private val asked = mutableListOf<String>()
     private var buffered = 0L
-    private val period = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(MediaPeriod::class.java)) { _, method, args ->
+    private val period = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(MediaPeriod::class.java)) {
+            _,
+            method,
+            args,
+        ->
         when (method.name) {
             "seekToUs" -> args[0]
             "discardBuffer" -> asked += "丢掉 ${(args[0] as Long) / 1_000_000} 秒之前，从关键帧留 ${args[1]}"
@@ -129,7 +138,9 @@ class BackBufferTest {
     } as MediaPeriod
 
     private var allocated = 0
-    private val allocator = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Allocator::class.java)) { _, _, _ -> allocated } as Allocator
+    private val allocator = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Allocator::class.java)) { _, _, _ ->
+        allocated
+    } as Allocator
 
     @Test
     fun `跳到没有读过的地方后重新算，退回内存里有的地方时接着算`() {

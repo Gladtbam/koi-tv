@@ -152,7 +152,8 @@ sealed interface PlayerUiState {
         val remoteSubtitlesAllowed: Boolean = false,
         /** 在线搜索字幕的进度；这一集还没搜过时为 null。 */
         val remoteSubtitles: RemoteSubtitleSearch? = null,
-    ) : PlayerUiState, PlaybackStatus {
+    ) : PlayerUiState,
+        PlaybackStatus {
         fun withAdjustments(adjustments: PlaybackAdjustments) = copy(
             volumeLeveling = adjustments.volumeLeveling,
             nightMode = adjustments.nightMode,
@@ -200,7 +201,9 @@ data class AudioOption(val track: AudioTrack, val available: Boolean, val viaSer
 /** 服务器转出来的流：[remux] 为 true 时视频和音频都原样复制、只换了容器，[reason] 是原文件为什么不能直接播放。 */
 data class ServerStreamInfo(val remux: Boolean, val reason: TranscodeReason)
 
-internal val SourceChoice.Ready.serverStream: ServerStreamInfo? get() = reason?.let { ServerStreamInfo(source.remux, it) }
+internal val SourceChoice.Ready.serverStream: ServerStreamInfo? get() = reason?.let {
+    ServerStreamInfo(source.remux, it)
+}
 
 /** 把诊断报告传到服务器日志的进度。 */
 sealed interface DiagnosticsUpload {
@@ -279,11 +282,8 @@ sealed interface PlayerError {
      * [codeName] 是 Media3 的错误代码名，显示出来方便排查。
      * [transcodeError] 是请服务器转码失败的原因：设备解不了、服务器也转不了时一起提示。
      */
-    data class Playback(
-        val kind: PlaybackErrorKind,
-        val codeName: String,
-        val transcodeError: ServerError? = null,
-    ) : PlayerError
+    data class Playback(val kind: PlaybackErrorKind, val codeName: String, val transcodeError: ServerError? = null) :
+        PlayerError
 }
 
 enum class PlaybackErrorKind {

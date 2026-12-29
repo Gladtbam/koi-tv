@@ -12,12 +12,7 @@ enum class UpdateChannel { RELEASE, TEST }
  * @property assetSuffix 安装包文件名里版本号后面的部分，按这个安装包的位数和版本（标准版、无遥测版）选出，
  *   比如 `-arm64-v8a.apk`、`-no-telemetry-universal.apk`
  */
-data class UpdateTarget(
-    val apiBase: String?,
-    val versionName: String,
-    val commit: String?,
-    val assetSuffix: String,
-) {
+data class UpdateTarget(val apiBase: String?, val versionName: String, val commit: String?, val assetSuffix: String) {
     /** 安装包本身属于哪个渠道：CI 构建是测试版。设置里没选过时，按它决定收不收测试版。 */
     val buildChannel: UpdateChannel get() = if (commit != null) UpdateChannel.TEST else UpdateChannel.RELEASE
 

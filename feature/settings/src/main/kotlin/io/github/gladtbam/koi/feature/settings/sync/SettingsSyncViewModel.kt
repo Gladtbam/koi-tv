@@ -76,17 +76,25 @@ class SettingsSyncViewModel @Inject constructor(
         .distinctUntilChanged()
         .flatMapLatest { key ->
             if (key == null) return@flatMapLatest flowOf(Shown())
-            settingsSync.status(key).runningFold(Shown()) { last, status -> Shown(status, last.seen || status != SyncStatus.OFF) }
+            settingsSync.status(key).runningFold(Shown()) { last, status ->
+                Shown(status, last.seen || status != SyncStatus.OFF)
+            }
         }
 
     val uiState: StateFlow<SettingsSyncUiState> =
-        combine(status, progress) { (status, seen), (step, unreachable) -> SettingsSyncUiState(status, step, unreachable, seen) }
+        combine(status, progress) { (status, seen), (step, unreachable) ->
+            SettingsSyncUiState(status, step, unreachable, seen)
+        }
             .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsSyncUiState())
 
     fun setEnabled(enabled: Boolean) {
-        if (enabled) turnOn(keep = null) else act { session ->
-            settingsSync.turnOff(session.key)
-            Progress(SyncStep.IDLE)
+        if (enabled) {
+            turnOn(keep = null)
+        } else {
+            act { session ->
+                settingsSync.turnOff(session.key)
+                Progress(SyncStep.IDLE)
+            }
         }
     }
 
@@ -109,7 +117,10 @@ class SettingsSyncViewModel @Inject constructor(
         when (val result = settingsSync.turnOn(session, keep)) {
             TurnOnResult.Done -> Progress(SyncStep.IDLE)
             TurnOnResult.Choose -> Progress(SyncStep.CHOOSING)
-            is TurnOnResult.Failed -> Progress(SyncStep.NOT_TURNED_ON, unreachable = result.error == ServerError.UNREACHABLE)
+            is TurnOnResult.Failed -> Progress(
+                SyncStep.NOT_TURNED_ON,
+                unreachable = result.error == ServerError.UNREACHABLE,
+            )
         }
     }
 

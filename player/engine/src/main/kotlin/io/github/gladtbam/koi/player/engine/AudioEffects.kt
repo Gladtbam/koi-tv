@@ -75,6 +75,13 @@ internal class AudioEffects(
 
         // 响度量的是片源本来的声音，在最前；对白增强和夜间模式要抬高中置声道，在混之前做；调音量要压住混完以后的峰值，在最后
         val processors: List<AudioProcessor> =
-            listOfNotNull(loudness, stereoSide, dialogueBoost, nightMode, maxChannels?.let(::DownmixAudioProcessor), volumeBoost)
+            listOfNotNull(
+                loudness,
+                stereoSide,
+                dialogueBoost,
+                nightMode,
+                maxChannels?.let(::DownmixAudioProcessor),
+                volumeBoost,
+            )
     }
 }

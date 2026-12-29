@@ -18,12 +18,14 @@ interface PosterSizeSetting {
 
 /** 同步读：第一次显示网格时就要知道大小，不然会先按默认的排一遍。 */
 @Singleton
-internal class PreferencesPosterSizeSetting @Inject constructor(@ApplicationContext context: Context) : PosterSizeSetting {
+internal class PreferencesPosterSizeSetting @Inject constructor(@ApplicationContext context: Context) :
+    PosterSizeSetting {
 
     private val prefs = context.getSharedPreferences("koi_appearance", Context.MODE_PRIVATE)
 
     override val size = MutableStateFlow(
-        prefs.getString(KEY, null)?.let { stored -> PosterSize.entries.firstOrNull { it.name == stored } } ?: PosterSize.MEDIUM,
+        prefs.getString(KEY, null)?.let { stored -> PosterSize.entries.firstOrNull { it.name == stored } }
+            ?: PosterSize.MEDIUM,
     )
 
     override fun set(size: PosterSize) {

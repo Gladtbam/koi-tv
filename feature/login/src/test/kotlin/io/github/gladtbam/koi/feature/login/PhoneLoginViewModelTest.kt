@@ -46,7 +46,8 @@ class PhoneLoginViewModelTest {
         viewModel = viewModel("http://192.168.1.10:8096")
     }
 
-    private fun viewModel(address: String) = PhoneLoginViewModel(address, server, authenticator, certificates, gate, headers, FakeLocalNetworkAccess())
+    private fun viewModel(address: String) =
+        PhoneLoginViewModel(address, server, authenticator, certificates, gate, headers, FakeLocalNetworkAccess())
 
     private val form = PhoneLoginForm("192.168.1.10", "小明", "secret")
 
@@ -142,7 +143,8 @@ class PhoneLoginViewModelTest {
 
     private val key = ServerHeader("X-Key", "secret")
 
-    private fun form(address: String, vararg entered: ServerHeader) = PhoneLoginForm(address, "小明", "secret", entered.toList())
+    private fun form(address: String, vararg entered: ServerHeader) =
+        PhoneLoginForm(address, "小明", "secret", entered.toList())
 
     @Test
     fun `手机上填的请求头带给填的地址，没写协议时用 https`() = runTest {
@@ -156,7 +158,12 @@ class PhoneLoginViewModelTest {
         headers.put(key)
         val viewModel = viewModel(headers.connectTo("https://nas.example.com"))
         assertEquals(listOf("X-Key"), server.headerNames())
-        for (elsewhere in listOf("https://evil.example.com", "http://nas.example.com", "https://nas.example.com:8443", "不是地址 ")) {
+        for (elsewhere in listOf(
+            "https://evil.example.com",
+            "http://nas.example.com",
+            "https://nas.example.com:8443",
+            "不是地址 ",
+        )) {
             viewModel.signIn(form(elsewhere))
             assertEquals(elsewhere, null to emptyList<ServerHeader>(), headers.sentTo.last())
         }

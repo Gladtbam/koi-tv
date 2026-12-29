@@ -141,7 +141,10 @@ internal fun PlaybackInfoPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(text = stringResource(R.string.player_info), style = MaterialTheme.typography.titleLarge)
-        Row(modifier = Modifier.weight(1f).verticalScroll(scrollState), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Row(
+            modifier = Modifier.weight(1f).verticalScroll(scrollState),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
             // 左边是片子本身，右边是字幕、显示和设备
             sections.chunked((sections.size + 1) / 2).forEach { column ->
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -153,9 +156,13 @@ internal fun PlaybackInfoPanel(
             // 上传中也不禁用按钮：禁用后焦点会跑出浮层，重复按由 ViewModel 忽略
             Button(
                 onClick = { onUpload(text.report(state, itemName, diagnostics.snapshot(), screen)) },
-                modifier = Modifier.focusRequester(uploadFocus).spokenWhenChanged(uploadStatus(state.diagnosticsUpload)),
+                modifier = Modifier.focusRequester(uploadFocus)
+                    .spokenWhenChanged(uploadStatus(state.diagnosticsUpload)),
             ) {
-                Text(stringResource(R.string.player_info_upload), style = LocalTextStyle.current.withoutShadowOnDarkContent())
+                Text(
+                    stringResource(R.string.player_info_upload),
+                    style = LocalTextStyle.current.withoutShadowOnDarkContent(),
+                )
             }
             uploadStatus(state.diagnosticsUpload)?.let {
                 Text(
@@ -228,10 +235,16 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
 
     /** 按界面语言的格式写现在的时间。 */
     private fun reportTime(): String =
-        DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, resources.configuration.locales[0]).format(Date())
+        DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, resources.configuration.locales[0])
+            .format(Date())
 
     /** 诊断报告：时间、条目，再加上全部播放信息（替代字体全部列出）。 */
-    fun report(state: PlayerUiState.Ready, itemName: String, snapshot: DiagnosticsSnapshot, screen: DisplayModeSpec?): String {
+    fun report(
+        state: PlayerUiState.Ready,
+        itemName: String,
+        snapshot: DiagnosticsSnapshot,
+        screen: DisplayModeSpec?,
+    ): String {
         val header = listOf(
             InfoRow(s(R.string.player_info_report_time), reportTime()),
             InfoRow(s(R.string.player_info_report_item), itemName),
@@ -254,7 +267,9 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
                 s(R.string.player_info_seconds, (snapshot.bufferedMs / 1000).toInt()),
                 snapshot.storedMs.takeIf { it >= 1000 }?.let { s(R.string.player_info_stored, positionText(it)) },
                 state.bandwidth?.let { s(R.string.player_info_bandwidth_value, MediaNumbers.bitrate(it)) },
-                snapshot.connections.takeIf { it > 1 }?.let { resources.getQuantityString(R.plurals.player_info_connections, it, it) },
+                snapshot.connections.takeIf { it > 1 }?.let {
+                    resources.getQuantityString(R.plurals.player_info_connections, it, it)
+                },
             ).dotted(),
         ),
     )
@@ -282,14 +297,20 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         ).dotted()
         return listOfNotNull(
             InfoRow(s(R.string.player_info_format), format),
-            InfoRow(s(R.string.player_info_decoder), video.decoder?.let(::decoderText) ?: s(R.string.player_info_preparing)),
+            InfoRow(
+                s(R.string.player_info_decoder),
+                video.decoder?.let(::decoderText) ?: s(R.string.player_info_preparing),
+            ),
             video.hdrConversion?.let { conversion ->
                 InfoRow(
                     s(R.string.player_info_hdr_conversion),
                     s(if (video.decoder == null) R.string.player_info_preparing else conversion.textRes()),
                 )
             },
-            InfoRow(s(R.string.player_info_dropped), s(R.string.player_info_dropped_value, video.droppedFrames, video.renderedFrames)),
+            InfoRow(
+                s(R.string.player_info_dropped),
+                s(R.string.player_info_dropped_value, video.droppedFrames, video.renderedFrames),
+            ),
         )
     }
 
@@ -332,16 +353,29 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         )
     }
 
-    private fun subtitleRows(state: PlayerUiState.Ready, snapshot: DiagnosticsSnapshot, maxFontRows: Int?): List<InfoRow> {
+    private fun subtitleRows(
+        state: PlayerUiState.Ready,
+        snapshot: DiagnosticsSnapshot,
+        maxFontRows: Int?,
+    ): List<InfoRow> {
         val subtitle = snapshot.subtitle
         val rows = mutableListOf<InfoRow>()
-        rows += InfoRow(s(R.string.player_info_format), subtitle?.let(::subtitleText) ?: s(R.string.player_info_subtitle_off))
+        rows += InfoRow(
+            s(R.string.player_info_format),
+            subtitle?.let(::subtitleText) ?: s(R.string.player_info_subtitle_off),
+        )
         val timing = state.subtitleTiming
         if (timing.delayMillis != 0L) {
-            rows += InfoRow(s(R.string.player_subtitle_delay), s(R.string.player_delay_value, formatSubtitleDelay(timing.delayMillis)))
+            rows += InfoRow(
+                s(R.string.player_subtitle_delay),
+                s(R.string.player_delay_value, formatSubtitleDelay(timing.delayMillis)),
+            )
         }
         if (timing.driftPpm != 0) {
-            rows += InfoRow(s(R.string.player_info_drift), s(R.string.player_drift_value, formatSubtitleDelay(timing.driftMillisPerHour)))
+            rows += InfoRow(
+                s(R.string.player_info_drift),
+                s(R.string.player_drift_value, formatSubtitleDelay(timing.driftMillisPerHour)),
+            )
         }
         if (subtitle?.renderer == SubtitleRenderer.LIBASS) {
             rows += InfoRow(
@@ -351,17 +385,31 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             rows += InfoRow(s(R.string.player_info_level), levelText(subtitle.level))
             rows += InfoRow(
                 s(R.string.player_info_frames),
-                s(R.string.player_info_frames_value, subtitle.presentedFrames, subtitle.lateFrames, subtitle.missedFrames),
+                s(
+                    R.string.player_info_frames_value,
+                    subtitle.presentedFrames,
+                    subtitle.lateFrames,
+                    subtitle.missedFrames,
+                ),
             )
         }
         val fonts = snapshot.fontSubstitutions
         // 替代字体只和 libass 有关；之前显示过 ASS 字幕、现在换成别的，也照样列出用过的
-        if (subtitle?.renderer == SubtitleRenderer.LIBASS || !fonts.isNullOrEmpty()) rows += fontRows(fonts, maxFontRows)
+        if (subtitle?.renderer == SubtitleRenderer.LIBASS || !fonts.isNullOrEmpty()) {
+            rows += fontRows(
+                fonts,
+                maxFontRows,
+            )
+        }
         return rows
     }
 
     private fun subtitleText(subtitle: SubtitleDiagnostics): String = s(
-        if (subtitle.renderer == SubtitleRenderer.LIBASS) R.string.player_info_renderer_libass else R.string.player_info_renderer_media3,
+        if (subtitle.renderer == SubtitleRenderer.LIBASS) {
+            R.string.player_info_renderer_libass
+        } else {
+            R.string.player_info_renderer_media3
+        },
         subtitle.format,
     )
 
@@ -380,7 +428,11 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         val lines = fonts.flatMap(::fontLines)
         val shown = if (maxRows != null && lines.size > maxRows) lines.take(maxRows - 1) else lines
         val more = lines.size - shown.size
-        return (shown + listOfNotNull(more.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.player_info_fonts_more, it, it) }))
+        return (
+            shown + listOfNotNull(
+                more.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.player_info_fonts_more, it, it) },
+            )
+            )
             .mapIndexed { index, line -> InfoRow(if (index == 0) label else "", line) }
     }
 
@@ -395,19 +447,23 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         font.missingGlyphs.takeIf { it > 0 }?.let { s(R.string.player_info_font_missing_glyphs, font.requested, it) },
     )
 
-    private fun displayRows(state: PlayerUiState.Ready, screen: DisplayModeSpec?, hdr: List<String>): List<InfoRow> = listOf(
-        InfoRow(
-            s(R.string.player_info_screen),
-            // 电视支持的 HDR 按系统报告的写
-            (screen?.let { listOf("${it.width}×${it.height}", "${MediaNumbers.frameRate(it.refreshRate)} Hz") }.orEmpty() +
-                hdr.ifEmpty { listOf(s(R.string.player_info_screen_no_hdr)) }).dotted(),
-        ),
-        InfoRow(
-            s(R.string.player_info_content_frame_rate),
-            state.contentFrameRate?.let { "${MediaNumbers.frameRate(it)} fps" } ?: s(R.string.player_info_unknown),
-        ),
-        InfoRow(s(R.string.player_info_refresh_rate), frameRateSwitchText(state.frameRateSwitch)),
-    )
+    private fun displayRows(state: PlayerUiState.Ready, screen: DisplayModeSpec?, hdr: List<String>): List<InfoRow> =
+        listOf(
+            InfoRow(
+                s(R.string.player_info_screen),
+                // 电视支持的 HDR 按系统报告的写
+                (
+                    screen?.let { listOf("${it.width}×${it.height}", "${MediaNumbers.frameRate(it.refreshRate)} Hz") }
+                        .orEmpty() +
+                        hdr.ifEmpty { listOf(s(R.string.player_info_screen_no_hdr)) }
+                    ).dotted(),
+            ),
+            InfoRow(
+                s(R.string.player_info_content_frame_rate),
+                state.contentFrameRate?.let { "${MediaNumbers.frameRate(it)} fps" } ?: s(R.string.player_info_unknown),
+            ),
+            InfoRow(s(R.string.player_info_refresh_rate), frameRateSwitchText(state.frameRateSwitch)),
+        )
 
     private fun modeText(refreshRate: Float, resolution: String?): String =
         listOfNotNull(resolution, "${MediaNumbers.frameRate(refreshRate)} Hz").dotted()
@@ -418,15 +474,22 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         FrameRateSwitch.Pending -> s(R.string.player_info_frame_rate_pending)
         FrameRateSwitch.AlreadyMatching -> s(R.string.player_info_frame_rate_matching)
         FrameRateSwitch.NoMatchingMode -> s(R.string.player_info_frame_rate_no_mode)
-        is FrameRateSwitch.Switched -> s(R.string.player_info_frame_rate_switched, modeText(switch.refreshRate, switch.resolution))
-        is FrameRateSwitch.NotApplied -> switch.refreshRate
-            ?.let { s(R.string.player_info_frame_rate_not_applied, modeText(it, switch.resolution)) }
-            ?: s(R.string.player_info_frame_rate_no_response)
+        is FrameRateSwitch.Switched -> s(
+            R.string.player_info_frame_rate_switched,
+            modeText(switch.refreshRate, switch.resolution),
+        )
+        is FrameRateSwitch.NotApplied ->
+            switch.refreshRate
+                ?.let { s(R.string.player_info_frame_rate_not_applied, modeText(it, switch.resolution)) }
+                ?: s(R.string.player_info_frame_rate_no_response)
     }
 
     private fun deviceRows(tier: DeviceTier): List<InfoRow> = listOf(
         InfoRow(s(R.string.player_info_model), "${Build.MANUFACTURER} ${Build.MODEL}"),
-        InfoRow(s(R.string.player_info_system), s(R.string.player_info_system_value, Build.VERSION.RELEASE, Build.VERSION.SDK_INT)),
+        InfoRow(
+            s(R.string.player_info_system),
+            s(R.string.player_info_system_value, Build.VERSION.RELEASE, Build.VERSION.SDK_INT),
+        ),
         InfoRow(
             s(R.string.player_info_tier),
             s(

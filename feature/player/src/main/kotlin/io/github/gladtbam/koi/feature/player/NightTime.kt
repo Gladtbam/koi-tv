@@ -33,7 +33,8 @@ internal class NightTime(
     val active: Boolean get() = schedule != null
 
     /** 播放时实际用的设置。改了设置、手动改了、到了或过了夜里那段时间，都会再给一次。 */
-    val settings: Flow<PlaybackSettings> = combine(repository.settings.eachMinute(), byHand) { saved, _ -> applied(saved) }
+    val settings: Flow<PlaybackSettings> =
+        combine(repository.settings.eachMinute(), byHand) { saved, _ -> applied(saved) }
 
     /** 设置是 [saved] 时，现在播放实际用的。 */
     fun applied(saved: PlaybackSettings): PlaybackSettings {
@@ -41,7 +42,10 @@ internal class NightTime(
         val now = look() ?: return saved
         val changed = byHand.value
         return saved.copy(
-            pictureBrightnessPercent = changed.brightness ?: minOf(saved.pictureBrightnessPercent, now.brightnessPercent),
+            pictureBrightnessPercent = changed.brightness ?: minOf(
+                saved.pictureBrightnessPercent,
+                now.brightnessPercent,
+            ),
             nightMode = changed.nightMode ?: (saved.nightMode || now.nightMode),
         )
     }

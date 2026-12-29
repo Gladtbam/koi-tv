@@ -59,7 +59,8 @@ class ServerSelectViewModel @Inject constructor(
     val headerNames: StateFlow<List<String>> = headers.names
 
     /** 给手动输入的地址填了代理。 */
-    val usesProxy: StateFlow<Boolean> = proxy.proxy.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val usesProxy: StateFlow<Boolean> =
+        proxy.proxy.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
         // 刚在提示里选过“以后再说”时不接着问

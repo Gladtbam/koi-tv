@@ -64,18 +64,32 @@ internal fun LocalSubtitlePanel(
             ActionListItem(
                 onClick = {},
                 modifier = Modifier.focusRequester(addressFocus),
-                headlineContent = { LanPageAddress(page, failed = stringResource(R.string.player_subtitle_page_failed)) },
-                supportingContent = { Text(stringResource(R.string.player_subtitle_add_hint), style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+                headlineContent = {
+                    LanPageAddress(page, failed = stringResource(R.string.player_subtitle_page_failed))
+                },
+                supportingContent = {
+                    Text(
+                        stringResource(R.string.player_subtitle_add_hint),
+                        style = LocalTextStyle.current.withoutShadowOnDarkContent(),
+                    )
+                },
             )
         }
         if (subtitles.isNotEmpty()) {
             item(key = "added-title") { SectionTitle(stringResource(R.string.player_subtitle_added)) }
             items(subtitles, key = { "local/${it.id}" }) { subtitle ->
-                val confirm = if (confirming == subtitle.id) stringResource(R.string.player_subtitle_delete_confirm) else null
+                val confirm = if (confirming == subtitle.id) {
+                    stringResource(R.string.player_subtitle_delete_confirm)
+                } else {
+                    null
+                }
                 TrackListItem(
                     headline = subtitle.name,
                     supporting = confirm
-                        ?: stringResource(R.string.player_subtitle_delete_hint, subtitleFormatLabel(subtitle.format).orEmpty()),
+                        ?: stringResource(
+                            R.string.player_subtitle_delete_hint,
+                            subtitleFormatLabel(subtitle.format).orEmpty(),
+                        ),
                     selected = false,
                     onClick = {
                         if (confirming == subtitle.id) onDelete(subtitle) else confirming = subtitle.id

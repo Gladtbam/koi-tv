@@ -36,7 +36,11 @@ class LeadingSilenceAudioSinkTest {
                     false
                 } else {
                     val left = ByteArray(buffer.remaining()).also(buffer::get)
-                    written += Written(args[1] as Long, left.size, left.all { it == 0.toByte() } || left.all { it == FRAME })
+                    written += Written(
+                        args[1] as Long,
+                        left.size,
+                        left.all { it == 0.toByte() } || left.all { it == FRAME },
+                    )
                     true
                 }
             }
@@ -51,17 +55,29 @@ class LeadingSilenceAudioSinkTest {
         ByteArray(768) { FRAME }
     }
 
-    private fun LeadingSilenceAudioSink.start(format: Format) = configure(AudioSink.AudioSinkConfig.Builder(format).build())
+    private fun LeadingSilenceAudioSink.start(format: Format) =
+        configure(AudioSink.AudioSinkConfig.Builder(format).build())
 
-    private fun format(mimeType: String, channels: Int, sampleRate: Int = 48_000, encoding: Int = Format.NO_VALUE): Format =
-        Format.Builder().setSampleMimeType(mimeType).setChannelCount(channels).setSampleRate(sampleRate).setPcmEncoding(encoding).build()
+    private fun format(
+        mimeType: String,
+        channels: Int,
+        sampleRate: Int = 48_000,
+        encoding: Int = Format.NO_VALUE,
+    ): Format = Format.Builder()
+        .setSampleMimeType(mimeType)
+        .setChannelCount(channels)
+        .setSampleRate(sampleRate)
+        .setPcmEncoding(encoding)
+        .build()
 
-    private fun pcm(channels: Int = 2, sampleRate: Int = 48_000) = format(MimeTypes.AUDIO_RAW, channels, sampleRate, C.ENCODING_PCM_16BIT)
+    private fun pcm(channels: Int = 2, sampleRate: Int = 48_000) =
+        format(MimeTypes.AUDIO_RAW, channels, sampleRate, C.ENCODING_PCM_16BIT)
 
-    private fun sound(bytes: Int = 4_096): ByteBuffer = ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN).apply {
-        repeat(bytes) { put(1) }
-        rewind()
-    }
+    private fun sound(bytes: Int = 4_096): ByteBuffer =
+        ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN).apply {
+            repeat(bytes) { put(1) }
+            rewind()
+        }
 
     /** 杜比的一帧：[bsid] 大于 10 是杜比数字+，[blocks] 是 3 时一帧 1536 个采样，2、1、0 是 768、512、256 个。 */
     private fun dolby(bsid: Int, blocks: Int = 3): ByteBuffer = sound().apply {
@@ -147,7 +163,13 @@ class LeadingSilenceAudioSinkTest {
         assertEquals(listOf(SilentFrame.AC3_STEREO), asked)
         play(format(MimeTypes.AUDIO_E_AC3_JOC, 12), dolby(bsid = 16))
         assertEquals(listOf(SilentFrame.E_AC3_SURROUND), asked)
-        for (blocks in 0..2) assertEquals("一帧比静音的短", 0, play(format(MimeTypes.AUDIO_E_AC3, 6), dolby(bsid = 16, blocks)))
+        for (blocks in 0..2) {
+            assertEquals(
+                "一帧比静音的短",
+                0,
+                play(format(MimeTypes.AUDIO_E_AC3, 6), dolby(bsid = 16, blocks)),
+            )
+        }
         assertEquals("第一段不完整", 0, play(format(MimeTypes.AUDIO_E_AC3, 6), sound(bytes = 4)))
         assertEquals(0, play(format(MimeTypes.AUDIO_E_AC3, 6, sampleRate = 44_100), dolby(bsid = 16)))
         assertEquals(0, play(format(MimeTypes.AUDIO_DTS, 6)))

@@ -33,7 +33,9 @@ class ReportScrubberTest {
         assertEquals("""{"AccessToken":"<redacted>"}""", ReportScrubber.text("""{"AccessToken":"0123abcd"}"""))
         assertEquals(
             "Unexpected JSON token at offset 3. JSON input: <redacted>",
-            ReportScrubber.text("""Unexpected JSON token at offset 3. JSON input: {"User":{"Name":"小明"},"AccessToken":"x"}"""),
+            ReportScrubber.text(
+                """Unexpected JSON token at offset 3. JSON input: {"User":{"Name":"小明"},"AccessToken":"x"}""",
+            ),
         )
     }
 
@@ -80,7 +82,9 @@ class ReportScrubberTest {
         )
         assertEquals(
             "/data/app/io.github.gladtbam.koi/lib/arm/libkoiffmpeg.so",
-            ReportScrubber.text("/mnt/expand/0f1e2d3c-aaaa/app/~~aB1==/io.github.gladtbam.koi-xY2==/lib/arm/libkoiffmpeg.so"),
+            ReportScrubber.text(
+                "/mnt/expand/0f1e2d3c-aaaa/app/~~aB1==/io.github.gladtbam.koi-xY2==/lib/arm/libkoiffmpeg.so",
+            ),
         )
         assertEquals("/system_ext/lib64/libfoo.so", ReportScrubber.text("/system_ext/lib64/libfoo.so"))
         assertEquals("/odm/lib64/libfoo.so", ReportScrubber.text("/odm/lib64/libfoo.so"))
@@ -101,9 +105,15 @@ class ReportScrubberTest {
         assertEquals("OkHttp <url>", ReportScrubber.threadName("OkHttp https://media.example.org/...", APP))
         assertEquals("OkHttp <host>", ReportScrubber.threadName("OkHttp media.example.org", APP))
         assertEquals("OkHttp <host> ping", ReportScrubber.threadName("OkHttp media.example.org ping", APP))
-        assertEquals("OkHttp <host>[3] onStream", ReportScrubber.threadName("OkHttp media.example.org[3] onStream", APP))
+        assertEquals(
+            "OkHttp <host>[3] onStream",
+            ReportScrubber.threadName("OkHttp media.example.org[3] onStream", APP),
+        )
         assertEquals("dtbam.koi.debug", ReportScrubber.threadName("dtbam.koi.debug", APP))
-        assertEquals("kotlinx.coroutines.DefaultExecutor", ReportScrubber.threadName("kotlinx.coroutines.DefaultExecutor", APP))
+        assertEquals(
+            "kotlinx.coroutines.DefaultExecutor",
+            ReportScrubber.threadName("kotlinx.coroutines.DefaultExecutor", APP),
+        )
         assertEquals("Binder:15119_1", ReportScrubber.threadName("Binder:15119_1", APP))
     }
 
@@ -112,7 +122,9 @@ class ReportScrubberTest {
         val event = SentryEvent().apply {
             message = Message().apply { formatted = "GET https://example.org/x" }
             exceptions = listOf(SentryException().apply { value = "resolve host \"example.org\"" })
-            breadcrumbs = listOf(Breadcrumb("visited https://example.org").apply { setData("url", "https://example.org/a") })
+            breadcrumbs = listOf(
+                Breadcrumb("visited https://example.org").apply { setData("url", "https://example.org/a") },
+            )
             setTag("server", "http://192.168.1.2:8096")
             user = User().apply { id = "installation-id" }
             contexts.setDevice(Device().apply { id = "installation-id" })
@@ -134,7 +146,10 @@ class ReportScrubberTest {
     @Test
     fun `只有一段的主机名也去掉，普通单词不碰`() {
         assertEquals("Unable to resolve host \"<host>\": x", ReportScrubber.text("Unable to resolve host \"nas\": x"))
-        assertEquals("Failed to connect to <host>/<host>", ReportScrubber.text("Failed to connect to nas/192.168.1.2:8096"))
+        assertEquals(
+            "Failed to connect to <host>/<host>",
+            ReportScrubber.text("Failed to connect to nas/192.168.1.2:8096"),
+        )
         assertEquals("Hostname <host> not verified:", ReportScrubber.text("Hostname nas not verified:"))
         assertEquals("Failed to connect to server", ReportScrubber.text("Failed to connect to server"))
         assertEquals("OkHttp <host> ping", ReportScrubber.threadName("OkHttp nas ping", APP))
@@ -149,10 +164,17 @@ class ReportScrubberTest {
         val clean = "/data/app/io.github.gladtbam.koi/lib/arm64/libffmpegJNI.so"
         assertEquals("dlopen $clean failed", ReportScrubber.text("dlopen $installed failed"))
         assertEquals("$clean", ReportScrubber.text("/data/app/io.github.gladtbam.koi-1/lib/arm64/libffmpegJNI.so"))
-        assertEquals("/data/app/io.github.gladtbam.koi/base.apk!classes.dex", ReportScrubber.text("/data/app/~~a==/io.github.gladtbam.koi-b==/base.apk!classes.dex"))
+        assertEquals(
+            "/data/app/io.github.gladtbam.koi/base.apk!classes.dex",
+            ReportScrubber.text("/data/app/~~a==/io.github.gladtbam.koi-b==/base.apk!classes.dex"),
+        )
 
         val event = SentryEvent().apply {
-            exceptions = listOf(SentryException().apply { stacktrace = SentryStackTrace(listOf(SentryStackFrame().apply { `package` = installed })) })
+            exceptions = listOf(
+                SentryException().apply {
+                    stacktrace = SentryStackTrace(listOf(SentryStackFrame().apply { `package` = installed }))
+                },
+            )
             debugMeta = DebugMeta().apply { images = listOf(DebugImage().apply { codeFile = installed }) }
         }
         ReportScrubber.event(event, APP)

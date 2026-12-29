@@ -28,7 +28,8 @@ class AppForegroundTest {
 
     @Test
     fun `只看一种页面时，别的页面盖住它就算离开`() {
-        val foreground = AppForeground(countDream = false, only = Page::class.java) { visible: Boolean -> changes += visible }
+        val foreground =
+            AppForeground(countDream = false, only = Page::class.java) { visible: Boolean -> changes += visible }
         foreground.onActivityStarted(page)
         foreground.onActivityStarted(player)
         foreground.onActivityStopped(page)

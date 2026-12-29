@@ -8,8 +8,16 @@ import org.junit.Test
 
 class JellyfinBrokenAnswersTest {
     private val session = Session(
-        server = ServerInfo(id = "server", name = "NAS", version = "10.11.0", baseUrl = "http://nas", type = ServerType.JELLYFIN),
-        userId = "00000000-0000-0000-0000-000000000099", userName = "koi", accessToken = "token",
+        server = ServerInfo(
+            id = "server",
+            name = "NAS",
+            version = "10.11.0",
+            baseUrl = "http://nas",
+            type = ServerType.JELLYFIN,
+        ),
+        userId = "00000000-0000-0000-0000-000000000099",
+        userName = "koi",
+        accessToken = "token",
     )
 
     @Volatile

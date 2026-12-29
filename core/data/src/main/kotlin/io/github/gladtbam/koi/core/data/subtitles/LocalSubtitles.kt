@@ -44,8 +44,13 @@ data class LocalSubtitle(val id: Int, val name: String, val format: String, val 
         isHearingImpaired = false,
     )
 
-    fun toExternal(): ExternalSubtitle =
-        ExternalSubtitle(index = trackIndex, url = Uri.fromFile(file).toString(), format = format, language = null, title = name)
+    fun toExternal(): ExternalSubtitle = ExternalSubtitle(
+        index = trackIndex,
+        url = Uri.fromFile(file).toString(),
+        format = format,
+        language = null,
+        title = name,
+    )
 }
 
 /** 一集里传来的字幕；[selectedId] 是上次播放时用的那条，用的是片子自己的字幕时为 null。 */
@@ -77,8 +82,9 @@ sealed interface SubtitleImport {
 }
 
 /** 版本里加上传来的字幕，原来加过的去掉。 */
-fun MediaVersion.withLocalSubtitles(subtitles: List<LocalSubtitle>): MediaVersion =
-    copy(subtitleTracks = subtitleTracks.filterNot { LocalSubtitles.isLocal(it.index) } + subtitles.map { it.toTrack() })
+fun MediaVersion.withLocalSubtitles(subtitles: List<LocalSubtitle>): MediaVersion = copy(
+    subtitleTracks = subtitleTracks.filterNot { LocalSubtitles.isLocal(it.index) } + subtitles.map { it.toTrack() },
+)
 
 /**
  * 从手机或电脑传来的字幕，按集存在应用私有目录里，不传给服务器。
@@ -104,7 +110,9 @@ class LocalSubtitles(
         val folder = folderOf(item)
         val stored = read(folder)
         ItemSubtitles(
-            files = stored.files.map { LocalSubtitle(it.id, it.name, it.format, File(folder, it.fileName)) }.filter { it.file.isFile },
+            files = stored.files.map {
+                LocalSubtitle(it.id, it.name, it.format, File(folder, it.fileName))
+            }.filter { it.file.isFile },
             selectedId = stored.selectedId,
         )
     }
@@ -119,19 +127,37 @@ class LocalSubtitles(
         try {
             val header = file.inputStream().use { input -> ByteArray(2).also { input.read(it) } }
             val sup = SubtitleText.isSup(header)
-            if (file.length() > (if (sup) MAX_SUP_BYTES else MAX_TEXT_BYTES)) return rejected(SubtitleRejection.TOO_LARGE)
+            if (file.length() > (if (sup) MAX_SUP_BYTES else MAX_TEXT_BYTES)) {
+                return rejected(SubtitleRejection.TOO_LARGE)
+            }
             folder.mkdirs()
             if (freeBytes(folder) < RESERVED_SPACE_BYTES + file.length()) return rejected(SubtitleRejection.NO_SPACE)
             // 先写到临时文件，写完再改名，写到一半断电不会留下坏的字幕
             val staged = File(folder, "incoming.tmp").also { temp = it }
             val encoding = if (sup) null else SubtitleText.detect(file)
-            val format = if (sup) "sup" else encoding?.head?.let(SubtitleText::formatOf) ?: return rejected(SubtitleRejection.NOT_A_SUBTITLE)
-            if (encoding != null) SubtitleText.writeUtf8(file, encoding, staged) else file.copyTo(staged, overwrite = true)
+            val format = if (sup) {
+                "sup"
+            } else {
+                encoding?.head?.let(SubtitleText::formatOf) ?: return rejected(SubtitleRejection.NOT_A_SUBTITLE)
+            }
+            if (encoding != null) {
+                SubtitleText.writeUtf8(file, encoding, staged)
+            } else {
+                file.copyTo(
+                    staged,
+                    overwrite = true,
+                )
+            }
             val stored = read(folder)
             // 每个序号都用上了，要先删掉一些
             if (stored.files.size >= MAX_ID) return rejected(SubtitleRejection.FAILED)
             val replaced = stored.files.filter { it.name == name && it.format == format }
-            val entry = StoredSubtitle(id = idFor(staged, stored.files.mapTo(mutableSetOf()) { it.id }), name = name, format = format)
+            val entry =
+                StoredSubtitle(
+                    id = idFor(staged, stored.files.mapTo(mutableSetOf()) { it.id }),
+                    name = name,
+                    format = format,
+                )
             val target = File(folder, entry.fileName)
             if (!staged.renameTo(target)) return rejected(SubtitleRejection.FAILED)
             write(folder, StoredSubtitles(files = stored.files - replaced.toSet() + entry, selectedId = entry.id))
@@ -139,7 +165,9 @@ class LocalSubtitles(
             return SubtitleImport.Added(LocalSubtitle(entry.id, entry.name, entry.format, target))
         } catch (e: IOException) {
             Log.w(TAG, "存不下字幕", e)
-            return rejected(if (freeBytes(folder) < RESERVED_SPACE_BYTES) SubtitleRejection.NO_SPACE else SubtitleRejection.FAILED)
+            return rejected(
+                if (freeBytes(folder) < RESERVED_SPACE_BYTES) SubtitleRejection.NO_SPACE else SubtitleRejection.FAILED,
+            )
         } finally {
             temp?.delete()
             deleteIfEmpty(folder)
@@ -180,7 +208,9 @@ class LocalSubtitles(
 
     /** 所有字幕一共占多少字节。 */
     suspend fun sizeBytes(): Long = locked {
-        root.listFiles().orEmpty().flatMap { folder -> read(folder).files.map { File(folder, it.fileName) } }.sumOf { it.length() }
+        root.listFiles().orEmpty().flatMap { folder ->
+            read(folder).files.map { File(folder, it.fileName) }
+        }.sumOf { it.length() }
     }
 
     /** 全部删除。 */
@@ -188,7 +218,8 @@ class LocalSubtitles(
         root.deleteRecursively()
     }
 
-    private suspend fun <T> locked(block: () -> T): T = withContext(io) { synchronized(this@LocalSubtitles) { block() } }
+    private suspend fun <T> locked(block: () -> T): T =
+        withContext(io) { synchronized(this@LocalSubtitles) { block() } }
 
     private fun folderOf(item: SubtitleItem): File {
         val digest = MessageDigest.getInstance("SHA-256").digest("${item.serverId}/${item.itemId}".toByteArray())

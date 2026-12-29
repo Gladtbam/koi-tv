@@ -71,7 +71,12 @@ internal class JellyfinSocket @Inject constructor(
         .build()
 
     /** 换令牌、换地址、换代理都要重新连，所以都有。 */
-    private data class ConnectionKey(val account: String, val token: String, val address: String, val proxy: ServerProxy?)
+    private data class ConnectionKey(
+        val account: String,
+        val token: String,
+        val address: String,
+        val proxy: ServerProxy?,
+    )
 
     private val connections = HashMap<ConnectionKey, SharedFlow<JellyfinSocketEvent>>()
 
@@ -84,7 +89,9 @@ internal class JellyfinSocket @Inject constructor(
     fun events(session: Session): Flow<JellyfinSocketEvent> {
         val address = session.server.baseUrl
         val key = ConnectionKey(session.key, session.accessToken, address, serverUrl(address)?.let(routes::proxyFor))
-        return connections.getOrPut(key) { connection(session).shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS)) }
+        return connections.getOrPut(key) {
+            connection(session).shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS))
+        }
     }
 
     private fun connection(session: Session): Flow<JellyfinSocketEvent> = channelFlow {

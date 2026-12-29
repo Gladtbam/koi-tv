@@ -29,11 +29,20 @@ internal fun NewAddressDialog(server: ServerInfo, onAdd: () -> Unit, onDismiss: 
     val title = stringResource(R.string.login_new_address_title)
     val body = stringResource(R.string.login_new_address_body, server.name)
     val warning = stringResource(R.string.login_new_address_warning)
-    PromptDialog(spoken = spokenList(title, body, server.baseUrl, warning), onDismiss = onDismiss, maxWidth = 760.dp) { initialFocus ->
+    PromptDialog(
+        spoken = spokenList(title, body, server.baseUrl, warning),
+        onDismiss = onDismiss,
+        maxWidth = 760.dp,
+    ) { initialFocus ->
         Text(title, style = MaterialTheme.typography.titleLarge)
         // 名称和地址都是对方报的，再长也不能把说明挤出屏幕
         Text(body, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Text(server.baseUrl, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(
+            server.baseUrl,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
         Text(warning, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

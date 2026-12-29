@@ -18,13 +18,17 @@ internal class EpisodeRanges(entries: List<EpisodeEntry>) {
 
     /** 每一集的集号，特别篇和缺失的集是 null。 */
     private val numbers: List<Int?> = arrayOfNulls<Int>(entries.size).also { numbers ->
-        playable.forEachIndexed { position, (index, _) -> numbers[index] = if (seasonNumbers != null) seasonNumbers[position] else position + 1 }
+        playable.forEachIndexed { position, (index, _) ->
+            numbers[index] = if (seasonNumbers != null) seasonNumbers[position] else position + 1
+        }
     }.toList()
 
     /** 一个文件里有几集的，它在列表里的位置和最后一集的集号。 */
     private val lastNumbers: Map<Int, Int> = buildMap {
         if (seasonNumbers == null) return@buildMap
-        numbers.forEachIndexed { index, number -> if (number != null) entries[index].item.lastEpisodeNumber?.let { put(index, it) } }
+        numbers.forEachIndexed { index, number ->
+            if (number != null) entries[index].item.lastEpisodeNumber?.let { put(index, it) }
+        }
     }
 
     /** 缺失的集的集号和它在列表里的位置。按排第几来算时没有集号可用，跳不到它们。 */
@@ -40,7 +44,8 @@ internal class EpisodeRanges(entries: List<EpisodeEntry>) {
     val ranges: List<EpisodeRange> = split()
 
     /** 最大的集号有几位，输入时最多输这么多位。 */
-    val maxDigits: Int = ((numbers.filterNotNull() + lastNumbers.values + missingNumbers.keys).maxOrNull() ?: 0).toString().length
+    val maxDigits: Int =
+        ((numbers.filterNotNull() + lastNumbers.values + missingNumbers.keys).maxOrNull() ?: 0).toString().length
 
     val first: Int get() = ranges.first().first
     val last: Int get() = ranges.last().last
@@ -67,7 +72,11 @@ internal class EpisodeRanges(entries: List<EpisodeEntry>) {
             .groupBy { (_, number) -> Math.floorDiv(checkNotNull(number) - 1, size) }
             .values
             .map { group ->
-                EpisodeRange(first = checkNotNull(group.first().value), last = group.last().let { lastNumbers[it.index] ?: checkNotNull(it.value) }, firstIndex = group.first().index)
+                EpisodeRange(
+                    first = checkNotNull(group.first().value),
+                    last = group.last().let { lastNumbers[it.index] ?: checkNotNull(it.value) },
+                    firstIndex = group.first().index,
+                )
             }
             .takeIf { it.size > 1 }
             .orEmpty()
@@ -81,7 +90,10 @@ internal class EpisodeRanges(entries: List<EpisodeEntry>) {
 
         fun seasonNumbers(episodes: List<MediaItem>): List<Int?>? {
             val season = episodes.groupingBy { it.seasonNumber }.eachCount().maxByOrNull { it.value }?.key
-            val numbers = episodes.map { episode -> if (episode.seasonNumber == season) episode.episodeNumber ?: return null else null }
+            val numbers =
+                episodes.map { episode ->
+                    if (episode.seasonNumber == season) episode.episodeNumber ?: return null else null
+                }
             val inOrder = numbers.filterNotNull().zipWithNext().all { (previous, next) -> previous <= next }
             return numbers.takeIf { inOrder }
         }

@@ -8,7 +8,8 @@ class RemoteControlTest {
 
     @Test
     fun `一次发来好几个时带上整个队列，只有一个时不带`() {
-        val several = RemoteCommand.Play(listOf("a", "b", "c"), startIndex = 1, startPositionMillis = 5_000).toPlaybackRequest()
+        val several =
+            RemoteCommand.Play(listOf("a", "b", "c"), startIndex = 1, startPositionMillis = 5_000).toPlaybackRequest()
         assertEquals("b", several.itemId)
         assertEquals(5_000L, several.startPositionMillis)
         assertEquals(listOf("a", "b", "c"), several.queue)

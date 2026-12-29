@@ -133,7 +133,10 @@ internal fun FontsContent(
                     },
                 )
                 .returnFocusOnEnter(focusMemory),
-            contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            contentPadding = PaddingValues(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
@@ -172,7 +175,8 @@ private fun LazyListScope.uploadSection(upload: LanPageState, lastImport: FontIm
             failed = upload == LanPageState.Failed,
             notAllowed = upload == LanPageState.NotAllowed,
             hint = stringResource(R.string.fonts_upload_formats),
-            modifier = Modifier.restorableFocus(focusMemory, key = "upload", isDefault = true).spokenWhenChanged(result),
+            modifier = Modifier.restorableFocus(focusMemory, key = "upload", isDefault = true)
+                .spokenWhenChanged(result),
         )
     }
     lastImport?.let { report -> item { ImportResult(report) } }
@@ -388,7 +392,13 @@ private fun ServerNotes(status: FallbackFontStatus) {
             )
         }
         if (status.unsupported.isNotEmpty()) {
-            add(stringResource(R.string.fonts_server_unsupported, status.unsupported.size, status.unsupported.joinToString(separator)))
+            add(
+                stringResource(
+                    R.string.fonts_server_unsupported,
+                    status.unsupported.size,
+                    status.unsupported.joinToString(separator),
+                ),
+            )
         }
         addAll(serverProblems(status))
     }
@@ -400,7 +410,11 @@ private fun ServerNotes(status: FallbackFontStatus) {
 private fun faceName(faces: List<FontFace>): String {
     val first = faces.first()
     val name = listOfNotNull(first.family, first.style).joinToString(" ")
-    return if (faces.size > 1) pluralStringResource(R.plurals.fonts_face_collection, faces.size, name, faces.size) else name
+    return if (faces.size > 1) {
+        pluralStringResource(R.plurals.fonts_face_collection, faces.size, name, faces.size)
+    } else {
+        name
+    }
 }
 
 internal fun megabytes(bytes: Long): String = String.format(Locale.ROOT, "%.1f MB", bytes / 1024.0 / 1024.0)

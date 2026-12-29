@@ -22,7 +22,8 @@ class ReadySessionTest {
 
     private val lan = "http://192.168.1.10:8096"
     private val wan = "https://nas.example.com"
-    private val server = ServerInfo("server-1", "家里的服务器", "12.0.0", ServerType.JELLYFIN, lan, addresses = listOf(lan, wan))
+    private val server =
+        ServerInfo("server-1", "家里的服务器", "12.0.0", ServerType.JELLYFIN, lan, addresses = listOf(lan, wan))
     private val session = Session(server, userId = "user-1", userName = "小明", accessToken = "token-1")
 
     private val active = MutableStateFlow<Session?>(session)

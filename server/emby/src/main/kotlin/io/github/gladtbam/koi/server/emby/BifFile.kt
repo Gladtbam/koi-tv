@@ -10,10 +10,7 @@ package io.github.gladtbam.koi.server.emby
  *
  * 图片按时间排好，第 n 项就是第 n 张缩略图。
  */
-internal class BifFile private constructor(
-    private val data: ByteArray,
-    private val offsets: IntArray,
-) {
+internal class BifFile private constructor(private val data: ByteArray, private val offsets: IntArray) {
     val count: Int get() = offsets.size - 1
 
     /** 第 [index] 张缩略图的 JPEG；超出范围时为 null。 */

@@ -23,7 +23,11 @@ class DelayedTextRendererTest {
     private var streamError: IOException? = null
 
     /** 一直没放完、也没准备好的渲染器，记下渲染的位置，按需要抛异常。 */
-    private val renderer = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Renderer::class.java)) { _, method, args ->
+    private val renderer = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Renderer::class.java)) {
+            _,
+            method,
+            args,
+        ->
         when (method.name) {
             "render" -> {
                 renderError?.let { throw it }
@@ -32,7 +36,10 @@ class DelayedTextRendererTest {
             }
             "maybeThrowStreamError" -> streamError?.let { throw it }
             "isReady", "isEnded", "hasReadStreamToEnd" -> false
-            "getCapabilities" -> Proxy.newProxyInstance(javaClass.classLoader, arrayOf(RendererCapabilities::class.java)) { _, _, _ -> 0 }
+            "getCapabilities" -> Proxy.newProxyInstance(
+                javaClass.classLoader,
+                arrayOf(RendererCapabilities::class.java),
+            ) { _, _, _ -> 0 }
             else -> null
         }
     } as Renderer
@@ -40,7 +47,10 @@ class DelayedTextRendererTest {
     private val delay = SubtitleDelay()
 
     private val stream =
-        Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SampleStream::class.java)) { _, _, _ -> null } as SampleStream
+        Proxy.newProxyInstance(
+            javaClass.classLoader,
+            arrayOf(SampleStream::class.java),
+        ) { _, _, _ -> null } as SampleStream
 
     @Test
     fun `按延迟错开位置`() {
@@ -54,14 +64,20 @@ class DelayedTextRendererTest {
         delay.set(SubtitleTiming(delayMillis = 300, driftPpm = 40_000))
         val subject = DelayedTextRenderer(renderer, delay, FrameAdvancer())
         val offset = 1_000_000_000_000L
-        subject.enable(RendererConfiguration.DEFAULT, emptyArray(), stream, offset, false, true, offset, offset, MediaSource.MediaPeriodId(Any()))
+        subject.enable(
+            RendererConfiguration.DEFAULT, emptyArray(), stream, offset, false, true, offset, offset,
+            MediaSource.MediaPeriodId(
+                Any(),
+            ),
+        )
         subject.render(offset + 100_000_000, 0)
         assertEquals(listOf(offset + 100_000_000 - 300_000 - 4_000_000), rendered)
     }
 
     @Test
     fun `第二条字幕读取出错后当作放完，不影响视频`() {
-        val secondary = DelayedTextRenderer(renderer, delay, FrameAdvancer(), KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE)
+        val secondary =
+            DelayedTextRenderer(renderer, delay, FrameAdvancer(), KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE)
         assertFalse(secondary.isReady)
         streamError = IOException("HTTP 500")
         secondary.maybeThrowStreamError()
@@ -74,8 +90,12 @@ class DelayedTextRendererTest {
 
     @Test
     fun `第二条字幕解析出错也一样`() {
-        renderError = ExoPlaybackException.createForUnexpected(RuntimeException(), PlaybackException.ERROR_CODE_UNSPECIFIED)
-        val secondary = DelayedTextRenderer(renderer, delay, FrameAdvancer(), KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE)
+        renderError = ExoPlaybackException.createForUnexpected(
+            RuntimeException(),
+            PlaybackException.ERROR_CODE_UNSPECIFIED,
+        )
+        val secondary =
+            DelayedTextRenderer(renderer, delay, FrameAdvancer(), KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE)
         secondary.render(1_000, 0)
         assertTrue(secondary.isEnded)
     }
@@ -83,6 +103,8 @@ class DelayedTextRendererTest {
     @Test
     fun `第一条的错误照旧交给播放器`() {
         streamError = IOException("HTTP 500")
-        assertThrows(IOException::class.java) { DelayedTextRenderer(renderer, delay, FrameAdvancer()).maybeThrowStreamError() }
+        assertThrows(IOException::class.java) {
+            DelayedTextRenderer(renderer, delay, FrameAdvancer()).maybeThrowStreamError()
+        }
     }
 }

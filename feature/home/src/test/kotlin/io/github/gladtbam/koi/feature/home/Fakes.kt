@@ -63,7 +63,11 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
         error("首页用不到")
 
-    override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> {
+    override suspend fun latestItems(
+        session: Session,
+        library: MediaLibrary,
+        limit: Int,
+    ): ServerResult<List<MediaItem>> {
         latestRequested += library.id
         return latest[library.id] ?: ServerResult.Success(emptyList())
     }

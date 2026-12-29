@@ -24,18 +24,29 @@ internal fun weightTable(weight: Int) = table("OS/2") {
 /** 可变字体的 fvar 表：能调的每一项和它的范围。 */
 internal fun variationTable(vararg axes: Pair<String, IntRange>) = table("fvar") {
     writeInt(0x00010000)
-    writeShort(16); writeShort(2)
-    writeShort(axes.size); writeShort(20)
-    writeShort(0); writeShort(0)
+    writeShort(16)
+    writeShort(2)
+    writeShort(axes.size)
+    writeShort(20)
+    writeShort(0)
+    writeShort(0)
     axes.forEach { (tag, range) ->
         writeBytes(tag)
-        writeInt(range.first shl 16); writeInt(range.first shl 16); writeInt(range.last shl 16)
-        writeShort(0); writeShort(256)
+        writeInt(range.first shl 16)
+        writeInt(range.first shl 16)
+        writeInt(range.last shl 16)
+        writeShort(0)
+        writeShort(256)
     }
 }
 
 /** 只有名字表和 [tables] 的最小字体，从 [base] 偏移处开始算（字体集里每个字形的位置不同）。 */
-internal fun face(names: List<Name>, base: Int = 0, version: Int = 0x00010000, tables: Map<Int, ByteArray> = emptyMap()): ByteArray {
+internal fun face(
+    names: List<Name>,
+    base: Int = 0,
+    version: Int = 0x00010000,
+    tables: Map<Int, ByteArray> = emptyMap(),
+): ByteArray {
     val strings = names.map {
         if (it.platform == 1) it.text.toByteArray(Charsets.ISO_8859_1) else it.text.toByteArray(Charsets.UTF_16BE)
     }
@@ -45,11 +56,19 @@ internal fun face(names: List<Name>, base: Int = 0, version: Int = 0x00010000, t
     DataOutputStream(bytes).run {
         writeInt(version)
         writeShort(1 + tables.size)
-        writeShort(0); writeShort(0); writeShort(0)
-        writeInt(0x6E616D65); writeInt(0); writeInt(tableOffset); writeInt(0)
+        writeShort(0)
+        writeShort(0)
+        writeShort(0)
+        writeInt(0x6E616D65)
+        writeInt(0)
+        writeInt(tableOffset)
+        writeInt(0)
         var next = tableOffset + nameBytes
         tables.forEach { (tag, table) ->
-            writeInt(tag); writeInt(0); writeInt(next); writeInt(table.size)
+            writeInt(tag)
+            writeInt(0)
+            writeInt(next)
+            writeInt(table.size)
             next += table.size
         }
         writeShort(0)
@@ -57,9 +76,12 @@ internal fun face(names: List<Name>, base: Int = 0, version: Int = 0x00010000, t
         writeShort(6 + 12 * names.size)
         var offset = 0
         names.forEachIndexed { i, name ->
-            writeShort(name.platform); writeShort(if (name.platform == 1) 0 else 1)
-            writeShort(name.language); writeShort(name.nameId)
-            writeShort(strings[i].size); writeShort(offset)
+            writeShort(name.platform)
+            writeShort(if (name.platform == 1) 0 else 1)
+            writeShort(name.language)
+            writeShort(name.nameId)
+            writeShort(strings[i].size)
+            writeShort(offset)
             offset += strings[i].size
         }
         strings.forEach { write(it) }

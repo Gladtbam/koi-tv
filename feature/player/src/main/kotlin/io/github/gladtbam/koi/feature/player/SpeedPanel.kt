@@ -21,9 +21,8 @@ internal fun SpeedPanel(speed: Float, onSelect: (Float) -> Unit, modifier: Modif
 
 /** 1 写成“正常”，其余写成“1.5×”。 */
 @Composable
-internal fun speedText(speed: Float): String =
-    if (speed == 1f) {
-        stringResource(R.string.player_speed_normal)
-    } else {
-        stringResource(R.string.player_speed_value, PlaybackSpeeds.number(speed))
-    }
+internal fun speedText(speed: Float): String = if (speed == 1f) {
+    stringResource(R.string.player_speed_normal)
+} else {
+    stringResource(R.string.player_speed_value, PlaybackSpeeds.number(speed))
+}

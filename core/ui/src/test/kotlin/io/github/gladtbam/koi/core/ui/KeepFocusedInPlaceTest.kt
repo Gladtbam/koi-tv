@@ -12,19 +12,28 @@ class KeepFocusedInPlaceTest {
 
     @Test
     fun `焦点前面多了一项，焦点那一项留在原来的位置`() {
-        assertEquals(KeepScroll(2, -100), scrollToKeep(shown("a", "b", "c"), atStart = true, listOf("a", "new", "b", "c"), focusedKey = "b"))
+        assertEquals(
+            KeepScroll(2, -100),
+            scrollToKeep(shown("a", "b", "c"), atStart = true, listOf("a", "new", "b", "c"), focusedKey = "b"),
+        )
     }
 
     @Test
     fun `屏幕上的第一项被移到最前面，列表不跟着它走`() {
         val shown = shown("c", "d", "e", first = 2, scrolled = 30)
 
-        assertEquals(KeepScroll(3, -70), scrollToKeep(shown, atStart = false, listOf("c", "a", "b", "d", "e"), focusedKey = "d"))
+        assertEquals(
+            KeepScroll(3, -70),
+            scrollToKeep(shown, atStart = false, listOf("c", "a", "b", "d", "e"), focusedKey = "d"),
+        )
     }
 
     @Test
     fun `焦点那一项自己移到最前面，滚到它那里`() {
-        assertEquals(KeepScroll(0, -100), scrollToKeep(shown("c", "d", first = 2), atStart = false, listOf("d", "a", "b", "c"), focusedKey = "d"))
+        assertEquals(
+            KeepScroll(0, -100),
+            scrollToKeep(shown("c", "d", first = 2), atStart = false, listOf("d", "a", "b", "c"), focusedKey = "d"),
+        )
     }
 
     @Test
@@ -58,6 +67,14 @@ class KeepFocusedInPlaceTest {
         val grown = listOf("new") + ('a'..'i').map { "$it" }
 
         assertEquals(KeepScroll(6, 0), scrollToKeep(shown, atStart = false, grown, focusedKey = "f", perLine = 3))
-        assertNull(scrollToKeep(shown, atStart = false, listOf("x", "y", "z") + ('a'..'i').map { "$it" }, focusedKey = "f", perLine = 3))
+        assertNull(
+            scrollToKeep(
+                shown,
+                atStart = false,
+                listOf("x", "y", "z") + ('a'..'i').map { "$it" },
+                focusedKey = "f",
+                perLine = 3,
+            ),
+        )
     }
 }

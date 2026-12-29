@@ -63,7 +63,11 @@ class PhoneLoginServer(tempDir: File) : LanServer("Koi:PhoneLogin", tempDir) {
 
     override fun answer(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream): Boolean {
         when {
-            request.path == "/" && request.method == "GET" -> respondHtml(output, 200, PhoneLoginPage.form(lang, address, headerNames()))
+            request.path == "/" && request.method == "GET" -> respondHtml(
+                output,
+                200,
+                PhoneLoginPage.form(lang, address, headerNames()),
+            )
             request.path == "/login" && request.method == "POST" -> login(request, lang, input, output)
             else -> return false
         }
@@ -83,7 +87,11 @@ class PhoneLoginServer(tempDir: File) : LanServer("Koi:PhoneLogin", tempDir) {
             return respondHtml(output, 200, PhoneLoginPage.incomplete(lang, form.address, headerNames(), form.username))
         }
         if (headers.problem != null) {
-            return respondHtml(output, 200, PhoneLoginPage.wrongHeader(lang, form.address, headerNames(), form.username, headers.line))
+            return respondHtml(
+                output,
+                200,
+                PhoneLoginPage.wrongHeader(lang, form.address, headerNames(), form.username, headers.line),
+            )
         }
         // 一次只登录一个，连点两下提交时第二次不再登录
         if (!busy.compareAndSet(false, true)) return respondHtml(output, 200, PhoneLoginPage.busy(lang))

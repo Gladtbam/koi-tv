@@ -171,7 +171,11 @@ internal data class RefreshPlan(
     /** 该刷新的时间；没有要刷新的，或者现在不能刷新时为 null。 */
     val dueAt: Long?
         get() = pending?.takeUnless { held }?.let {
-            maxOf(minOf(it.quietAt, it.firstAt + ServerChanges.MAX_WAIT_MS), notBefore, (refreshedAt ?: -it.gapMs) + it.gapMs)
+            maxOf(
+                minOf(it.quietAt, it.firstAt + ServerChanges.MAX_WAIT_MS),
+                notBefore,
+                (refreshedAt ?: -it.gapMs) + it.gapMs,
+            )
         }
 
     fun add(now: Long, quietMs: Long, gapMs: Long) = copy(
@@ -186,12 +190,11 @@ internal data class RefreshPlan(
      * 正在存自己的改动时收到的先攒着，存下后由 [onOwnChange] 去掉。标记一整部剧时服务器只列出里面的集和季，
      * 认不出是不是自己改的，所以只看时间；正好这几秒里在别处也改了什么，会等到下一次刷新才看到。
      */
-    fun onUserDataChanged(now: Long) =
-        if (ownChangeAt != null && now - ownChangeAt < ServerChanges.ECHO_MS) {
-            this
-        } else {
-            add(now, ServerChanges.QUIET_MS, ServerChanges.USER_DATA_GAP_MS)
-        }
+    fun onUserDataChanged(now: Long) = if (ownChangeAt != null && now - ownChangeAt < ServerChanges.ECHO_MS) {
+        this
+    } else {
+        add(now, ServerChanges.QUIET_MS, ServerChanges.USER_DATA_GAP_MS)
+    }
 
     /** 自己改了什么，页面正在刷新。 */
     fun onOwnChange(now: Long) = copy(pending = null, ownChangeAt = now)

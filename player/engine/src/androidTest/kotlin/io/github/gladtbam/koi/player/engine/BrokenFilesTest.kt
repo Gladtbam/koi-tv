@@ -49,7 +49,12 @@ class BrokenFilesTest {
                 formats += format
             }
 
-            override fun sampleData(input: DataReader, length: Int, allowEndOfInput: Boolean, sampleDataPart: Int): Int {
+            override fun sampleData(
+                input: DataReader,
+                length: Int,
+                allowEndOfInput: Boolean,
+                sampleDataPart: Int,
+            ): Int {
                 val read = input.read(buffer, 0, minOf(length, buffer.size))
                 if (read == C.RESULT_END_OF_INPUT && !allowEndOfInput) throw EOFException()
                 return read
@@ -57,7 +62,13 @@ class BrokenFilesTest {
 
             override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) = data.skipBytes(length)
 
-            override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, cryptoData: TrackOutput.CryptoData?) {
+            override fun sampleMetadata(
+                timeUs: Long,
+                flags: Int,
+                size: Int,
+                offset: Int,
+                cryptoData: TrackOutput.CryptoData?,
+            ) {
                 samples++
             }
         }
@@ -128,7 +139,10 @@ class BrokenFilesTest {
 
         fun handler(): AssHandler {
             if (uses++ % USES == 0) release()
-            return handler ?: AssHandler(AssRenderType.OVERLAY_OPEN_GL, AssHandlerConfig(cacheSize = 8, maxRenderPixels = 640 * 360)).also { handler = it }
+            return handler ?: AssHandler(
+                AssRenderType.OVERLAY_OPEN_GL,
+                AssHandlerConfig(cacheSize = 8, maxRenderPixels = 640 * 360),
+            ).also { handler = it }
         }
 
         fun draw(handler: AssHandler, track: AssTrack) {
@@ -141,7 +155,8 @@ class BrokenFilesTest {
             OversizedSubtitles().clear(track)
             render.setTrack(track)
             for (millis in longArrayOf(0, 300, 700, 1_200, 1_900)) {
-                render.renderFrame(millis, AssTexType.BITMAP_ALPHA, handler.videoColorSpace)?.images?.forEach { it?.bitmap?.recycle() }
+                render.renderFrame(millis, AssTexType.BITMAP_ALPHA, handler.videoColorSpace)?.images
+                    ?.forEach { it?.bitmap?.recycle() }
             }
             render.setTrack(null)
             AssDialogue.lines(track)
@@ -164,7 +179,8 @@ class BrokenFilesTest {
     @After
     fun release() = libass.release()
 
-    private val sample = InstrumentationRegistry.getInstrumentation().context.assets.open("broken-sample.mkv").use { it.readBytes() }
+    private val sample =
+        InstrumentationRegistry.getInstrumentation().context.assets.open("broken-sample.mkv").use { it.readBytes() }
 
     private fun playVideo(file: ByteArray): Output {
         val handler = libass.handler()
@@ -195,7 +211,9 @@ class BrokenFilesTest {
     /** 清掉以后还剩文字的那几句。 */
     private fun kept(vararg lines: String, header: String = EVENTS.substringBefore("Dialogue:")): List<String> {
         val track = libass.handler().ass.createTrack()
-        val bytes = (header + lines.joinToString("") { "Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,$it\n" }).toByteArray()
+        val bytes =
+            (header + lines.joinToString("") { "Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,$it\n" })
+                .toByteArray()
         track.readBuffer(bytes, 0, bytes.size)
         val events = OversizedSubtitles().run {
             clear(track)
@@ -208,39 +226,63 @@ class BrokenFilesTest {
     @Test
     fun 大得离谱的句子不画_正常的大字和遮罩照画() {
         val normal = arrayOf(
-            "你好，世界", "{\\fs300}巨大", "{\\fs20\\fscx800\\fscy800}放大", "{\\an7\\p1}m -640 -360 l 1280 -360 1280 720 -640 720{\\p0}",
-            "{\\p1\\fscx64000\\fscy36000}m 0 0 l 1 0 1 1 0 1", "{\\p4}m 0 0 l 5120 0 5120 2880 0 2880", "{\\bord60\\t(0,500,\\fscx300\\fscy300)}发光",
-            "{\\pos(-90000,5000)\\t(0,99999999,\\frz36000)\\clip(0,0,99999,99999)}位置和时间再大也没关系", "{\\fsp999999\\blur99999\\shad99999}间距",
-            "{\\clip(m 0 0 l 1280 0 1280 720 0 720)}裁剪", "{\\fnSource Han 99999999\\fs+3}名字里的数", "正文里的数字 99999999999 不算",
+            "你好，世界", "{\\fs300}巨大", "{\\fs20\\fscx800\\fscy800}放大",
+            "{\\an7\\p1}m -640 -360 l 1280 -360 1280 720 -640 720{\\p0}",
+            "{\\p1\\fscx64000\\fscy36000}m 0 0 l 1 0 1 1 0 1", "{\\p4}m 0 0 l 5120 0 5120 2880 0 2880",
+            "{\\bord60\\t(0,500,\\fscx300\\fscy300)}发光",
+            "{\\pos(-90000,5000)\\t(0,99999999,\\frz36000)\\clip(0,0,99999,99999)}位置和时间再大也没关系",
+            "{\\fsp999999\\blur99999\\shad99999}间距",
+            "{\\clip(m 0 0 l 1280 0 1280 720 0 720)}裁剪", "{\\fnSource Han 99999999\\fs+3}名字里的数",
+            "正文里的数字 99999999999 不算",
             "{\\p1}m 0 0 l 99999 0 99999 2 0 2{\\p0}",
             // 裁剪图形的坐标可以是像素的几倍
-            "{\\clip(4,m 3200 2100 l 4800 2100 4800 2700 3200 2700)}招牌", "{\\iclip(4,m 0 0 l 5120 0 5120 2880 0 2880)}招牌",
+            "{\\clip(4,m 3200 2100 l 4800 2100 4800 2700 3200 2700)}招牌",
+            "{\\iclip(4,m 0 0 l 5120 0 5120 2880 0 2880)}招牌",
             // 字号很小、缩放很大，合起来正常；很大的缩放只用在空白上
-            "{\\fs1\\fscx2800\\fscy2800}招牌", "{\\fscx3000\\fscy3000}\\h{\\fscx100\\fscy100}后面是正常的大小", "{\\p1\\fscx64000\\fscy3000}m 0 0 l 1 0 1 1 0 1{\\p0\\r}片尾",
-            "{\\fax-1.2\\fay0.5\\frx40\\fry30}墙上的字", "{\\frz45\\p1}m 0 0 l 640 0 640 4 0 4", "{\\fs100\\t(0,900,\\frz360)}旋转",
+            "{\\fs1\\fscx2800\\fscy2800}招牌", "{\\fscx3000\\fscy3000}\\h{\\fscx100\\fscy100}后面是正常的大小",
+            "{\\p1\\fscx64000\\fscy3000}m 0 0 l 1 0 1 1 0 1{\\p0\\r}片尾",
+            "{\\fax-1.2\\fay0.5\\frx40\\fry30}墙上的字", "{\\frz45\\p1}m 0 0 l 640 0 640 4 0 4",
+            "{\\fs100\\t(0,900,\\frz360)}旋转",
             // 只写 \\p 是回到文字，后面的 Inf 不是无穷大
             "{\\p1}m 0 0 l 1 0 1 1 0 1{\\p}Information", "{\\pbo5\\pos(9,9)}Infinity",
         )
         assertEquals(normal.toList(), kept(*normal))
         val broken = arrayOf(
-            "{\\fs30000}你好", "{\\fs1e28}你好", "{\\fs(99999)}你好", "{\\fs+99999}你好", "{\\fscx100000\\fscy100000}你好", "{\\bord20000}你好", "{\\xbord20000}你好",
+            "{\\fs30000}你好", "{\\fs1e28}你好", "{\\fs(99999)}你好", "{\\fs+99999}你好", "{\\fscx100000\\fscy100000}你好",
+            "{\\bord20000}你好", "{\\xbord20000}你好",
             "{\\t(0,500,\\fs50000)}你好", "{\\t(0,500,\\clip(0,0,9,9)\\fs50000)}你好", "{\\t(\\fs50000)\\t(\\fs20)}你好",
             "{\\frz45\\fax500}你好", "{\\fax300\\fay300}你好", "{\\fay900\\frz30}你好",
-            "{\\p1\\fscx10000\\fax-0.6\\frz10}m 0 0 l 19 0 19 1080 0 1080", "{\\p(1)}m 0 0 l 30000 0 30000 30000 0 30000", "{\\p 1}m 0 0 l 30000 0 30000 30000 0 30000",
-            "{\\p1}m 0 0 l 30000 0 30000 30000 0 30000", "{\\p1\\bord20000}m 0 0 l 10 0 10 10", "{\\clip(m 0 0 l 30000 0 30000 30000 0 30000)}你好",
-            "{\\iclip(1,m 0 0 l 30000 0 30000 30000 0 30000)}你好", "{\\p1\\fscx9999999\\fscy9999999}m 0 0 l 1 0 1 1 0 1", "{\\fs1000}四十个很大的字四十个很大的字四十个很大的字四十个很大的字",
+            "{\\p1\\fscx10000\\fax-0.6\\frz10}m 0 0 l 19 0 19 1080 0 1080",
+            "{\\p(1)}m 0 0 l 30000 0 30000 30000 0 30000", "{\\p 1}m 0 0 l 30000 0 30000 30000 0 30000",
+            "{\\p1}m 0 0 l 30000 0 30000 30000 0 30000", "{\\p1\\bord20000}m 0 0 l 10 0 10 10",
+            "{\\clip(m 0 0 l 30000 0 30000 30000 0 30000)}你好",
+            "{\\iclip(1,m 0 0 l 30000 0 30000 30000 0 30000)}你好", "{\\p1\\fscx9999999\\fscy9999999}m 0 0 l 1 0 1 1 0 1",
+            "{\\fs1000}四十个很大的字四十个很大的字四十个很大的字四十个很大的字",
         )
         assertEquals(listOf("还在"), kept(*broken, "还在"))
         // 样式坏了时用它的都不画，\\r 换成的样式也算
         val header = EVENTS.substringBefore("Dialogue:")
-        val badStyle = header.replace("\n\n[Events]", "\n" + header.lines().first { it.startsWith("Style:") }.replace("Style: Default", "Style: 坏的").replace(",28,", ",99999,") + "\n\n[Events]")
+        val badStyle =
+            header.replace(
+                "\n\n[Events]",
+                "\n" + header.lines().first {
+                    it.startsWith("Style:")
+                }.replace("Style: Default", "Style: 坏的").replace(",28,", ",99999,") + "\n\n[Events]",
+            )
         assertEquals(listOf("还在"), kept("{\\r坏的}你好", "还在", header = badStyle))
         // 文字后面垫底色时，很大的字距会让那块底色也变得很大；正常的长句子照画，斜着的也是
         val boxed = header.replace(",0,0,1,2,1,", ",0,0,3,2,1,")
         val long = "很长的一句话，".repeat(12)
         assertEquals(
             listOf("{\\frz5}$long", "{\\fsp20\\frz10}招牌", "{\\frz45\\fs90}招牌"),
-            kept("{\\frz5}$long", "{\\fsp30000\\frz30}你好", "{\\fsp20\\frz10}招牌", "{\\t(0,500,\\fsp-30000)\\frz30}你好", "{\\frz45\\fs90}招牌", header = boxed),
+            kept(
+                "{\\frz5}$long",
+                "{\\fsp30000\\frz30}你好",
+                "{\\fsp20\\frz10}招牌",
+                "{\\t(0,500,\\fsp-30000)\\frz30}你好",
+                "{\\frz45\\fs90}招牌",
+                header = boxed,
+            ),
         )
         // 斜着的中文没有空格就不换行，整串画成一块；有空格、\\N 的会换行，写了 \\q2 的有空格也不换
         val chinese = "没有空格的一长串字".repeat(30)
@@ -249,8 +291,14 @@ class BrokenFilesTest {
         assertEquals(
             listOf(chinese, "{\\frz30}$spaced", "{\\frz10}$sung", "{\\frz30}" + "短的一行\\N".repeat(20)),
             kept(
-                chinese, "{\\frz30}$chinese", "{\\fax0.5}{\\frz30}{\\b1}$chinese", "{\\frz30}$spaced", "{\\frz30\\q2}$spaced $spaced", "{\\frz10}$sung",
-                "{\\frz45\\fs170}六十个很大的字转过来没有空格不会换行", "{\\frz30}" + "短的一行\\N".repeat(20),
+                chinese,
+                "{\\frz30}$chinese",
+                "{\\fax0.5}{\\frz30}{\\b1}$chinese",
+                "{\\frz30}$spaced",
+                "{\\frz30\\q2}$spaced $spaced",
+                "{\\frz10}$sung",
+                "{\\frz45\\fs170}六十个很大的字转过来没有空格不会换行",
+                "{\\frz30}" + "短的一行\\N".repeat(20),
             ),
         )
         // 脚本的画面只有几个像素时，每个字都比画面大得多。只坏了宽度时字不变大，描边会
@@ -265,7 +313,12 @@ class BrokenFilesTest {
 
     @Test(timeout = 120_000)
     fun 损坏的SUP() {
-        val declared = Format.Builder().setId("1").setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES).setCodecs(MimeTypes.APPLICATION_PGS).build()
+        val declared =
+            Format.Builder()
+                .setId("1")
+                .setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES)
+                .setCodecs(MimeTypes.APPLICATION_PGS)
+                .build()
         val whole = play(sup(), arrayOf(SupExtractor(declared)))
         assertEquals(2, whole.samples)
         checkMangled(listOf(sup(), sup()), rounds = 1_500) { play(it, arrayOf(SupExtractor(declared))) }
@@ -277,22 +330,69 @@ class BrokenFilesTest {
         fun segment(millis: Int, type: Int, write: DataOutputStream.() -> Unit) {
             val body = ByteArrayOutputStream().also { DataOutputStream(it).write() }.toByteArray()
             DataOutputStream(out).run {
-                writeShort(0x5047); writeInt(millis * 90); writeInt(0); writeByte(type); writeShort(body.size); write(body)
+                writeShort(0x5047)
+                writeInt(millis * 90)
+                writeInt(0)
+                writeByte(type)
+                writeShort(body.size)
+                write(body)
             }
         }
-        val rle = ByteArrayOutputStream().apply { repeat(8) { write(byteArrayOf(0, 0x88.toByte(), 1, 0, 0)) } }.toByteArray()
+        val rle =
+            ByteArrayOutputStream().apply { repeat(8) { write(byteArrayOf(0, 0x88.toByte(), 1, 0, 0)) } }.toByteArray()
         segment(500, 0x16) {
-            writeShort(1920); writeShort(1080); writeByte(0x10); writeShort(1); writeByte(0x80); writeByte(0); writeByte(0); writeByte(1)
-            writeShort(0); writeByte(0); writeByte(0); writeShort(100); writeShort(900)
+            writeShort(1920)
+            writeShort(1080)
+            writeByte(0x10)
+            writeShort(1)
+            writeByte(0x80)
+            writeByte(0)
+            writeByte(0)
+            writeByte(1)
+            writeShort(0)
+            writeByte(0)
+            writeByte(0)
+            writeShort(100)
+            writeShort(900)
         }
-        segment(500, 0x17) { writeByte(1); writeByte(0); writeShort(100); writeShort(900); writeShort(8); writeShort(8) }
-        segment(500, 0x14) { writeByte(0); writeByte(0); writeByte(1); writeByte(235); writeByte(128); writeByte(128); writeByte(255) }
+        segment(500, 0x17) {
+            writeByte(1)
+            writeByte(0)
+            writeShort(100)
+            writeShort(900)
+            writeShort(8)
+            writeShort(8)
+        }
+        segment(500, 0x14) {
+            writeByte(0)
+            writeByte(0)
+            writeByte(1)
+            writeByte(235)
+            writeByte(128)
+            writeByte(128)
+            writeByte(255)
+        }
         segment(500, 0x15) {
-            writeShort(0); writeByte(0); writeByte(0xC0)
-            writeByte(0); writeShort(rle.size + 4); writeShort(8); writeShort(8); write(rle)
+            writeShort(0)
+            writeByte(0)
+            writeByte(0xC0)
+            writeByte(0)
+            writeShort(rle.size + 4)
+            writeShort(8)
+            writeShort(8)
+            write(rle)
         }
         segment(500, 0x80) {}
-        segment(2_000, 0x16) { writeShort(1920); writeShort(1080); writeByte(0x10); writeShort(2); writeByte(0); writeByte(0); writeByte(0); writeByte(0) }
+        segment(2_000, 0x16) {
+            writeShort(1920)
+            writeShort(1080)
+            writeByte(0x10)
+            writeShort(2)
+            writeByte(0)
+            writeByte(0)
+            writeByte(0)
+            writeByte(0)
+        }
         segment(2_000, 0x80) {}
         return out.toByteArray()
     }
@@ -302,15 +402,20 @@ class BrokenFilesTest {
         const val MAX_JUMPS = 50
 
         const val EVENTS = "[Script Info]\nScriptType: v4.00+\nPlayResX: 640\nPlayResY: 360\n\n[V4+ Styles]\n" +
-            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, " +
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, " +
+            "Italic, Underline, StrikeOut, ScaleX, ScaleY, " +
             "Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n" +
-            "Style: Default,Noto Sans CJK,28,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1\n\n" +
+            "Style: Default,Noto Sans CJK,28,&H00FFFFFF,&H000000FF,&H00000000,&" +
+            "H64000000,-1,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1\n\n" +
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" +
             "Dialogue: 0,0:00:00.00,0:00:01.50,Default,,0,0,0,,你好，{\\i1}世界{\\i0}\n" +
-            "Dialogue: 1,0:00:00.20,0:00:02.00,Default,,0,0,0,,{\\pos(320,180)\\fad(100,100)\\t(0,500,\\fscx150\\blur3)\\clip(m 0 0 l 100 0 100 100)}特效{\\k20}字\n" +
+            "Dialogue: 1,0:00:00.20,0:00:02.00,Default,,0,0,0,,{\\pos(320,180)\\fad(100,100)\\t(0,500," +
+            "\\fscx150\\blur3)\\clip(m 0 0 l 100 0 100 100)}特效{\\k20}字\n" +
             "Dialogue: 2,0:00:00.50,0:00:02.00,Default,,0,0,0,,{\\an7\\p1}m 0 0 l 50 0 50 50 0 50{\\p0}\n" +
-            "Dialogue: 0,0:00:00.60,0:00:02.00,Default,,0,0,0,Scroll up;10;300;20,{\\move(0,0,640,360,0,900)\\frz45\\frx30\\bord5\\shad3\\be2\\iclip(1,m 0 0 b 10 0 20 10 30 30)}滚动\n" +
-            "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,Banner;20;0;50,{\\kf50}卡拉{\\ko30}OK{\\r\\fn思源\\fs90\\c&HFF00&\\alpha&H80&\\N\\q2}换行\n"
+            "Dialogue: 0,0:00:00.60,0:00:02.00,Default,,0,0,0,Scroll up;10;300;20,{\\move(0,0,640,360,0," +
+            "900)\\frz45\\frx30\\bord5\\shad3\\be2\\iclip(1,m 0 0 b 10 0 20 10 30 30)}滚动\n" +
+            "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,Banner;20;0;50,{\\kf50}卡拉{\\ko30}OK{\\r\\fn思源\\fs90\\c&" +
+            "HFF00&\\alpha&H80&\\N\\q2}换行\n"
         val ASS = "\uFEFF" + EVENTS + "\n[Fonts]\nfontname: a_0.ttf\n" + "!!%\"".repeat(60) + "\n"
     }
 }

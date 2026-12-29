@@ -17,11 +17,13 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 /** 设置里“缓冲到存储空间”在这台设备上最多占多少字节；可用空间太少、用不了时是 0。要读存储空间的信息，不在主线程上调用。 */
-fun storageBufferBytes(context: Context): Long = BufferStorage.capacity(availableBytes(StorageBuffering.directory(context)))
+fun storageBufferBytes(context: Context): Long =
+    BufferStorage.capacity(availableBytes(StorageBuffering.directory(context)))
 
 /** 播放途中清除了应用的缓存时，[directory] 已经没有了，问它上一级的：都在同一个存储空间里。 */
 private fun availableBytes(directory: File): Long =
-    generateSequence(directory, File::getParentFile).firstOrNull(File::exists)?.let { StatFs(it.path).availableBytes } ?: 0
+    generateSequence(directory, File::getParentFile).firstOrNull(File::exists)?.let { StatFs(it.path).availableBytes }
+        ?: 0
 
 /** 一次播放的 [DiskBuffer]。只存第一个打开的地址，也就是视频文件；知道地址之后才占用存储空间。 */
 @OptIn(UnstableApi::class)
@@ -39,7 +41,11 @@ internal class StorageBuffering(private val directory: File) : Closeable {
             val slots = (BufferStorage.capacity(availableBytes(directory)) / BufferStorage.SLOT_BYTES).toInt()
             if (slots > 0) {
                 buffer = try {
-                    DiskBuffer(BufferStorage(directory, slots) { availableBytes(directory) }, { position -> SourceDownload(network, spec, position) }, THREADS)
+                    DiskBuffer(
+                        BufferStorage(directory, slots) { availableBytes(directory) },
+                        { position -> SourceDownload(network, spec, position) },
+                        THREADS,
+                    )
                 } catch (_: IOException) {
                     null
                 }
@@ -64,13 +70,17 @@ internal class StorageBuffering(private val directory: File) : Closeable {
         private val spec: DataSpec,
         private val position: Long,
         private val source: DataSource = network.createDataSource(),
-    ) : VideoDownload, DataReader by source {
+    ) : VideoDownload,
+        DataReader by source {
         override fun open(): Long? {
             val length = source.open(spec.buildUpon().setPosition(position).setLength(C.LENGTH_UNSET.toLong()).build())
             val headers = source.responseHeaders
             val seekable = headers.any { (name, values) ->
                 name.equals("Content-Range", ignoreCase = true) ||
-                    name.equals("Accept-Ranges", ignoreCase = true) && values.any { it.equals("bytes", ignoreCase = true) }
+                    (
+                        name.equals("Accept-Ranges", ignoreCase = true) &&
+                            values.any { it.equals("bytes", ignoreCase = true) }
+                        )
             }
             return if (seekable && length != C.LENGTH_UNSET.toLong()) position + length else null
         }
@@ -90,10 +100,8 @@ internal class StorageBuffering(private val directory: File) : Closeable {
 
 /** 从 [StorageBuffering] 里读视频；存不了时照常直接从 [network] 读。 */
 @OptIn(UnstableApi::class)
-internal class DiskBufferDataSource(
-    private val network: DataSource.Factory,
-    private val buffering: StorageBuffering,
-) : DataSource {
+internal class DiskBufferDataSource(private val network: DataSource.Factory, private val buffering: StorageBuffering) :
+    DataSource {
     private val listeners = mutableListOf<TransferListener>()
     private var spec: DataSpec? = null
     private var buffer: DiskBuffer? = null
@@ -170,7 +178,8 @@ internal class DiskBufferDataSource(
         source?.close()
     }
 
-    class Factory(private val network: DataSource.Factory, private val buffering: StorageBuffering) : DataSource.Factory {
+    class Factory(private val network: DataSource.Factory, private val buffering: StorageBuffering) :
+        DataSource.Factory {
         override fun createDataSource(): DataSource = DiskBufferDataSource(network, buffering)
     }
 

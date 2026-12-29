@@ -49,7 +49,9 @@ internal class DisplayHdr(context: Context) {
     fun types(): List<Int> {
         // 新系统推荐按显示模式查，但那里不管用户在系统设置里关掉的类型，这里要的是实际能用的
         @Suppress("DEPRECATION")
-        val supported = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.hdrCapabilities?.supportedHdrTypes ?: return emptyList()
+        val supported =
+            displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.hdrCapabilities?.supportedHdrTypes
+                ?: return emptyList()
         return ORDER.filter { it in supported }
     }
 

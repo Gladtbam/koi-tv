@@ -62,7 +62,11 @@ internal fun UpdateDialog(
     } else {
         stringResource(R.string.update_version, update.versionName, installedVersion)
     }
-    PromptDialog(spoken = spokenList(title, version), onDismiss = if (busy) onCancel else onLater, maxWidth = 720.dp) { initialFocus ->
+    PromptDialog(
+        spoken = spokenList(title, version),
+        onDismiss = if (busy) onCancel else onLater,
+        maxWidth = 720.dp,
+    ) { initialFocus ->
         // 到了下一步，焦点放回第一个按钮
         LaunchedEffect(download::class) {
             withFrameNanos { }
@@ -77,7 +81,11 @@ internal fun UpdateDialog(
         val size = megabytes(update.apk.sizeBytes)
         Text(
             update.publishedAt?.let { published ->
-                stringResource(R.string.update_details, DateFormat.getDateInstance(DateFormat.LONG, locale).format(Date(published)), size)
+                stringResource(
+                    R.string.update_details,
+                    DateFormat.getDateInstance(DateFormat.LONG, locale).format(Date(published)),
+                    size,
+                )
             } ?: stringResource(R.string.update_details_size, size),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -91,13 +99,26 @@ internal fun UpdateDialog(
             is UpdateDownload.Downloading, UpdateDownload.Verifying -> {
                 val percent = (downloadedFraction(download) * 100).toInt()
                 val status = if (download is UpdateDownload.Downloading) {
-                    stringResource(R.string.update_downloading, percent, megabytes(download.bytes), megabytes(download.total))
+                    stringResource(
+                        R.string.update_downloading,
+                        percent,
+                        megabytes(download.bytes),
+                        megabytes(download.total),
+                    )
                 } else {
                     stringResource(R.string.update_verifying)
                 }
                 // 按下“更新”以后焦点不动，读屏自己不会念到了哪一步
-                Text(status, Modifier.spokenNow(spokenProgress(download::class, percent, status)), style = MaterialTheme.typography.bodyMedium)
-                WatchProgressBar(downloadedFraction(download), Modifier.padding(vertical = 4.dp), track = KoiTheme.colors.progressTrack)
+                Text(
+                    status,
+                    Modifier.spokenNow(spokenProgress(download::class, percent, status)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                WatchProgressBar(
+                    downloadedFraction(download),
+                    Modifier.padding(vertical = 4.dp),
+                    track = KoiTheme.colors.progressTrack,
+                )
             }
             UpdateDownload.Installing -> {
                 val installing = stringResource(R.string.update_installing)
@@ -116,16 +137,25 @@ internal fun UpdateDialog(
         Spacer(Modifier.height(8.dp))
         val buttons = when (download) {
             UpdateDownload.None ->
-                listOf(R.string.update_install to onUpdate, R.string.update_later to onLater, R.string.update_skip to onSkip)
+                listOf(
+                    R.string.update_install to onUpdate,
+                    R.string.update_later to onLater,
+                    R.string.update_skip to onSkip,
+                )
             is UpdateDownload.Downloading, UpdateDownload.Verifying -> listOf(R.string.update_cancel to onCancel)
-            UpdateDownload.Installing -> listOf(R.string.update_reopen_installer to onReinstall, R.string.update_close to onLater)
+            UpdateDownload.Installing -> listOf(
+                R.string.update_reopen_installer to onReinstall,
+                R.string.update_close to onLater,
+            )
             is UpdateDownload.Failed -> listOf(R.string.update_retry to onUpdate, R.string.update_close to onLater)
         }
         // 各步的第一个按钮是同一个，只换文字和操作：换掉按钮的话，新按钮拿到焦点时常常不高亮
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             buttons.forEachIndexed { index, (label, onClick) ->
                 if (index == 0) {
-                    Button(onClick = onClick, modifier = Modifier.focusRequester(initialFocus)) { Text(stringResource(label)) }
+                    Button(onClick = onClick, modifier = Modifier.focusRequester(initialFocus)) {
+                        Text(stringResource(label))
+                    }
                 } else {
                     OutlinedButton(onClick = onClick) { Text(stringResource(label)) }
                 }

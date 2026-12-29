@@ -49,20 +49,33 @@ class FallbackFontsTest {
     private class FakeService : PlaybackService {
         var fonts: ServerResult<List<RemoteFont>> = ServerResult.Success(emptyList())
         override suspend fun fallbackFonts(session: Session) = fonts
-        override fun fallbackFontFile(session: Session, name: String) = RemoteFile("https://nas/f/$name", mapOf("Authorization" to "t"))
+        override fun fallbackFontFile(session: Session, name: String) =
+            RemoteFile("https://nas/f/$name", mapOf("Authorization" to "t"))
         override fun bitrateTestFile(session: Session, sizeBytes: Int): RemoteFile = error("没用到")
-        override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource = error("没用到")
-        override suspend fun transcodeSource(session: Session, itemId: String, version: MediaVersion, request: TranscodeRequest) =
+        override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource =
             error("没用到")
+        override suspend fun transcodeSource(
+            session: Session,
+            itemId: String,
+            version: MediaVersion,
+            request: TranscodeRequest,
+        ) = error("没用到")
         override suspend fun account(session: Session): ServerResult<AccountInfo> = error("没用到")
         override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> = error("没用到")
         override suspend fun reportStart(session: Session, report: PlaybackReport): ServerResult<Unit> = error("没用到")
         override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> = error("没用到")
         override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> = error("没用到")
-        override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> = error("没用到")
-        override suspend fun trickplay(session: Session, itemId: String): ServerResult<List<TrickplayInfo>> = error("没用到")
-        override suspend fun trickplayTile(session: Session, itemId: String, mediaSourceId: String, width: Int, index: Int) =
+        override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =
             error("没用到")
+        override suspend fun trickplay(session: Session, itemId: String): ServerResult<List<TrickplayInfo>> =
+            error("没用到")
+        override suspend fun trickplayTile(
+            session: Session,
+            itemId: String,
+            mediaSourceId: String,
+            width: Int,
+            index: Int,
+        ) = error("没用到")
         override suspend fun searchRemoteSubtitles(
             session: Session,
             itemId: String,
@@ -101,18 +114,28 @@ class FallbackFontsTest {
 
     private val root by lazy { File(folder.root, "fallback-fonts") }
     private val fonts by lazy {
-        FallbackFonts(root, service, NoSessions, ReadySession(emptyFlow(), emptyFlow(), FakeAddresses()) { 0L }, { file, target ->
-            val name = file.url.substringAfterLast('/')
-            if (failDownloads) throw IOException("断网")
-            downloaded += name
-            target.writeBytes(serverFiles.getValue(name))
-        }, { 1_000L }, { freeBytes })
+        FallbackFonts(
+            root,
+            service,
+            NoSessions,
+            ReadySession(emptyFlow(), emptyFlow(), FakeAddresses()) { 0L },
+            { file, target ->
+                val name = file.url.substringAfterLast('/')
+                if (failDownloads) throw IOException("断网")
+                downloaded += name
+                target.writeBytes(serverFiles.getValue(name))
+            },
+            { 1_000L },
+            { freeBytes },
+        )
     }
 
     private fun publish(vararg files: Pair<String, ByteArray>, modified: Long = 1L) {
         serverFiles.clear()
         serverFiles.putAll(files)
-        service.fonts = ServerResult.Success(files.map { (name, bytes) -> RemoteFont(name, bytes.size.toLong(), modified) })
+        service.fonts = ServerResult.Success(
+            files.map { (name, bytes) -> RemoteFont(name, bytes.size.toLong(), modified) },
+        )
     }
 
     private val dir get() = File(root, "srv1")
@@ -212,7 +235,16 @@ class FallbackFontsTest {
     fun `重新打开应用时读出上次的同步记录`() = runTest {
         publish("a.ttf" to testFont("A"))
         fonts.sync(session)
-        val reopened = FallbackFonts(root, service, NoSessions, ReadySession(emptyFlow(), emptyFlow(), FakeAddresses()) { 0L }, { _, _ -> error("不该下载") }, { 0L }, { Long.MAX_VALUE })
+        val reopened =
+            FallbackFonts(
+                root,
+                service,
+                NoSessions,
+                ReadySession(emptyFlow(), emptyFlow(), FakeAddresses()) { 0L },
+                { _, _ -> error("不该下载") },
+                { 0L },
+                { Long.MAX_VALUE },
+            )
         reopened.load("srv1")
         assertEquals(listOf("A"), reopened.status.value.getValue("srv1").fonts.map { it.faces.first().family })
         assertEquals(1_000L, reopened.status.value.getValue("srv1").lastSyncMillis)

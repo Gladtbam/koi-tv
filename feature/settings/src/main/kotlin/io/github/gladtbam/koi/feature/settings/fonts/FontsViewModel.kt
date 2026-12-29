@@ -80,7 +80,15 @@ internal fun resolvedSubstitute(rules: SubstituteRules, style: SubtitleFontStyle
     rules.styles[style] ?: when (style) {
         SubtitleFontStyle.SANS -> SubstituteRules.NOTO_SANS_CJK
         SubtitleFontStyle.SERIF ->
-            if (serifAvailable) SubstituteRules.NOTO_SERIF_CJK else resolvedSubstitute(rules, SubtitleFontStyle.SANS, false)
+            if (serifAvailable) {
+                SubstituteRules.NOTO_SERIF_CJK
+            } else {
+                resolvedSubstitute(
+                    rules,
+                    SubtitleFontStyle.SANS,
+                    false,
+                )
+            }
         SubtitleFontStyle.KAI -> resolvedSubstitute(rules, SubtitleFontStyle.SERIF, serifAvailable)
         SubtitleFontStyle.ROUNDED -> resolvedSubstitute(rules, SubtitleFontStyle.SANS, serifAvailable)
         SubtitleFontStyle.MONOSPACE -> null
@@ -109,10 +117,15 @@ class FontsViewModel @Inject constructor(
     private val systemHasSerif = MutableStateFlow(false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val missing = activeSession.flatMapLatest { session -> session?.let { fontRules.missing(it.key) } ?: flowOf(emptyList()) }
+    private val missing =
+        activeSession.flatMapLatest { session -> session?.let { fontRules.missing(it.key) } ?: flowOf(emptyList()) }
 
     private val substitution = combine(fontPacks.states, systemHasSerif, fontRules.rules, missing) {
-            packs, systemHasSerif, rules, missing ->
+            packs,
+            systemHasSerif,
+            rules,
+            missing,
+        ->
         FontsUiState(packs = packs, systemHasSerif = systemHasSerif, rules = rules, missing = missing)
     }
 

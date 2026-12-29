@@ -84,7 +84,10 @@ internal enum class SettingScope(val section: String?) {
 
 /** 从别的电视导入的设置 [imported] 换到这台上：不该换的几项留着这台自己的，[sameModel] 是型号相同。 */
 internal fun PlaybackSettings.importing(imported: PlaybackSettings, sameModel: Boolean): PlaybackSettings {
-    val kept = SettingScope.OF_PLAYBACK_SETTINGS.filterValues { it == SettingScope.THIS_TV || (it == SettingScope.DEVICE && !sameModel) }.keys
+    val kept =
+        SettingScope.OF_PLAYBACK_SETTINGS.filterValues {
+            it == SettingScope.THIS_TV || (it == SettingScope.DEVICE && !sameModel)
+        }.keys
     val fields = AllFields.encodeToJsonElement(PlaybackSettings.serializer(), imported).jsonObject
     val own = AllFields.encodeToJsonElement(PlaybackSettings.serializer(), this).jsonObject.filterKeys { it in kept }
     return AllFields.decodeFromJsonElement(PlaybackSettings.serializer(), JsonObject(fields + own))

@@ -105,7 +105,12 @@ internal fun FacetsContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         text = libraryName,
                         style = MaterialTheme.typography.bodyMedium,
@@ -157,11 +162,19 @@ private fun FacetsControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (kind in listOf(TitleFacet.Kind.GENRE, TitleFacet.Kind.STUDIO)) {
-            val label = if (kind == TitleFacet.Kind.GENRE) R.string.library_facets_genres else R.string.library_facets_studios
+            val label = if (kind == TitleFacet.Kind.GENRE) {
+                R.string.library_facets_genres
+            } else {
+                R.string.library_facets_studios
+            }
             FilterChip(
                 selected = kind == shown,
                 onClick = { onShow(kind) },
-                modifier = Modifier.restorableFocus(focusMemory, "kind/$kind", isDefault = kind == shown && facets.of(kind).isEmpty()),
+                modifier = Modifier.restorableFocus(
+                    focusMemory,
+                    "kind/$kind",
+                    isDefault = kind == shown && facets.of(kind).isEmpty(),
+                ),
             ) { Text(joinWithDot(listOf(stringResource(label), facets.of(kind).size.toString()))) }
         }
         AssistChip(
@@ -188,7 +201,12 @@ private val FacetSort.label: Int
     }
 
 @Composable
-private fun FacetGrid(facets: List<FacetCount>, sort: FacetSort, focusMemory: FocusMemory, onOpenFacet: (TitleFacet) -> Unit) {
+private fun FacetGrid(
+    facets: List<FacetCount>,
+    sort: FacetSort,
+    focusMemory: FocusMemory,
+    onOpenFacet: (TitleFacet) -> Unit,
+) {
     val locale = LocalConfiguration.current.locales[0]
     val sorted = remember(facets, sort, locale) { facets.sortedFor(sort, Collator.getInstance(locale)) }
     val keys = remember(sorted) { sorted.map { it.key } }
@@ -199,7 +217,9 @@ private fun FacetGrid(facets: List<FacetCount>, sort: FacetSort, focusMemory: Fo
     val gridFocus = remember { FocusRequester() }
     suspend fun show(key: String) {
         val index = keys.indexOf(key)
-        if (index >= 0 && gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
+        if (index >= 0 && gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            gridState.scrollToItem(index)
+        }
     }
     KeepFocusedInPlace(gridState, keys) { focusedKey }
     RestoreFocusEffect(
@@ -220,7 +240,11 @@ private fun FacetGrid(facets: List<FacetCount>, sort: FacetSort, focusMemory: Fo
                 memory = focusMemory,
                 replacement = { gone ->
                     // 移到上面的按钮上时也会问，那不是没有了
-                    if (gone in keys || !gone.startsWith(FACET_PREFIX)) null else keys.getOrNull(focusedIndex.coerceAtMost(keys.lastIndex))
+                    if (gone in keys || !gone.startsWith(FACET_PREFIX)) {
+                        null
+                    } else {
+                        keys.getOrNull(focusedIndex.coerceAtMost(keys.lastIndex))
+                    }
                 },
                 scrollTo = { next ->
                     lastKey.value = next
@@ -241,7 +265,9 @@ private fun FacetGrid(facets: List<FacetCount>, sort: FacetSort, focusMemory: Fo
             ActionListItem(
                 onClick = { onOpenFacet(facet.facet) },
                 headlineContent = { Text(facet.facet.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                supportingContent = { Text(pluralStringResource(R.plurals.library_facets_count, facet.count, facet.count)) },
+                supportingContent = {
+                    Text(pluralStringResource(R.plurals.library_facets_count, facet.count, facet.count))
+                },
                 modifier = Modifier
                     .restorableFocus(focusMemory, facet.key, isDefault = index == 0)
                     .onFocusChanged {

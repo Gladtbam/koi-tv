@@ -9,7 +9,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** [file] 里保存的每台服务器的自定义请求头和代理。登录时填的由 [DataStoreSessionRepository] 存进来。 */
-internal class DataStoreRouteSettings(private val file: SessionFile) : CustomHeaders, ServerProxies {
+internal class DataStoreRouteSettings(private val file: SessionFile) :
+    CustomHeaders,
+    ServerProxies {
 
     override fun headerNames(serverId: String): Flow<List<String>> = file.contents
         .map { stored -> stored.requestHeaders[serverId]?.headers.orEmpty().map { it.name } }
@@ -26,12 +28,15 @@ internal class DataStoreRouteSettings(private val file: SessionFile) : CustomHea
         }
     }
 
-    override fun proxy(serverId: String): Flow<ServerProxy?> = file.contents.map { it.requestHeaders[serverId]?.proxy }.distinctUntilChanged()
+    override fun proxy(serverId: String): Flow<ServerProxy?> =
+        file.contents.map { it.requestHeaders[serverId]?.proxy }.distinctUntilChanged()
 
     override suspend fun setProxy(serverId: String, proxy: ServerProxy?) {
         file.update { stored ->
             if (stored.sessions.none { it.server.id == serverId }) return@update stored
-            stored.copy(requestHeaders = stored.requestHeaders.withLogin(proxy)).withSettings(serverId) { it.copy(proxy = proxy) }
+            stored.copy(requestHeaders = stored.requestHeaders.withLogin(proxy)).withSettings(serverId) {
+                it.copy(proxy = proxy)
+            }
         }
     }
 }

@@ -74,7 +74,11 @@ internal fun LazyListScope.relatedSections(
 
 /** 类型、制作公司和标签一行，点了列出服务器上的同类；没有时不显示。 */
 @OptIn(ExperimentalTvMaterial3Api::class)
-private fun LazyListScope.facetSection(facets: List<TitleFacet>, focusMemory: FocusMemory, onOpenFacet: (TitleFacet) -> Unit) {
+private fun LazyListScope.facetSection(
+    facets: List<TitleFacet>,
+    focusMemory: FocusMemory,
+    onOpenFacet: (TitleFacet) -> Unit,
+) {
     if (facets.isEmpty()) return
     item(key = "facets") {
         CardRow(title = stringResource(R.string.detail_facets), modifier = Modifier.showWholeOnFocus()) {
@@ -108,7 +112,11 @@ private fun ItemsRow(
 }
 
 /** 演职人员一行；没有时不显示。 */
-private fun LazyListScope.castSection(people: List<CastMember>, focusMemory: FocusMemory, onOpenPerson: (String) -> Unit) {
+private fun LazyListScope.castSection(
+    people: List<CastMember>,
+    focusMemory: FocusMemory,
+    onOpenPerson: (String) -> Unit,
+) {
     if (people.isEmpty()) return
     item(key = "cast") {
         CardRow(title = stringResource(UiR.string.ui_cast), modifier = Modifier.showWholeOnFocus()) {

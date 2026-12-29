@@ -111,7 +111,11 @@ internal class KoiRenderersFactory(
             .setAudioProcessors(effects.pcm.processors.toTypedArray())
             .setAudioOutputProvider(soundOutputs.watching(AudioTrackAudioOutputProvider.Builder(context).build()))
             .build()
-        val silenced = if (leadingSilenceMillis > 0) LeadingSilenceAudioSink(output, leadingSilenceMillis) { it.read(context) } else output
+        val silenced = if (leadingSilenceMillis > 0) {
+            LeadingSilenceAudioSink(output, leadingSilenceMillis) { it.read(context) }
+        } else {
+            output
+        }
         return DelayedAudioSink(silenced, audioDelay)
     }
 
@@ -171,6 +175,8 @@ internal class KoiRenderersFactory(
         // 第二条字幕：同样的渲染器，排在后面，字幕轨道都先归前面那个
         val secondary = ArrayList<Renderer>()
         super.buildTextRenderers(context, secondaryOutput, outputLooper, extensionRendererMode, secondary)
-        secondary.mapTo(out) { DelayedTextRenderer(it, subtitleDelays.secondary, frameAdvancer, KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE) }
+        secondary.mapTo(out) {
+            DelayedTextRenderer(it, subtitleDelays.secondary, frameAdvancer, KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE)
+        }
     }
 }

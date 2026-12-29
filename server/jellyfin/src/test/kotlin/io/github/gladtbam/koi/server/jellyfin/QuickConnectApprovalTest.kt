@@ -35,8 +35,16 @@ class QuickConnectApprovalTest {
     fun tearDown() = server.stop(0)
 
     private val session = Session(
-        server = ServerInfo("server", "NAS", "10.11.0", ServerType.JELLYFIN, "http://127.0.0.1:${server.address.port}/media"),
-        userId = "00000000-0000-0000-0000-000000000099", userName = "koi", accessToken = "token",
+        server = ServerInfo(
+            "server",
+            "NAS",
+            "10.11.0",
+            ServerType.JELLYFIN,
+            "http://127.0.0.1:${server.address.port}/media",
+        ),
+        userId = "00000000-0000-0000-0000-000000000099",
+        userName = "koi",
+        accessToken = "token",
     )
 
     private val approval = QuickConnectApproval(FakeJellyfinApi { "" }.clients, OkHttpClient())
@@ -77,7 +85,10 @@ class QuickConnectApprovalTest {
     fun `关了快速连接时也是 401，不当成令牌失效`() {
         status = 401
         fun approve(quickConnectEnabled: Boolean) = runBlocking {
-            JellyfinAuthenticator(FakeJellyfinApi { "$quickConnectEnabled" }.jellyfin, approval).approveQuickConnect(session, "123456")
+            JellyfinAuthenticator(
+                FakeJellyfinApi { "$quickConnectEnabled" }.jellyfin,
+                approval,
+            ).approveQuickConnect(session, "123456")
         }
         assertEquals(ServerResult.Failure(ServerError.QUICK_CONNECT_DISABLED), approve(quickConnectEnabled = false))
         assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), approve(quickConnectEnabled = true))

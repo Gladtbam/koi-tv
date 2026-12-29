@@ -15,8 +15,14 @@ class JellyfinPlaybackServiceTest {
     private val authorization = "MediaBrowser Client=\"Koi\", Token=\"secret-token\""
 
     private fun subtitle(index: Int, codec: String, external: Boolean) = SubtitleTrack(
-        index = index, codec = codec, language = "chi", title = null,
-        isDefault = false, isForced = false, isExternal = external, isHearingImpaired = false,
+        index = index,
+        codec = codec,
+        language = "chi",
+        title = null,
+        isDefault = false,
+        isForced = false,
+        isExternal = external,
+        isHearingImpaired = false,
     )
 
     private val version = MediaVersion(

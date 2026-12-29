@@ -127,7 +127,12 @@ internal class UpNext(
 }
 
 /** 提前读好的下一项。[video] 是视频的开头，不能直接播放、内存不够时没有。 */
-internal class PreparedItem(val session: Session, val detail: ItemDetail, val video: PreloadedVideo?, val atMillis: Long)
+internal class PreparedItem(
+    val session: Session,
+    val detail: ItemDetail,
+    val video: PreloadedVideo?,
+    val atMillis: Long,
+)
 
 /**
  * 这一项快播完时把下一项的信息读好；能直接播放时再读视频开头的一小段，自动播放或者按“下一集”时出画面更快。
@@ -170,7 +175,8 @@ internal class NextItemPreparer(
         val taken = prepared
         prepared = null
         return taken?.takeIf {
-            it.detail.item.id == itemId && it.session.key == session.key && it.session.server.baseUrl == session.server.baseUrl &&
+            it.detail.item.id == itemId && it.session.key == session.key &&
+                it.session.server.baseUrl == session.server.baseUrl &&
                 now() - it.atMillis < VALID_MS
         }
     }

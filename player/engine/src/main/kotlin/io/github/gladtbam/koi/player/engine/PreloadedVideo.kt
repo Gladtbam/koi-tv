@@ -41,7 +41,9 @@ class PreloadedVideo internal constructor(
 }
 
 /** 从某个位置打开的文件，[length] 是从那里到结尾还有多少字节，不知道时是 [C.LENGTH_UNSET]。 */
-internal class OpenedFile(val length: Long, reader: DataReader, private val onClose: () -> Unit) : DataReader by reader, Closeable {
+internal class OpenedFile(val length: Long, reader: DataReader, private val onClose: () -> Unit) :
+    DataReader by reader,
+    Closeable {
     override fun close() = onClose()
 }
 
@@ -109,13 +111,18 @@ internal object VideoIndex {
     const val HEADER_BYTES = 16
 
     /** 没有、已经在 [head] 里的，或者读不懂（包括文件太短）时返回 null。 */
-    fun position(head: ByteArray, length: Long): Long? =
-        if (head.size < HEADER_BYTES) null else (matroskaCues(head) ?: mp4Moov(head))?.takeIf { it in 1 until length - HEADER_BYTES }
+    fun position(head: ByteArray, length: Long): Long? = if (head.size < HEADER_BYTES) {
+        null
+    } else {
+        (matroskaCues(head) ?: mp4Moov(head))?.takeIf { it in 1 until length - HEADER_BYTES }
+    }
 
     /** 索引连同它的头一共多长，[header] 是开头的 [HEADER_BYTES] 字节；没读满时返回 null。 */
     fun size(header: ByteArray): Long? {
         if (header.size < HEADER_BYTES) return null
-        EbmlElements(header).next(allowTruncated = true)?.takeIf { it.id == MatroskaIds.CUES }?.let { return it.start + it.size }
+        EbmlElements(header).next(allowTruncated = true)?.takeIf {
+            it.id == MatroskaIds.CUES
+        }?.let { return it.start + it.size }
         return if (boxType(header, 0) == "moov") boxSize(header, 0) else null
     }
 
@@ -155,7 +162,8 @@ internal object VideoIndex {
 
     /** 长度写在前 4 个字节，是 1 时写在类型后面的 8 个字节；0（一直到文件末尾）当作不知道。 */
     private fun boxSize(data: ByteArray, offset: Int): Long? {
-        fun integer(from: Int, count: Int) = (from until from + count).fold(0L) { value, i -> value shl 8 or (data[i].toLong() and 0xFF) }
+        fun integer(from: Int, count: Int) =
+            (from until from + count).fold(0L) { value, i -> value shl 8 or (data[i].toLong() and 0xFF) }
         val size = integer(offset, 4)
         return (if (size == 1L) integer(offset + 8, 8) else size).takeIf { it >= 8 }
     }
@@ -177,7 +185,12 @@ internal class PreloadedReader(
         val left = part.end - position
         val read = if (left > 0) {
             val count = minOf(length.toLong(), left, remaining).toInt()
-            part.bytes.copyInto(buffer, offset, (position - part.position).toInt(), (position - part.position).toInt() + count)
+            part.bytes.copyInto(
+                buffer,
+                offset,
+                (position - part.position).toInt(),
+                (position - part.position).toInt() + count,
+            )
             count
         } else {
             (rest ?: openRest(position).also { rest = it }).read(buffer, offset, length)
@@ -223,9 +236,11 @@ internal class PreloadedDataSource(private val upstream: DataSource, private val
 
     override fun getUri(): Uri? = if (upstreamUsed) upstream.uri else dataSpec?.uri
 
-    override fun getResponseHeaders(): Map<String, List<String>> = if (upstreamUsed) upstream.responseHeaders else emptyMap()
+    override fun getResponseHeaders(): Map<String, List<String>> =
+        if (upstreamUsed) upstream.responseHeaders else emptyMap()
 
-    override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
+    override fun addTransferListener(transferListener: TransferListener) =
+        upstream.addTransferListener(transferListener)
 
     override fun close() {
         reader = upstream

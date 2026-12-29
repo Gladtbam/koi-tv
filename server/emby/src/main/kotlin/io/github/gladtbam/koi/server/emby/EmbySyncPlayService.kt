@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.emptyFlow
 internal class EmbySyncPlayService @Inject constructor() : SyncPlayService {
     private val unsupported: ServerResult<Unit> = ServerResult.Failure(ServerError.NOT_SUPPORTED)
 
-    override suspend fun groups(session: Session): ServerResult<List<SyncPlayGroup>> = ServerResult.Failure(ServerError.NOT_SUPPORTED)
+    override suspend fun groups(session: Session): ServerResult<List<SyncPlayGroup>> =
+        ServerResult.Failure(ServerError.NOT_SUPPORTED)
 
     override suspend fun createGroup(session: Session, name: String) = unsupported
 
@@ -38,11 +39,21 @@ internal class EmbySyncPlayService @Inject constructor() : SyncPlayService {
 
     override suspend fun previousItem(session: Session, playlistItemId: String) = unsupported
 
-    override suspend fun buffering(session: Session, at: Instant, positionMillis: Long, isPlaying: Boolean, playlistItemId: String) =
-        unsupported
+    override suspend fun buffering(
+        session: Session,
+        at: Instant,
+        positionMillis: Long,
+        isPlaying: Boolean,
+        playlistItemId: String,
+    ) = unsupported
 
-    override suspend fun ready(session: Session, at: Instant, positionMillis: Long, isPlaying: Boolean, playlistItemId: String) =
-        unsupported
+    override suspend fun ready(
+        session: Session,
+        at: Instant,
+        positionMillis: Long,
+        isPlaying: Boolean,
+        playlistItemId: String,
+    ) = unsupported
 
     override suspend fun ping(session: Session, pingMillis: Long) = unsupported
 

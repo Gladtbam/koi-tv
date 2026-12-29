@@ -47,7 +47,11 @@ class TranscodePermissionTest {
     private val logged = mutableListOf<String>()
 
     private fun TestScope.repository() = SessionStores(
-        DataStoreFactory.create(StoredSessionsSerializer, scope = backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
+        DataStoreFactory.create(
+            StoredSessionsSerializer,
+            scope = backgroundScope,
+            produceFile = { File(tmp.root, "sessions.json") },
+        ),
     )
 
     @Test
@@ -81,7 +85,10 @@ class TranscodePermissionTest {
         allowed = false
         delay(ReadySession.AWAY_AFTER_MS)
         ready.setForeground(true)
-        assertEquals(false, sessions.activeSession.first { it?.permissions?.videoTranscoding == false }?.permissions?.videoTranscoding)
+        assertEquals(
+            false,
+            sessions.activeSession.first { it?.permissions?.videoTranscoding == false }?.permissions?.videoTranscoding,
+        )
         assertEquals(listOf("token-1", "token-1"), service.asked.value)
     }
 
@@ -97,7 +104,11 @@ class TranscodePermissionTest {
         sessions.activeSession.first { it?.permissions?.videoTranscoding == true }
 
         sessions.switchTo(xiaohong.key)
-        assertEquals(false, sessions.activeSession.first { it?.key == xiaohong.key && it.permissions != null }?.permissions?.videoTranscoding)
+        assertEquals(
+            false,
+            sessions.activeSession
+                .first { it?.key == xiaohong.key && it.permissions != null }?.permissions?.videoTranscoding,
+        )
 
         sessions.setActive(xiaoming.copy(accessToken = "token-3"))
         service.asked.first { it.size == 3 }
@@ -110,10 +121,18 @@ class TranscodePermissionTest {
         val sessions = repository()
         sessions.setActive(xiaoming)
         var path: String? = "/UserImage?userId=user-1&tag=1"
-        val permission = TranscodePermission(sessions, readySession(sessions.activeSession), Service { ServerResult.Success(video(true, path)) }) { logged += it }
+        val permission =
+            TranscodePermission(
+                sessions,
+                readySession(sessions.activeSession),
+                Service { ServerResult.Success(video(true, path)) },
+            ) { logged += it }
 
         permission.refresh(xiaoming)
-        assertEquals("http://192.168.1.10:8096/UserImage?userId=user-1&tag=1", sessions.activeSession.first()?.avatar?.url)
+        assertEquals(
+            "http://192.168.1.10:8096/UserImage?userId=user-1&tag=1",
+            sessions.activeSession.first()?.avatar?.url,
+        )
         // 重新登录时还不知道头像，沿用记下的
         sessions.setActive(xiaoming.copy(accessToken = "token-2"))
         assertEquals(path, sessions.activeSession.first()?.avatarPath)
@@ -127,7 +146,12 @@ class TranscodePermissionTest {
     fun `读不到时保留上次的结果`() = runTest {
         val sessions = repository()
         sessions.setActive(xiaoming.copy(permissions = PlaybackPermissions.ALL))
-        val permission = TranscodePermission(sessions, readySession(sessions.activeSession), Service { ServerResult.Failure(ServerError.UNREACHABLE) }) { logged += it }
+        val permission =
+            TranscodePermission(
+                sessions,
+                readySession(sessions.activeSession),
+                Service { ServerResult.Failure(ServerError.UNREACHABLE) },
+            ) { logged += it }
 
         permission.refresh(xiaoming)
         assertEquals(PlaybackPermissions.ALL, sessions.activeSession.first()?.permissions)
@@ -139,7 +163,11 @@ class TranscodePermissionTest {
         val sessions = repository()
         sessions.setActive(xiaoming)
         val answers = ArrayDeque<ServerResult<AccountInfo>>(
-            listOf(ServerResult.Failure(ServerError.UNREACHABLE), ServerResult.Failure(ServerError.UNREACHABLE), ServerResult.Success(video(true))),
+            listOf(
+                ServerResult.Failure(ServerError.UNREACHABLE),
+                ServerResult.Failure(ServerError.UNREACHABLE),
+                ServerResult.Success(video(true)),
+            ),
         )
         val service = Service { answers.removeFirst() }
         val ready = readySession(sessions.activeSession)
@@ -178,7 +206,13 @@ class TranscodePermissionTest {
     fun `服务器连流都不肯给时记下`() = runTest {
         val sessions = repository()
         sessions.setActive(xiaoming.copy(permissions = PlaybackPermissions.ALL))
-        TranscodePermission(sessions, readySession(sessions.activeSession), Service { error("不该读") }) { logged += it }.denied(xiaoming)
+        TranscodePermission(
+            sessions,
+            readySession(sessions.activeSession),
+            Service {
+                error("不该读")
+            },
+        ) { logged += it }.denied(xiaoming)
 
         assertEquals(PlaybackPermissions.NONE, sessions.activeSession.first()?.permissions)
     }

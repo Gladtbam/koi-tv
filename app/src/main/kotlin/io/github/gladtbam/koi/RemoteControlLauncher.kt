@@ -22,15 +22,14 @@ import kotlinx.coroutines.launch
  * 把手机遥控接到应用上：没有播放页时，播放指令打开播放页，消息弹出提示；操作界面的指令送到当前的窗口。
  * 有页面显示、选好了账号时才连接服务器，见 [ReadySession]。
  */
-internal class RemoteControlLauncher(
-    private val application: Application,
-    private val remoteControl: RemoteControl,
-) {
+internal class RemoteControlLauncher(private val application: Application, private val remoteControl: RemoteControl) {
     private var isVisible = false
     private var refusal: Toast? = null
 
     fun start(scope: CoroutineScope) {
-        application.registerActivityLifecycleCallbacks(AppForeground(countDream = true) { visible -> isVisible = visible })
+        application.registerActivityLifecycleCallbacks(
+            AppForeground(countDream = true) { visible -> isVisible = visible },
+        )
         remoteControl.start(scope)
         // 打开页面、弹提示都在主线程上做
         scope.launch(Dispatchers.Main) {
@@ -52,7 +51,10 @@ internal class RemoteControlLauncher(
                     // 刚离开 Koi 时还连着，不能盖到别的应用上面去。Koi 的屏保显示着时可以
                     command is InterfaceCommand.Open -> if (isVisible) open(command.page)
                     RemoteInput.isRefused -> showRefusal()
-                    command is InterfaceCommand.Press -> RemoteInput.press(command.button.keyCode, long = command.button == RemoteButton.MENU)
+                    command is InterfaceCommand.Press -> RemoteInput.press(
+                        command.button.keyCode,
+                        long = command.button == RemoteButton.MENU,
+                    )
                     command is InterfaceCommand.EnterText -> enterText(command.text)
                 }
             }
@@ -71,7 +73,9 @@ internal class RemoteControlLauncher(
         remoteControl.openPage(page)
         application.startActivity(
             Intent(application, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                ),
         )
     }
 

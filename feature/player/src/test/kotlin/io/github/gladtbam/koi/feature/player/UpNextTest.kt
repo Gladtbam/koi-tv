@@ -172,7 +172,14 @@ class UpNextTest {
         library.details["e2"] = ServerResult.Success(itemDetail(episode("e2")))
         val upNext = upNext(this)
         upNext.find(testSession, episode("e1"))
-        return NextItemPreparer(this, library, upNext, isTime = { nearEnd }, preloadVideo = { _, _ -> null }, now = { currentTime })
+        return NextItemPreparer(
+            this,
+            library,
+            upNext,
+            isTime = { nearEnd },
+            preloadVideo = { _, _ -> null },
+            now = { currentTime },
+        )
     }
 
     @Test

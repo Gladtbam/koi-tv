@@ -11,11 +11,16 @@ class CastMediaTest {
     @Test
     fun `只要 http 和 https 地址`() {
         assertEquals("http://192.168.1.5:8080/a.mp4", CastUrl.normalize(" http://192.168.1.5:8080/a.mp4\n"))
-        assertEquals("https://v.example.com/a.m3u8?t=1&s=%2F", CastUrl.normalize("HTTPS://v.example.com/a.m3u8?t=1&s=%2F"))
+        assertEquals(
+            "https://v.example.com/a.m3u8?t=1&s=%2F",
+            CastUrl.normalize("HTTPS://v.example.com/a.m3u8?t=1&s=%2F"),
+        )
         assertEquals("http://[fe80::1]:80/a", CastUrl.normalize("http://[fe80::1]:80/a"))
         listOf(
-            "", "a.mp4", "/sdcard/a.mp4", "file:///sdcard/a.mp4", "content://media/1", "data:video/mp4;base64,AA", "asset:///a", "rtsp://a/b",
-            "ftp://a/b", "javascript:alert(1)", "http:/a/b", "http://", "http:///a", "http://:80/a", "http://a\r\nX: 1/b",
+            "", "a.mp4", "/sdcard/a.mp4", "file:///sdcard/a.mp4", "content://media/1", "data:video/mp4;base64,AA",
+            "asset:///a", "rtsp://a/b",
+            "ftp://a/b", "javascript:alert(1)", "http:/a/b", "http://", "http:///a", "http://:80/a",
+            "http://a\r\nX: 1/b",
             "http://a b/c", "http://a\\@b/c", "http://例子/a", "http://a/" + "x".repeat(10_000),
         ).forEach { assertNull(it, CastUrl.normalize(it)) }
     }
@@ -23,8 +28,10 @@ class CastMediaTest {
     @Test
     fun `指向电视自己的不要`() {
         listOf(
-            "http://localhost/a", "http://LOCALHOST:8790/a", "http://localhost./a", "http://127.0.0.1:49790/a", "http://127.1/a",
-            "http://0.0.0.0/a", "http://user@127.0.0.1/a", "http://[::1]/a", "http://[::]/a", "http://[::ffff:127.0.0.1]/a",
+            "http://localhost/a", "http://LOCALHOST:8790/a", "http://localhost./a", "http://127.0.0.1:49790/a",
+            "http://127.1/a",
+            "http://0.0.0.0/a", "http://user@127.0.0.1/a", "http://[::1]/a", "http://[::]/a",
+            "http://[::ffff:127.0.0.1]/a",
         ).forEach { assertNull(it, CastUrl.normalize(it)) }
         assertEquals("http://localhost.example.com/a", CastUrl.normalize("http://localhost.example.com/a"))
     }
@@ -62,7 +69,12 @@ class CastMediaTest {
             assertNull(didl.durationMillis)
             assertFalse(didl.isImage)
         }
-        val wildcard = DidlLite.parse("<DIDL-Lite><item><title> </title><res protocolInfo=\"http-get:*:*:*\" duration=\"0:00:00\"/></item></DIDL-Lite>", "x")
+        val wildcard =
+            DidlLite.parse(
+                "<DIDL-Lite><item><title> </title><res protocolInfo=\"http-get:*:*:*\" duration=\"0:00:00\"/></item>" +
+                    "</DIDL-Lite>",
+                "x",
+            )
         assertNull(wildcard.title)
         assertNull(wildcard.mimeType)
         assertNull(wildcard.durationMillis)
@@ -76,6 +88,8 @@ class CastMediaTest {
     @Test
     fun `认得出图片`() {
         assertTrue(DidlLite.parse("<D><item><class>object.item.imageItem.photo</class></item></D>", "x").isImage)
-        assertTrue(DidlLite.parse("<D><item><res protocolInfo=\"http-get:*:image/png:*\">x</res></item></D>", "x").isImage)
+        assertTrue(
+            DidlLite.parse("<D><item><res protocolInfo=\"http-get:*:image/png:*\">x</res></item></D>", "x").isImage,
+        )
     }
 }

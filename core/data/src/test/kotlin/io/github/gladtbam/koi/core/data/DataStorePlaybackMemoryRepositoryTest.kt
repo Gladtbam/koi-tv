@@ -42,7 +42,13 @@ class DataStorePlaybackMemoryRepositoryTest {
     )
 
     private fun session(server: String = "s1", user: String = "u1") = Session(
-        server = ServerInfo(id = server, name = server, baseUrl = "http://$server", version = "10.11", type = ServerType.JELLYFIN),
+        server = ServerInfo(
+            id = server,
+            name = server,
+            baseUrl = "http://$server",
+            version = "10.11",
+            type = ServerType.JELLYFIN,
+        ),
         userId = user,
         userName = user,
         accessToken = "token",
@@ -70,7 +76,10 @@ class DataStorePlaybackMemoryRepositoryTest {
         )
         // 不要第二条了：只清掉第二条
         reopened.rememberSecondarySubtitle(session(), "series", null)
-        assertEquals(TrackPreference(audio = japanese, subtitle = simplified), reopened.trackPreference(session(), "series"))
+        assertEquals(
+            TrackPreference(audio = japanese, subtitle = simplified),
+            reopened.trackPreference(session(), "series"),
+        )
         second.cancelAndJoin()
     }
 
@@ -106,10 +115,34 @@ class DataStorePlaybackMemoryRepositoryTest {
     fun `单独对齐过的字幕按文件和字幕各记各的，名字里有斜杠也不混`() = runTest {
         val job = Job()
         val repository = repository(job)
-        repository.rememberAlignedSubtitle(session(), "item", "v", "3|ass|chi|简/繁", AlignedSubtitle(SubtitleTiming(2_300, 1_001)))
-        repository.rememberAlignedSubtitle(session(), "item", "v", "4|srt|eng|", AlignedSubtitle(SubtitleTiming(-500), settled = true))
-        repository.rememberAlignedSubtitle(session(), "item", "v", "5|srt|jpn|", AlignedSubtitle(timing = null, settled = true))
-        repository.rememberAlignedSubtitle(session(), "item", "v2", "3|ass|chi|简/繁", AlignedSubtitle(SubtitleTiming(100)))
+        repository.rememberAlignedSubtitle(
+            session(),
+            "item",
+            "v",
+            "3|ass|chi|简/繁",
+            AlignedSubtitle(SubtitleTiming(2_300, 1_001)),
+        )
+        repository.rememberAlignedSubtitle(
+            session(),
+            "item",
+            "v",
+            "4|srt|eng|",
+            AlignedSubtitle(SubtitleTiming(-500), settled = true),
+        )
+        repository.rememberAlignedSubtitle(
+            session(),
+            "item",
+            "v",
+            "5|srt|jpn|",
+            AlignedSubtitle(timing = null, settled = true),
+        )
+        repository.rememberAlignedSubtitle(
+            session(),
+            "item",
+            "v2",
+            "3|ass|chi|简/繁",
+            AlignedSubtitle(SubtitleTiming(100)),
+        )
         assertEquals(
             mapOf(
                 "3|ass|chi|简/繁" to AlignedSubtitle(SubtitleTiming(2_300, 1_001)),

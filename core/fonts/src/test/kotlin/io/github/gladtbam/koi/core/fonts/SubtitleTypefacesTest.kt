@@ -27,10 +27,12 @@ class SubtitleTypefacesTest {
         places = SubtitleTypefaces.Places(imported, packs, listOf(File(folder.root, "none"), system))
     }
 
-    private fun names(family: String, style: String?) = listOfNotNull(win(0x0409, 1, family), style?.let { win(0x0409, 2, it) })
+    private fun names(family: String, style: String?) =
+        listOfNotNull(win(0x0409, 1, family), style?.let { win(0x0409, 2, it) })
 
     /** 五个地区的字形，[count] 是旧版本少几个时。 */
-    private fun cjk(count: Int = 5) = collection(*CjkVariant.entries.take(count).map { names(it.familyName, "Regular") }.toTypedArray())
+    private fun cjk(count: Int = 5) =
+        collection(*CjkVariant.entries.take(count).map { names(it.familyName, "Regular") }.toTypedArray())
 
     /** 找到的文件名、第几个字形、是不是粗体。 */
     private fun find(family: String?, bold: Boolean = false, variant: CjkVariant = CjkVariant.SC) =
@@ -42,7 +44,10 @@ class SubtitleTypefacesTest {
         assertNull(find(null, bold = true))
         File(packs, FontPack.SANS_BOLD.fileName).writeBytes(cjk())
         assertNull(find(SubstituteRules.NOTO_SANS_CJK))
-        assertEquals(Triple(FontPack.SANS_BOLD.fileName, 3, true), find(SubstituteRules.NOTO_SANS_CJK, bold = true, CjkVariant.TC))
+        assertEquals(
+            Triple(FontPack.SANS_BOLD.fileName, 3, true),
+            find(SubstituteRules.NOTO_SANS_CJK, bold = true, CjkVariant.TC),
+        )
     }
 
     @Test
@@ -50,14 +55,22 @@ class SubtitleTypefacesTest {
         assertNull(find(SubstituteRules.NOTO_SERIF_CJK))
         File(system, "NotoSerifCJK-Bold.ttc").writeBytes(cjk(4))
         File(system, "NotoSerifCJK-Regular.ttc").writeBytes(cjk(4))
-        assertEquals(Triple("NotoSerifCJK-Regular.ttc", 3, false), find(SubstituteRules.NOTO_SERIF_CJK, variant = CjkVariant.HK))
+        assertEquals(
+            Triple("NotoSerifCJK-Regular.ttc", 3, false),
+            find(SubstituteRules.NOTO_SERIF_CJK, variant = CjkVariant.HK),
+        )
         File(packs, FontPack.SERIF.fileName).writeBytes(cjk())
-        assertEquals(Triple(FontPack.SERIF.fileName, 4, false), find(SubstituteRules.NOTO_SERIF_CJK, variant = CjkVariant.HK))
+        assertEquals(
+            Triple(FontPack.SERIF.fileName, 4, false),
+            find(SubstituteRules.NOTO_SERIF_CJK, variant = CjkVariant.HK),
+        )
     }
 
     @Test
     fun `导入的字体按名字找，挑粗细对的、不是斜体的`() {
-        File(imported, "a.ttc").writeBytes(collection(names("LXGW", "Bold Italic"), names("LXGW", "Bold"), names("LXGW", "Light")))
+        File(imported, "a.ttc").writeBytes(
+            collection(names("LXGW", "Bold Italic"), names("LXGW", "Bold"), names("LXGW", "Light")),
+        )
         File(imported, "b.ttf").writeBytes(face(names("LXGW", "Regular")))
         File(imported, "c.ttf").writeBytes(face(names("Only Bold", "Heavy")))
         File(imported, "坏的.ttf").writeText("not a font")
@@ -87,12 +100,17 @@ class SubtitleTypefacesTest {
 
     @Test
     fun `可变字体调到要的粗细，不用它默认的最细的那种`() {
-        File(imported, "v.ttf").writeBytes(face(names("Noto VF", "Thin"), tables = mapOf(variationTable("wght" to 100..900))))
-        fun weight(family: String, bold: Boolean) = places.find(family, bold, CjkVariant.SC)!!.let { it.weight to it.bold }
+        File(imported, "v.ttf").writeBytes(
+            face(names("Noto VF", "Thin"), tables = mapOf(variationTable("wght" to 100..900))),
+        )
+        fun weight(family: String, bold: Boolean) =
+            places.find(family, bold, CjkVariant.SC)!!.let { it.weight to it.bold }
         assertEquals(400 to false, weight("Noto VF", bold = false))
         assertEquals(700 to true, weight("Noto VF", bold = true))
         // 最粗也不到粗体的，调到最粗再加粗
-        File(imported, "l.ttf").writeBytes(face(names("Light VF", null), tables = mapOf(variationTable("wght" to 100..500))))
+        File(imported, "l.ttf").writeBytes(
+            face(names("Light VF", null), tables = mapOf(variationTable("wght" to 100..500))),
+        )
         assertEquals(500 to false, weight("Light VF", bold = true))
         // 普通字体没有可以调的
         File(imported, "n.ttf").writeBytes(face(names("Plain", "Bold")))

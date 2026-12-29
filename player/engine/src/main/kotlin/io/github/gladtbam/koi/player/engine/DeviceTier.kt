@@ -38,13 +38,12 @@ enum class DeviceTier {
         private const val LOW_RAM_BELOW = 5 * GIB / 2 // 2.5 GiB
         private const val HIGH_RAM_FROM = 7 * GIB / 2 // 3.5 GiB
 
-        fun classify(totalRamBytes: Long, isLowRamDevice: Boolean, supports64Bit: Boolean): DeviceTier =
-            when {
-                // 32 位系统的盒子（如 S905X 一类）libass 没有 NEON 汇编优化，直接归入低档
-                isLowRamDevice || !supports64Bit || totalRamBytes < LOW_RAM_BELOW -> LOW
-                totalRamBytes >= HIGH_RAM_FROM -> HIGH
-                else -> MID
-            }
+        fun classify(totalRamBytes: Long, isLowRamDevice: Boolean, supports64Bit: Boolean): DeviceTier = when {
+            // 32 位系统的盒子（如 S905X 一类）libass 没有 NEON 汇编优化，直接归入低档
+            isLowRamDevice || !supports64Bit || totalRamBytes < LOW_RAM_BELOW -> LOW
+            totalRamBytes >= HIGH_RAM_FROM -> HIGH
+            else -> MID
+        }
 
         fun detect(context: Context): DeviceTier {
             val activityManager = context.getSystemService(ActivityManager::class.java)

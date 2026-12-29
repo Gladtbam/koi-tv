@@ -42,9 +42,7 @@ import kotlinx.coroutines.coroutineScope
  * 改按 LocationType 去掉；“接下来”接口不能排除看了一半的集，在这里去掉。
  */
 @Singleton
-internal class EmbyLibraryService @Inject constructor(
-    private val http: EmbyHttp,
-) : MediaLibraryService {
+internal class EmbyLibraryService @Inject constructor(private val http: EmbyHttp) : MediaLibraryService {
 
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = call(session) {
         val result = items(session, "/Users/${urlEncode(session.userId)}/Views")
@@ -62,7 +60,8 @@ internal class EmbyLibraryService @Inject constructor(
 
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
         // 多取几项：看了一半的集已经在“继续观看”里，这里去掉后还要够数
-        val result = items(session, "/Shows/NextUp", CARD_QUERY + mapOf("UserId" to session.userId, "Limit" to limit * 2))
+        val result =
+            items(session, "/Shows/NextUp", CARD_QUERY + mapOf("UserId" to session.userId, "Limit" to limit * 2))
         ServerResult.Success(
             result.items
                 .filter { (it.userData?.playbackPositionTicks ?: 0L) <= 0L }
@@ -98,7 +97,11 @@ internal class EmbyLibraryService @Inject constructor(
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
-    override suspend fun randomBackdrops(session: Session, limit: Int, libraryId: String?): ServerResult<List<MediaItem>> = call(session) {
+    override suspend fun randomBackdrops(
+        session: Session,
+        limit: Int,
+        libraryId: String?,
+    ): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
             "/Users/${urlEncode(session.userId)}/Items",
@@ -175,7 +178,10 @@ internal class EmbyLibraryService @Inject constructor(
             ),
         )
         ServerResult.Success(
-            ItemPage(items = result.items.map { it.toMediaItem(session.server.baseUrl) }, totalCount = result.totalRecordCount),
+            ItemPage(
+                items = result.items.map { it.toMediaItem(session.server.baseUrl) },
+                totalCount = result.totalRecordCount,
+            ),
         )
     }
 
@@ -196,32 +202,38 @@ internal class EmbyLibraryService @Inject constructor(
                 "EnableTotalRecordCount" to false,
             ),
         )
-        ServerResult.Success(result.items.map { BrowseName(it.id, it.type.toMediaType(), it.name.orEmpty(), it.sortName) })
+        ServerResult.Success(
+            result.items.map { BrowseName(it.id, it.type.toMediaType(), it.name.orEmpty(), it.sortName) },
+        )
     }
 
-    override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> =
-        coroutineScope {
-            fun optional(path: String) = async { (filterValues(session, path, parentId, kind) as? ServerResult.Success)?.value.orEmpty() }
-            val years = optional("/Years")
-            val tags = optional("/Tags")
-            val studios = optional("/Studios")
-            val ratings = optional("/OfficialRatings")
-            when (val genres = filterValues(session, "/Genres", parentId, kind)) {
-                is ServerResult.Failure -> genres
-                is ServerResult.Success -> ServerResult.Success(
-                    FilterOptions(
-                        genres = genres.value.map { (id, name) -> Genre(id, name) },
-                        years = years.await().mapNotNull { (_, name) -> name.toIntOrNull() }.sortedDescending(),
-                        tags = tags.await().map { (_, name) -> name },
-                        studios = studios.await().map { (id, name) -> Studio(id, name) },
-                        officialRatings = ratings.await().map { (_, name) -> name },
-                        // 分辨率和字幕记在单集上，剧集本身没有，按它们筛剧集什么也列不出来
-                        supports4k = kind == BrowseKind.MOVIES,
-                        supportsSubtitles = kind == BrowseKind.MOVIES,
-                    ),
-                )
-            }
+    override suspend fun filterOptions(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+    ): ServerResult<FilterOptions> = coroutineScope {
+        fun optional(path: String) =
+            async { (filterValues(session, path, parentId, kind) as? ServerResult.Success)?.value.orEmpty() }
+        val years = optional("/Years")
+        val tags = optional("/Tags")
+        val studios = optional("/Studios")
+        val ratings = optional("/OfficialRatings")
+        when (val genres = filterValues(session, "/Genres", parentId, kind)) {
+            is ServerResult.Failure -> genres
+            is ServerResult.Success -> ServerResult.Success(
+                FilterOptions(
+                    genres = genres.value.map { (id, name) -> Genre(id, name) },
+                    years = years.await().mapNotNull { (_, name) -> name.toIntOrNull() }.sortedDescending(),
+                    tags = tags.await().map { (_, name) -> name },
+                    studios = studios.await().map { (id, name) -> Studio(id, name) },
+                    officialRatings = ratings.await().map { (_, name) -> name },
+                    // 分辨率和字幕记在单集上，剧集本身没有，按它们筛剧集什么也列不出来
+                    supports4k = kind == BrowseKind.MOVIES,
+                    supportsSubtitles = kind == BrowseKind.MOVIES,
+                ),
+            )
         }
+    }
 
     /** 类型、年份、标签、制作公司和分级的接口都一样，返回 ID 和名称，按名称排序。 */
     private suspend fun filterValues(
@@ -246,33 +258,44 @@ internal class EmbyLibraryService @Inject constructor(
             ),
         )
         val values = EmbyJson.decodeFromString<NamedValuesDto>(body).items
-        ServerResult.Success(values.mapNotNull { value -> value.name?.ifBlank { null }?.let { value.id?.content.orEmpty() to it } })
+        ServerResult.Success(
+            values.mapNotNull { value -> value.name?.ifBlank { null }?.let { value.id?.content.orEmpty() to it } },
+        )
     }
 
-    override suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<FacetCount>> =
-        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            val query = mapOf(
-                "ParentId" to parentId,
-                "Recursive" to true,
-                "IncludeItemTypes" to kind.itemTypes(),
-                "Fields" to "Genres,Studios",
-                "SortBy" to "SortName",
-                "EnableImages" to false,
-                "EnableUserData" to false,
-                "EnableTotalRecordCount" to false,
-                "Limit" to FACET_PAGE_SIZE,
-            )
-            val path = "/Users/${urlEncode(session.userId)}/Items"
-            ServerResult.Success(
-                countFacets { start ->
-                    val body = http.get(session.server.baseUrl, path, session.accessToken, query + ("StartIndex" to start))
-                    EmbyJson.decodeFromString<FacetedPageDto>(body).items.map { it.facets() }
-                },
-            )
-        }
+    override suspend fun facetCounts(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+    ): ServerResult<List<FacetCount>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+        val query = mapOf(
+            "ParentId" to parentId,
+            "Recursive" to true,
+            "IncludeItemTypes" to kind.itemTypes(),
+            "Fields" to "Genres,Studios",
+            "SortBy" to "SortName",
+            "EnableImages" to false,
+            "EnableUserData" to false,
+            "EnableTotalRecordCount" to false,
+            "Limit" to FACET_PAGE_SIZE,
+        )
+        val path = "/Users/${urlEncode(session.userId)}/Items"
+        ServerResult.Success(
+            countFacets { start ->
+                val body =
+                    http.get(session.server.baseUrl, path, session.accessToken, query + ("StartIndex" to start))
+                EmbyJson.decodeFromString<FacetedPageDto>(body).items.map { it.facets() }
+            },
+        )
+    }
 
     /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
-    private fun browseQuery(parentId: String, kind: BrowseKind, sort: BrowseSort, filter: BrowseFilter): Map<String, Any?> {
+    private fun browseQuery(
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        filter: BrowseFilter,
+    ): Map<String, Any?> {
         // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
         val itemTypes = kind.itemTypes()
         val (sortBy, sortOrder) = sortFields(kind, sort)
@@ -347,26 +370,30 @@ internal class EmbyLibraryService @Inject constructor(
                 "Fields" to "ProductionYear,PremiereDate",
             ),
         )
-        ServerResult.Success(result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.sortedBy { it.airDate })
+        ServerResult.Success(
+            result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.sortedBy { it.airDate },
+        )
     }
 
-    override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> = call(session) {
-        val result = items(
-            session,
-            "/Users/${urlEncode(session.userId)}/Items",
-            CARD_QUERY + mapOf(
-                "Recursive" to true,
-                "IncludeItemTypes" to "Movie,Episode,Video,MusicVideo",
-                "SortBy" to "DatePlayed",
-                "SortOrder" to "Descending",
-                "StartIndex" to startIndex,
-                "Limit" to limit,
-                "Fields" to "$CARD_FIELDS,UserDataLastPlayedDate",
-            ),
-        )
-        val items = result.items.map { it.toMediaItem(session.server.baseUrl) to instant(it.userData?.lastPlayedDate) }
-        ServerResult.Success(WatchHistoryPage.of(items, startIndex, limit))
-    }
+    override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> =
+        call(session) {
+            val result = items(
+                session,
+                "/Users/${urlEncode(session.userId)}/Items",
+                CARD_QUERY + mapOf(
+                    "Recursive" to true,
+                    "IncludeItemTypes" to "Movie,Episode,Video,MusicVideo",
+                    "SortBy" to "DatePlayed",
+                    "SortOrder" to "Descending",
+                    "StartIndex" to startIndex,
+                    "Limit" to limit,
+                    "Fields" to "$CARD_FIELDS,UserDataLastPlayedDate",
+                ),
+            )
+            val items =
+                result.items.map { it.toMediaItem(session.server.baseUrl) to instant(it.userData?.lastPlayedDate) }
+            ServerResult.Success(WatchHistoryPage.of(items, startIndex, limit))
+        }
 
     override suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>> = call(session) {
         val result = items(
@@ -412,7 +439,12 @@ internal class EmbyLibraryService @Inject constructor(
     override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             // 单个条目的接口返回全部字段，包括版本、音轨、字幕和章节
-            val body = http.get(session.server.baseUrl, "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}", session.accessToken)
+            val body =
+                http.get(
+                    session.server.baseUrl,
+                    "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}",
+                    session.accessToken,
+                )
             ServerResult.Success(EmbyJson.decodeFromString<BaseItemDto>(body).toItemDetail(session.server.baseUrl))
         }
 
@@ -423,7 +455,9 @@ internal class EmbyLibraryService @Inject constructor(
                 "/Shows/${urlEncode(seriesId)}/Seasons",
                 CARD_QUERY + mapOf("UserId" to session.userId, "Fields" to "$CARD_FIELDS,ChildCount,Overview"),
             )
-            ServerResult.Success(result.items.filterNot { it.isEmptyVirtualSeason }.toMediaItems(session.server.baseUrl))
+            ServerResult.Success(
+                result.items.filterNot { it.isEmptyVirtualSeason }.toMediaItems(session.server.baseUrl),
+            )
         }
 
     override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
@@ -431,7 +465,11 @@ internal class EmbyLibraryService @Inject constructor(
             val result = items(
                 session,
                 "/Shows/${urlEncode(seriesId)}/Episodes",
-                CARD_QUERY + mapOf("UserId" to session.userId, "SeasonId" to seasonId, "Fields" to "$CARD_FIELDS,Overview"),
+                CARD_QUERY + mapOf(
+                    "UserId" to session.userId,
+                    "SeasonId" to seasonId,
+                    "Fields" to "$CARD_FIELDS,Overview",
+                ),
             )
             ServerResult.Success(result.items.filterNot { it.isVirtual }.toMediaItems(session.server.baseUrl))
         }
@@ -446,10 +484,13 @@ internal class EmbyLibraryService @Inject constructor(
                 "Fields" to "$CARD_FIELDS,Overview,PremiereDate",
             )
             val episodes = coroutineScope {
-                listOf("/Shows/Missing", "/Shows/Upcoming").map { path -> async { items(session, path, query).items } }.awaitAll().flatten()
+                listOf("/Shows/Missing", "/Shows/Upcoming").map { path ->
+                    async { items(session, path, query).items }
+                }.awaitAll().flatten()
             }
             ServerResult.Success(
-                episodes.filter { it.isVirtual }.map { it.toMissingEpisode(session.server.baseUrl) }.distinctBy { it.item.id },
+                episodes.filter { it.isVirtual }.map { it.toMissingEpisode(session.server.baseUrl) }
+                    .distinctBy { it.item.id },
             )
         }
 
@@ -459,28 +500,35 @@ internal class EmbyLibraryService @Inject constructor(
             val result = items(
                 session,
                 "/Shows/${urlEncode(seriesId)}/Episodes",
-                CARD_QUERY + mapOf("UserId" to session.userId, "StartItemId" to episodeId, "Limit" to NEXT_EPISODE_LOOKAHEAD),
+                CARD_QUERY + mapOf(
+                    "UserId" to session.userId,
+                    "StartItemId" to episodeId,
+                    "Limit" to NEXT_EPISODE_LOOKAHEAD,
+                ),
             )
             val next = result.items.dropWhile { it.id != episodeId }.drop(1).firstOrNull { !it.isVirtual }
             ServerResult.Success(next?.toMediaItem(session.server.baseUrl))
         }
 
-    override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
-        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            // 服务器只能从某一集往后列，往前找要列出整部剧的单集：不带图片和观看状态，再单独取前一集
-            val all = items(
-                session,
-                "/Shows/${urlEncode(seriesId)}/Episodes",
-                mapOf("UserId" to session.userId, "EnableImages" to false, "EnableUserData" to false),
-            )
-            val previousId = playableBefore(all.items, episodeId)?.id ?: return@call ServerResult.Success(null)
-            val result = items(
-                session,
-                "/Users/${urlEncode(session.userId)}/Items",
-                CARD_QUERY + mapOf("Ids" to previousId, "EnableTotalRecordCount" to false),
-            )
-            ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
-        }
+    override suspend fun previousEpisode(
+        session: Session,
+        seriesId: String,
+        episodeId: String,
+    ): ServerResult<MediaItem?> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+        // 服务器只能从某一集往后列，往前找要列出整部剧的单集：不带图片和观看状态，再单独取前一集
+        val all = items(
+            session,
+            "/Shows/${urlEncode(seriesId)}/Episodes",
+            mapOf("UserId" to session.userId, "EnableImages" to false, "EnableUserData" to false),
+        )
+        val previousId = playableBefore(all.items, episodeId)?.id ?: return@call ServerResult.Success(null)
+        val result = items(
+            session,
+            "/Users/${urlEncode(session.userId)}/Items",
+            CARD_QUERY + mapOf("Ids" to previousId, "EnableTotalRecordCount" to false),
+        )
+        ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
+    }
 
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = call(session) {
         // “接下来”只按看完的集往后推，刚看了一半的那集不算。先看最近一次看的是哪一集，没看完就接着看它
@@ -498,7 +546,12 @@ internal class EmbyLibraryService @Inject constructor(
         ).items.firstOrNull()?.toMediaItem(session.server.baseUrl)
         if (lastPlayed?.resumePositionMillis != null) return@call ServerResult.Success(lastPlayed)
 
-        val result = items(session, "/Shows/NextUp", CARD_QUERY + mapOf("UserId" to session.userId, "SeriesId" to seriesId, "Limit" to 1))
+        val result =
+            items(
+                session,
+                "/Shows/NextUp",
+                CARD_QUERY + mapOf("UserId" to session.userId, "SeriesId" to seriesId, "Limit" to 1),
+            )
         ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
     }
 
@@ -519,27 +572,33 @@ internal class EmbyLibraryService @Inject constructor(
         val result = items(
             session,
             "/Users/${urlEncode(session.userId)}/Items",
-            CARD_QUERY + mapOf("SearchTerm" to query, "IncludeItemTypes" to itemTypes, "Recursive" to true, "Limit" to limit),
+            CARD_QUERY + mapOf(
+                "SearchTerm" to query,
+                "IncludeItemTypes" to itemTypes,
+                "Recursive" to true,
+                "Limit" to limit,
+            ),
         )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
-    override suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>> = call(session) {
-        // 有结果时这里的 TotalRecordCount 也是 0，不能用来判断找没找到
-        val result = items(
-            session,
-            "/Persons",
-            mapOf(
-                "SearchTerm" to query,
-                "UserId" to session.userId,
-                "Limit" to limit,
-                "EnableUserData" to false,
-                "EnableImageTypes" to "Primary",
-                "ImageTypeLimit" to 1,
-            ),
-        )
-        ServerResult.Success(result.items.mapNotNull { it.toPerson(session.server.baseUrl) })
-    }
+    override suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>> =
+        call(session) {
+            // 有结果时这里的 TotalRecordCount 也是 0，不能用来判断找没找到
+            val result = items(
+                session,
+                "/Persons",
+                mapOf(
+                    "SearchTerm" to query,
+                    "UserId" to session.userId,
+                    "Limit" to limit,
+                    "EnableUserData" to false,
+                    "EnableImageTypes" to "Primary",
+                    "ImageTypeLimit" to 1,
+                ),
+            )
+            ServerResult.Success(result.items.mapNotNull { it.toPerson(session.server.baseUrl) })
+        }
 
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = call(session) {
         val result = items(
@@ -576,7 +635,12 @@ internal class EmbyLibraryService @Inject constructor(
 
     override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            val body = http.get(session.server.baseUrl, "/Users/${urlEncode(session.userId)}/Items/${urlEncode(personId)}", session.accessToken)
+            val body =
+                http.get(
+                    session.server.baseUrl,
+                    "/Users/${urlEncode(session.userId)}/Items/${urlEncode(personId)}",
+                    session.accessToken,
+                )
             ServerResult.Success(EmbyJson.decodeFromString<BaseItemDto>(body).toPersonDetail(session.server.baseUrl))
         }
 

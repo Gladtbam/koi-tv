@@ -46,7 +46,9 @@ internal suspend fun SurfaceView.copyInto(target: Bitmap): Boolean {
 internal suspend fun SurfaceView.copyVideoInto(target: Bitmap): Boolean = copyInto(target) && !target.isBlank()
 
 private fun Bitmap.isBlank(): Boolean = (0 until BLANK_CHECK_GRID).all { row ->
-    (0 until BLANK_CHECK_GRID).all { column -> this[width * column / BLANK_CHECK_GRID, height * row / BLANK_CHECK_GRID] == 0 }
+    (0 until BLANK_CHECK_GRID).all { column ->
+        this[width * column / BLANK_CHECK_GRID, height * row / BLANK_CHECK_GRID] == 0
+    }
 }
 
 private fun View.surfaceViews(): Sequence<SurfaceView> = sequence {

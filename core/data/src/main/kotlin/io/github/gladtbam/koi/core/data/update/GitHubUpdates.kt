@@ -100,6 +100,7 @@ class GitHubUpdates internal constructor(
     override val prompt: StateFlow<AvailableUpdate?> = _prompt.asStateFlow()
 
     private var checkJob: Job? = null
+
     /** 正在下载，或者正在打开系统的安装界面。取消以后马上换成 null，见 [ifCurrent]。 */
     private var downloadJob: Job? = null
     private var downloads = 0
@@ -174,7 +175,8 @@ class GitHubUpdates internal constructor(
      * [job] 没有取消时才做 [block]。取消以后它可能还卡在网络上，要过一会儿才结束，这时用户也许又开始下载了：
      * 不能动新的那次的文件和进度。
      */
-    private inline fun <T> ifCurrent(job: Job, block: () -> T): T? = synchronized(this) { if (downloadJob === job) block() else null }
+    private inline fun <T> ifCurrent(job: Job, block: () -> T): T? =
+        synchronized(this) { if (downloadJob === job) block() else null }
 
     override fun reinstall() {
         synchronized(this) {
@@ -283,41 +285,50 @@ class GitHubUpdates internal constructor(
      * 就只有十几 KB。
      */
     private fun isAhead(api: String, base: String, head: String): Boolean {
-        val comparison = read("$api/compare/$base...$head?per_page=1&page=2") { body, _ -> GitHubJson.decodeFromString(GitHubComparison.serializer(), body) }
+        val comparison =
+            read("$api/compare/$base...$head?per_page=1&page=2") { body, _ ->
+                GitHubJson.decodeFromString(GitHubComparison.serializer(), body)
+            }
         return comparison == null || comparison.status == "ahead"
     }
 
-    private fun resolve(candidate: Candidate, release: GitHubRelease, channel: UpdateChannel, checkedAt: Long): UpdateStatus =
-        when (candidate) {
-            Candidate.None -> UpdateStatus.UpToDate(checkedAt)
-            is Candidate.Error -> UpdateStatus.Failed(candidate.error)
-            is Candidate.Found -> {
-                val asset = candidate.asset
-                val sha256 = sha256Of(asset, checksums = null)
-                    ?: release.assets.firstOrNull { it.name == CHECKSUMS_FILE }
-                        ?.let { file -> read(file.url) { body, _ -> sha256Of(asset, body) } }
-                if (sha256 == null) {
-                    UpdateStatus.Failed(UpdateError.NO_CHECKSUM)
-                } else {
-                    UpdateStatus.Available(
-                        AvailableUpdate(
-                            channel = channel,
-                            versionName = candidate.versionName,
-                            commit = candidate.commit?.take(7),
-                            publishedAt = parseTime(release.publishedAt),
-                            apk = UpdateApk(candidate.asset.name, candidate.asset.url, candidate.asset.size, sha256),
-                        ),
-                    )
-                }
+    private fun resolve(
+        candidate: Candidate,
+        release: GitHubRelease,
+        channel: UpdateChannel,
+        checkedAt: Long,
+    ): UpdateStatus = when (candidate) {
+        Candidate.None -> UpdateStatus.UpToDate(checkedAt)
+        is Candidate.Error -> UpdateStatus.Failed(candidate.error)
+        is Candidate.Found -> {
+            val asset = candidate.asset
+            val sha256 = sha256Of(asset, checksums = null)
+                ?: release.assets.firstOrNull { it.name == CHECKSUMS_FILE }
+                    ?.let { file -> read(file.url) { body, _ -> sha256Of(asset, body) } }
+            if (sha256 == null) {
+                UpdateStatus.Failed(UpdateError.NO_CHECKSUM)
+            } else {
+                UpdateStatus.Available(
+                    AvailableUpdate(
+                        channel = channel,
+                        versionName = candidate.versionName,
+                        commit = candidate.commit?.take(7),
+                        publishedAt = parseTime(release.publishedAt),
+                        apk = UpdateApk(candidate.asset.name, candidate.asset.url, candidate.asset.size, sha256),
+                    ),
+                )
             }
         }
+    }
 
     /** 先下载到 [temp]，[job] 是这次下载。 */
     private suspend fun fetchAndInstall(update: AvailableUpdate, temp: File, job: Job): UpdateDownload {
         val apk = update.apk
         dir.mkdirs()
         // 系统安装时还要再复制一份
-        if (allocatableBytes(dir) < apk.sizeBytes * 2 + RESERVE_BYTES) return UpdateDownload.Failed(UpdateError.NO_SPACE)
+        if (allocatableBytes(dir) < apk.sizeBytes * 2 + RESERVE_BYTES) {
+            return UpdateDownload.Failed(UpdateError.NO_SPACE)
+        }
         var handedToSystem = false
         try {
             val check = requests.download(apk.url, http::open, temp, apk.sizeBytes, apk.sha256) { received ->
@@ -351,7 +362,8 @@ class GitHubUpdates internal constructor(
      * 打开系统的安装界面。[job] 已经取消时不打开，返回 null。和取消用同一把锁：要么没有打开，
      * 要么打开了、[download] 也已经是 [UpdateDownload.Installing]，这时取消不会马上删掉安装包。
      */
-    private fun handToSystem(job: Job): UpdateDownload? = ifCurrent(job) { openInstaller().also { _download.value = it } }
+    private fun handToSystem(job: Job): UpdateDownload? =
+        ifCurrent(job) { openInstaller().also { _download.value = it } }
 
     private fun openInstaller(): UpdateDownload = try {
         install(apkFile)

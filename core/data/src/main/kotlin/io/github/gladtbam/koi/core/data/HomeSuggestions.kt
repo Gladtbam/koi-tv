@@ -33,7 +33,14 @@ class HomeSuggestions internal constructor(
             fresh = true
             libraryService.suggestions(session, LIMIT)
         }
-        val items = if (fresh || batch !is ServerResult.Success) batch else libraryService.itemsByIds(session, batch.value.map { it.id })
+        val items = if (fresh || batch !is ServerResult.Success) {
+            batch
+        } else {
+            libraryService.itemsByIds(
+                session,
+                batch.value.map { it.id },
+            )
+        }
         return if (items is ServerResult.Success) ServerResult.Success(items.value.filter { !it.played }) else items
     }
 

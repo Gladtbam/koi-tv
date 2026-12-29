@@ -116,7 +116,9 @@ internal class SourceChooser(
             is SourceChoice.Failed -> result
         }
         if (failed.error == ServerError.SESSION_EXPIRED) return null
-        if (failed.error == ServerError.TRANSCODE_NOT_ALLOWED && failed.fromServer) plans.transcodeDenied(playing.session)
+        if (failed.error == ServerError.TRANSCODE_NOT_ALLOWED && failed.fromServer) {
+            plans.transcodeDenied(playing.session)
+        }
         playing.transcodeFailed(failed)
         playing.autoQuality = null
         return directAnyway(playing.session, playing.id, plan)
@@ -129,10 +131,15 @@ internal class SourceChooser(
      * 服务器帮不上忙时还是直接播放：设备的解码器可能比判断的强，真解不了时播放器会出错。
      * 本来想让服务器把 HDR 转成 SDR 时，能转的话改由本机转。
      */
-    suspend fun directAnyway(session: Session, itemId: String, plan: PlayPlan): SourceChoice.Ready =
-        direct(session, itemId, plan.version, withContext(background) { check(plan.copy(serverRefused = true, failure = null)) })
+    suspend fun directAnyway(session: Session, itemId: String, plan: PlayPlan): SourceChoice.Ready = direct(
+        session,
+        itemId,
+        plan.version,
+        withContext(background) { check(plan.copy(serverRefused = true, failure = null)) },
+    )
 
-    suspend fun softwareDecoding(version: MediaVersion): DecodingAbility = withContext(background) { device.softwareDecoding(version) }
+    suspend fun softwareDecoding(version: MediaVersion): DecodingAbility =
+        withContext(background) { device.softwareDecoding(version) }
 
     private fun direct(session: Session, itemId: String, version: MediaVersion, check: Check) = SourceChoice.Ready(
         server.directPlaySource(session, itemId, version),
@@ -154,7 +161,9 @@ internal class SourceChooser(
         val failure = plan.failure
         val reason = when {
             failure == null -> device.directPlayReason(plan.version, plan.audioIndex, plan.quality, options)
-                .let { if (it == TranscodeReason.QUALITY && plan.loweredForBandwidth) TranscodeReason.BANDWIDTH else it }
+                .let {
+                    if (it == TranscodeReason.QUALITY && plan.loweredForBandwidth) TranscodeReason.BANDWIDTH else it
+                }
             failure.tooSlow -> TranscodeReason.SLOW_DECODING
             else -> TranscodeReason.PLAYBACK_FAILED
         }

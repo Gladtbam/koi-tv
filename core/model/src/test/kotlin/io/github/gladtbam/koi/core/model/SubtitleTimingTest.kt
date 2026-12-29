@@ -2,10 +2,10 @@ package io.github.gladtbam.koi.core.model
 
 import io.github.gladtbam.koi.core.model.SubtitleTiming.Aligned
 import io.github.gladtbam.koi.core.model.SubtitleTiming.Fit
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import kotlin.math.abs
 
 class SubtitleTimingTest {
     private val minute = 60_000L
@@ -33,7 +33,12 @@ class SubtitleTimingTest {
 
     @Test
     fun `接近常见的帧率差别时按它算，整部片子都准`() {
-        for ((subtitle, video) in listOf(25.0 to 24_000 / 1_001.0, 24_000 / 1_001.0 to 25.0, 25.0 to 24.0, 24.0 to 24_000 / 1_001.0)) {
+        for ((subtitle, video) in listOf(
+            25.0 to 24_000 / 1_001.0,
+            24_000 / 1_001.0 to 25.0,
+            25.0 to 24.0,
+            24.0 to 24_000 / 1_001.0,
+        )) {
             val points = listOf(2 * minute, 18 * minute).map { Aligned(it, wanted(it, subtitle, video, start = 800)) }
             val fit = SubtitleTiming.fit(points[0], points[1]) as Fit.Drift
             for (at in listOf(0L, 45 * minute, 120 * minute)) {

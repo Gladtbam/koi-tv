@@ -18,12 +18,15 @@ interface TitleDisplaySetting {
 
 /** 同步读：第一次显示首页时就要知道，不然会先闪一下译名。 */
 @Singleton
-internal class PreferencesTitleDisplaySetting @Inject constructor(@ApplicationContext context: Context) : TitleDisplaySetting {
+internal class PreferencesTitleDisplaySetting @Inject constructor(@ApplicationContext context: Context) :
+    TitleDisplaySetting {
 
     private val prefs = context.getSharedPreferences("koi_appearance", Context.MODE_PRIVATE)
 
     override val display = MutableStateFlow(
-        prefs.getString(KEY, null)?.let { stored -> TitleDisplay.entries.firstOrNull { it.name == stored } } ?: TitleDisplay.TRANSLATED,
+        prefs.getString(KEY, null)?.let { stored ->
+            TitleDisplay.entries.firstOrNull { it.name == stored }
+        } ?: TitleDisplay.TRANSLATED,
     )
 
     override fun set(display: TitleDisplay) {

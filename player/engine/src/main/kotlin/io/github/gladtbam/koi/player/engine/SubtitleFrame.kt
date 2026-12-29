@@ -87,7 +87,8 @@ internal class SubtitleFrame private constructor(
         const val TALL_IMAGE_FRACTION = 0.35f
 
         /** 整屏的遮罩、画框之类的图：不是一行行的字，排版时不算、避让时也不挪。 */
-        internal fun isTall(imageHeight: Int, frameHeight: Int): Boolean = imageHeight > frameHeight * TALL_IMAGE_FRACTION
+        internal fun isTall(imageHeight: Int, frameHeight: Int): Boolean =
+            imageHeight > frameHeight * TALL_IMAGE_FRACTION
 
         /**
          * 把几帧拼成一帧，各自按上下两半挪动（中心在中线以上的图算上半）；很高的图（[isTall]）不挪。几帧要按同样的尺寸排版。
@@ -151,24 +152,31 @@ internal class SubtitleFrame private constructor(
         }
 
         /** 已经上传好纹理的一帧，每张图是 [boxes] 里的 x、y、宽、高。测试排版用，不碰 GL。 */
-        internal fun ofTextures(frameWidth: Int, frameHeight: Int, boxes: List<IntArray>): SubtitleFrame = SubtitleFrame(
-            frameWidth = frameWidth,
-            frameHeight = frameHeight,
-            x = IntArray(boxes.size) { boxes[it][0] },
-            y = IntArray(boxes.size) { boxes[it][1] },
-            width = IntArray(boxes.size) { boxes[it][2] },
-            height = IntArray(boxes.size) { boxes[it][3] },
-            color = IntArray(boxes.size),
-            textures = IntArray(boxes.size) { it + 1 },
-            bitmaps = null,
-            bytes = 0,
-        )
+        internal fun ofTextures(frameWidth: Int, frameHeight: Int, boxes: List<IntArray>): SubtitleFrame =
+            SubtitleFrame(
+                frameWidth = frameWidth,
+                frameHeight = frameHeight,
+                x = IntArray(boxes.size) { boxes[it][0] },
+                y = IntArray(boxes.size) { boxes[it][1] },
+                width = IntArray(boxes.size) { boxes[it][2] },
+                height = IntArray(boxes.size) { boxes[it][3] },
+                color = IntArray(boxes.size),
+                textures = IntArray(boxes.size) { it + 1 },
+                bitmaps = null,
+                bytes = 0,
+            )
 
         /**
          * 把 libass 的输出转成一帧。[type] 是 [TEXTURE][AssTexType.TEXTURE] 时纹理已经由 libass 建好；
          * 是位图时，[uploadBitmaps] 为 true 就在当前线程上传成纹理并回收位图，否则保留位图。
          */
-        fun from(assFrame: AssFrame, frameWidth: Int, frameHeight: Int, type: AssTexType, uploadBitmaps: Boolean): SubtitleFrame {
+        fun from(
+            assFrame: AssFrame,
+            frameWidth: Int,
+            frameHeight: Int,
+            type: AssTexType,
+            uploadBitmaps: Boolean,
+        ): SubtitleFrame {
             val images = assFrame.images.orEmpty().filter { image ->
                 image.w > 0 && image.h > 0 && (if (type == AssTexType.TEXTURE) image.tex > 0 else image.bitmap != null)
             }

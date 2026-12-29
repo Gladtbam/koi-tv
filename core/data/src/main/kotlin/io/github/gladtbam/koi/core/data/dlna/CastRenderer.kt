@@ -148,7 +148,11 @@ internal class CastRenderer(private val elapsedMillis: () -> Long) {
     fun seek(positionMillis: Long) {
         val status = _status.value
         if (status.media == null) throw UpnpException(UpnpException.TRANSITION_NOT_AVAILABLE)
-        val wanted = if (status.durationMillis > 0) positionMillis.coerceAtMost(status.durationMillis) else positionMillis
+        val wanted = if (status.durationMillis > 0) {
+            positionMillis.coerceAtMost(status.durationMillis)
+        } else {
+            positionMillis
+        }
         movePosition(wanted)
         val target = _target.value
         if (target == null) {

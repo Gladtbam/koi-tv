@@ -75,7 +75,10 @@ internal class SoundLossWatcher(
     fun start() {
         if (registered) return
         registered = true
-        val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY).apply { addAction(AudioManager.ACTION_HDMI_AUDIO_PLUG) }
+        val filter =
+            IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY).apply {
+                addAction(AudioManager.ACTION_HDMI_AUDIO_PLUG)
+            }
         // 返回的是 HDMI 现在的状态。Android 13 起 receiver 也会收到一次，更早的只有这里有
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             ?.takeIf { it.action == AudioManager.ACTION_HDMI_AUDIO_PLUG }
@@ -156,7 +159,11 @@ internal class SoundLossRules(
     fun onHdmi(plugged: Boolean) {
         val before = hdmiPlugged
         hdmiPlugged = plugged
-        if (plugged) stopWaiting() else if (before == true) waitForHdmi()
+        if (plugged) {
+            stopWaiting()
+        } else if (before == true) {
+            waitForHdmi()
+        }
     }
 
     /** 离开播放页后可能换过设备，回来时重新认。 */

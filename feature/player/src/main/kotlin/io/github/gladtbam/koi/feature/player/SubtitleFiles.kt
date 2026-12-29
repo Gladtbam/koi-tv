@@ -41,7 +41,13 @@ internal class SubtitleFiles(
         fun rematchTracks()
 
         /** 从当前位置换一个播放器接着播。[onFailure] 为 null 时照常提示出了什么错。 */
-        fun switchSource(audio: Int?, subtitle: Int, secondary: Int?, onSuccess: () -> Unit, onFailure: ((ServerError) -> Unit)? = null)
+        fun switchSource(
+            audio: Int?,
+            subtitle: Int,
+            secondary: Int?,
+            onSuccess: () -> Unit,
+            onFailure: ((ServerError) -> Unit)? = null,
+        )
     }
 
     /**
@@ -81,6 +87,7 @@ internal class SubtitleFiles(
         val added = upload.added.lastOrNull() ?: return
         val playing = stage.playing ?: return
         val old = playing.version
+
         // 正在换集时 [playing] 还是上一集，不能把它又播起来
         fun isShowing() = stage.ready != null && stage.playing === playing && playing.version === old
         if (!isShowing() || upload.item != SubtitleItem(playing.session.server.id, playing.id)) return
@@ -88,7 +95,9 @@ internal class SubtitleFiles(
         if (!isShowing()) return
         val audio = host.currentAudio()
         // 同名的换成了新的一条，序号也换了
-        val secondary = host.currentSecondary()?.takeIf { index -> !LocalSubtitles.isLocal(index) || files.files.any { it.trackIndex == index } }
+        val secondary = host.currentSecondary()?.takeIf { index ->
+            !LocalSubtitles.isLocal(index) || files.files.any { it.trackIndex == index }
+        }
         use(playing, files)
         host.switchSource(audio, added.trackIndex, secondary, onSuccess = { notices.show(PlayerNotice.SUBTITLE_ADDED) })
     }

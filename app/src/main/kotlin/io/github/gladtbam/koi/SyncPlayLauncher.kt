@@ -16,10 +16,7 @@ import kotlinx.coroutines.launch
  * 把一起看接到应用上：组开始播一项而没有播放页时打开播放页，有人加入、离开等弹出提示。
  * 有页面显示、选好了账号时才连接服务器，见 [ReadySession]。
  */
-internal class SyncPlayLauncher(
-    private val application: Application,
-    private val syncPlay: SyncPlay,
-) {
+internal class SyncPlayLauncher(private val application: Application, private val syncPlay: SyncPlay) {
 
     fun start(scope: CoroutineScope) {
         syncPlay.start()

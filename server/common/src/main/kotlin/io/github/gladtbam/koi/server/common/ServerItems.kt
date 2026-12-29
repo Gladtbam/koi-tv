@@ -56,7 +56,9 @@ fun mediaItem(
         id = id,
         type = type,
         name = name.orEmpty(),
-        originalTitle = originalTitle?.takeIf { (type == MediaType.MOVIE || type == MediaType.SERIES) && it.isNotBlank() && it != name },
+        originalTitle = originalTitle?.takeIf {
+            (type == MediaType.MOVIE || type == MediaType.SERIES) && it.isNotBlank() && it != name
+        },
         seriesId = seriesId,
         seriesName = seriesName,
         seasonId = seasonId.takeIf { isEpisode },
@@ -96,7 +98,8 @@ fun mediaItem(
 }
 
 /** 背景图：自己的，没有时用上级（剧集）的。 */
-fun backdropOf(image: (CardImage) -> ItemImage?): ItemImage? = image(CardImage.BACKDROP) ?: image(CardImage.PARENT_BACKDROP)
+fun backdropOf(image: (CardImage) -> ItemImage?): ItemImage? =
+    image(CardImage.BACKDROP) ?: image(CardImage.PARENT_BACKDROP)
 
 /** 服务器重新编码图片时的 JPEG 质量。 */
 private const val IMAGE_QUALITY = 90

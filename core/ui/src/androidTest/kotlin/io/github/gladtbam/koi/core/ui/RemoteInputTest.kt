@@ -29,11 +29,17 @@ class RemoteInputTest {
 
     private val done = mutableListOf<String>()
 
-    private fun <T> onMain(block: () -> T): T = screen.compose.runOnUiThread(block).also { screen.compose.waitForIdle() }
+    private fun <T> onMain(block: () -> T): T =
+        screen.compose.runOnUiThread(block).also { screen.compose.waitForIdle() }
 
     @Test
     fun 方向键移动焦点_确认和长按各做各的() {
-        screen.show { Column { Item("甲"); Item("乙") } }
+        screen.show {
+            Column {
+                Item("甲")
+                Item("乙")
+            }
+        }
         assertTrue(onMain { RemoteInput.press(KeyEvent.KEYCODE_DPAD_DOWN) })
         onMain { RemoteInput.press(KeyEvent.KEYCODE_DPAD_DOWN) }
         screen.assertFocused("乙")
@@ -61,7 +67,12 @@ class RemoteInputTest {
 
     @Test
     fun 只有一个输入框时直接填_换掉原来的() {
-        screen.show { Column { Item("甲"); KoiTextField(rememberTextFieldState("旧的"), label = "地址") } }
+        screen.show {
+            Column {
+                Item("甲")
+                KoiTextField(rememberTextFieldState("旧的"), label = "地址")
+            }
+        }
         assertTrue(onMain { RemoteInput.enterText("新的") })
         screen.compose.onNode(hasText("新的")).assertExists()
     }
@@ -89,7 +100,10 @@ class RemoteInputTest {
         var open by mutableStateOf(false)
         screen.show {
             if (refusing) RefuseRemoteInput()
-            Column { Item("甲"); KoiTextField(rememberTextFieldState("旧的"), label = "地址") }
+            Column {
+                Item("甲")
+                KoiTextField(rememberTextFieldState("旧的"), label = "地址")
+            }
             if (open) KoiDialog(onDismissRequest = { open = false }) { Item("弹窗里的") }
         }
         screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
@@ -105,7 +119,10 @@ class RemoteInputTest {
         assertTrue(open)
         assertEquals(emptyList<String>(), done)
 
-        onMain { open = false; refusing = false }
+        onMain {
+            open = false
+            refusing = false
+        }
         screen.awaitWindow()
         assertFalse(onMain { RemoteInput.isRefused })
         assertTrue(onMain { RemoteInput.press(KeyEvent.KEYCODE_DPAD_CENTER) })
@@ -146,7 +163,12 @@ class RemoteInputTest {
     fun 输入PIN时不接收手机按键_输错太多次后不接收数字() {
         var check: PinCheck = PinCheck.Wrong
         val tried = mutableListOf<String>()
-        screen.show { PinDialog(title = "PIN", errorText = "不对", length = 4, onPin = { tried += it; check }, onDismiss = {}) }
+        screen.show {
+            PinDialog(title = "PIN", errorText = "不对", length = 4, onPin = {
+                tried += it
+                check
+            }, onDismiss = {})
+        }
         screen.awaitWindow()
         assertFalse(onMain { RemoteInput.press(KeyEvent.KEYCODE_DPAD_CENTER) })
         fun type() = repeat(4) { screen.press(KeyEvent.KEYCODE_7) }

@@ -71,5 +71,6 @@ class LoudnessMeterTest {
     private fun measure(samples: ShortArray, channels: Int = 2, rate: Int = SAMPLE_RATE): Float? =
         LoudnessMeter().apply { configure(rate, channels) }.also { it.feed(samples, channels) }.loudness
 
-    private fun LoudnessMeter.feed(samples: ShortArray, channels: Int = 2) = samples.inChunks(channels) { measure(it, it.size) }
+    private fun LoudnessMeter.feed(samples: ShortArray, channels: Int = 2) =
+        samples.inChunks(channels) { measure(it, it.size) }
 }
