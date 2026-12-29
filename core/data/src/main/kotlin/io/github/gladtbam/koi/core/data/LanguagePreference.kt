@@ -53,21 +53,23 @@ data class LanguagePreference(
             ?.index
     }
 
-    /** [version] 播 [audioIndex] 这条音轨时该用的字幕；返回 [SubtitleChoice.Default] 时听服务器的。 */
-    fun subtitleIn(version: MediaVersion, audioIndex: Int?): SubtitleChoice {
+    /**
+     * [version] 播 [audioIndex] 这条音轨时该用的字幕；返回 [SubtitleChoice.Default] 时听服务器的。
+     * 首选语言的有几条时，标题里有 [keywords] 的优先。
+     */
+    fun subtitleIn(
+        version: MediaVersion,
+        audioIndex: Int?,
+        keywords: SubtitleKeywords = SubtitleKeywords(),
+    ): SubtitleChoice {
         if (subtitle == SUBTITLES_OFF) return SubtitleChoice.Off
         val audio = version.audioTracks.firstOrNull { it.index == audioIndex }
-        if (audio != null && understood.any { audio.isIn(it) }) return forcedSubtitleIn(version, audio)
+        if (audio != null && understood.any { audio.isIn(it) }) return forcedSubtitleIn(version, audio, keywords)
         val wanted = subtitle ?: return SubtitleChoice.Default
         val match = version.subtitleTracks
             .filter { it.isIn(wanted) }
-            .maxByOrNull {
-                // 只有强制字幕（翻译外语对白和招牌）的那条放最后；简繁写法对得上的优先，说不准的次之
-                score(!it.isForced, 32) + it.scriptScore(wanted) + score(!it.isHearingImpaired, 2) + score(
-                    it.isDefault,
-                    1,
-                )
-            }
+            // 只有强制字幕（翻译外语对白和招牌）的那条放最后
+            .maxWithOrNull(compareBy<SubtitleTrack> { !it.isForced }.then(closest(wanted, keywords)))
         return when {
             match != null -> SubtitleChoice.Track(match.index)
             hideOtherSubtitles -> SubtitleChoice.Off
@@ -79,12 +81,26 @@ data class LanguagePreference(
      * 听得懂 [audio] 时用的字幕：只翻译外语对白和招牌的强制字幕，没有就不显示。
      * 语言按首选的字幕语言，没设时和音轨一样，这种强制字幕是给听得懂音轨的人看的。
      */
-    private fun forcedSubtitleIn(version: MediaVersion, audio: AudioTrack): SubtitleChoice {
+    private fun forcedSubtitleIn(
+        version: MediaVersion,
+        audio: AudioTrack,
+        keywords: SubtitleKeywords,
+    ): SubtitleChoice {
         val match = version.subtitleTracks
             .filter { it.isForced && (if (subtitle != null) it.isIn(subtitle) else it.isSameLanguageAs(audio)) }
-            .maxByOrNull { it.scriptScore(subtitle) + score(!it.isHearingImpaired, 2) + score(it.isDefault, 1) }
+            .maxWithOrNull(closest(subtitle, keywords))
         return match?.let { SubtitleChoice.Track(it.index) } ?: SubtitleChoice.Off
     }
+
+    /** 都是 [wanted] 语言的字幕哪条更合适：简繁写反了的放最后，再看关键词，再看简繁写明了没有。 */
+    private fun closest(wanted: String?, keywords: SubtitleKeywords): Comparator<SubtitleTrack> =
+        compareBy<SubtitleTrack>(
+            { !isOtherScript(it.cjkVariant(), scriptOf(wanted)) },
+            { keywords.rank(it) },
+            { scriptOf(wanted) != null && it.cjkVariant() != null },
+            { !it.isHearingImpaired },
+            { it.isDefault },
+        )
 
     /** 粤语音轨配的也是中文字幕。 */
     private fun SubtitleTrack.isSameLanguageAs(audio: AudioTrack): Boolean =
@@ -108,12 +124,9 @@ data class LanguagePreference(
         else -> sameLanguage(language, wanted)
     }
 
-    private fun SubtitleTrack.scriptScore(wanted: String?): Int {
-        val variant = cjkVariant()
-        return when (wanted) {
-            SIMPLIFIED -> if (variant == CjkVariant.SC) 16 else score(variant == null, 8)
-            TRADITIONAL -> if (variant == CjkVariant.TC || variant == CjkVariant.HK) 16 else score(variant == null, 8)
-            else -> 0
-        }
+    private fun scriptOf(language: String?): CjkVariant? = when (language) {
+        SIMPLIFIED -> CjkVariant.SC
+        TRADITIONAL -> CjkVariant.TC
+        else -> null
     }
 }

@@ -66,7 +66,7 @@ class ItemPreparer @Inject constructor(
             version,
             uploaded.selected?.trackIndex,
             memory.trackPreference(session, group),
-            settings.languages,
+            settings,
         )
         val sameSeries = previous?.takeIf { it.group == group }
         val playing = PlayingItem(

@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.LanguagePreference
+import io.github.gladtbam.koi.core.data.SubtitleKeywords
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SubtitleResolution
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
@@ -18,6 +19,7 @@ import io.github.gladtbam.koi.core.ui.MultiChoicePanel
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
+import io.github.gladtbam.koi.feature.settings.TextDialog
 import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummary
 
 /** “字幕”：字幕语言、样式和字体。 */
@@ -71,6 +73,15 @@ internal fun SubtitleSettingsPage(
                         }
                     },
                     modifier = Modifier.settingRow(focusMemory, "understoodLanguages"),
+                )
+            }
+        }
+        if (languages.subtitle != LanguagePreference.SUBTITLES_OFF) {
+            item {
+                SubtitleKeywordsRow(
+                    words = uiState.playback.subtitleKeywords,
+                    onChange = { words -> viewModel.updatePlayback { it.copy(subtitleKeywords = words) } },
+                    modifier = Modifier.settingRow(focusMemory, "subtitleKeywords"),
                 )
             }
         }
@@ -175,6 +186,34 @@ private fun UnderstoodLanguagesRow(
             onSelect = onSelect,
             onDismiss = { open = false },
             description = stringResource(R.string.settings_understood_languages_detail),
+        )
+    }
+}
+
+/** 字幕关键词：一行写着填了哪些，没填时写用法，按下输入。 */
+@Composable
+private fun SubtitleKeywordsRow(words: List<String>, onChange: (List<String>) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val title = stringResource(R.string.settings_subtitle_keywords)
+    val text = words.joinToString(stringResource(R.string.settings_languages_separator))
+    LinkSettingRow(
+        title = title,
+        detail = text.ifEmpty { stringResource(R.string.settings_subtitle_keywords_detail) },
+        onClick = { open = true },
+        modifier = modifier,
+    )
+    if (open) {
+        TextDialog(
+            title = title,
+            label = stringResource(R.string.settings_subtitle_keywords_label),
+            text = text,
+            placeholder = stringResource(R.string.settings_subtitle_keywords_placeholder),
+            description = stringResource(R.string.settings_subtitle_keywords_hint),
+            onSave = {
+                onChange(SubtitleKeywords.parse(it))
+                open = false
+            },
+            onDismiss = { open = false },
         )
     }
 }

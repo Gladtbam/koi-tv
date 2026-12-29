@@ -9,11 +9,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.AutomaticTracks
 import io.github.gladtbam.koi.core.data.CollectionIndex
-import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PageLoad
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
+import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RefreshCause
 import io.github.gladtbam.koi.core.data.Rewatches
@@ -166,8 +166,8 @@ class DetailViewModel @AssistedInject constructor(
     /** 这部剧（或这部电影）记下的音轨和字幕，可播放的条目默认照着选。 */
     private var trackPreference: TrackPreference? = null
 
-    /** 设置里的首选语言，没有为这部剧选过时照着选。 */
-    private var languages = LanguagePreference()
+    /** 设置里的首选语言和字幕关键词，没有为这部剧选过时照着选。 */
+    private var settings = PlaybackSettings()
 
     /** 从手机传来的字幕里上次用的那条的序号；用的是片子自己的字幕时为 null。 */
     private var localSubtitleIndex: Int? = null
@@ -389,7 +389,7 @@ class DetailViewModel @AssistedInject constructor(
                     val version = versionChooser.choose(session, detail)
                     val preference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
                     trackPreference = preference
-                    languages = playbackSettings.settings.first().languages
+                    settings = playbackSettings.settings.first()
                     val audioIndex = version?.let(automaticTracks()::audio)
                     _uiState.value = DetailUiState.Playable(
                         detail = shown,
@@ -587,7 +587,7 @@ class DetailViewModel @AssistedInject constructor(
         )
     }
 
-    private fun automaticTracks() = AutomaticTracks(listOfNotNull(trackPreference), languages, localSubtitleIndex)
+    private fun automaticTracks() = AutomaticTracks(listOfNotNull(trackPreference), settings, localSubtitleIndex)
 
     /** 播 [audioIndex] 时自动选的字幕。 */
     private fun automaticSubtitle(version: MediaVersion?, audioIndex: Int?): Int? =

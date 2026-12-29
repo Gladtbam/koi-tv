@@ -60,6 +60,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     languages = LanguagePreference(audio = "ja"),
     skipPreferences = SkipPreferences(intro = SkipMode.AUTO),
     recognizeOpenings = false,
+    subtitleKeywords = listOf("简日", "特效"),
     seekSeconds = SeekSeconds(back = 5),
     resumeRewindSeconds = 10,
 )

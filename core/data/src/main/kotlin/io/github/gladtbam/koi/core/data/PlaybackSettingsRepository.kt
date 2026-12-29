@@ -111,6 +111,8 @@ data class PlaybackSettings(
     val audioDelayByOutput: Map<String, Long> = emptyMap(),
     /** 首选的音轨和字幕语言，单独为某部剧选过的优先。 */
     val languages: LanguagePreference = LanguagePreference(),
+    /** 同一种语言有几条字幕时，优先用标题里有这些词的，见 [SubtitleKeywords]。 */
+    val subtitleKeywords: List<String> = emptyList(),
     /** 片头、片尾、预告怎么跳过。 */
     val skipPreferences: SkipPreferences = SkipPreferences(),
     /** 服务器没有片头片尾的数据时，比较同一部剧各集的声音自己认。只对本机解码的音频有效。 */

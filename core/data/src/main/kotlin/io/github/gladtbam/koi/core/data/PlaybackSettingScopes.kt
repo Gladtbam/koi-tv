@@ -40,6 +40,7 @@ internal enum class SettingScope(val section: String?) {
             "subtitleLook" to SUBTITLES,
             "subtitlesInBlackBar" to SUBTITLES,
             "alignSubtitles" to SUBTITLES,
+            "subtitleKeywords" to SUBTITLES,
             "remoteKeyBindings" to REMOTE,
             "remoteLongPressBindings" to REMOTE,
             // 网速

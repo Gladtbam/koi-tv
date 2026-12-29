@@ -1,7 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.data.AutomaticTracks
-import io.github.gladtbam.koi.core.data.LanguagePreference
+import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.secondarySubtitleIn
 import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
@@ -34,9 +34,9 @@ internal data class StartingTracks(
             version: MediaVersion,
             localSubtitle: Int?,
             remembered: TrackPreference?,
-            languages: LanguagePreference,
+            settings: PlaybackSettings,
         ): StartingTracks {
-            val automatic = AutomaticTracks(listOfNotNull(remembered), languages, localSubtitle)
+            val automatic = AutomaticTracks(listOfNotNull(remembered), settings, localSubtitle)
             val automaticAudio = automatic.audio(version)
             val audio = request.audioStreamIndex ?: automaticAudio
             val automaticSubtitle = automatic.subtitle(version, audio)

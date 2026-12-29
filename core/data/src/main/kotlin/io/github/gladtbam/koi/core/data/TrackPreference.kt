@@ -90,19 +90,23 @@ sealed interface SubtitleChoice {
 fun MediaVersion.preferredAudio(preferences: List<TrackPreference>, languages: LanguagePreference): Int? =
     preferences.firstNotNullOfOrNull { it.audioIn(this) } ?: languages.audioIn(this) ?: initialAudio()
 
-/** 选字幕，null 表示不显示字幕。顺序同 [preferredAudio]；[audioIndex] 是这次要播的音轨，听得懂时可能不用字幕。 */
+/**
+ * 选字幕，null 表示不显示字幕。顺序同 [preferredAudio]；[audioIndex] 是这次要播的音轨，听得懂时可能不用字幕。
+ * 首选语言和服务器选的那种语言有几条时，标题里有 [keywords] 的优先；为这部剧选过的不看它。
+ */
 fun MediaVersion.preferredSubtitle(
     preferences: List<TrackPreference>,
     languages: LanguagePreference,
     audioIndex: Int?,
+    keywords: SubtitleKeywords = SubtitleKeywords(),
 ): Int? {
     val choices = preferences.asSequence().map {
         it.subtitleIn(this)
-    } + sequenceOf(languages).map { it.subtitleIn(this, audioIndex) }
+    } + sequenceOf(languages).map { it.subtitleIn(this, audioIndex, keywords) }
     return when (val choice = choices.firstOrNull { it != SubtitleChoice.Default }) {
         SubtitleChoice.Off -> null
         is SubtitleChoice.Track -> choice.index
-        SubtitleChoice.Default, null -> initialSubtitle()
+        SubtitleChoice.Default, null -> initialSubtitle()?.let { keywords.betterThan(it, this) }
     }
 }
 

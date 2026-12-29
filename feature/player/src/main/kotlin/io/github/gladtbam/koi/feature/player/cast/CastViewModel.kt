@@ -13,10 +13,10 @@ import androidx.media3.common.util.UnstableApi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.FontRulesRepository
-import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SubtitleChoice
+import io.github.gladtbam.koi.core.data.SubtitleKeywords
 import io.github.gladtbam.koi.core.data.dlna.CastPlayback
 import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.dlna.CastTarget
@@ -130,7 +130,7 @@ class CastViewModel @Inject constructor(
     private var subtitleTracks = emptyList<PlayerTrack>()
 
     /** 首选的音轨和字幕语言，每次开始播放时从设置里读。 */
-    private var languages = LanguagePreference()
+    private var startingSettings = PlaybackSettings()
 
     /** 自己播完的，不是手机停的。 */
     private var ended = false
@@ -241,7 +241,7 @@ class CastViewModel @Inject constructor(
             val settings = night.applied(playbackSettings.settings.first())
             val substituteRules = fontRules.rules.first()
             val target = applied ?: return@launch
-            languages = settings.languages
+            startingSettings = settings
             // 不给服务器地址和登录请求头：投来的地址和登录的服务器没有关系。
             // 刷新率、分辨率也不跟着片源切换：那要在开始播放前知道片源的，投来的只有一个地址
             val playback = playerFactory.create(
@@ -354,9 +354,11 @@ class CastViewModel @Inject constructor(
             defaultAudioIndex = null,
             defaultSubtitleIndex = null,
         )
-        val audio = languages.audioIn(version)
+        val audio = startingSettings.languages.audioIn(version)
         audio?.let(::selectAudio)
-        when (val subtitle = languages.subtitleIn(version, audio ?: state.selectedAudio)) {
+        val keywords = SubtitleKeywords(startingSettings.subtitleKeywords)
+        val languages = startingSettings.languages
+        when (val subtitle = languages.subtitleIn(version, audio ?: state.selectedAudio, keywords)) {
             SubtitleChoice.Default -> Unit
             SubtitleChoice.Off -> selectSubtitle(null)
             is SubtitleChoice.Track -> selectSubtitle(subtitle.index)

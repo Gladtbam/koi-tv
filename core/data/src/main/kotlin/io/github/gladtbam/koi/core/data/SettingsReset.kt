@@ -82,6 +82,7 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "audioDelayByOutput" to SettingsGroup.AUDIO,
     "subtitlesInBlackBar" to SettingsGroup.SUBTITLES,
     "alignSubtitles" to SettingsGroup.SUBTITLES,
+    "subtitleKeywords" to SettingsGroup.SUBTITLES,
     "secondarySubtitlePosition" to SettingsGroup.SUBTITLES,
     "subtitleResolution" to SettingsGroup.SUBTITLES,
     "textSubtitleStyle" to SettingsGroup.SUBTITLES,

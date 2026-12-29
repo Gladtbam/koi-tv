@@ -265,6 +265,11 @@
     <string name="settings_subtitle_language_off">No subtitles</string>
     <string name="settings_hide_other_subtitles">Hide subtitles in other languages</string>
     <string name="settings_hide_other_subtitles_detail">When off and there are no subtitles in the preferred language, the server decides</string>
+    <string name="settings_subtitle_keywords">Subtitle keywords</string>
+    <string name="settings_subtitle_keywords_detail">When there are several subtitles in the same language, prefer the ones with these words in the title. Subtitles you picked for a series take priority</string>
+    <string name="settings_subtitle_keywords_label">Words</string>
+    <string name="settings_subtitle_keywords_placeholder">For example: Signs, SDH</string>
+    <string name="settings_subtitle_keywords_hint">Separate words with commas; earlier ones come first.</string>
     <string name="settings_understood_languages">Languages you understand</string>
     <string name="settings_understood_languages_none">None selected</string>
     <string name="settings_understood_languages_detail">When the audio is in one of these languages, only forced subtitles are shown: the ones that translate foreign dialogue and signs. Subtitles you picked for a series take priority</string>

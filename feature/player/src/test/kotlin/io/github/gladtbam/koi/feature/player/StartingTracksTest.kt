@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.data.LanguagePreference
+import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
@@ -38,7 +39,7 @@ class StartingTracksTest {
         file.withLocalSubtitles(files),
         local,
         remembered,
-        languages,
+        PlaybackSettings(languages = languages),
     )
 
     @Test

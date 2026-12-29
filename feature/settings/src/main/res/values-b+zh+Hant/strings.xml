@@ -258,6 +258,11 @@
     <string name="settings_subtitle_language_off">不顯示字幕</string>
     <string name="settings_hide_other_subtitles">沒有慣用語言的字幕時不顯示字幕</string>
     <string name="settings_hide_other_subtitles_detail">關閉時，沒有慣用語言的字幕就按伺服器的選擇顯示</string>
+    <string name="settings_subtitle_keywords">字幕關鍵字</string>
+    <string name="settings_subtitle_keywords_detail">同一種語言有幾條字幕時，優先使用標題裡有這些字的。為某部影集單獨選過的字幕優先</string>
+    <string name="settings_subtitle_keywords_label">關鍵字</string>
+    <string name="settings_subtitle_keywords_placeholder">例如：繁日，特效</string>
+    <string name="settings_subtitle_keywords_hint">幾個關鍵字用逗號隔開，前面的優先。</string>
     <string name="settings_understood_languages">聽得懂的語言</string>
     <string name="settings_understood_languages_none">未選擇</string>
     <string name="settings_understood_languages_detail">音軌是這些語言時，只顯示翻譯外語對白和招牌的強制字幕，沒有則不顯示字幕。為某部影集單獨選過的字幕優先</string>

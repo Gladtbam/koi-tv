@@ -371,6 +371,14 @@ private fun subtitleEntries(): List<SettingEntry> {
         ),
         SettingEntry(
             SettingsCategory.SUBTITLES,
+            "subtitleKeywords",
+            R.string.settings_subtitle_keywords,
+            R.string.settings_subtitle_keywords_detail,
+            shows,
+            "subtitleLanguage",
+        ),
+        SettingEntry(
+            SettingsCategory.SUBTITLES,
             "subtitlesInBlackBar",
             R.string.settings_subtitles_in_black_bar,
             R.string.settings_subtitles_in_black_bar_detail,

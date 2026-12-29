@@ -258,6 +258,11 @@
     <string name="settings_subtitle_language_off">不显示字幕</string>
     <string name="settings_hide_other_subtitles">没有首选语言的字幕时不显示字幕</string>
     <string name="settings_hide_other_subtitles_detail">关闭时，没有首选语言的字幕就按服务器的选择显示</string>
+    <string name="settings_subtitle_keywords">字幕关键词</string>
+    <string name="settings_subtitle_keywords_detail">同一种语言有几条字幕时，优先用标题里有这些词的。为某部剧单独选过的字幕优先</string>
+    <string name="settings_subtitle_keywords_label">关键词</string>
+    <string name="settings_subtitle_keywords_placeholder">例如：简日，特效</string>
+    <string name="settings_subtitle_keywords_hint">几个词用逗号隔开，前面的更优先。</string>
     <string name="settings_understood_languages">听得懂的语言</string>
     <string name="settings_understood_languages_none">未选择</string>
     <string name="settings_understood_languages_detail">音轨是这些语言时，只显示翻译外语对白和招牌的强制字幕，没有则不显示字幕。为某部剧单独选过的字幕优先</string>

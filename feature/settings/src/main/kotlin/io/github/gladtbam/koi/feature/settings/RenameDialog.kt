@@ -25,14 +25,35 @@ import io.github.gladtbam.koi.core.ui.PromptDialog
 /** 给 [name] 改名：账号、首页上自己加的行都用它。[placeholder] 是清空后显示的。 */
 @Composable
 internal fun RenameDialog(name: String, placeholder: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    val input = rememberTextFieldState(name)
-    val title = stringResource(R.string.account_names_rename_title, name)
+    TextDialog(
+        title = stringResource(R.string.account_names_rename_title, name),
+        label = stringResource(R.string.account_names_label),
+        text = name,
+        placeholder = placeholder,
+        onSave = onSave,
+        onDismiss = onDismiss,
+    )
+}
+
+/** 输入一行字，[text] 是现在的，[description] 写在标题下面。 */
+@Composable
+internal fun TextDialog(
+    title: String,
+    label: String,
+    text: String,
+    placeholder: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+    description: String? = null,
+) {
+    val input = rememberTextFieldState(text)
     val save = remember { FocusRequester() }
     PromptDialog(spoken = title, onDismiss = onDismiss) { initialFocus ->
         Text(text = title, style = MaterialTheme.typography.headlineSmall)
+        if (description != null) Text(text = description, style = MaterialTheme.typography.bodyMedium)
         KoiTextField(
             state = input,
-            label = stringResource(R.string.account_names_label),
+            label = label,
             placeholder = placeholder,
             imeAction = ImeAction.Done,
             onImeAction = { onSave(input.text.toString()) },
