@@ -152,7 +152,7 @@
     <string name="settings_auto_play_collection">Auto-play next movie in collection</string>
     <string name="settings_auto_play_collection_detail">When a movie ends, the next one in its collection starts, in release order</string>
     <string name="settings_suggest_after_play">Suggest what to watch next</string>
-    <string name="settings_suggest_after_play_detail">When a movie or the last episode of a show ends, list other titles in its collection and similar titles. When off, playback returns to the detail page</string>
+    <string name="settings_suggest_after_play_detail">When a movie or the last episode of a show ends, list other titles in its collection and similar titles. When off, playback returns to the page you started from. Not used with Simple interface</string>
     <string name="settings_skip_intro">Skip intro</string>
     <string name="settings_skip_outro">Skip credits</string>
     <string name="settings_skip_outro_detail">When nothing follows the credits, the next episode starts right away if auto-play is on; otherwise playback ends</string>
@@ -274,7 +274,7 @@
     <string name="settings_subtitle_keywords">Subtitle keywords</string>
     <string name="settings_subtitle_keywords_detail">When there are several subtitles in the same language, prefer the ones with these words in the title. Subtitles you picked for a series take priority</string>
     <string name="settings_subtitle_keywords_label">Words</string>
-    <string name="settings_subtitle_keywords_placeholder">For example: Signs, SDH</string>
+    <string name="settings_subtitle_keywords_placeholder">For example: Full, Dialogue</string>
     <string name="settings_subtitle_keywords_hint">Separate words with commas; earlier ones come first.</string>
     <string name="settings_understood_languages">Languages you understand</string>
     <string name="settings_understood_languages_none">None selected</string>

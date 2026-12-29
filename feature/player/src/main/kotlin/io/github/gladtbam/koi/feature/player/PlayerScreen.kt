@@ -46,6 +46,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.SeekSeconds
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.seriesTitle
@@ -68,7 +69,9 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val remoteMessage by viewModel.remoteMessage.collectAsStateWithLifecycle()
-    val keyBindings by viewModel.keyBindings.collectAsStateWithLifecycle()
+    val allKeyBindings by viewModel.keyBindings.collectAsStateWithLifecycle()
+    val simple = LocalInterfaceEffects.current.simple
+    val keyBindings = remember(allKeyBindings, simple) { if (simple) allKeyBindings.simple() else allKeyBindings }
     val seekSeconds by viewModel.seekSeconds.collectAsStateWithLifecycle()
     val subtitlePage by viewModel.subtitlePageState.collectAsStateWithLifecycle()
     val screenshotCount by viewModel.screenshotCount.collectAsStateWithLifecycle()
@@ -194,6 +197,7 @@ private fun PlaybackContent(
 
     val currentState by rememberUpdatedState(state)
     val currentBindings by rememberUpdatedState(keyBindings)
+    val currentSimple by rememberUpdatedState(LocalInterfaceEffects.current.simple)
     val currentSeekSeconds by rememberUpdatedState(seekSeconds)
     val currentOnExit by rememberUpdatedState(onExit)
     val currentOnKeyFeedback by rememberUpdatedState(onKeyFeedback)
@@ -210,6 +214,7 @@ private fun PlaybackContent(
         PlayerKeys(
             state = { currentState },
             bindings = { currentBindings },
+            simple = { currentSimple },
             seekSeconds = { currentSeekSeconds },
             player = player,
             actions = actions,
@@ -257,7 +262,8 @@ private fun PlaybackContent(
             // 控制栏收起时焦点在整个画面上。上面有别的内容时不能有文字，不然读屏会把焦点从面板拉回画面
             .then(if (overlays.takesFocus || state.error != null) Modifier else Modifier.spokenAs(spokenTitle))
             .onPreviewKeyEvent { event ->
-                interactions++
+                // 按住加速时不停地收到重复，不算在操作，控制栏照常收起
+                if (!state.fastWhileHeld) interactions++
                 event.toInput()?.let(keys::onPreviewKey) == true
             }
             .onKeyEvent { event -> event.toInput()?.let(keys::onKey) == true }

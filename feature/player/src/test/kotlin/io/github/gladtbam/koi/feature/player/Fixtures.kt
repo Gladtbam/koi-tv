@@ -109,7 +109,12 @@ internal val streamSource =
 /** 判断规则在 player:engine 里测过，这里只看问设备时带上了什么、答案怎么用。[reason] 返回 null 时能直接播放。 */
 internal class FakePlaybackDevice : PlaybackDevice {
     var reason: (StreamQuality, DecodeOptions) -> TranscodeReason? = { _, _ -> null }
+
+    /** 服务器一定要重新编码视频。 */
     var reencodes = false
+
+    /** 设备能硬解 HEVC，请服务器转码时先要它。 */
+    var hevc = false
     var hdr: (HdrVideoMode, serverAllowed: Boolean) -> HdrOutput = { _, _ -> HdrOutput.ORIGINAL }
 
     override fun hdrOutput(version: MediaVersion, mode: HdrVideoMode, serverAllowed: Boolean) = hdr(mode, serverAllowed)
@@ -140,15 +145,16 @@ internal class FakePlaybackDevice : PlaybackDevice {
         failedAudio: Boolean,
         quality: StreamQuality,
         options: DecodeOptions,
+        avoidHevc: Boolean,
     ) = TranscodeRequest(
         audioIndex = audioIndex,
-        videoCodecs = listOf("h264"),
+        videoCodecs = if (hevc && !avoidHevc) listOf("hevc", "h264") else listOf("h264"),
         audioCodecs = listOf("aac"),
         maxWidth = quality.maxWidth ?: 0,
         maxHeight = 0,
         maxBitrate = 0,
         maxAudioChannels = 2,
-        allowVideoCopy = !failedVideo,
+        allowVideoCopy = !failedVideo && !reencodes,
         allowAudioCopy = !failedAudio,
     )
 }

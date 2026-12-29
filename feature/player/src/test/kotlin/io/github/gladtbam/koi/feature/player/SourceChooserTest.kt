@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerVideo
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VideoDecoding
@@ -67,7 +68,10 @@ class SourceChooserTest {
     @Test
     fun `解不了时请服务器转，出过错的那一路不原样转发`() = runTest {
         device.reason = { _, _ -> TranscodeReason.VIDEO }
-        assertEquals(SourceChoice.Ready(streamSource, TranscodeReason.VIDEO), choose(plan))
+        assertEquals(
+            SourceChoice.Ready(streamSource.copy(serverVideo = ServerVideo.COPIED), TranscodeReason.VIDEO),
+            choose(plan),
+        )
         assertFalse(chooser.playsDirectly(plan))
         assertEquals(1, server.requests.single().audioIndex)
         assertTrue(server.requests.single().allowVideoCopy)
@@ -113,10 +117,10 @@ class SourceChooserTest {
         assertTrue(server.requests.isEmpty())
 
         device.reencodes = false
-        assertEquals(streamSource, ready(remuxOnly).source)
+        assertEquals(ServerVideo.COPIED, ready(remuxOnly).source.serverVideo)
         // 还没读到权限时当作允许
         device.reencodes = true
-        assertEquals(streamSource, ready(plan.copy(permissions = null)).source)
+        assertEquals(ServerVideo.H264, ready(plan.copy(permissions = null)).source.serverVideo)
     }
 
     @Test
@@ -213,5 +217,18 @@ class SourceChooserTest {
         server.result = ServerResult.Failure(ServerError.SESSION_EXPIRED)
         assertNull(chooser.start(playing, 1, plans()))
         assertTrue(denied.isEmpty())
+    }
+
+    @Test
+    fun `记下服务器给的视频是怎么来的，HEVC 出过错以后只要 H_264`() = runTest {
+        device.reason = { _, _ -> TranscodeReason.QUALITY }
+        assertNull(SourceChoice.Ready(originalSource, reason = null).source.serverVideo)
+        assertEquals(ServerVideo.COPIED, ready(plan).source.serverVideo)
+        device.reencodes = true
+        assertEquals(ServerVideo.H264, ready(plan).source.serverVideo)
+        device.hevc = true
+        assertEquals(ServerVideo.HEVC, ready(plan).source.serverVideo)
+        assertEquals(ServerVideo.H264, ready(plan.copy(avoidHevc = true)).source.serverVideo)
+        assertEquals(listOf("h264"), server.requests.last().videoCodecs)
     }
 }

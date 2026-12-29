@@ -155,7 +155,8 @@ fun KoiDrawerScaffold(
                             )
                         }
                     }
-                    if (syncPlayLabel != null && !simple) {
+                    // 在组里时要能离开
+                    if (syncPlayLabel != null && (!simple || inSyncPlayGroup)) {
                         DrawerItem(
                             icon = KoiIcons.Group,
                             label = syncPlayLabel,

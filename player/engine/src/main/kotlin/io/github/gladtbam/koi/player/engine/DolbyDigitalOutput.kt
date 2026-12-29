@@ -63,6 +63,10 @@ internal class DolbyDigitalAudioSink(
     private var queuedUntilUs = 0L
     private var finished = false
 
+    /** 片子的开头在播放器时间轴上的位置；[positionKnown] 是已经告诉 [pipeline] 现在播到片子的哪里。 */
+    private var streamOffsetUs = 0L
+    private var positionKnown = false
+
     override fun supportsFormat(format: Format): Boolean =
         output.enabled && isSurroundPcm(format) && allowed() && super.supportsFormat(AC3_FORMAT)
 
@@ -99,7 +103,17 @@ internal class DolbyDigitalAudioSink(
         return drain()
     }
 
+    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
+        streamOffsetUs = outputStreamOffsetUs
+        super.setOutputStreamOffsetUs(outputStreamOffsetUs)
+    }
+
     private fun queue(buffer: ByteBuffer, presentationTimeUs: Long) {
+        if (!positionKnown) {
+            // 和 DefaultAudioSink 一样，跳转后收到第一段声音才知道从哪里开始
+            positionKnown = true
+            pipeline.flush(AudioProcessor.StreamMetadata(presentationTimeUs - streamOffsetUs))
+        }
         val encoder = encoder ?: createEncoder(inputFormat.sampleRate, inputFormat.channelCount).also { encoder = it }
         val samples = buffer.remaining() / inputFormat.bytesPerFrame
         queuedSamples += samples
@@ -191,6 +205,7 @@ internal class DolbyDigitalAudioSink(
         encoder = null
         pending = false
         finished = false
+        positionKnown = false
         queuedSamples = 0
         encodedFrames = 0
     }

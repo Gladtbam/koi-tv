@@ -58,16 +58,21 @@ class KoiScreen private constructor(
     }
 
     /** 按遥控器上的键，[keyCodes] 依次按。 */
-    fun press(vararg keyCodes: Int) = keyCodes.forEach { keyCode ->
+    fun press(vararg keyCodes: Int) = keyCodes.forEach { sendKey(it, repeats = 0) }
+
+    /** 按住遥控器上的 [keyCode]，收到两次重复才松开，算长按。 */
+    fun hold(keyCode: Int) = sendKey(keyCode, repeats = 2)
+
+    private fun sendKey(keyCode: Int, repeats: Int) {
         val downTime = SystemClock.uptimeMillis()
-        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-            inject(
-                KeyEvent(
-                    downTime, SystemClock.uptimeMillis(), action, keyCode, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
-                    InputDevice.SOURCE_DPAD,
-                ),
-            )
-        }
+        fun send(action: Int, repeat: Int = 0) = inject(
+            KeyEvent(
+                downTime, SystemClock.uptimeMillis(), action, keyCode, repeat, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                0, InputDevice.SOURCE_DPAD,
+            ),
+        )
+        for (repeat in 0..repeats) send(KeyEvent.ACTION_DOWN, repeat)
+        send(KeyEvent.ACTION_UP)
         compose.waitForIdle()
     }
 

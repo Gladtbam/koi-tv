@@ -49,6 +49,10 @@ class SegmentSkippingTest {
         override fun undoSkip(request: PlaybackRequest) {
             done += "换回 ${request.itemId} ${request.startPositionMillis} ${request.exactPosition}"
         }
+
+        override fun onWrongSound(playing: PlayingItem, sound: RepeatedSound) {
+            done += "${playing.id} 认错了 ${sound.frames.first()}"
+        }
     }
 
     private val intro = MediaSegment(SegmentType.INTRO, 60_000, 150_000)
@@ -85,6 +89,43 @@ class SegmentSkippingTest {
         assertEquals(setOf(sound), episode.result("e1").skipped)
         episode.segments[intro] = sound.confirm()
         assertTrue(skipping.autoSkip(intro))
+    }
+
+    @Test
+    fun `撤销了听出来的，以后不再自动跳；服务器标的、不记录的播放不管`() = runTest {
+        val skipping = skipping()
+        skipping.autoSkip(intro)
+        skipping.undo()
+        assertEquals(listOf("跳到 150000", "跳到 60000"), done)
+        val episode = HeardEpisode(EpisodeSound(1_400_000) {})
+        episode.segments[intro] = RepeatedSound(IntArray(160) { it + 7 }, confirmed = true)
+        stage.playing!!.heard = episode
+        done.clear()
+        skipping.autoSkip(intro)
+        skipping.undo()
+        assertEquals(listOf("跳到 150000", "e1 认错了 7", "跳到 60000"), done)
+        assertFalse("这一集里倒回去再播到也不跳", skipping.autoSkip(intro))
+        done.clear()
+        val unrecorded = HeardEpisode(EpisodeSound(1_400_000) {})
+        unrecorded.segments += episode.segments
+        stage.playing!!.heard = unrecorded
+        stage.update { it.copy(recorded = false) }
+        skipping.autoSkip(intro)
+        skipping.undo()
+        assertEquals(listOf("跳到 150000", "跳到 60000"), done)
+        assertFalse(skipping.autoSkip(intro))
+    }
+
+    @Test
+    fun `没播到片段里时不自动跳，不会跳回前面去`() = runTest {
+        position = 1_200_000
+        assertFalse(skipping().autoSkip(intro))
+        position = 10_000
+        assertFalse(skipping().autoSkip(intro))
+        assertTrue(done.isEmpty())
+        // 声音交给音频输出比画面早一点
+        position = 57_000
+        assertTrue(skipping().autoSkip(intro))
     }
 
     @Test

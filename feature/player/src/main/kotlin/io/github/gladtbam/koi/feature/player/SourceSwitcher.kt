@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.player
 import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerVideo
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.player.engine.TrackMatch
@@ -183,6 +184,16 @@ internal class SourceSwitcher(
                 transcodeAllowed = !playing.serverRefused,
             )
         }
+    }
+
+    /**
+     * 出错后重试时要不要重新选播放方式。设备解不了、服务器当时又请求不到的，再请求一次，不然只会重复同样的错误；
+     * 服务器转出来的 HEVC 出过错的，也要请求别的。直接播放本来能放、只是断了网或读取出错的（[interrupted]），照原样接着播。
+     */
+    fun retriesWithNewSource(interrupted: Boolean): Boolean {
+        val playing = stage.playing ?: return false
+        if (stage.isServerStream) return stage.source?.serverVideo == ServerVideo.HEVC && plans.avoidHevc
+        return !interrupted && (playing.decodeFailure != null || playing.transcodeError != null)
     }
 
     /** 不换了，接着用现在的播放器。 */

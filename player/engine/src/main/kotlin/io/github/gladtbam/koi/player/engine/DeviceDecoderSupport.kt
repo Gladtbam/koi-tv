@@ -152,13 +152,8 @@ internal class DeviceDecoderSupport(
         return DecoderKind.FFMPEG.takeIf { canDecodeVideo(video) }
     }
 
-    /**
-     * 服务器转出来的都是 8 位的，但 Jellyfin 的播放列表里照片源写：片源是 10 位的就写成 10 位，
-     * 解码器不支持 10 位时 Media3 不会用它，所以跟着片源要求。
-     */
     override fun prefersHevc(video: VideoStream): Boolean {
-        if (video.dynamicRange != DynamicRange.SDR) return false
-        val profiles = if ((video.bitDepth ?: 8) > 8) HEVC_MAIN_10 else emptySet()
+        val profiles = transcodedHevcProfiles(video) ?: return false
         val frameRate = video.frameRate?.toDouble()?.takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
         return decoders(MimeTypes.VIDEO_H265)
             .any { !it.softwareOnly && it.canDecode(profiles, maxTranscodeWidth, maxTranscodeHeight, frameRate) }
@@ -253,6 +248,18 @@ internal class DeviceDecoderSupport(
         ): Boolean = !interlaced &&
             width.toLong() * height * frameRate <= FFMPEG_MAX_PIXEL_RATE &&
             ffmpegSupports(mimeType)
+
+        /**
+         * [video] 请服务器转成 HEVC 时，解码器要支持哪些 profile，空集合表示哪个都行；不能要 HEVC 时为 null。
+         *
+         * 服务器转出来的都是 8 位的，但 Jellyfin 的播放列表里照片源写：片源是 10 位的就写成 10 位，
+         * 解码器不支持 10 位时 Media3 不会用它，所以跟着片源要求。
+         */
+        fun transcodedHevcProfiles(video: VideoStream): Set<Int>? = when {
+            video.dynamicRange != DynamicRange.SDR -> null
+            (video.bitDepth ?: 8) > 8 -> HEVC_MAIN_10
+            else -> emptySet()
+        }
 
         const val DEFAULT_FRAME_RATE = 24.0
 

@@ -48,6 +48,9 @@ class PlayPlans internal constructor(
     /** 选的画质；开始播放第一集时取设置里的默认画质，之后自动播放的下一集照样用。 */
     var quality: StreamQuality? = null
 
+    /** 服务器转出来的 HEVC 出过错：这次观看内都只要 H.264，下一集也不再试。 */
+    var avoidHevc = false
+
     /** 播放中在“画质”里手动选过：之后不再按网速自动调整，自动播放的下一集也一样。 */
     var qualityPicked = false
 
@@ -116,10 +119,11 @@ class PlayPlans internal constructor(
         },
         loweredForBandwidth = playing.autoQuality != null,
         decoding = if (playing.softwareFallback) VideoDecoding.SOFTWARE else playing.videoDecoding,
-        hdrMode = settings.of(playing.session).hdrVideo,
+        hdrMode = settings.hdrVideo(),
         permissions = permissions,
         serverRefused = playing.serverRefused,
         failure = playing.decodeFailure,
+        avoidHevc = avoidHevc,
     )
 
     /** 接下来播 [detail] 的 [version] 时会怎么播，和真的开始播放时一样选。 */
@@ -141,6 +145,7 @@ class PlayPlans internal constructor(
             decoding = memory.videoDecoding(session, group),
             hdrMode = settings.hdrVideo,
             permissions = permissions,
+            avoidHevc = avoidHevc,
         )
     }
 }

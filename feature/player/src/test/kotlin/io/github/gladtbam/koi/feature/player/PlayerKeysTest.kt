@@ -97,6 +97,7 @@ class PlayerKeysTest {
     private val player = FixedPlayer()
     private val overlays = PlayerOverlays()
     private val scrubber = Scrubber(player, actions)
+    private var simple = false
     private var exits = 0
     private var screenshots = 0
     private val feedback = mutableListOf<KeyFeedback>()
@@ -104,6 +105,7 @@ class PlayerKeysTest {
     private val keys = PlayerKeys(
         state = { state },
         bindings = { bindings },
+        simple = { simple },
         seekSeconds = { SeekSeconds() },
         player = player,
         actions = actions,
@@ -166,7 +168,22 @@ class PlayerKeysTest {
         actions.log.clear()
         state = state.copy(wantsToPlay = false)
         assertFalse(press(KeyEvent.KEYCODE_PROG_RED))
+        state = state.copy(wantsToPlay = true)
+        overlays.frameStep = true
+        press(KeyEvent.KEYCODE_PROG_RED)
         assertEquals(emptyList<String>(), actions.log)
+    }
+
+    @Test
+    fun `简洁界面里没有章节那一排，绑了键也不打开`() {
+        state = state.copy(chapters = listOf(Chapter(0, "OP"), Chapter(90_000, "A")))
+        bind(KeyEvent.KEYCODE_PROG_RED, RemoteAction.CHAPTER_PANEL)
+        simple = true
+        assertFalse(press(KeyEvent.KEYCODE_PROG_RED))
+        assertFalse(overlays.controls)
+        simple = false
+        assertTrue(press(KeyEvent.KEYCODE_PROG_RED))
+        assertEquals(OsdRow.CHAPTERS, overlays.row)
     }
 
     private fun bind(keyCode: Int, action: RemoteAction) {

@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.model.allowsServerStream
 import io.github.gladtbam.koi.player.engine.DecodeFailure
 import io.github.gladtbam.koi.player.engine.DecodeOptions
 import io.github.gladtbam.koi.player.engine.DecodingAbility
+import io.github.gladtbam.koi.player.engine.DirectPlayCheck
 import io.github.gladtbam.koi.player.engine.HdrOutput
 import io.github.gladtbam.koi.player.engine.PlaybackDevice
 import io.github.gladtbam.koi.player.engine.TranscodeReason
@@ -40,6 +41,8 @@ internal data class PlayPlan(
     val serverRefused: Boolean = false,
     /** 直接播放已经出过错，一定要请服务器。 */
     val failure: DecodeFailure? = null,
+    /** 服务器转出来的 HEVC 出过错，只要 H.264。 */
+    val avoidHevc: Boolean = false,
 )
 
 /** 选好的播放方式。 */
@@ -91,12 +94,13 @@ internal class SourceChooser(
                 failedAudio = plan.failure?.audio == true,
                 quality = quality,
                 options = check.options,
+                avoidHevc = plan.avoidHevc,
             )
         }
         return when (val result = server.transcodeSource(session, itemId, version, request)) {
             // 服务器原样复制视频（只换容器或音频）时，HDR 还是由本机转，选了软解的也照样软解
             is ServerResult.Success -> SourceChoice.Ready(
-                result.value,
+                result.value.copy(serverVideo = request.serverVideo(version.video)),
                 check.reason,
                 convertHdr = check.convertHdr && !reencodeVideo,
                 softwareVideo = check.softwareVideo && !reencodeVideo,

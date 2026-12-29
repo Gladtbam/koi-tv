@@ -359,7 +359,12 @@ class CastViewModel @Inject constructor(
         val keywords = SubtitleKeywords(startingSettings.subtitleKeywords)
         val languages = startingSettings.languages
         when (val subtitle = languages.subtitleIn(version, audio ?: state.selectedAudio, keywords)) {
-            SubtitleChoice.Default -> Unit
+            // 文件里标的默认那条，同一种语言里有更合关键词的就换
+            SubtitleChoice.Default -> {
+                val current = state.selectedSubtitle ?: return
+                val better = keywords.betterThan(current, version)
+                if (better != current) selectSubtitle(better)
+            }
             SubtitleChoice.Off -> selectSubtitle(null)
             is SubtitleChoice.Track -> selectSubtitle(subtitle.index)
         }

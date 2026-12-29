@@ -5,7 +5,21 @@ import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 
 /** 播放页用的按键对应：按一下和长按各一份，都不含无操作的键。 */
-data class KeyBindings(val press: Map<Int, RemoteAction>, val longPress: Map<Int, RemoteAction>)
+data class KeyBindings(val press: Map<Int, RemoteAction>, val longPress: Map<Int, RemoteAction>) {
+    /**
+     * 简洁界面用的：长按上下键默认换音轨、换字幕，按久一点就会误触，换了以后整部剧都记住，控制栏上又没有按钮换回来，
+     * 所以不要。自己绑到别的键上的照常。
+     */
+    fun simple(): KeyBindings = copy(
+        longPress = longPress.filterNot { (key, action) ->
+            action in TRACK_ACTIONS && action == RemoteKeyBindings.LONG_PRESS_DEFAULTS[key]
+        },
+    )
+
+    private companion object {
+        val TRACK_ACTIONS = setOf(RemoteAction.NEXT_AUDIO, RemoteAction.NEXT_SUBTITLE)
+    }
+}
 
 /**
  * 遥控器按键和操作的对应。按键用 Android 的按键码（[KeyEvent] 的 KEYCODE_*）。

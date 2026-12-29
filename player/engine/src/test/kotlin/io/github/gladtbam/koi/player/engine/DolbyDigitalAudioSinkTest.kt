@@ -3,6 +3,8 @@ package io.github.gladtbam.koi.player.engine
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.exoplayer.audio.AudioSink
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
@@ -203,5 +205,34 @@ class DolbyDigitalAudioSinkTest {
         sink.reset()
         assertFalse(output.active)
         assertTrue(encoders.single().closed)
+    }
+
+    @Test
+    fun `每次跳转后告诉处理链现在播到片子的哪里`() {
+        val positions = mutableListOf<Long>()
+        val spy = object : BaseAudioProcessor() {
+            override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat) = inputAudioFormat
+
+            override fun queueInput(inputBuffer: ByteBuffer) {
+                replaceOutputBuffer(inputBuffer.remaining()).put(inputBuffer).flip()
+            }
+
+            override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+                positions += streamMetadata.positionOffsetUs
+            }
+        }
+        val sink = DolbyDigitalAudioSink(target, output, { true }, listOf(spy)) { rate, channels ->
+            FakeEncoder(rate, channels)
+        }
+        sink.configure(AudioSink.AudioSinkConfig.Builder(pcm(6)).build())
+        sink.setOutputStreamOffsetUs(1_000_000)
+        sink.handleBuffer(samples(1024), 1_201_000_000, 1)
+        assertEquals("从第 20 分钟接着看", 1_200_000_000, positions.last())
+        val flushes = positions.size
+        sink.handleBuffer(samples(1024), 1_201_021_333, 1)
+        assertEquals("接着播的不再说", flushes, positions.size)
+        sink.flush()
+        sink.handleBuffer(samples(1024), 61_000_000, 1)
+        assertEquals("跳到第 1 分钟", 60_000_000, positions.last())
     }
 }

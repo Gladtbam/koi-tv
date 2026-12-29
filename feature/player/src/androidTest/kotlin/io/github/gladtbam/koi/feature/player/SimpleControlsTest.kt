@@ -37,6 +37,7 @@ class SimpleControlsTest {
                 state = PlayerUiState.Ready(
                     item = MediaItem(id = "e2", type = MediaType.EPISODE, name = "第二集"),
                     chapters = listOf(Chapter(0, "开头"), Chapter(500_000, "中间")),
+                    seasonEpisodes = listOf("e1", "e2", "e3").map { MediaItem(it, MediaType.EPISODE, name = it) },
                     queuedPrevious = true,
                     queuedNext = true,
                 ),
@@ -79,7 +80,7 @@ class SimpleControlsTest {
         assertEquals(listOf("上一集", "快退", "播放", "快进", "下一集"), pressed.distinct())
         pressed.clear()
         screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
-        assertEquals("下面没有章节可以选", emptyList<String>(), pressed)
+        assertEquals("下面没有章节和剧集可以选", emptyList<String>(), pressed)
     }
 
     @Test

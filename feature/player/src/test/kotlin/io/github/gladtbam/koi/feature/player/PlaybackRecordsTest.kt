@@ -6,8 +6,10 @@ import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
 import io.github.gladtbam.koi.core.testing.FakeSeriesSoundsRepository
 import io.github.gladtbam.koi.core.testing.unused
+import io.github.gladtbam.koi.player.engine.EpisodeSound
 import io.github.gladtbam.koi.player.engine.FontSubstitution
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -33,7 +35,8 @@ class PlaybackRecordsTest {
 
     private val sounds = FakeSeriesSoundsRepository()
 
-    private fun TestScope.records() = PlaybackRecords(fontRules, memory, sounds, this)
+    private fun TestScope.records() =
+        PlaybackRecords(fontRules, memory, sounds, this, StandardTestDispatcher(testScheduler))
 
     @Test
     fun `记下找不到的字体和量到的响度`() = runTest {
@@ -85,5 +88,18 @@ class PlaybackRecordsTest {
         assertEquals(Loudness.UNSURE_SECONDS, item.loudnessFor(2, PlayMethod.DIRECT_PLAY)!!.seconds)
         item.loudness = Loudness(-20f, 700f)
         assertEquals(Loudness.UNSURE_SECONDS, item.loudnessFor(2, PlayMethod.TRANSCODE)!!.seconds)
+    }
+
+    @Test
+    fun `不记录的播放不存听到的声音`() = runTest {
+        val sound = EpisodeSound(24 * 60_000L) {}
+        repeat(3_000) { sound.hear(it, it + 1) }
+        item.heard = HeardEpisode(sound)
+        records().keep(item, recorded = false, emptyList(), loudness = null)
+        advanceUntilIdle()
+        assertTrue(sounds.saved.isEmpty())
+        records().keep(item, recorded = true, emptyList(), loudness = null)
+        advanceUntilIdle()
+        assertEquals("e1", sounds.saved.values.single().opening?.itemId)
     }
 }

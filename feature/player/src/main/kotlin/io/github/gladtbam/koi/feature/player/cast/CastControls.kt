@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.tv.material3.MaterialTheme
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.SeekSeconds
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.feature.player.BUTTON_GAP
 import io.github.gladtbam.koi.feature.player.Clock
 import io.github.gladtbam.koi.feature.player.OsdButton
@@ -44,6 +45,7 @@ internal fun CastControls(
     onBottomBarTop: (Float) -> Unit,
 ) {
     val progress = rememberOsdProgress(player, scrubber.target)
+    val simple = LocalInterfaceEffects.current.simple
     // 从进度条按下键先到播放暂停
     val playFocus = remember { FocusRequester() }
     OsdFrame(
@@ -70,16 +72,23 @@ internal fun CastControls(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
             ) {
-                TransportButtons(state.wantsToPlay, seekSeconds, playFocus, onSeekBy, onTogglePlay, onStop)
+                TransportButtons(
+                    state.wantsToPlay,
+                    seekSeconds,
+                    playFocus,
+                    onSeekBy,
+                    onTogglePlay,
+                    onStop.takeUnless { simple },
+                )
                 Spacer(modifier = Modifier.weight(1f))
-                if (state.subtitleOptions.isNotEmpty()) {
+                if (state.subtitleOptions.isNotEmpty() && !simple) {
                     OsdButton(
                         KoiIcons.Subtitles,
                         stringResource(R.string.player_subtitles),
                         { onOpenPanel(SidePanel.Subtitles) },
                     )
                 }
-                if (state.audioOptions.isNotEmpty()) {
+                if (state.audioOptions.isNotEmpty() && !simple) {
                     OsdButton(
                         KoiIcons.VolumeUp,
                         stringResource(R.string.player_audio),

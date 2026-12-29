@@ -35,6 +35,7 @@ import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.designsystem.onPointerActivity
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.joinWithDot
@@ -145,8 +146,10 @@ private fun CastContent(
     // 每次按键加一，用来重新计算收起控制栏的时间
     var interactions by remember { mutableIntStateOf(0) }
 
-    val bindings = remember(settings.remoteKeyBindings, settings.remoteLongPressBindings) {
+    val simple = LocalInterfaceEffects.current.simple
+    val bindings = remember(settings.remoteKeyBindings, settings.remoteLongPressBindings, simple) {
         RemoteKeyBindings.resolveAll(settings.remoteKeyBindings, settings.remoteLongPressBindings)
+            .let { if (simple) it.simple() else it }
     }
     val currentState by rememberUpdatedState(state)
     val currentBindings by rememberUpdatedState(bindings)

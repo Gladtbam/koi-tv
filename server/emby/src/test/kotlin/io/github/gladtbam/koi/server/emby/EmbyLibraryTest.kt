@@ -46,6 +46,16 @@ class EmbyLibraryTest {
 
     private val failingPaths = mutableSetOf<String>()
 
+    /** 从 e1 往后列时，中间隔着这么多没有文件的集，最后是有文件的 e9；为 null 时后面什么都没有。 */
+    private var gap: Int? = 0
+
+    private fun following(limit: Int): String {
+        fun episode(id: String, location: String) = """{"Id":"$id","Type":"Episode","LocationType":"$location"}"""
+        val rest = gap?.let { List(it) { index -> episode("v$index", "Virtual") } + episode("e9", "FileSystem") }
+        val all = listOf(episode("e1", "FileSystem")) + rest.orEmpty()
+        return all.take(limit).joinToString(",", """{"Items":[""", "]}")
+    }
+
     /** 对各个接口回的状态码；没有的回 200。 */
     private val statuses = mutableMapOf<String, Int>()
 
@@ -63,7 +73,11 @@ class EmbyLibraryTest {
                         "OfficialRatings" -> """{"Items":[{"Name":"PG-13","Id":5},{"Name":"TV-14"},{"Name":""}]}"""
                         "Upcoming" -> UPCOMING
                         "Persons" -> PERSONS
-                        "Episodes", "Missing" -> EPISODES
+                        "Episodes", "Missing" -> if (url.queryParameter("StartItemId") == null) {
+                            EPISODES
+                        } else {
+                            following(url.queryParameter("Limit")!!.toInt())
+                        }
                         "Items" -> when (url.queryParameter("SortBy")) {
                             "DatePlayed" -> HISTORY
                             "DateCreated" -> ADDED
@@ -329,6 +343,20 @@ class EmbyLibraryTest {
         assertEquals("DateCreated", requests.single().queryParameter("Fields"))
         assertEquals(listOf("a1" to Instant.parse("2026-12-22T21:33:55Z")), added.map { it.item.id to it.addedAt })
         assertEquals("s1", added.single().item.seriesId)
+    }
+
+    @Test
+    fun `下一集跳过没有文件的，隔得再多也找得到，不当成最后一集`() = runBlocking {
+        suspend fun next() = (service.nextEpisode(session, "s1", "e1") as ServerResult.Success).value?.id
+        gap = 2
+        assertEquals("e9", next())
+        assertEquals("平时只问一次", 1, requests.size)
+        gap = 30
+        assertEquals("e9", next())
+        requests.clear()
+        gap = null
+        assertEquals(null, next())
+        assertEquals(1, requests.size)
     }
 
     @Test

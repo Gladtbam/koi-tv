@@ -53,6 +53,7 @@ import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
+import io.github.gladtbam.koi.core.model.RepeatedSound
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -453,6 +454,8 @@ class PlayerViewModel @AssistedInject constructor(
             }
 
             override fun undoSkip(request: PlaybackRequest) = switcher.undoSkip(request)
+
+            override fun onWrongSound(playing: PlayingItem, sound: RepeatedSound) = records.doubt(playing, sound)
         },
     )
 
@@ -468,7 +471,8 @@ class PlayerViewModel @AssistedInject constructor(
         playbackSettings,
         notices,
         object : DecodeRescue.Host {
-            override val isServerStream get() = stage.isServerStream
+            override val serverVideo get() = source?.serverVideo
+            override var avoidHevc by plans::avoidHevc
             override val softwareVideo get() = this@PlayerViewModel.softwareVideo
             override val switching get() = sourceSwitcher.isSwitching
             override val canTranscodeVideo get() = plans.canTranscodeVideo
@@ -559,7 +563,7 @@ class PlayerViewModel @AssistedInject constructor(
             when {
                 error.isUnauthorized() -> problems.onUnauthorized(error.errorCode)
                 failure != null -> rescue.onFailure(failure, error.errorCode)
-                else -> problems.show(error.errorCode)
+                else -> rescue.onReadError(error.errorCode)
             }
         }
     }
@@ -735,11 +739,7 @@ class PlayerViewModel @AssistedInject constructor(
             load(target)
             return
         }
-        // 设备解不了、服务器当时又请求不到的，重试时再请求一次，不然只会重复同样的错误。
-        // 直接播放本来能放、只是断了网或读取出错的，照原样接着播
-        if (!stage.isServerStream && !problems.wasInterrupted &&
-            (playing.decodeFailure != null || playing.transcodeError != null)
-        ) {
+        if (sourceSwitcher.retriesWithNewSource(problems.wasInterrupted)) {
             playing.forgetTranscodeError()
             stage.update { it.copy(error = null, isBuffering = true) }
             sourceSwitcher.switch(tracks.audio) { problems.show(problems.lastErrorCode) }

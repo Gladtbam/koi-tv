@@ -19,11 +19,15 @@ class HeardSound(val sound: RepeatedSound, val startMillis: Long, val endMillis:
 class EpisodeSound(durationMillis: Long, private val onHeard: (HeardSound) -> Unit) {
     private val total = SoundPrint.frameAt(durationMillis)
     private val openingFrames = IntArray(min(total / 2, OPENING_MINUTES * FRAMES_PER_MINUTE))
-    private val endingStart = max(total / 2, total - ENDING_MINUTES * FRAMES_PER_MINUTE)
+
+    /** 结尾的指纹从片子的第几帧开始。 */
+    val endingStart = max(total / 2, total - ENDING_MINUTES * FRAMES_PER_MINUTE)
     private val endingFrames = IntArray(total - endingStart)
 
+    /** 还在听。 */
     @Volatile
-    private var stopped = false
+    var listening = true
+        private set
 
     @Volatile
     private var listeners = emptyList<SoundListener>()
@@ -41,14 +45,14 @@ class EpisodeSound(durationMillis: Long, private val onHeard: (HeardSound) -> Un
     /** 结尾的指纹。 */
     val ending: IntArray get() = endingFrames
 
-    /** 不用听了：服务器有片头片尾的数据。 */
+    /** 不用听了：服务器片头、片尾的数据都有。 */
     fun stop() {
-        stopped = true
+        listening = false
     }
 
     /** 要不要第 [frame] 帧：不要的不用算。 */
     internal fun wants(frame: Int): Boolean =
-        !stopped && (frame < openingFrames.size || frame in endingStart until total)
+        listening && (frame < openingFrames.size || frame in endingStart until total)
 
     /** 听到了第 [frame] 帧，指纹是 [print]。 */
     fun hear(frame: Int, print: Int) {

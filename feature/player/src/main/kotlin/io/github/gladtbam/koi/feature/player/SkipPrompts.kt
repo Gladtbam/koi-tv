@@ -58,6 +58,8 @@ internal fun TrackSkipSegments(
             delay(SEGMENT_POLL_MS)
         }
     }
+    // 认出片头就自动跳过时可能正按着左右键：不然跳过以后又会跳回去
+    LaunchedEffect(state.autoSkipped) { if (state.autoSkipped != null) scrubber.cancel() }
     // 每进入一个片段提示一次，过一会儿自己收起；退回去再进来会再提示。控制栏或面板打开时收起，
     // 关上时还在片段里就再提示一次：跳过只能在提示显示时按确认键
     LaunchedEffect(overlays.segment, overlays.covered) {

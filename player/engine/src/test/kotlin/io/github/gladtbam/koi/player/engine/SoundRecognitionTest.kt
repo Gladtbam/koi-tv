@@ -57,7 +57,8 @@ class SoundRecognitionTest {
             val count = minOf(333, end - index)
             val buffer = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder())
             repeat(count) { offset ->
-                val sample = samples[index + offset].toInt().toShort()
+                // 开头之前是先送的静音
+                val sample = samples.getOrElse(index + offset) { 0f }.toInt().toShort()
                 buffer.putShort(sample).putShort(sample)
             }
             buffer.flip()
@@ -153,6 +154,17 @@ class SoundRecognitionTest {
             assertTrue(SoundComparison.difference(whole.opening[frame], parts.opening[frame]) <= 2)
         }
         assertEquals(SoundPrint.UNKNOWN, parts.opening[50 * SoundPrint.FRAMES_PER_SECOND])
+    }
+
+    @Test
+    fun `开头先送一段静音时，片子里的位置不变`() {
+        val samples = episode(1, openingAt = 20.0)
+        val whole = listener().apply { play(samples, toSeconds = 40.0) }
+        val late = listener().apply { play(samples, fromSeconds = -1.5, toSeconds = 40.0) }
+        for (second in listOf(5, 15, 30)) {
+            val frame = second * SoundPrint.FRAMES_PER_SECOND
+            assertTrue(SoundComparison.difference(whole.opening[frame], late.opening[frame]) <= 2)
+        }
     }
 
     @Test

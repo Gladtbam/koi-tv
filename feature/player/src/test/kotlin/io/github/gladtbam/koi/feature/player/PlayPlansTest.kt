@@ -141,4 +141,29 @@ class PlayPlansTest {
         plans.useAccount(session(PlaybackPermissions.ALL.copy(videoTranscoding = false)))
         assertNull(plans.of(playing, 1).streamQuality)
     }
+
+    @Test
+    fun `服务器转的 HEVC 出过错，这次观看内都只要 H_264，提前看下一集时也一样`() = runTest {
+        val plans = plans()
+        assertFalse(plans.of(playing, 1).avoidHevc)
+        plans.avoidHevc = true
+        assertTrue(plans.of(playing, 1).avoidHevc)
+        assertTrue(plans.ahead(testSession, itemDetail(episode("e2")), mediaVersion()).avoidHevc)
+    }
+
+    @Test
+    fun `连外网地址时，下一集按外网的默认画质算`() = runTest {
+        settings.update { it.copy(awayQuality = StreamQuality.P720_3M, lowerQualityOnSlowNetwork = false) }
+        suspend fun quality(away: Boolean) = PlayPlans(
+            stage,
+            backgroundScope,
+            settings.forServers(away),
+            memory,
+            RecentBandwidth { null },
+            { null },
+            { },
+        ).ahead(testSession, itemDetail(episode("e2")), mediaVersion()).quality
+        assertEquals(StreamQuality.P720_3M, quality(away = true))
+        assertEquals(StreamQuality.AUTO, quality(away = false))
+    }
 }

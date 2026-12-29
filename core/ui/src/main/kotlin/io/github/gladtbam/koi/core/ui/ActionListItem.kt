@@ -54,7 +54,7 @@ fun ActionListItem(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        onLongClick = onLongClick,
+        onLongClick = onLongClick.takeUnless { LocalInterfaceEffects.current.simple },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,

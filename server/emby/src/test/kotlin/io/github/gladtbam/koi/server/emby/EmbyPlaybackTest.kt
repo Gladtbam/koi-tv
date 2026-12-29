@@ -115,6 +115,17 @@ class EmbyPlaybackTest {
     }
 
     @Test
+    fun `先要 HEVC 时排在 H_264 前面，两种都不超过设备的尺寸`() {
+        val info = transcodePlaybackInfo("u1", version, request.copy(videoCodecs = listOf("hevc", "h264")))
+        assertEquals("hevc,h264", info.deviceProfile.transcodingProfiles.single().videoCodec)
+        assertEquals("ts", info.deviceProfile.transcodingProfiles.single().container)
+        for (codec in listOf("h264", "hevc")) {
+            val limits = info.deviceProfile.codecProfiles.single { it.codec == codec }.conditions
+            assertEquals(listOf("Width" to "1920", "Height" to "1080"), limits.map { it.property to it.value })
+        }
+    }
+
+    @Test
     fun `转码地址接在 emby 路径后面，去掉令牌，片子里的字幕和字体单独下载`() {
         val response = PlaybackInfoResponseDto(
             mediaSources = listOf(

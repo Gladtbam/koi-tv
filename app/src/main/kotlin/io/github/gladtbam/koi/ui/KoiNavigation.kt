@@ -194,13 +194,17 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
             play(request)
         }
     }
+    // 不是用户在这里按出来的换页，开着的面板先收起
+    fun closePanels() {
+        syncPlayPanelOpen = false
+        accountPanelOpen = false
+        cardMenu = null
+        settingsGuard.dismiss()
+    }
     // 手机上按了首页、搜索或设置。没登录时不会收到
     LaunchedEffect(root) {
         navigationViewModel.openRequests.collect { page ->
-            syncPlayPanelOpen = false
-            accountPanelOpen = false
-            cardMenu = null
-            settingsGuard.dismiss()
+            closePanels()
             when (page) {
                 RemotePage.HOME -> backStack.openTopLevel(null)
                 RemotePage.SEARCH -> backStack.openTopLevel(SearchKey)
@@ -208,10 +212,12 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
             }
         }
     }
-    // 一部片放完、后面没有要接着放的。简洁界面不列，直接回到详情页
+    // 一部片放完、后面没有要接着放的。简洁界面不列，直接回到原来的页面
     LaunchedEffect(root, effects.simple) {
         navigationViewModel.finishedTitles.collect { finished ->
-            if (!effects.simple && root == HomeKey(finished.accountKey)) backStack.openAfterPlay(finished)
+            if (effects.simple || root != HomeKey(finished.accountKey)) return@collect
+            closePanels()
+            backStack.openAfterPlay(finished)
         }
     }
     ExitPrompt(atRoot = backStack.size <= 1)

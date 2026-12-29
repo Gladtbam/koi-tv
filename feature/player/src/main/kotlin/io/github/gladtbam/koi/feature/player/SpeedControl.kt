@@ -16,6 +16,8 @@ internal class SpeedControl(
     private val stage: PlayerStage,
     private val following: () -> Boolean,
     private val onLocked: () -> Unit,
+    /** 正在用的播放器改成这个速度。 */
+    private val play: (Float) -> Unit = { stage.playback.value?.playbackSpeed = it },
 ) : SpeedActions {
     /** 选的速度，这次观看内一直用：自动播下一集、换画质、改由服务器转码时照样设上；退出播放页后回到 1。 */
     var chosen = 1f
@@ -37,7 +39,7 @@ internal class SpeedControl(
     override fun set(speed: Float) {
         if (following()) return onLocked()
         chosen = speed
-        stage.playback.value?.playbackSpeed = speed
+        play(speed)
         stage.update { it.copy(playbackSpeed = speed) }
     }
 
@@ -45,7 +47,7 @@ internal class SpeedControl(
         if (held == this.held) return
         if (held && following()) return onLocked()
         show(held)
-        stage.playback.value?.playbackSpeed = if (held) maxOf(HELD_SPEED, chosen) else chosen
+        play(if (held) maxOf(HELD_SPEED, chosen) else chosen)
     }
 
     private fun show(held: Boolean) {

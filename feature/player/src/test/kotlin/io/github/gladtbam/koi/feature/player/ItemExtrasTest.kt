@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.PlaybackService
+import io.github.gladtbam.koi.core.model.RepeatedSound
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -12,13 +13,16 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
+import io.github.gladtbam.koi.player.engine.EpisodeSound
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,6 +63,27 @@ class ItemExtrasTest {
         extras().load(testSession, itemDetail(item))
         runCurrent()
         assertEquals(listOf(intro), stage.ready?.skipSegments)
+    }
+
+    @Test
+    fun `服务器只标了片头时留着听出来的片尾，两种都标了就不用再听`() = runTest {
+        val outro = MediaSegment(SegmentType.OUTRO, 1_300_000, 1_390_000)
+        val heard = HeardEpisode(EpisodeSound(1_400_000) {})
+        heard.segments[outro] = RepeatedSound(IntArray(160) { it + 1 })
+        heard.segments[MediaSegment(SegmentType.INTRO, 60_000, 150_000)] = RepeatedSound(IntArray(160) { it + 2 })
+        stage.playing!!.heard = heard
+        segments = ServerResult.Success(listOf(intro))
+        extras().load(testSession, itemDetail(item))
+        runCurrent()
+        assertEquals(listOf(intro, outro), stage.ready?.skipSegments)
+        assertTrue(heard.sound.listening)
+
+        val ending = MediaSegment(SegmentType.OUTRO, 1_290_000, 1_380_000)
+        segments = ServerResult.Success(listOf(intro, ending))
+        extras().load(testSession, itemDetail(item))
+        runCurrent()
+        assertEquals(listOf(intro, ending), stage.ready?.skipSegments)
+        assertFalse(heard.sound.listening)
     }
 
     @Test

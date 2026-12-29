@@ -5,9 +5,12 @@ import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.SeriesSoundsRepository
 import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.RepeatedSound
 import io.github.gladtbam.koi.player.engine.FontSubstitution
 import kotlin.math.min
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** 放掉一个播放器时，把它播放中发现的事记下来：缺的字体、这部剧有多响、片头片尾的声音。不记录的播放不写进存储。 */
@@ -17,8 +20,9 @@ internal class PlaybackRecords(
     sounds: SeriesSoundsRepository,
     /** 应用级的：退出播放页以后也要写完。 */
     private val applicationScope: CoroutineScope,
+    background: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    private val learning = SeriesSoundLearning(sounds, applicationScope)
+    private val learning = SeriesSoundLearning(sounds, applicationScope, background)
 
     /**
      * [playing] 的播放器要放掉了，[recorded] 是这次播放记不记录。
@@ -41,6 +45,9 @@ internal class PlaybackRecords(
             if (names.isNotEmpty()) fontRules.recordMissing(playing.session.key, names, title)
         }
     }
+
+    /** 自动跳过 [playing] 里听出来的 [sound] 后又撤销了。 */
+    fun doubt(playing: PlayingItem, sound: RepeatedSound) = learning.doubt(playing, sound)
 
     /** 量够 10 分钟或者全片的三分之一，才代表整部片子：只看了安静的开头就记下，下次会抬得太高。 */
     private fun Loudness.isTypicalOf(item: MediaItem): Boolean {

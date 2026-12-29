@@ -194,13 +194,20 @@ private class AndroidLocalNetworkPlatform(private val context: Context) : LocalN
 
 /**
  * [address]（可以省略协议和端口）是不是局域网里的。域名要查一次 DNS：家里的路由器可能把域名指到局域网地址。
- * 查不到的当作不是。
+ * 查不到的当作不是，要分开处理时用 [findLocalAddress]。
  */
 internal suspend fun isLocalAddress(
     address: String,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     resolve: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
-): Boolean {
+): Boolean = findLocalAddress(address, dispatcher, resolve) == true
+
+/** 和 [isLocalAddress] 一样，DNS 没查到或者超时时为 null。 */
+internal suspend fun findLocalAddress(
+    address: String,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    resolve: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
+): Boolean? {
     val host = hostOf(address) ?: return false
     // 只在局域网里有的名字，不用查；这类名字没有权限时也查不到
     if (isLocalName(host)) return true
@@ -209,10 +216,10 @@ internal suspend fun isLocalAddress(
         try {
             resolve(host).any { it.isLocalNetwork() }
         } catch (_: UnknownHostException) {
-            false
+            null
         }
     }
-    return withTimeoutOrNull(RESOLVE_TIMEOUT) { local.await() } == true
+    return withTimeoutOrNull(RESOLVE_TIMEOUT) { local.await() }
 }
 
 private fun hostOf(address: String): String? {

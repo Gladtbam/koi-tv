@@ -117,7 +117,7 @@ private fun SettingsCategories(
     }
 }
 
-/** 一个分类。同一排的两张一样高，说明最多两行。 */
+/** 一个分类。说明最多两行，最小的高度放得下两行，所以同一排的两张一样高。 */
 @Composable
 private fun CategoryCard(title: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
@@ -131,7 +131,7 @@ private fun CategoryCard(title: String, detail: String, onClick: () -> Unit, mod
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
     ) {
         Column(
-            modifier = Modifier.heightIn(min = 88.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+            modifier = Modifier.heightIn(min = 100.dp).padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge)

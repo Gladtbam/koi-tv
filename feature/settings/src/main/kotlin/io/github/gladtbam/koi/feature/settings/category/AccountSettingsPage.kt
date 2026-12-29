@@ -23,6 +23,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
+import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
@@ -271,6 +272,8 @@ private fun AccountRow(account: AccountItem, onClick: () -> Unit, modifier: Modi
         selected = account.isActive,
         onClick = onClick,
         modifier = modifier,
+        // 和别的行放大得一样多
+        scale = ListItemDefaults.scale(focusedScale = 1.02f),
         leadingContent = { AccountAvatar(userName = account.name, image = account.avatar, size = 32.dp) },
         headlineContent = { Text(text = account.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {

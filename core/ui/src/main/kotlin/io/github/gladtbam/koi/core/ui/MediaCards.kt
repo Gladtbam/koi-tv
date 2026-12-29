@@ -240,7 +240,8 @@ private fun CardWithCaption(
     ) {
         Card(
             onClick = onClick,
-            onLongClick = onLongClick,
+            // 给了长按的操作，按久一点就不算按一下：简洁界面没有菜单，不能给
+            onLongClick = onLongClick.takeUnless { LocalInterfaceEffects.current.simple },
             modifier = (
                 if (fillWidth) {
                     modifier.fillMaxWidth().aspectRatio(width / height)

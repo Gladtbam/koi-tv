@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.Bandwidth
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.ServerVideo
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.core.model.qualityForBandwidth
@@ -223,12 +224,21 @@ class DirectPlayCheckTest {
         val hevc = object : DecoderSupport by support {
             override fun prefersHevc(video: VideoStream) = video.dynamicRange == DynamicRange.SDR
         }
+        fun request(
+            version: MediaVersion,
+            support: DecoderSupport,
+            quality: StreamQuality,
+            failedVideo: Boolean = false,
+            avoidHevc: Boolean = false,
+        ) = DirectPlayCheck.transcodeRequest(version, 1, support, failedVideo, quality = quality, avoidHevc = avoidHevc)
+
         fun codecs(
             version: MediaVersion = version(videoCodec = "h264", bitrate = 12_000_000),
             support: DecoderSupport = hevc,
             quality: StreamQuality = StreamQuality.P720_3M,
             failedVideo: Boolean = false,
-        ) = DirectPlayCheck.transcodeRequest(version, 1, support, failedVideo, quality = quality).videoCodecs
+            avoidHevc: Boolean = false,
+        ) = request(version, support, quality, failedVideo, avoidHevc).videoCodecs
 
         assertEquals(listOf("hevc", "h264"), codecs())
         assertEquals(listOf("hevc", "h264"), codecs(version(videoCodec = "hevc", bitrate = 12_000_000)))
@@ -236,6 +246,28 @@ class DirectPlayCheckTest {
         assertEquals("设备不能硬解 HEVC", listOf("h264"), codecs(support = support))
         assertEquals("不用重新编码", listOf("h264"), codecs(quality = StreamQuality.AUTO))
         assertEquals("刚才解不了", listOf("h264"), codecs(failedVideo = true))
+        assertEquals("服务器转出来的 HEVC 出过错", listOf("h264"), codecs(avoidHevc = true))
+
+        // 出错以后怎么办要看服务器是怎么给的
+        fun video(
+            codec: String,
+            bitrate: Int?,
+            quality: StreamQuality,
+            support: DecoderSupport = this.support,
+            failedVideo: Boolean = false,
+            avoidHevc: Boolean = false,
+        ): ServerVideo {
+            val version = version(videoCodec = codec, bitrate = bitrate)
+            return request(version, support, quality, failedVideo, avoidHevc).serverVideo(version.video)
+        }
+        assertEquals(ServerVideo.COPIED, video("h264", 12_000_000, StreamQuality.AUTO))
+        assertEquals("不知道码率", ServerVideo.COPIED, video("h264", null, StreamQuality.P1080_10M))
+        assertEquals("片源也是 HEVC", ServerVideo.COPIED, video("hevc", 12_000_000, StreamQuality.P1080_10M))
+        assertEquals("画面要缩小", ServerVideo.H264, video("hevc", 12_000_000, StreamQuality.P720_3M))
+        assertEquals("解不了", ServerVideo.H264, video("vc1", 12_000_000, StreamQuality.AUTO))
+        assertEquals("刚才解不了", ServerVideo.H264, video("h264", null, StreamQuality.P1080_10M, failedVideo = true))
+        assertEquals(ServerVideo.HEVC, video("hevc", 12_000_000, StreamQuality.P720_3M, hevc))
+        assertEquals(ServerVideo.H264, video("hevc", 12_000_000, StreamQuality.P720_3M, hevc, avoidHevc = true))
         val server = ServerOnlyDecoderSupport(hevc)
         assertEquals("用户选了服务器转码：多半是硬解有毛病", listOf("h264"), codecs(support = server))
         val software = SoftwareOnlyDecoderSupport(hevc) { DecodingAbility.OK }

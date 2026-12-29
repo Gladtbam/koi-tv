@@ -136,6 +136,7 @@ object DirectPlayCheck {
      * 就原样放进去。
      *
      * [failedVideo]、[failedAudio] 是直接播放时解码出错的那一路，这一路即使格式没问题也要转码。
+     * [avoidHevc]：服务器转出来的 HEVC 出过错，只要 H.264。
      *
      * 视频能原样转发时，尺寸和码率的上限要容得下原文件，不然服务器会以为超了，把视频也重新编码。
      * 选了画质上限 [quality]、原文件又超过了它时，尺寸和码率都不超过它。
@@ -148,12 +149,14 @@ object DirectPlayCheck {
         failedVideo: Boolean = false,
         failedAudio: Boolean = false,
         quality: StreamQuality = StreamQuality.AUTO,
+        avoidHevc: Boolean = false,
     ): TranscodeRequest {
         val limited = quality != StreamQuality.AUTO
         val video = version.video
         val audio = version.audioTracks.firstOrNull { it.index == audioIndex }
         val videoCopy = video != null && !failedVideo && support.canDecodeVideo(video)
         val copied = video?.takeIf { videoCopy && quality.fits(version) }
+        val hevc = video != null && !failedVideo && !avoidHevc && !quality.fits(version) && support.prefersHevc(video)
         val audioCodec = audio?.codec?.lowercase(Locale.ROOT)
         val audioCopy = audio != null && !failedAudio && support.canDecodeAudio(audio.codec) &&
             (!limited || audioCodec in LOSSY_AUDIO_CODECS)
@@ -173,7 +176,7 @@ object DirectPlayCheck {
         return TranscodeRequest(
             audioIndex = audioIndex,
             videoCodecs = listOfNotNull(
-                HEVC.takeIf { video != null && !failedVideo && !quality.fits(version) && support.prefersHevc(video) },
+                HEVC.takeIf { hevc },
                 TRANSCODE_VIDEO_CODEC,
                 video?.codec?.takeIf { videoCopy }?.lowercase(Locale.ROOT),
             ).distinct(),

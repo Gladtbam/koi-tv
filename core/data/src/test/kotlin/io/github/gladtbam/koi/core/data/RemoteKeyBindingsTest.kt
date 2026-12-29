@@ -227,4 +227,16 @@ class RemoteKeyBindingsTest {
         assertEquals(null, bindings[KeyEvent.KEYCODE_VOLUME_UP])
         assertEquals(null, bindings[KeyEvent.KEYCODE_BACK])
     }
+
+    @Test
+    fun `简洁界面不用默认的长按换音轨、换字幕，自己绑的照常`() {
+        val default = RemoteKeyBindings.resolveAll(emptyMap(), emptyMap())
+        val simple = default.simple()
+        assertEquals(default.press, simple.press)
+        assertEquals(mapOf(KeyEvent.KEYCODE_DPAD_CENTER to RemoteAction.SHOW_CONTROLS), simple.longPress)
+        val red = mapOf(KeyEvent.KEYCODE_PROG_RED to RemoteAction.NEXT_SUBTITLE.name)
+        val own = RemoteKeyBindings.resolveAll(red, red).simple()
+        assertEquals(RemoteAction.NEXT_SUBTITLE, own.press[KeyEvent.KEYCODE_PROG_RED])
+        assertEquals(RemoteAction.NEXT_SUBTITLE, own.longPress[KeyEvent.KEYCODE_PROG_RED])
+    }
 }

@@ -17,7 +17,7 @@ object SoundComparison {
     private const val PER_SECOND = SoundPrint.FRAMES_PER_SECOND / SPARSE
 
     /** 比这短的多半是转场音乐，比这长的是同一集的另一个版本。 */
-    private const val SHORTEST = 20 * PER_SECOND
+    const val SHORTEST = 20 * PER_SECOND
     private const val LONGEST = 200 * PER_SECOND
 
     internal fun difference(one: Int, other: Int): Int =

@@ -26,7 +26,8 @@ class SoundPrint(val start: Int, val frames: IntArray) {
 class RepeatedSound(val frames: IntArray, val confirmed: Boolean = false) {
     val lengthMillis: Long get() = SoundPrint.millisAt(frames.size * SPARSE)
 
-    fun confirm(): RepeatedSound = if (confirmed) this else RepeatedSound(frames, confirmed = true)
+    fun confirm(confirmed: Boolean = true): RepeatedSound =
+        if (confirmed == this.confirmed) this else RepeatedSound(frames, confirmed)
 
     companion object {
         /** 存下来的指纹隔几帧取一个。拿每一帧去和它比，错开的不到半帧，认得一样准，存的少一半。 */

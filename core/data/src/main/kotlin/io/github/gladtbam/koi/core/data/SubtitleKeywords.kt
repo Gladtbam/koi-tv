@@ -22,7 +22,7 @@ class SubtitleKeywords(val words: List<String> = emptyList()) {
     /**
      * 服务器选了第 [index] 条时改用哪条：语言、简繁、是不是强制字幕都一样的里面，标题更合这些词的；没有时还是它。
      */
-    internal fun betterThan(index: Int, version: MediaVersion): Int {
+    fun betterThan(index: Int, version: MediaVersion): Int {
         val chosen = version.subtitleTracks.firstOrNull { it.index == index } ?: return index
         val best = version.subtitleTracks
             .filter { it.isForced == chosen.isForced && it.isSameLanguageAs(chosen) }

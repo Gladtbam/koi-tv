@@ -14,6 +14,8 @@ private val RESUME_ACTIONS = setOf(RemoteAction.PLAY_PAUSE, RemoteAction.PLAY)
 internal class PlayerKeys(
     private val state: () -> PlayerUiState.Ready,
     bindings: () -> KeyBindings,
+    /** 简洁界面，控制栏下面没有章节那一排。 */
+    private val simple: () -> Boolean,
     seekSeconds: () -> SeekSeconds,
     private val player: Player,
     private val actions: PlayerActions,
@@ -180,9 +182,8 @@ internal class PlayerKeys(
     override fun canPerform(action: RemoteAction): Boolean {
         val state = state()
         return when (action) {
-            RemoteAction.PREVIOUS_CHAPTER, RemoteAction.NEXT_CHAPTER,
-            RemoteAction.CHAPTER_PANEL,
-            -> state.chapters.isNotEmpty()
+            RemoteAction.PREVIOUS_CHAPTER, RemoteAction.NEXT_CHAPTER -> state.chapters.isNotEmpty()
+            RemoteAction.CHAPTER_PANEL -> state.chapters.isNotEmpty() && !simple()
             RemoteAction.QUALITY_PANEL -> state.canPickQuality
             RemoteAction.NEXT_SUBTITLE -> state.subtitleOptions.any { it.available }
             RemoteAction.NEXT_AUDIO -> TrackCycling.nextAudio(state.audioOptions, state.selectedAudio) != null

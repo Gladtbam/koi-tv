@@ -147,7 +147,7 @@
     <string name="settings_auto_play_collection">自动播放合集下一部</string>
     <string name="settings_auto_play_collection_detail">一部电影播完后，按上映顺序接着播放同一合集里的下一部</string>
     <string name="settings_suggest_after_play">播完后显示接着看什么</string>
-    <string name="settings_suggest_after_play_detail">电影或一部剧的最后一集播完后，列出同一合集里的其他作品和相似的影片。关闭后直接返回详情页</string>
+    <string name="settings_suggest_after_play_detail">电影或一部剧的最后一集播完后，列出同一合集里的其他作品和相似的影片。关闭后直接返回原来的页面。简洁界面不显示</string>
     <string name="settings_skip_intro">跳过片头</string>
     <string name="settings_skip_outro">跳过片尾</string>
     <string name="settings_skip_outro_detail">片尾之后没有内容时，开启了自动播放下一集则直接播放下一集，否则结束播放</string>

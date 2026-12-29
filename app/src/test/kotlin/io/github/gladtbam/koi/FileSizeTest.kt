@@ -14,6 +14,6 @@ class FileSizeTest {
     }
 
     private companion object {
-        const val LIMIT = 486
+        const val LIMIT = 410
     }
 }

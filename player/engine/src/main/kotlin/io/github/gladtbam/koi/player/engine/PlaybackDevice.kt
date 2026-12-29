@@ -49,7 +49,7 @@ interface PlaybackDevice {
         options: DecodeOptions = DecodeOptions(),
     ): Boolean
 
-    /** 请服务器转码时说明设备能播什么。[failedVideo]、[failedAudio]、[quality] 见 [DirectPlayCheck.transcodeRequest]。 */
+    /** 请服务器转码时说明设备能播什么，各项见 [DirectPlayCheck.transcodeRequest]。 */
     fun transcodeRequest(
         version: MediaVersion,
         audioIndex: Int?,
@@ -57,5 +57,6 @@ interface PlaybackDevice {
         failedAudio: Boolean = false,
         quality: StreamQuality = StreamQuality.AUTO,
         options: DecodeOptions = DecodeOptions(),
+        avoidHevc: Boolean = false,
     ): TranscodeRequest
 }

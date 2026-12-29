@@ -179,6 +179,7 @@ class KoiPlayerFactory(
         failedAudio: Boolean,
         quality: StreamQuality,
         options: DecodeOptions,
+        avoidHevc: Boolean,
     ): TranscodeRequest = DirectPlayCheck.transcodeRequest(
         version,
         audioIndex,
@@ -186,6 +187,7 @@ class KoiPlayerFactory(
         failedVideo,
         failedAudio,
         quality,
+        avoidHevc,
     )
 
     /**

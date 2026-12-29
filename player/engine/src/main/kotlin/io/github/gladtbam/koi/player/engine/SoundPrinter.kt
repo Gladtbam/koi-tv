@@ -36,8 +36,8 @@ internal class SoundPrinter {
     /** 降采样后，下一个采样在片子里是第几个；还不知道播到哪里时是 -1。 */
     private var next = -1L
 
-    /** 跳转后收到了几个采样，够一个窗口才能算。 */
-    private var filled = 0L
+    /** 还有几个采样在片子开头之前，不要：开头先送静音时从负的位置开始。 */
+    private var early = 0L
     private var frame = 0
 
     /** [frame] 的窗口到第几个采样为止。 */
@@ -63,10 +63,11 @@ internal class SoundPrinter {
         next = -1
     }
 
-    /** 从片子的 [positionUs] 这里重新开始听。 */
+    /** 从片子的 [positionUs] 这里重新开始听，可以在开头之前。 */
     fun moveTo(positionUs: Long) {
-        next = max(0L, (positionUs * rate / 1_000_000).toLong())
-        filled = 0
+        val position = (positionUs * rate / 1_000_000).toLong()
+        next = max(0L, position)
+        early = max(0L, -position)
         history = 0
         sum = 0
         summed = 0
@@ -84,11 +85,15 @@ internal class SoundPrinter {
             for (channel in 0 until channels) sum += samples[index + channel]
             index += channels
             if (++summed < step) continue
-            ring[(next % WINDOW).toInt()] = sum.toFloat() / (step * channels)
+            val sample = sum.toFloat() / (step * channels)
             sum = 0
             summed = 0
+            if (early > 0) {
+                early--
+                continue
+            }
+            ring[(next % WINDOW).toInt()] = sample
             next++
-            filled++
             if (next == frameEnd) finishFrame()
         }
     }

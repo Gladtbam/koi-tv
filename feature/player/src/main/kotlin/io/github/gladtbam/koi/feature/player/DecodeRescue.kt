@@ -1,15 +1,20 @@
 package io.github.gladtbam.koi.feature.player
 
+import androidx.media3.common.PlaybackException
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackIssueKind
+import io.github.gladtbam.koi.core.model.ServerVideo
 import io.github.gladtbam.koi.player.engine.DecodeFailure
 import io.github.gladtbam.koi.player.engine.DecodingAbility
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** 本机解不了视频时怎么接着播：先请服务器转码，转不了再用 FFmpeg 软解试一次，都不行才报错。软解跟不上时也交给服务器。 */
+/**
+ * 本机解不了视频时怎么接着播：先请服务器转码，转不了再用 FFmpeg 软解试一次，都不行才报错。软解跟不上时也交给服务器。
+ * 服务器转出来的 HEVC 放不了时，请它改用 H.264。
+ */
 internal class DecodeRescue(
     private val stage: PlayerStage,
     private val scope: CoroutineScope,
@@ -19,8 +24,11 @@ internal class DecodeRescue(
     private val host: Host,
 ) {
     interface Host {
-        /** 正在播的是服务器转出来的。 */
-        val isServerStream: Boolean
+        /** 正在播的是服务器给的流时，视频是怎么来的；直接播放时为 null。 */
+        val serverVideo: ServerVideo?
+
+        /** 请服务器转码时不再要 HEVC，见 [PlayPlans.avoidHevc]。 */
+        var avoidHevc: Boolean
 
         /** 现在的播放器先用 FFmpeg 软解视频。 */
         val softwareVideo: Boolean
@@ -57,19 +65,38 @@ internal class DecodeRescue(
         checkJob?.cancel()
     }
 
-    /** 解码出错。服务器转出来的 HEVC、原样复制的视频解不了时，也请它重新转成 H.264 试一次。 */
+    /** 解码、解析出错。服务器原样复制的视频解不了时，也请它重新编码试一次。 */
     fun onFailure(failure: DecodeFailure, errorCode: Int) {
         val playing = stage.playing ?: return
+        val server = host.serverVideo
         when {
             // 已经在换了
             host.switching && (playing.decodeFailure != null || playing.softwareFallback) ->
-                errorWhileSwitching =
-                    errorCode
-            playing.decodeFailure == null && !playing.serverRefused && (failure.video || !host.isServerStream) ->
+                errorWhileSwitching = errorCode
+            !failure.audio && canDropHevc() -> {
+                host.report(PlaybackIssueKind.DECODE_FALLBACK, errorCode, mapOf("server.hevc" to "true"))
+                withoutHevc(errorCode)
+            }
+            playing.decodeFailure == null && !playing.serverRefused &&
+                (server == null || (server == ServerVideo.COPIED && failure.video)) ->
                 askServer(playing, failure, errorCode)
-            host.isServerStream -> host.showError(errorCode)
+            server != null -> host.showError(errorCode)
             else -> trySoftware(playing, failure, errorCode)
         }
+    }
+
+    /** 网络、读取出错。服务器说能用 HEVC 编码，真去编时却失败了，取流会返回错误：改用 H.264 再请求一次。 */
+    fun onReadError(errorCode: Int) {
+        val refused = errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+        if (refused && canDropHevc()) withoutHevc(errorCode) else host.showError(errorCode)
+    }
+
+    private fun canDropHevc() = host.serverVideo == ServerVideo.HEVC && !host.avoidHevc
+
+    /** 从出错的位置请服务器改用 H.264。原文件本来能不能直接播放和这个没有关系，不记成 [PlayingItem.decodeFailure]。 */
+    private fun withoutHevc(errorCode: Int) {
+        host.avoidHevc = true
+        host.switchSource(host.chosenAudio()) { host.showError(errorCode) }
     }
 
     /**

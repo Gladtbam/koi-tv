@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerVideo
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
@@ -444,5 +445,22 @@ class SourceSwitcherTest {
         gate.complete(Unit)
         expect()
         assertFalse(ready.isBuffering)
+    }
+
+    // ---- 重试 ----
+
+    @Test
+    fun `重试时该不该重新选播放方式`() = runTest {
+        val switcher = switcher()
+        assertFalse("直接播放，没出过别的错", switcher.retriesWithNewSource(interrupted = false))
+        playing.decodeFailure = DecodeFailure(video = true, audio = false)
+        assertTrue(switcher.retriesWithNewSource(interrupted = false))
+        assertFalse("只是断了网", switcher.retriesWithNewSource(interrupted = true))
+        stage.source = streamSource.copy(serverVideo = ServerVideo.HEVC)
+        assertFalse(switcher.retriesWithNewSource(interrupted = true))
+        plans.avoidHevc = true
+        assertTrue("服务器编不出 HEVC", switcher.retriesWithNewSource(interrupted = true))
+        stage.source = streamSource.copy(serverVideo = ServerVideo.H264)
+        assertFalse(switcher.retriesWithNewSource(interrupted = true))
     }
 }

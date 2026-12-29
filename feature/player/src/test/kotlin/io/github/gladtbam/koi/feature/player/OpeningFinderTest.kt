@@ -132,6 +132,22 @@ class OpeningFinderTest {
     }
 
     @Test
+    fun `服务器标了片头的，听到的片头不再加，片尾照加`() = runTest {
+        remember(known)
+        val intro = MediaSegment(SegmentType.INTRO, 0, 60_000)
+        val playing = listening(finder())
+        stage.update { it.copy(skipSegments = listOf(intro)) }
+        runCurrent()
+        playing.hearSong(at = 90)
+        runCurrent()
+        assertEquals(listOf(intro), stage.ready!!.skipSegments)
+        assertEquals("听到过，播完后不再当成新的学", 1, playing.heard!!.result("e3").knownOpenings.size)
+        playing.hearSong(at = 24 * 60 - 60)
+        runCurrent()
+        assertEquals(listOf(SegmentType.INTRO, SegmentType.OUTRO), stage.ready!!.skipSegments.map { it.type })
+    }
+
+    @Test
     fun `已经换到下一集时不加到新的一集上`() = runTest {
         remember(known)
         val playing = listening(finder())
@@ -146,8 +162,8 @@ class OpeningFinderTest {
     fun `已经有数据、不是单集、太短、关掉设置时不听`() = runTest {
         val finder = finder()
         fun listens(
-            item: MediaItem = item("e3"),
             settings: PlaybackSettings = PlaybackSettings(),
+            item: MediaItem = item("e3"),
             chapters: List<Chapter> = emptyList(),
             segments: List<MediaSegment>? = null,
         ): Boolean {
@@ -157,8 +173,14 @@ class OpeningFinderTest {
         }
         assertTrue(listens())
         assertTrue("服务器查过、没有", listens(segments = emptyList()))
-        assertFalse(listens(segments = listOf(MediaSegment(SegmentType.INTRO, 0, 90_000))))
-        assertFalse(listens(chapters = listOf(Chapter(0, "OP"), Chapter(90_000, "A"))))
+        val intro = MediaSegment(SegmentType.INTRO, 0, 90_000)
+        val outro = MediaSegment(SegmentType.OUTRO, 1_300_000, 1_390_000)
+        assertFalse(listens(segments = listOf(intro, outro)))
+        assertFalse(listens(chapters = listOf(Chapter(0, "OP"), Chapter(90_000, "A"), Chapter(1_300_000, "ED"))))
+        assertTrue("只有片头的数据，片尾还要听", listens(segments = listOf(intro)))
+        assertTrue("只标了预告", listens(segments = listOf(MediaSegment(SegmentType.PREVIEW, 1_400_000, 1_440_000))))
+        val noOutro = SkipPreferences(outro = SkipMode.NEVER)
+        assertFalse("片尾不提示，不用听", listens(PlaybackSettings(skipPreferences = noOutro), segments = listOf(intro)))
         assertFalse(listens(item = movie("m1").copy(runTimeMillis = 7_200_000)))
         assertFalse(listens(item = item("e3", minutes = 4)))
         assertFalse(listens(item = episode("e3")))
@@ -201,6 +223,68 @@ class OpeningFinderTest {
         val saved = SeriesSounds(opening = EpisodePrint("e1", SoundComparison.sparse(half(2, at = 30))))
         val glance = noise(4, seconds = 20).copyOf(600 * SoundPrint.FRAMES_PER_SECOND)
         assertSame(saved.opening, SeriesSoundLearning.learn(saved, heard("e2", glance)).opening)
+
+        // 看了几分钟就停下，过一会儿接着看完：还能和上一集比
+        val whole = half(4, at = 300)
+        val stopped = whole.copyOf(150 * SoundPrint.FRAMES_PER_SECOND).copyOf(whole.size)
+        val afterFirstPart = SeriesSoundLearning.learn(saved, heard("e2", stopped))
+        assertSame(saved.opening, afterFirstPart.opening)
+        val rest = whole.copyOf().also { it.fill(SoundPrint.UNKNOWN, 0, stopped.count { print -> print != 0 }) }
+        assertEquals(1, SeriesSoundLearning.learn(afterFirstPart, heard("e2", rest)).repeated.size)
+        // 第一集只看了几分钟，没有别的可留，先留着
+        assertEquals("e1", SeriesSoundLearning.learn(SeriesSounds(), heard("e1", stopped)).opening?.itemId)
+    }
+
+    @Test
+    fun `没确认过的可能认错了：找到更长的就换成它，确认过的不再比`() {
+        val music = RepeatedSound(SoundComparison.sparse(noise(8, seconds = 22)))
+        val before = EpisodePrint("e2", SoundComparison.sparse(half(4, at = 95)))
+        fun learned(known: RepeatedSound) = SeriesSoundLearning.learn(
+            SeriesSounds(listOf(known), opening = before),
+            HeardEpisode.Result("e3", half(6, at = 200), IntArray(0), knownOpenings = listOf(known)),
+        )
+        val corrected = learned(music)
+        assertEquals("配乐换成了片头曲", 40_000.0, corrected.repeated.single().lengthMillis.toDouble(), 1_000.0)
+        assertEquals("e3", corrected.opening?.itemId)
+        val settled = learned(music.confirm())
+        assertArrayEquals(music.frames, settled.repeated.single().frames)
+        assertSame(before, settled.opening)
+        // 已经记着的更长时不换
+        val longer = RepeatedSound(SoundComparison.sparse(noise(8, seconds = 60)))
+        assertArrayEquals(longer.frames, learned(longer).repeated.single().frames)
+    }
+
+    @Test
+    fun `认出来的那一段从指纹里去掉，不会再认成新的`() = runTest {
+        remember(known)
+        val playing = listening(finder())
+        runCurrent()
+        val whole = half(4, at = 90)
+        whole.forEachIndexed { frame, print -> playing.heard!!.sound.hear(frame, print) }
+        runCurrent()
+        val result = playing.heard!!.result("e3")
+        assertEquals(1, result.knownOpenings.size)
+        val rate = SoundPrint.FRAMES_PER_SECOND
+        assertTrue(result.opening.slice(91 * rate until 129 * rate).all { it == SoundPrint.UNKNOWN })
+        assertTrue(result.opening.slice(0 until 89 * rate).none { it == SoundPrint.UNKNOWN })
+        assertTrue("原来的不改", playing.heard!!.sound.opening[100 * rate] != SoundPrint.UNKNOWN)
+    }
+
+    @Test
+    fun `撤销过的不再算确认过；几乎没听就退出的不比也不存`() = runTest {
+        remember(known.confirm())
+        val learning = SeriesSoundLearning(sounds, this, StandardTestDispatcher(testScheduler))
+        val playing = listening(finder())
+        learning.doubt(playing, RepeatedSound(known.frames.copyOf(), confirmed = true))
+        advanceUntilIdle()
+        assertFalse(sounds.saved.values.single().repeated.single().confirmed)
+
+        val other = playing(item("x1").copy(seriesId = "other"))
+        other.heard = HeardEpisode(EpisodeSound(24 * 60_000L) {})
+        repeat(15 * SoundPrint.FRAMES_PER_SECOND) { other.heard!!.sound.hear(it, it + 1) }
+        learning.keep(other)
+        advanceUntilIdle()
+        assertEquals(1, sounds.saved.size)
     }
 
     @Test

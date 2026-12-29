@@ -498,16 +498,16 @@ internal class EmbyLibraryService @Inject constructor(private val http: EmbyHttp
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             // 从这一集开始列出整部剧的单集，后面第一个有文件的就是下一集
-            val result = items(
+            suspend fun following(limit: Int) = items(
                 session,
                 "/Shows/${urlEncode(seriesId)}/Episodes",
-                CARD_QUERY + mapOf(
-                    "UserId" to session.userId,
-                    "StartItemId" to episodeId,
-                    "Limit" to NEXT_EPISODE_LOOKAHEAD,
-                ),
-            )
-            val next = result.items.dropWhile { it.id != episodeId }.drop(1).firstOrNull { !it.isVirtual }
+                CARD_QUERY + mapOf("UserId" to session.userId, "StartItemId" to episodeId, "Limit" to limit),
+            ).items.dropWhile { it.id != episodeId }
+
+            fun List<BaseItemDto>.next() = drop(1).firstOrNull { !it.isVirtual }
+            val near = following(NEXT_EPISODE_LOOKAHEAD)
+            // 后面一连好几集都没有文件时往后多看一些，不然会当成最后一集
+            val next = near.next() ?: if (near.size < NEXT_EPISODE_LOOKAHEAD) null else following(MISSING_LIMIT).next()
             ServerResult.Success(next?.toMediaItem(session.server.baseUrl))
         }
 

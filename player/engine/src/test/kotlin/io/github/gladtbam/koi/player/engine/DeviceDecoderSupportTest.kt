@@ -1,9 +1,12 @@
 package io.github.gladtbam.koi.player.engine
 
 import androidx.media3.common.MimeTypes
+import io.github.gladtbam.koi.core.model.DynamicRange
+import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.player.engine.DeviceDecoderSupport.Companion.ffmpegCanDecode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,5 +65,15 @@ class DeviceDecoderSupportTest {
         assertEquals(MimeTypes.VIDEO_MPEG2, DeviceDecoderSupport.videoMimeType("mpeg2video"))
         assertEquals(MimeTypes.VIDEO_MP4V, DeviceDecoderSupport.videoMimeType("mpeg4"))
         assertEquals(null, DeviceDecoderSupport.videoMimeType("rv40"))
+    }
+
+    @Test
+    fun `请服务器转成 HEVC 只用于 SDR，片源是 10 位的要解码器支持 10 位`() {
+        fun profiles(bitDepth: Int?, range: DynamicRange = DynamicRange.SDR) =
+            DeviceDecoderSupport.transcodedHevcProfiles(VideoStream("h264", "High", 1920, 1080, bitDepth, 24f, range))
+        assertEquals(emptySet<Int>(), profiles(8))
+        assertEquals(emptySet<Int>(), profiles(null))
+        assertEquals(DeviceDecoderSupport.HEVC_MAIN_10, profiles(10))
+        for (range in DynamicRange.entries - DynamicRange.SDR) assertNull(range.name, profiles(10, range))
     }
 }

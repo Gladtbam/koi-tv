@@ -70,10 +70,10 @@ internal class ItemExtras(
             val server = detail.segments
                 ?: (playbackService.mediaSegments(session, detail.item.id) as? ServerResult.Success)?.value.orEmpty()
             if (server.isEmpty()) return@launch
-            stage.playing?.heard?.sound?.stop()
-            stage.update {
-                it.copy(skipSegments = SkipSegments.resolve(server, detail.chapters, detail.item.runTimeMillis))
-            }
+            val marked = SkipSegments.resolve(server, detail.chapters, detail.item.runTimeMillis)
+            // 服务器只标了片头时，听出来的片尾留着
+            val segments = stage.playing?.heard?.addTo(marked) ?: marked
+            stage.update { it.copy(skipSegments = segments) }
         }
     }
 

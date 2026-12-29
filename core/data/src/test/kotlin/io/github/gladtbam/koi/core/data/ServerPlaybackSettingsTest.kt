@@ -10,12 +10,20 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
 import io.github.gladtbam.koi.core.testing.unused
 import java.net.URL
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ServerPlaybackSettingsTest {
     private val repository = FakePlaybackSettingsRepository(PlaybackSettings(defaultQuality = StreamQuality.P1080_20M))
 
@@ -56,5 +64,43 @@ class ServerPlaybackSettingsTest {
         assertTrue(away("https://example.com"))
         proxied = "192.168.1.2"
         assertTrue(away("http://192.168.1.2:8096"))
+    }
+
+    @Test
+    fun `刚查过的地址一分钟内不再查，同时问的只查一次，换了地址要重新查`() = runTest {
+        val asked = mutableListOf<String>()
+        val time = TestTimeSource()
+        val answer = RecentAnswer<String>(time) {
+            asked += it
+            delay(3_000)
+            "home" in it
+        }
+        assertEquals(listOf(true, true, true), List(3) { async { answer.of("home.example.com") } }.awaitAll())
+        assertEquals("同时问的等同一个答案", 3_000L, currentTime)
+        time += 59.seconds
+        assertTrue(answer.of("home.example.com"))
+        assertEquals(1, asked.size)
+        assertFalse(answer.of("example.com"))
+        time += 61.seconds
+        assertFalse(answer.of("example.com"))
+        assertEquals(listOf("home.example.com", "example.com", "example.com"), asked)
+    }
+
+    @Test
+    fun `没查到地址时先当作外网，过几秒就重新查`() = runTest {
+        var online = false
+        var asked = 0
+        val time = TestTimeSource()
+        val answer = RecentAnswer<String>(time) {
+            asked++
+            if (online) true else null
+        }
+        assertFalse(answer.of("home.example.com"))
+        online = true
+        time += 5.seconds
+        assertFalse("同一次播放里的答案一样", answer.of("home.example.com"))
+        assertEquals(1, asked)
+        time += 6.seconds
+        assertTrue(answer.of("home.example.com"))
     }
 }

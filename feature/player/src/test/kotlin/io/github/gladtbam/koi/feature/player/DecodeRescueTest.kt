@@ -1,8 +1,10 @@
 package io.github.gladtbam.koi.feature.player
 
+import androidx.media3.common.PlaybackException
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackIssueKind
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerVideo
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
 import io.github.gladtbam.koi.player.engine.DecodeFailure
 import io.github.gladtbam.koi.player.engine.DecodingAbility
@@ -29,7 +31,8 @@ class DecodeRescueTest {
     private var failSwitch: () -> Unit = {}
 
     private val host = object : DecodeRescue.Host {
-        override var isServerStream = false
+        override var serverVideo: ServerVideo? = null
+        override var avoidHevc = false
         override var softwareVideo = false
         override var switching = false
         override var canTranscodeVideo: Boolean? = true
@@ -101,16 +104,56 @@ class DecodeRescueTest {
     }
 
     @Test
-    fun `服务器转出来的视频解不了时请它换一种编码，还不行就报错`() = runTest {
-        host.isServerStream = true
+    fun `服务器原样复制的视频解不了时请它重新编码，还不行就报错`() = runTest {
+        host.serverVideo = ServerVideo.COPIED
         rescue().onFailure(audioFailed, 5001)
         assertEquals(listOf("报错 5001"), done)
         done.clear()
         rescue().onFailure(videoFailed, 4003)
         assertEquals(askedServer, done)
         assertEquals(videoFailed, playing.decodeFailure)
+        host.serverVideo = ServerVideo.H264
         rescue().onFailure(videoFailed, 4003)
         assertEquals(askedServer + "报错 4003", done)
+    }
+
+    @Test
+    fun `服务器转出来的 HEVC 解不了时改用 H_264，不算原文件解不了`() = runTest {
+        host.serverVideo = ServerVideo.HEVC
+        rescue().onFailure(audioFailed, 5001)
+        assertEquals(listOf("报错 5001"), done)
+        done.clear()
+        rescue().onFailure(videoFailed, 4003)
+        assertEquals(askedServer, done)
+        assertTrue(host.avoidHevc)
+        assertNull("还能选回原画直接播放", playing.decodeFailure)
+        failSwitch()
+        assertEquals("报错 4003", done.last())
+    }
+
+    @Test
+    fun `本来就是 H_264 的解不了，再请求一次也一样，直接报错`() = runTest {
+        host.serverVideo = ServerVideo.H264
+        rescue().onFailure(videoFailed, 4003)
+        assertEquals(listOf("报错 4003"), done)
+    }
+
+    @Test
+    fun `服务器编不出 HEVC、取流返回错误时改用 H_264，只试一次，断网不算`() = runTest {
+        host.serverVideo = ServerVideo.HEVC
+        val rescue = rescue()
+        rescue.onReadError(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+        assertEquals(listOf("报错 2001"), done)
+        done.clear()
+        rescue.onReadError(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS)
+        assertEquals(listOf("换（音轨 1，软解 false）"), done)
+        rescue.onReadError(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS)
+        assertEquals("报错 2004", done.last())
+        done.clear()
+        host.avoidHevc = false
+        host.serverVideo = null
+        rescue.onReadError(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS)
+        assertEquals(listOf("报错 2004"), done)
     }
 
     @Test

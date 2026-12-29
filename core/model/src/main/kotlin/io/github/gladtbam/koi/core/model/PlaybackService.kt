@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.model
 
 import java.time.Instant
+import java.util.Locale
 
 /**
  * 播放用到的服务器接口：直接播放原文件的地址、请服务器转码，以及向服务器报告播放进度。
@@ -121,12 +122,26 @@ data class PlaybackSource(
      * 和服务器自己的判断一致。
      */
     val remux: Boolean = method == PlayMethod.DIRECT_STREAM,
+    /** 直接播放时为 null。 */
+    val serverVideo: ServerVideo? = null,
 ) {
     // 请求头里有令牌，不能出现在日志里
     override fun toString(): String =
         "PlaybackSource(method=$method, remux=$remux, url=$url, headers=${headers.keys}, " +
             "externalSubtitles=$externalSubtitles, " +
             "audioIndex=$audioIndex, fonts=${fonts.size})"
+}
+
+/** 服务器给的流里，视频是怎么来的。 */
+enum class ServerVideo {
+    /** 可能是原样复制的：解不了时要请它重新编码。 */
+    COPIED,
+
+    /** 一定重新编成了 H.264。 */
+    H264,
+
+    /** 重新编码时先用 HEVC。服务器不允许用它编码，或者发现不用重新编码时，也可能不是。 */
+    HEVC,
 }
 
 /** 片子里的一个字体附件。 */
@@ -155,6 +170,19 @@ data class TranscodeRequest(
     val allowVideoCopy: Boolean = true,
     val allowAudioCopy: Boolean = true,
 ) {
+    /**
+     * 这样请求时，服务器会怎么给片子里的 [video]。尺寸没超过上限的都可能原样复制，哪怕选了较低的画质：
+     * 片子的码率不知道，或者只是加上音轨才超过时，服务器算出来视频不用重新编码。
+     */
+    fun serverVideo(video: VideoStream?): ServerVideo = when {
+        videoCodecs.firstOrNull() == "hevc" -> ServerVideo.HEVC
+        allowVideoCopy && (video == null || mayCopy(video)) -> ServerVideo.COPIED
+        else -> ServerVideo.H264
+    }
+
+    private fun mayCopy(video: VideoStream): Boolean = video.codec?.lowercase(Locale.ROOT) in videoCodecs &&
+        (video.width ?: 0) <= maxWidth && (video.height ?: 0) <= maxHeight
+
     /**
      * 服务器转出的 HLS 默认用 MPEG-TS 分段。Jellyfin 重新编码出的 AAC 前面有 2048 个采样的前导，
      * 放进 fMP4 分段时开头的时间戳是负数，Media3 解析不了；TS 的时间戳不会是负数。

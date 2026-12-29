@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.model.RepeatedSound
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -32,7 +33,13 @@ internal class SegmentSkipping(
 
         /** 换回自动跳过之前的那一集。 */
         fun undoSkip(request: PlaybackRequest)
+
+        /** 自动跳过了 [playing] 里听出来的 [sound]，又撤销了。 */
+        fun onWrongSound(playing: PlayingItem, sound: RepeatedSound)
     }
+
+    /** 上一次自动跳过的是听出来的声音时，是哪一集的哪一段。 */
+    private var skippedSound: Pair<PlayingItem, RepeatedSound>? = null
 
     /** 自动跳过片尾换到了下一集：下一集开始播放时再显示怎么撤销。 */
     private var shownWhenStarted: AutoSkipped? = null
@@ -61,12 +68,15 @@ internal class SegmentSkipping(
 
     /**
      * 按设置自动跳过 [segment]。跟着一起看的组时返回 false，改成提示：跳转是整个组一起的，
-     * 不能因为一个人的设置带着大家跳。
+     * 不能因为一个人的设置带着大家跳。没有播到 [segment] 里时也不跳，免得跳回前面去。
      */
     override fun autoSkip(segment: MediaSegment): Boolean {
         val ready = stage.ready ?: return false
         val position = host.positionMillis ?: return false
-        if (host.following || stage.playing?.heard?.mayAutoSkip(segment) == false) return false
+        if (position !in segment.startMillis - AHEAD_MS until segment.endMillis) return false
+        val playing = stage.playing
+        if (host.following || playing?.heard?.mayAutoSkip(segment) == false) return false
+        skippedSound = playing?.heard?.segments?.get(segment)?.let { playing to it }
         val skipped = AutoSkipped(segment.type, ready.item.id, position)
         showUndo(skipped)
         skip(segment, undo = skipped)
@@ -77,6 +87,11 @@ internal class SegmentSkipping(
         val skipped = stage.ready?.autoSkipped ?: return
         hintJob?.cancel()
         stage.update { it.copy(autoSkipped = null) }
+        skippedSound?.let { (playing, sound) ->
+            playing.heard?.onUndone(sound)
+            if (stage.ready?.recorded == true) host.onWrongSound(playing, sound)
+        }
+        skippedSound = null
         if (skipped.itemId == stage.playing?.id) {
             host.seekTo(skipped.positionMillis)
         } else {
@@ -115,5 +130,8 @@ internal class SegmentSkipping(
     companion object {
         /** 片段结束离片尾不到这么久时，跳过它就等于播完。 */
         const val TO_END_TOLERANCE_MS = 5_000L
+
+        /** 声音比画面早一点交给音频输出，听出来时可能还没播到片段的开头。 */
+        const val AHEAD_MS = 5_000L
     }
 }

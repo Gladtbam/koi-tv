@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -154,6 +155,15 @@ class LocalNetworkAccessTest {
         platform.granted = true
         access.refresh()
         assertTrue(asking.await())
+    }
+
+    @Test
+    fun `没查到域名和查到是外网分得开`() = runTest {
+        suspend fun find(resolve: (String) -> List<InetAddress>) =
+            findLocalAddress("https://nas.example.com", UnconfinedTestDispatcher(testScheduler), resolve)
+        assertEquals(true, find { listOf(InetAddress.getByName("10.0.0.5")) })
+        assertEquals(false, find { listOf(InetAddress.getByName("203.0.113.7")) })
+        assertNull(find { throw UnknownHostException(it) })
     }
 
     @Test

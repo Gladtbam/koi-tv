@@ -88,7 +88,11 @@ internal fun AfterPlayContent(
     } + listOf(SuggestionRow("similar", stringResource(R.string.detail_similar), state.similar))
         .filter { it.items.isNotEmpty() }
     // 焦点先放在第一行里还没看过的那部上：看完第一部，多半接着看第二部
-    val firstChoice = rows.firstOrNull()?.let { row -> row.items.firstOrNull { !it.played } ?: row.items.first() }
+    val firstItems = rows.firstOrNull()?.items.orEmpty()
+    val firstIndex = firstItems.indexOfFirst { !it.played }.coerceAtLeast(0)
+    val firstChoice = firstItems.getOrNull(firstIndex)
+    // 合集里的作品多时，那一部可能在屏幕外面，要先滚过去才放得上焦点
+    val firstRowState = rememberLazyListState(initialFirstVisibleItemIndex = firstIndex)
     Box(modifier = Modifier.fillMaxSize()) {
         FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
         DetailList(listState) {
@@ -98,7 +102,8 @@ internal fun AfterPlayContent(
                     // 回到第一行时整页滚回顶部，标题才看得到
                     val rowModifier =
                         if (rowIndex == 0) Modifier.scrollToTopOnFocus(listState) else Modifier.showWholeOnFocus()
-                    CardRow(title = row.title, modifier = rowModifier) {
+                    val rowState = if (rowIndex == 0) firstRowState else rememberLazyListState()
+                    CardRow(title = row.title, modifier = rowModifier, state = rowState) {
                         items(row.items, key = { it.id }) { item ->
                             PosterCard(
                                 item = item,
