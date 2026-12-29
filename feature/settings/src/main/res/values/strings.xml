@@ -376,6 +376,7 @@
     <string name="fonts_server_skipped">Over the %2$s limit, not synced (%1$d): %3$s</string>
     <string name="fonts_server_unsupported">Web font format, can\'t be used for subtitles (%1$d): %2$s</string>
     <string name="fonts_server_failed_downloads">Didn\'t download (%1$d). Will try again on the next sync.</string>
+    <string name="fonts_server_no_space">Not synced because storage is almost full (%1$d). Will try again on the next sync.</string>
     <string name="fonts_server_error">The last sync failed: %1$s Fonts already synced are still used.</string>
     <string name="fonts_sync">Sync now</string>
     <string name="fonts_syncing">Syncing…</string>

@@ -1,7 +1,11 @@
 package io.github.gladtbam.koi.player.engine
 
 import android.util.Log
+import io.github.gladtbam.koi.core.fonts.FontFace
+import io.github.gladtbam.koi.core.fonts.FontFileInfo
+import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.peerless2012.ass.Ass
+import java.io.File
 
 /**
  * 一个字幕里写的字体用了替代字体：片源和系统里都没有，或者只缺一部分字。
@@ -52,9 +56,9 @@ internal object AssMessages {
  * libass 的 `ASS_Library` 指针在 libass-android 的 [Ass] 里是私有字段，用反射取；
  * libass-android 自己的混淆规则保留了 [Ass] 的所有成员，Koi 的规则里也写了一遍。
  */
-internal class AssFontLog private constructor(private val token: Int) {
+internal class AssFontLog private constructor(private val token: Int, rules: SubstituteRules) {
 
-    private val selections = FontSelectionLog()
+    private val selections = FontSelectionLog(chosen = (rules.styles.values + rules.fonts.values).toSet())
 
     /** 还没有记下的消息先取过来再汇总。 */
     fun substitutions(): List<FontSubstitution> {
@@ -66,10 +70,10 @@ internal class AssFontLog private constructor(private val token: Int) {
         private const val TAG = "AssFontLog"
 
         /** 装不上时返回 null，播放信息里说明看不到字体替代情况。 */
-        fun install(ass: Ass): AssFontLog? = try {
+        fun install(ass: Ass, rules: SubstituteRules): AssFontLog? = try {
             val field = Ass::class.java.getDeclaredField("nativeAss").apply { isAccessible = true }
             val token = AssMessages.install(field.getLong(ass))
-            if (token != 0) AssFontLog(token) else null
+            if (token != 0) AssFontLog(token, rules) else null
         } catch (e: ReflectiveOperationException) {
             Log.w(TAG, "拿不到 libass 的指针", e)
             null
@@ -86,8 +90,13 @@ internal class AssFontLog private constructor(private val token: Int) {
  *
  * 选到的是 Android 系统字体（Noto、Roboto 等）或 Koi 内置的 Noto Sans CJK，而字幕要的不是它，就算替代。
  * 这些字体的 PostScript 名都以固定的几个词开头；字幕要的字体名和选到的对得上（比如要的就是 Roboto）时不算。
+ * 用户在设置里选来替代的（[chosen]，字体名）是导入的字体，什么名字都有，所以读那个文件看：是选的那个字体，
+ * 而它的名字里没有字幕要的，就是替代。
  */
-internal class FontSelectionLog {
+internal class FontSelectionLog(
+    private val chosen: Set<String> = emptySet(),
+    private val readFaces: (path: String) -> List<FontFace> = { FontFileInfo.read(File(it))?.faces.orEmpty() },
+) {
 
     private class Usage {
         val own = LinkedHashSet<String>()
@@ -97,13 +106,16 @@ internal class FontSelectionLog {
 
     private val usages = LinkedHashMap<String, Usage>()
 
+    /** 读过的字体文件。同一个文件会选到很多次。 */
+    private val faces = HashMap<String, List<FontFace>>()
+
     fun add(line: String) {
         SELECTED.matchEntire(line)?.let { match ->
             val requested = match.groupValues[1]
             if (isGeneric(requested)) return
             val resolved = fontName(match.groupValues[4], match.groupValues[6])
             val usage = usages.getOrPut(requested, ::Usage)
-            if (isSubstitute(requested, resolved)) usage.substitutes += resolved else usage.own += resolved
+            if (isSubstitute(requested, resolved) || isChosenSubstitute(requested, match.groupValues[4])) usage.substitutes += resolved else usage.own += resolved
             return
         }
         MISSING_GLYPH.matchEntire(line)?.let { match ->
@@ -120,6 +132,15 @@ internal class FontSelectionLog {
             partial = usage.own.isNotEmpty(),
             missingGlyphs = usage.missingGlyphs.size,
         )
+    }
+
+    /** 片子里带的字体没有路径，不会是用户选的替代字体。 */
+    private fun isChosenSubstitute(requested: String, path: String): Boolean {
+        if (chosen.isEmpty() || !path.startsWith("/")) return false
+        val found = faces.getOrPut(path) { readFaces(path) }
+        if (found.none { face -> chosen.any { it.equals(face.family, ignoreCase = true) } }) return false
+        val wanted = normalize(requested)
+        return found.none { face -> face.names.any { normalize(it) == wanted } }
     }
 
     private companion object {

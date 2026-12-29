@@ -6,6 +6,7 @@ import android.opengl.GLES20
 import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.util.GlUtil
+import io.github.peerless2012.ass.AssFrame
 import io.github.peerless2012.ass.AssRender
 import io.github.peerless2012.ass.AssTexType
 import io.github.peerless2012.ass.AssTrack
@@ -35,8 +36,8 @@ internal class AssPrerenderer(
     private val stats: OverlayFrameStats,
     private val logLevels: Boolean,
     private val debugLoadFile: File?,
-    /** 按视频帧画字幕时，取这一帧的时间减去延迟。 */
-    private val subtitleDelay: SubtitleDelay,
+    /** 按视频帧画字幕时，取这一帧的时间减去延迟，两条字幕各减各的。 */
+    private val subtitleDelays: SubtitleDelays,
     /** 第二条字幕：是 ASS 时在这里一起画，两条的位置在这里摆好。 */
     private val secondary: SecondarySubtitles,
     private val onFrameReady: () -> Unit,
@@ -232,7 +233,8 @@ internal class AssPrerenderer(
         if (next - base > config.lookaheadUs) return C.TIME_UNSET
         // 字幕要读到这一帧对应的字幕时间；字幕提前显示时要读得更远
         val buffered = bufferedPositionUs()
-        if (buffered == C.TIME_UNSET || next - subtitleDelay.atUs(next) > buffered) return C.TIME_UNSET
+        val delayUs = subtitleDelays.primary.atUs(next).let { if (secondary.isActive) minOf(it, subtitleDelays.secondary.atUs(next)) else it }
+        if (buffered == C.TIME_UNSET || next - delayUs > buffered) return C.TIME_UNSET
         if (queue.bytes >= config.maxQueueBytes || queue.size >= MAX_QUEUED_FRAMES) return C.TIME_UNSET
         return next
     }
@@ -251,8 +253,7 @@ internal class AssPrerenderer(
 
     private fun renderWithLibass(ptsUs: Long, frameWidth: Int, frameHeight: Int): SubtitleFrame {
         // 延迟改了会清空队列，画到一半的帧作废，所以这里直接读当前的延迟
-        val timeMs = Math.floorDiv(ptsUs - subtitleDelay.atUs(ptsUs), 1000L)
-        val primary = renderPrimary(timeMs, frameWidth, frameHeight)
+        val primary = renderPrimary(subtitleMillis(ptsUs, subtitleDelays.primary), frameWidth, frameHeight)
         if (!secondary.isActive) {
             setSecondaryLast(null)
             // 控制栏打开时，只有一条字幕也要移到控制栏上方
@@ -262,9 +263,11 @@ internal class AssPrerenderer(
             }
             return place(primary, SubtitleFrame.EMPTY, frameHeight)
         }
-        val second = renderSecondary(timeMs, frameWidth, frameHeight)
+        val second = renderSecondary(subtitleMillis(ptsUs, subtitleDelays.secondary), frameWidth, frameHeight)
         return place(primary, second, frameHeight)
     }
+
+    private fun subtitleMillis(ptsUs: Long, delay: SubtitleDelay): Long = Math.floorDiv(ptsUs - delay.atUs(ptsUs), 1000L)
 
     /** 第一条字幕（libass-android 选中的那条），引用交给调用方。 */
     private fun renderPrimary(timeMs: Long, frameWidth: Int, frameHeight: Int): SubtitleFrame {
@@ -275,8 +278,7 @@ internal class AssPrerenderer(
         }
         // 换字幕轨、视频尺寸变化时 libass-android 会自己改帧尺寸，所以每次都设一遍；尺寸没变时 libass 什么也不做
         setFrame(render, frameWidth, frameHeight)
-        primaryOversized.clear(assHandler.track)
-        var assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
+        var assFrame = renderChecked(render, primaryOversized, assHandler.track, timeMs)
         if (assFrame != null && assFrame.changed == 0 && libassLast == null) {
             // libass 说和上次一样，可上次的结果不在手上（中间关过字幕之类），让它整张重新出图
             invalidate(render, frameWidth, frameHeight)
@@ -300,6 +302,13 @@ internal class AssPrerenderer(
         }
     }
 
+    /** 去掉 [track] 里大得离谱的句子再画。拿着 libass 的锁做完这两步，中间不会又读进来新的句子。 */
+    private fun renderChecked(render: AssRender, oversized: OversizedSubtitles, track: AssTrack?, timeMs: Long): AssFrame? =
+        assHandler.ass.lock.withLock {
+            oversized.clear(track)
+            render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
+        }
+
     /**
      * 第二条字幕是 ASS 时用第二个 libass 渲染器画，引用交给调用方。外挂字幕选中后才读，读到之前是空帧。
      * 和 [renderPrimary] 一样，libass 说"没变"时沿用上一次的结果。
@@ -320,8 +329,7 @@ internal class AssPrerenderer(
             val videoSize = assHandler.videoSize
             if (videoSize.width > 0 && videoSize.height > 0) render.setStorageSize(videoSize.width, videoSize.height)
             setFrame(render, frameWidth, frameHeight)
-            secondaryOversized.clear(track)
-            var assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
+            var assFrame = renderChecked(render, secondaryOversized, track, timeMs)
             if (assFrame != null && assFrame.changed == 0 && secondaryLast == null) {
                 invalidate(render, frameWidth, frameHeight)
                 assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)

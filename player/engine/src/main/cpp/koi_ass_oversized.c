@@ -29,9 +29,11 @@ typedef struct {
     double scale_x;
     double scale_y;
     double outline;
+    double spacing;
     double shear_x;
     double shear_y;
     bool rotated;
+    bool boxed;  // 文字后面垫一整块底色，不描边，和字一样会旋转、倾斜
 } look_t;
 
 // 读到一句的哪里了
@@ -64,7 +66,9 @@ static look_t look_of(const style_t *style) {
         .scale_x = fabs(style->scale_x),
         .scale_y = fabs(style->scale_y),
         .outline = fabs(style->outline),
+        .spacing = fabs(style->spacing),
         .rotated = style->angle != 0,
+        .boxed = style->border_style == 3,
     };
 }
 
@@ -150,7 +154,9 @@ static const char *read_tags(const char *p, const track_t *track, const style_t 
             change(&look->scale_x, tag_number(tag + 4, style->scale_x * 100) / 100, animated);
         } else if (starts_with(tag, "fscy")) {
             change(&look->scale_y, tag_number(tag + 4, style->scale_y * 100) / 100, animated);
-        } else if (starts_with(tag, "fs") && tag[2] != 'p' && tag[2] != 'c') {
+        } else if (starts_with(tag, "fsp")) {
+            change(&look->spacing, tag_number(tag + 3, style->spacing), animated);
+        } else if (starts_with(tag, "fs") && tag[2] != 'c') {
             const char *value = tag + 2 + strspn(tag + 2, " (");
             double number = tag_number(value, 0);
             // 带正负号的是在现在的字号上增减几成
@@ -205,6 +211,18 @@ static double screens(const look_t *look, area_t size, area_t screen) {
     return (look->rotated ? side * side / 2 : sheared_width * sheared_height) / SCREEN_ASPECT;
 }
 
+// 一段 characters 个字的文字。字一个一个地画；垫底色的还要画连字距在内的一整块，旋转后画面外的也不裁剪。
+// 平常的字距下，一行写不下会换行，那一块最多和画面一样宽；字距比字还大时，一个字就可能比画面还宽
+static double text_screens(const look_t *look, int characters, area_t screen) {
+    if (characters == 0) return 0;
+    double total = characters * screens(look, (area_t) {look->font_size, look->font_size}, screen);
+    if (look->boxed && look->spacing > look->font_size) {
+        double width = screen.width + characters * (look->spacing - look->font_size);
+        total += screens(look, (area_t) {width, look->font_size}, screen);
+    }
+    return total;
+}
+
 static bool is_oversized(const track_t *track, const event_t *event, area_t screen) {
     bool has_style = event->style >= 0 && event->style < track->style_count;
     const style_t *style = has_style ? &track->styles[event->style] : &no_style;
@@ -216,7 +234,7 @@ static bool is_oversized(const track_t *track, const event_t *event, area_t scre
     while (*p != '\0') {
         // 没有配对的 } 时，libass 把 { 和后面的标签都当作文字画出来
         if (*p == '{' && last_close != NULL && p < last_close) {
-            if (characters > 0) total += characters * screens(&state.look, (area_t) {state.look.font_size, state.look.font_size}, screen);
+            total += text_screens(&state.look, characters, screen);
             characters = 0;
             p = read_tags(p + 1, track, style, &state) + 1;
         } else if (state.level > 0) {
@@ -231,7 +249,7 @@ static bool is_oversized(const track_t *track, const event_t *event, area_t scre
             p++;
         }
     }
-    if (characters > 0) total += characters * screens(&state.look, (area_t) {state.look.font_size, state.look.font_size}, screen);
+    total += text_screens(&state.look, characters, screen);
     total += state.clip.width / screen.width * (state.clip.height / screen.height);
     // 坏数可能算成无穷大或者 NaN，都不算在范围里
     return !(total <= MAX_SCREENS);

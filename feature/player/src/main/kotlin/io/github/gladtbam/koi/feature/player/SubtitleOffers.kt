@@ -68,11 +68,10 @@ internal class SubtitleOffers(
         return true
     }
 
-    /** 正在单独显示的外挂字幕；这一集不用再提时也是 null。 */
+    /** 正在显示的外挂字幕，同时显示两条时看第一条；这一集不用再提时也是 null。 */
     private fun shownExternal(playing: PlayingItem): SubtitleTrack? {
         val ready = stage.ready ?: return null
-        // 两条字幕一起显示时时间也一起调，对齐了这条，另一条就偏了
-        if (ready.selectedSecondarySubtitle != null || ready.error != null || ready.subtitleOffer != null) return null
+        if (ready.error != null || ready.subtitleOffer != null) return null
         if (playing.subtitleTimedByHand || playing.subtitleTimings.settled || playing.subtitleOffersLeft <= 0) return null
         return playing.version.subtitleTracks.firstOrNull { it.index == ready.selectedSubtitle }?.takeIf { it.isExternal }
     }

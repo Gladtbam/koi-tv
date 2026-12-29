@@ -154,5 +154,43 @@ class SubtitleSyncTest {
         assertEquals(listOf("字幕 e1 500", "对齐 e1 3 2300", "对齐 e1 3 2400"), saved)
     }
 
+    @Test
+    fun `同时显示的第二条字幕不跟着第一条的对齐走，它自己对齐过的用自己的`() = runTest {
+        val sync = sync()
+        val external = subtitleTrack(3, "chi", external = true)
+        val item = playing(version = mediaVersion(subtitles = listOf(external, subtitleTrack(1, "jpn"))))
+        stage.playing = item
+        show(3)
+        sync.onSubtitleChanged()
+        sync.onSecondaryChanging(1)
+        sync.align(SubtitleTiming(delayMillis = 2_300))
+        assertEquals(2_300L to 0L, item.subtitleTiming.delayMillis to item.subtitleTimings.second.delayMillis)
+
+        // 两条互换
+        show(1)
+        sync.onSubtitleChanged()
+        sync.onSecondaryChanging(3)
+        assertEquals(0L to 2_300L, item.subtitleTiming.delayMillis to item.subtitleTimings.second.delayMillis)
+        // 手动调的对都没单独对齐过的算
+        sync.update { 500 }
+        assertEquals(500L to 2_300L, item.subtitleTiming.delayMillis to item.subtitleTimings.second.delayMillis)
+        sync.onSecondaryChanging(null)
+        assertEquals(500L, item.subtitleTimings.second.delayMillis)
+    }
+
+    @Test
+    fun `外挂字幕认文件名，删掉一条后别的顶上它的序号也不会用它的时间`() {
+        val first = subtitleTrack(3, "chi", external = true).copy(fileName = "第1集.组A.ass")
+        val second = subtitleTrack(4, "chi", external = true).copy(fileName = "第1集.组B.ass")
+        val timings = SubtitleTimings(shown = first)
+        timings.align(SubtitleTiming(delayMillis = 2_300))
+        timings.show(second.copy(index = 3))
+        assertEquals(0L, timings.current.delayMillis)
+        timings.show(first.copy(index = 5))
+        assertEquals(2_300L, timings.current.delayMillis)
+        // 片子里的没有文件名，照旧认序号
+        assertEquals("1|ass|jpn|null", subtitleTrack(1, "jpn").timingKey)
+    }
+
     private fun show(subtitle: Int?) = stage.update { it.copy(selectedSubtitle = subtitle) }
 }

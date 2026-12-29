@@ -67,4 +67,35 @@ class SubtitleTypefacesTest {
         assertEquals(Triple("c.ttf", 0, true), find("Only Bold"))
         assertNull(find("删掉了的"))
     }
+
+    @Test
+    fun `粗体用 Bold，不用更粗的 Black，常规不用 Medium 和 Light`() {
+        val styles = listOf("Black", "ExtraBold", "Bold", "SemiBold", "Medium", "Light", "Normal", "Regular", "Thin")
+        File(imported, "a.ttc").writeBytes(collection(*styles.map { names("Source Han Sans", it) }.toTypedArray()))
+        assertEquals(Triple("a.ttc", styles.indexOf("Bold"), true), find("Source Han Sans", bold = true))
+        assertEquals(Triple("a.ttc", styles.indexOf("Regular"), false), find("Source Han Sans"))
+    }
+
+    @Test
+    fun `名字里看不出粗细时看文件里写的`() {
+        File(imported, "w3.otf").writeBytes(face(names("Hiragino", "W3"), tables = mapOf(weightTable(300))))
+        File(imported, "w6.otf").writeBytes(face(names("Hiragino", "W6"), tables = mapOf(weightTable(600))))
+        File(imported, "w9.otf").writeBytes(face(names("Hiragino", "W9"), tables = mapOf(weightTable(900))))
+        assertEquals(Triple("w3.otf", 0, false), find("Hiragino"))
+        assertEquals(Triple("w6.otf", 0, true), find("Hiragino", bold = true))
+    }
+
+    @Test
+    fun `可变字体调到要的粗细，不用它默认的最细的那种`() {
+        File(imported, "v.ttf").writeBytes(face(names("Noto VF", "Thin"), tables = mapOf(variationTable("wght" to 100..900))))
+        fun weight(family: String, bold: Boolean) = places.find(family, bold, CjkVariant.SC)!!.let { it.weight to it.bold }
+        assertEquals(400 to false, weight("Noto VF", bold = false))
+        assertEquals(700 to true, weight("Noto VF", bold = true))
+        // 最粗也不到粗体的，调到最粗再加粗
+        File(imported, "l.ttf").writeBytes(face(names("Light VF", null), tables = mapOf(variationTable("wght" to 100..500))))
+        assertEquals(500 to false, weight("Light VF", bold = true))
+        // 普通字体没有可以调的
+        File(imported, "n.ttf").writeBytes(face(names("Plain", "Bold")))
+        assertEquals(null to true, weight("Plain", bold = true))
+    }
 }

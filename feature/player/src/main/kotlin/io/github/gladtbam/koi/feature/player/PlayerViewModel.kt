@@ -301,8 +301,10 @@ class PlayerViewModel @AssistedInject constructor(
                 exoPlayer?.selectSubtitleTrack(track)
             }
 
-            override fun selectSecondary(track: PlayerTrack?): Boolean {
-                stage.playback.value?.selectSecondarySubtitle(track) ?: return false
+            override fun selectSecondary(track: PlayerTrack?, index: Int?): Boolean {
+                val playback = stage.playback.value ?: return false
+                live.subtitles.onSecondaryChanging(index)
+                playback.selectSecondarySubtitle(track)
                 return true
             }
         },

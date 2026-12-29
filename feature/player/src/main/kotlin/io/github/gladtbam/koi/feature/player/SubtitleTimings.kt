@@ -11,7 +11,7 @@ import io.github.gladtbam.koi.core.model.SubtitleTrack
 
 /**
  * 一个文件的字幕各错开多少。手动调的 [shared] 对这个文件的所有字幕都算；按片子里的字幕对齐的只对那一条外挂字幕，
- * 换到别的字幕时不用它：片子里的字幕本来就对得上，跟着错开反而不对。
+ * 换到别的字幕、同时显示的另一条都不用它：片子里的字幕本来就对得上，跟着错开反而不对。
  */
 internal class SubtitleTimings(
     shared: SubtitleTiming = SubtitleTiming(),
@@ -22,9 +22,13 @@ internal class SubtitleTimings(
         private set
     private val aligned = aligned.toMutableMap()
     private var shown: String? = shown?.timingKey
+    private var shownSecond: String? = null
 
     /** 正在显示的这条字幕用的。 */
     val current: SubtitleTiming get() = own?.timing ?: shared
+
+    /** 同时显示的第二条字幕用的。 */
+    val second: SubtitleTiming get() = aligned[shownSecond]?.timing ?: shared
 
     /** 正在显示的这条自己记着的，没有时为 null。 */
     private val own: AlignedSubtitle? get() = aligned[shown]
@@ -38,6 +42,11 @@ internal class SubtitleTimings(
     /** 换成显示 [track]；关掉字幕时为 null。 */
     fun show(track: SubtitleTrack?) {
         shown = track?.timingKey
+    }
+
+    /** 第二条换成显示 [track]；只显示一条时为 null。 */
+    fun showSecond(track: SubtitleTrack?) {
+        shownSecond = track?.timingKey
     }
 
     /** 手动改成 [timing]：正在显示的单独对齐过时只改它，否则所有字幕一起。 */
@@ -60,8 +69,11 @@ internal class SubtitleTimings(
     }
 }
 
-/** 认出一条字幕。服务器上加减字幕后序号会变，连同编码、语言和名称一起认。 */
-internal val SubtitleTrack.timingKey: String get() = listOf(index, codec, language, title).joinToString("|")
+/**
+ * 认出一条字幕。服务器上加减字幕后序号会变，删掉一条时别的还会顶上它的序号，所以外挂的认文件名，
+ * 一个文件里有好几条的再看编码、语言和名称。服务器没给文件名时才认序号。
+ */
+internal val SubtitleTrack.timingKey: String get() = listOf(fileName ?: index, codec, language, title).joinToString("|")
 
 /**
  * 开始播 [item] 的 [version] 时各条字幕错开多少，先显示序号是 [subtitle] 的那条。

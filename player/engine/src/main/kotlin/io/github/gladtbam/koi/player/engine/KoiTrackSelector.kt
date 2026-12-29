@@ -37,6 +37,13 @@ internal class KoiTrackSelector(context: Context) : DefaultTrackSelector(context
         invalidate(parameters)
     }
 
+    /** 我们加的外挂字幕里标记是 [subtitleId] 的那条，现在是不是第二条字幕。 */
+    fun isSecondary(subtitleId: String?): Boolean {
+        // 和视频合在一起后，格式 ID 前面多了“第几个来源:”
+        val shown = secondaryGroup?.getFormat(0)?.id ?: return false
+        return subtitleId != null && (shown == subtitleId || shown.endsWith(":$subtitleId"))
+    }
+
     override fun selectAllTracks(
         definitions: Array<ExoTrackSelection.Definition?>,
         mappedTrackInfo: MappingTrackSelector.MappedTrackInfo,

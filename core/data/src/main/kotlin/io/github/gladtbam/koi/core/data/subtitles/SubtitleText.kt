@@ -3,12 +3,14 @@ package io.github.gladtbam.koi.core.data.subtitles
 import java.io.File
 import java.io.InputStream
 import java.io.InputStreamReader
-import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 
-/** 认出来的文字编码。[markBytes] 是开头的 BOM 有多少字节，[head] 是解出来的开头一段，用来认格式。 */
-internal class SubtitleEncoding(val charset: Charset, val markBytes: Int, val head: String)
+/**
+ * 认出来的文字编码。[markBytes] 是开头的 BOM 有多少字节，[head] 是解出来的开头一段，用来认格式；
+ * [damaged] 是有几个字坏了、解不出来。
+ */
+internal class SubtitleEncoding(val charset: Charset, val markBytes: Int, val head: String, val damaged: Boolean = false)
 
 /**
  * 认出字幕文件的格式和文字编码。播放器只认 UTF-8，网上的字幕常常是 GBK、Big5 或 UTF-16。
@@ -40,22 +42,22 @@ internal object SubtitleText {
         val utf16 = if (marked == null) utf16WithoutMark(sample) else null
         if (marked != null || utf16 != null) {
             val (charset, markBytes) = marked ?: (checkNotNull(utf16) to 0)
-            return scan(file, charset, markBytes, strict = false)?.let { SubtitleEncoding(charset, markBytes, it.head) }
+            return scan(file, charset, markBytes)?.let { SubtitleEncoding(charset, markBytes, it.head, it.broken > 0) }
         }
-        scan(file, Charsets.UTF_8)?.let { return SubtitleEncoding(Charsets.UTF_8, 0, it.head) }
+        scan(file, Charsets.UTF_8)?.takeIf { it.isMostlyValid }?.let { return SubtitleEncoding(Charsets.UTF_8, 0, it.head, it.broken > 0) }
         val best = LEGACY_CHARSETS
             .mapNotNull { name ->
                 val charset = Charset.forName(name)
-                scan(file, charset)?.let { found ->
+                scan(file, charset)?.takeIf { it.isMostlyValid }?.let { found ->
                     val share = if (name == KOREAN) hangulShare(found.letters) else commonShare(found.letters)
-                    SubtitleEncoding(charset, 0, found.head) to share
+                    SubtitleEncoding(charset, 0, found.head, found.broken > 0) to share
                 }
             }
             .maxByOrNull { it.second }
         if (best != null && best.second > MIN_COMMON_SHARE) return best.first
         // 都不像中文、日文、韩文，多半是西欧文字
         val western = Charset.forName("windows-1252")
-        return scan(file, western, strict = false)?.let { SubtitleEncoding(western, 0, it.head) }
+        return scan(file, western)?.let { SubtitleEncoding(western, 0, it.head, it.broken > 0) }
     }
 
     /** 把 [encoding] 编码的 [from] 转成不带 BOM 的 UTF-8，写到 [to]。 */
@@ -63,7 +65,7 @@ internal object SubtitleText {
         from.inputStream().use { input ->
             input.skipFully(encoding.markBytes)
             to.outputStream().use { output ->
-                if (encoding.charset == Charsets.UTF_8) {
+                if (encoding.charset == Charsets.UTF_8 && !encoding.damaged) {
                     input.copyTo(output)
                 } else {
                     output.writer().use { writer -> input.reader(encoding.charset).copyTo(writer) }
@@ -73,34 +75,50 @@ internal object SubtitleText {
     }
 
     /** 整个文件按一种编码读下来看到的：开头一段，和前面的一些非英文字，用来猜是不是这种编码。 */
-    private class Scan(val head: String, val letters: String)
+    private class Scan(
+        val head: String,
+        val letters: String,
+        /** 解出来几个非英文的字。 */
+        private val decoded: Int,
+        /** 解不出来的有几处。 */
+        val broken: Int,
+    ) {
+        /**
+         * 几乎都解得出来，就是这种编码：传输时坏了一两个字节、最后一个字被截断，不能因此换成别的编码，整个文件都成乱码。
+         * 用错了编码时，解不出来的多得多。
+         */
+        val isMostlyValid: Boolean get() = broken == 0 || broken <= maxOf(1, decoded / DECODED_PER_BROKEN) && decoded > broken * MIN_DECODED_PER_BROKEN
+    }
 
-    /** 按 [charset] 从头读到尾。[strict] 时有解不出来的字就返回 null；文字里不会有 0，有就不是文字，也返回 null。 */
-    private fun scan(file: File, charset: Charset, markBytes: Int = 0, strict: Boolean = true): Scan? {
-        val onError = if (strict) CodingErrorAction.REPORT else CodingErrorAction.REPLACE
-        val decoder = charset.newDecoder().onMalformedInput(onError).onUnmappableCharacter(onError)
+    /** 按 [charset] 从头读到尾。文字里不会有 0，有就不是文字，返回 null。 */
+    private fun scan(file: File, charset: Charset, markBytes: Int = 0): Scan? {
+        val decoder = charset.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPLACE).onUnmappableCharacter(CodingErrorAction.REPLACE)
         val head = StringBuilder()
         val letters = StringBuilder()
-        return try {
-            file.inputStream().use { input ->
-                input.skipFully(markBytes)
-                val reader = InputStreamReader(input, decoder)
-                val buffer = CharArray(DEFAULT_BUFFER_SIZE)
-                while (true) {
-                    val read = reader.read(buffer)
-                    if (read < 0) break
-                    if (head.length < HEAD_CHARS) head.append(buffer, 0, read)
-                    for (index in 0 until read) {
-                        val char = buffer[index]
-                        if (char == '\u0000') return null
-                        if (char.code >= 0x80 && letters.length < SAMPLE_CHARS) letters.append(char)
+        var decoded = 0
+        var broken = 0
+        file.inputStream().use { input ->
+            input.skipFully(markBytes)
+            val reader = InputStreamReader(input, decoder)
+            val buffer = CharArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = reader.read(buffer)
+                if (read < 0) break
+                if (head.length < HEAD_CHARS) head.append(buffer, 0, read)
+                for (index in 0 until read) {
+                    val char = buffer[index]
+                    if (char == '\u0000') return null
+                    if (char == REPLACEMENT) {
+                        broken++
+                    } else if (char.code >= 0x80) {
+                        decoded++
+                        if (letters.length < SAMPLE_CHARS) letters.append(char)
                     }
                 }
             }
-            Scan(head.toString(), letters.toString())
-        } catch (_: CharacterCodingException) {
-            null
         }
+        return Scan(head.toString(), letters.toString(), decoded, broken)
     }
 
     private fun InputStream.readUpTo(buffer: ByteArray): Int {
@@ -170,6 +188,15 @@ internal object SubtitleText {
     }
 
     private const val HEAD_CHARS = 16 * 1024
+
+    /** 解码器用它代替解不出来的字。 */
+    private const val REPLACEMENT = '\uFFFD'
+
+    /** 平均每这么多个字才坏一处的，仍然算是这种编码。 */
+    private const val DECODED_PER_BROKEN = 100
+
+    /** 坏了一处时，至少还要有这么多个字是好的，才看得出是什么编码。 */
+    private const val MIN_DECODED_PER_BROKEN = 10
     private const val SAMPLE_CHARS = 20_000
     private const val MIN_COMMON_SHARE = 0.05
     private val SRT_TIME = Regex("""\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}""")

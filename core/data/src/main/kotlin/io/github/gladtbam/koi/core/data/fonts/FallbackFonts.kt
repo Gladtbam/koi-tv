@@ -55,6 +55,8 @@ data class FallbackFontStatus(
     val error: ServerError? = null,
     /** 最近一次同步有几个字体没下载成功（保留了旧文件的不算）。 */
     val failedDownloads: Int = 0,
+    /** 最近一次同步有几个因为存储空间不够没有下载。 */
+    val skippedForSpace: Int = 0,
 )
 
 /**
@@ -73,6 +75,7 @@ class FallbackFonts internal constructor(
     private val readySession: ReadySession,
     private val download: (RemoteFile, File) -> Unit,
     private val now: () -> Long,
+    private val freeBytes: (File) -> Long,
 ) {
 
     @Inject
@@ -89,6 +92,7 @@ class FallbackFonts internal constructor(
         readySession,
         { file, target -> httpDownload(file, routes, target) },
         System::currentTimeMillis,
+        ImportedFonts.allocatableBytes(context),
     )
 
     private val mutex = Mutex()
@@ -164,6 +168,7 @@ class FallbackFonts internal constructor(
         val plan = planFallbackSync(remote, CAP_BYTES)
         val kept = mutableListOf<IndexEntry>()
         var failed = 0
+        var noSpace = 0
         dir.mkdirs()
         staging.mkdirs()
         for (font in plan.wanted) {
@@ -177,6 +182,11 @@ class FallbackFonts internal constructor(
             }
             // 旧文件还在时，这次没换成新的就先接着用旧的
             val keepOld = { if (old != null && local.exists()) kept += old }
+            if (freeBytes(staging) < ImportedFonts.RESERVED_SPACE_BYTES + font.sizeBytes) {
+                noSpace++
+                keepOld()
+                continue
+            }
             val temp = try {
                 File.createTempFile("fallback", ".tmp", staging)
             } catch (e: IOException) {
@@ -217,7 +227,7 @@ class FallbackFonts internal constructor(
             lastSyncMillis = now(),
         )
         writeIndex(serverId, index)
-        return index.toStatus(dir).copy(failedDownloads = failed)
+        return index.toStatus(dir).copy(failedDownloads = failed, skippedForSpace = noSpace)
     }
 
     private fun statusFromDisk(serverId: String): FallbackFontStatus =

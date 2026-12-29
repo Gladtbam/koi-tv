@@ -33,7 +33,7 @@ class KoiPlayback internal constructor(
     private val subtitleDebugLoadFile: File?,
     private val fontLog: AssFontLog?,
     deviceTier: DeviceTier,
-    private val subtitleDelay: SubtitleDelay,
+    private val subtitleDelays: SubtitleDelays,
     private val trackSelector: KoiTrackSelector,
     private val secondary: SecondarySubtitles,
     private val assTracks: KoiAssSubtitleParserFactory,
@@ -115,7 +115,7 @@ class KoiPlayback internal constructor(
         overlayStats,
         logSubtitleStats,
         subtitleDebugLoadFile,
-        subtitleDelay,
+        subtitleDelays,
         secondary,
     )
 
@@ -183,17 +183,21 @@ class KoiPlayback internal constructor(
     fun setCueSubtitleLayouts(layouts: SubtitleLayouts) = secondary.setCueLayouts(layouts)
 
     /**
-     * 字幕相对视频错开多少，所有字幕都按它。在主线程上设置，马上生效，暂停时也会重画。
+     * 第一条字幕相对视频错开多少，[secondary] 是同时显示的第二条的。在主线程上调用，马上生效，暂停时也会重画。
      */
-    var subtitleTiming: SubtitleTiming
-        get() = subtitleDelay.timing
-        set(value) {
-            val position = player.currentPosition
-            val laterUs = value.delayUsAt(position * 1000) - subtitleTiming.delayUsAt(position * 1000)
-            subtitleDelay.set(value)
-            // 一下子往后挪很多（比如取消校正）时，该重新显示的那几句渲染器已经丢掉了，从当前位置重新读
-            if (laterUs > RELOAD_SUBTITLES_US && player.playbackState != Player.STATE_IDLE) player.seekTo(position)
-        }
+    fun setSubtitleTimings(primary: SubtitleTiming, secondary: SubtitleTiming) {
+        val position = player.currentPosition
+        fun laterUs(delay: SubtitleDelay, timing: SubtitleTiming) = timing.delayUsAt(position * 1000) - delay.atUs(position * 1000)
+        // 第二条还没显示出来的不算
+        val laterUs = maxOf(
+            laterUs(subtitleDelays.primary, primary),
+            if (this.secondary.isActive) laterUs(subtitleDelays.secondary, secondary) else 0,
+        )
+        subtitleDelays.primary.set(primary)
+        subtitleDelays.secondary.set(secondary)
+        // 一下子往后挪很多（比如取消校正）时，该重新显示的那几句渲染器已经丢掉了，从当前位置重新读
+        if (laterUs > RELOAD_SUBTITLES_US && player.playbackState != Player.STATE_IDLE) player.seekTo(position)
+    }
 
     /**
      * 当前字幕（第一条）的上一句或下一句（[next]）开始时视频播到哪，略微提前一点。上一句是用来重听的：
@@ -204,7 +208,7 @@ class KoiPlayback internal constructor(
     suspend fun subtitleLinePosition(next: Boolean): Long? {
         val group = primaryTracks(player.currentTracks).groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected } ?: return null
         val formatId = group.getTrackFormat(0).id
-        val timing = subtitleTiming
+        val timing = subtitleDelays.primary.timing
         val position = timing.subtitleUsAt(player.currentPosition * 1000) / 1000
         return withContext(Dispatchers.Default) {
             val lines = subtitleLines(formatId)

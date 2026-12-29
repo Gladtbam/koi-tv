@@ -97,6 +97,7 @@ class FallbackFontsTest {
     private val serverFiles = mutableMapOf<String, ByteArray>()
     private val downloaded = mutableListOf<String>()
     private var failDownloads = false
+    private var freeBytes = Long.MAX_VALUE
 
     private val root by lazy { File(folder.root, "fallback-fonts") }
     private val fonts by lazy {
@@ -105,7 +106,7 @@ class FallbackFontsTest {
             if (failDownloads) throw IOException("断网")
             downloaded += name
             target.writeBytes(serverFiles.getValue(name))
-        }, { 1_000L })
+        }, { 1_000L }, { freeBytes })
     }
 
     private fun publish(vararg files: Pair<String, ByteArray>, modified: Long = 1L) {
@@ -189,10 +190,29 @@ class FallbackFontsTest {
     }
 
     @Test
+    fun `存储空间不够时不下载，留着原来的，空间够了再补上`() = runTest {
+        publish("a.ttf" to testFont("A"))
+        fonts.sync(session)
+        downloaded.clear()
+        publish("a.ttf" to testFont("A2"), "b.ttf" to testFont("B"), modified = 2L)
+        freeBytes = ImportedFonts.RESERVED_SPACE_BYTES
+        fonts.sync(session)
+        val status = fonts.status.value.getValue("srv1")
+        assertEquals(emptyList<String>(), downloaded)
+        assertEquals(2 to 0, status.skippedForSpace to status.failedDownloads)
+        assertEquals(listOf("A"), status.fonts.map { it.faces.first().family })
+
+        freeBytes = Long.MAX_VALUE
+        fonts.sync(session)
+        assertEquals(listOf("A2", "B"), fonts.status.value.getValue("srv1").fonts.map { it.faces.first().family })
+        assertEquals(0, fonts.status.value.getValue("srv1").skippedForSpace)
+    }
+
+    @Test
     fun `重新打开应用时读出上次的同步记录`() = runTest {
         publish("a.ttf" to testFont("A"))
         fonts.sync(session)
-        val reopened = FallbackFonts(root, service, NoSessions, ReadySession(emptyFlow(), emptyFlow(), FakeAddresses()) { 0L }, { _, _ -> error("不该下载") }, { 0L })
+        val reopened = FallbackFonts(root, service, NoSessions, ReadySession(emptyFlow(), emptyFlow(), FakeAddresses()) { 0L }, { _, _ -> error("不该下载") }, { 0L }, { Long.MAX_VALUE })
         reopened.load("srv1")
         assertEquals(listOf("A"), reopened.status.value.getValue("srv1").fonts.map { it.faces.first().family })
         assertEquals(1_000L, reopened.status.value.getValue("srv1").lastSyncMillis)

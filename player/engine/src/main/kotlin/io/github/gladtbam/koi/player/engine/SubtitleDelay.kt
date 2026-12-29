@@ -18,7 +18,7 @@ import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
- * 字幕相对视频的延迟，一次播放内所有字幕共用。正数让字幕晚出现，负数让字幕早出现。
+ * 字幕相对视频的延迟，两条字幕各用各的，见 [SubtitleDelays]。正数让字幕晚出现，负数让字幕早出现。
  *
  * 播放线程、字幕预渲染线程和主线程都会读，所以用 volatile；改了以后通知字幕层重画。
  */
@@ -46,6 +46,22 @@ internal class SubtitleDelay {
 
     fun removeListener(listener: () -> Unit) {
         listeners -= listener
+    }
+}
+
+/** 同时显示的两条字幕各自的延迟：按片子里的字幕对齐过的外挂字幕有自己的时间，另一条不能跟着错开。 */
+internal class SubtitleDelays {
+    val primary = SubtitleDelay()
+    val secondary = SubtitleDelay()
+
+    fun addListener(listener: () -> Unit) {
+        primary.addListener(listener)
+        secondary.addListener(listener)
+    }
+
+    fun removeListener(listener: () -> Unit) {
+        primary.removeListener(listener)
+        secondary.removeListener(listener)
     }
 }
 

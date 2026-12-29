@@ -57,7 +57,7 @@ internal class LiveSettings(
 
     /** 给新建的 [playback] 都设上，它要放音轨 [audio]、按 [method] 播放。 */
     fun applyTo(playback: KoiPlayback, playing: PlayingItem, audio: Int?, method: PlayMethod) {
-        playback.subtitleTiming = playing.subtitleTiming
+        playback.setSubtitleTimings(playing.subtitleTiming, playing.subtitleTimings.second)
         playback.playbackSpeed = playbackSpeed
         playback.adjust(adjustments)
         playback.stereoSide = playing.stereoSide

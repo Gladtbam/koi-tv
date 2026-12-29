@@ -164,4 +164,9 @@ data class SubtitleTrack(
     val isForced: Boolean,
     val isExternal: Boolean,
     val isHearingImpaired: Boolean,
+    /** 外挂字幕在服务器上的文件名；内封的、服务器没给时为 null。 */
+    val fileName: String? = null,
 )
+
+/** 服务器给的文件路径 [path] 里的文件名，Windows 和 Linux 的写法都认。 */
+fun fileNameIn(path: String?): String? = path?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotEmpty() }

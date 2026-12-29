@@ -50,8 +50,9 @@ class SelectedTracksTest {
             done += "字幕 ${track?.language}"
         }
 
-        override fun selectSecondary(track: PlayerTrack?): Boolean {
+        override fun selectSecondary(track: PlayerTrack?, index: Int?): Boolean {
             done += "第二条 ${track?.language}"
+            assertEquals("序号和轨道要对得上", track?.formatId, index?.toString())
             return ready
         }
     }
@@ -91,6 +92,21 @@ class SelectedTracksTest {
         done.clear()
         selected.report(1, 2)
         assertEquals(emptyList<String>(), done)
+    }
+
+    @Test
+    fun `服务器上多了一条字幕，同一个序号成了另一条时，也算字幕变了`() = runTest {
+        val selected = selected()
+        selected.want(audio = 1, subtitle = 3, secondary = null)
+        selected.onNewPlayer()
+        selected.report(0, 2)
+        done.clear()
+        val item = stage.playing!!
+        item.version = item.version.copy(subtitleTracks = listOf(subtitleTrack(3, "chi").copy(title = "刚下载的"), subtitleTrack(4, "chi")))
+        selected.want(audio = 1, subtitle = 3, secondary = null)
+        selected.onNewPlayer()
+        selected.report(0, 2)
+        assertEquals(listOf("音轨 jpn", "字幕 chi", "第二条 null", "字幕变了"), done)
     }
 
     @Test

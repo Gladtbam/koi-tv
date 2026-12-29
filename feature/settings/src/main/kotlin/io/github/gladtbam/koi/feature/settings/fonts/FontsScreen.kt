@@ -366,6 +366,7 @@ private fun ServerNotes(status: FallbackFontStatus) {
             add(stringResource(R.string.fonts_server_unsupported, status.unsupported.size, status.unsupported.joinToString(separator)))
         }
         if (status.failedDownloads > 0) add(stringResource(R.string.fonts_server_failed_downloads, status.failedDownloads))
+        if (status.skippedForSpace > 0) add(stringResource(R.string.fonts_server_no_space, status.skippedForSpace))
         status.error?.takeIf { it != ServerError.NOT_SUPPORTED }?.let {
             add(stringResource(R.string.fonts_server_error, stringResource(it.loadErrorMessage())))
         }

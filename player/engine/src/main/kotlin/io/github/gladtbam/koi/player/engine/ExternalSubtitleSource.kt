@@ -9,27 +9,28 @@ import androidx.media3.exoplayer.trackselection.ExoTrackSelection
 import androidx.media3.exoplayer.upstream.Allocator
 
 /**
- * 一条外挂字幕。它重新下载时不带着视频一起跳；字幕错开了时间（[delay]）时，跳转后从该显示的那一句开始给。
+ * 一条外挂字幕。它重新下载时不带着视频一起跳；字幕错开了时间（[delayNow]，看它现在是第一条还是第二条）时，
+ * 跳转后从该显示的那一句开始给。
  *
  * 不知道文件多大时（请求失败、服务器没给长度），Media3 重试时当成直播：从 0 重新读，读到后让整个播放跳到 0。
  * 单独播放一个文件时没错，和视频合在一起后，字幕第一次没下载成、重试成功的那一刻，片子就从头放了。
  */
-internal class ExternalSubtitleSource(source: MediaSource, private val delay: SubtitleDelay) : WrappingMediaSource(source) {
+internal class ExternalSubtitleSource(source: MediaSource, private val delayNow: () -> SubtitleDelay) : WrappingMediaSource(source) {
 
     override fun createPeriod(id: MediaSource.MediaPeriodId, allocator: Allocator, startPositionUs: Long): MediaPeriod =
-        ExternalSubtitlePeriod(super.createPeriod(id, allocator, startPositionUs), delay)
+        ExternalSubtitlePeriod(super.createPeriod(id, allocator, startPositionUs), delayNow)
 
     override fun releasePeriod(mediaPeriod: MediaPeriod) =
         super.releasePeriod((mediaPeriod as ExternalSubtitlePeriod).period)
 }
 
 /**
- * 对外都按视频的时间说，[period] 里是字幕文件自己的时间，按 [delay] 换算。不换算的话，字幕往后挪了几十秒时，
+ * 对外都按视频的时间说，[period] 里是字幕文件自己的时间，按 [delayNow] 换算。不换算的话，字幕往后挪了几十秒时，
  * 每次跳转后都要等几十秒才有字幕：播放器只要从视频位置往后的，前面那几句当作过去了。
  */
-internal class ExternalSubtitlePeriod(period: MediaPeriod, private val delay: SubtitleDelay) : ForwardingPeriod(period) {
+internal class ExternalSubtitlePeriod(period: MediaPeriod, private val delayNow: () -> SubtitleDelay) : ForwardingPeriod(period) {
 
-    private fun subtitleUs(positionUs: Long): Long = (positionUs - delay.atUs(positionUs)).coerceAtLeast(0)
+    private fun subtitleUs(positionUs: Long): Long = (positionUs - delayNow().atUs(positionUs)).coerceAtLeast(0)
 
     /** [period] 照做时回原来的位置，合并时几条要一致。 */
     private inline fun moveTo(positionUs: Long, move: (Long) -> Long): Long {
@@ -39,7 +40,7 @@ internal class ExternalSubtitlePeriod(period: MediaPeriod, private val delay: Su
     }
 
     private fun videoUs(subtitleUs: Long): Long =
-        if (subtitleUs == C.TIME_END_OF_SOURCE) subtitleUs else delay.timing.videoUsAt(subtitleUs).coerceAtLeast(0)
+        if (subtitleUs == C.TIME_END_OF_SOURCE) subtitleUs else delayNow().timing.videoUsAt(subtitleUs).coerceAtLeast(0)
 
     override fun selectTracks(
         selections: Array<out ExoTrackSelection?>,

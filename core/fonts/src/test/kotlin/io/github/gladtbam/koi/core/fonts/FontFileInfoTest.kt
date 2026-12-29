@@ -30,13 +30,14 @@ class FontFileInfoTest {
             ),
         )
         val faces = FontFileInfo.read(file)!!.faces
-        assertEquals(listOf(FontFace("源ノ角ゴシック", "Regular")), faces)
+        assertEquals(listOf("源ノ角ゴシック" to "Regular"), faces.map { it.family to it.style })
+        assertEquals(setOf("FZLanTingHei-B-GBK", "方正兰亭黑_GBK", "Regular", "Source Han Sans", "源ノ角ゴシック"), faces.single().names)
     }
 
     @Test
     fun `只有 Mac 平台的西文名也能读`() {
         val file = write(face(listOf(Name(1, 0, 1, "Old Mac Font"), Name(1, 0, 2, "Bold")), version = 0x4F54544F))
-        assertEquals(listOf(FontFace("Old Mac Font", "Bold")), FontFileInfo.read(file)!!.faces)
+        assertEquals(listOf("Old Mac Font" to "Bold"), FontFileInfo.read(file)!!.faces.map { it.family to it.style })
     }
 
     @Test
@@ -54,6 +55,19 @@ class FontFileInfoTest {
         assertEquals(CjkVariant.entries.map { it.familyName }, faces.take(5).map { it.family })
         assertEquals(10, faces.size)
         assertEquals("Regular", faces.first().style)
+    }
+
+    @Test
+    fun `粗细和可变字体能调的范围，那张表坏了时不影响名字`() {
+        val names = listOf(win(0x0409, 1, "Some Font"))
+        fun read(vararg tables: Pair<Int, ByteArray>) = FontFileInfo.read(write(face(names, tables = tables.toMap())))!!.faces.single()
+        assertEquals(700 to null, read(weightTable(700)).run { weight to weights })
+        assertEquals(400, read(weightTable(4)).weight)
+        assertNull(read(weightTable(0)).weight)
+        assertEquals(200..900, read(variationTable("wdth" to 75..100, "wght" to 200..900)).weights)
+        assertNull(read(variationTable("wdth" to 75..100)).weights)
+        val (tag, cut) = variationTable("wght" to 200..900)
+        assertNull(read(tag to cut.copyOf(18)).weights)
     }
 
     @Test

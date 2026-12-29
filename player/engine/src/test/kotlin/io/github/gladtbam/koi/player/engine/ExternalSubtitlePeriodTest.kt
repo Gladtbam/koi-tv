@@ -33,14 +33,14 @@ class ExternalSubtitlePeriodTest {
 
     @Test
     fun `字幕重新下载好时视频不跳回开头`() {
-        assertEquals(C.TIME_UNSET, ExternalSubtitlePeriod(period, delay).readDiscontinuity())
+        assertEquals(C.TIME_UNSET, ExternalSubtitlePeriod(period) { delay }.readDiscontinuity())
         assertEquals(listOf("readDiscontinuity"), asked)
     }
 
     @Test
     fun `通知播放器时用的是自己`() {
         val received = mutableListOf<MediaPeriod>()
-        val wrapped = ExternalSubtitlePeriod(period, delay)
+        val wrapped = ExternalSubtitlePeriod(period) { delay }
         wrapped.prepare(
             object : MediaPeriod.Callback {
                 override fun onPrepared(mediaPeriod: MediaPeriod) {
@@ -62,13 +62,13 @@ class ExternalSubtitlePeriodTest {
 
     @Test
     fun `接口里有默认实现的方法也交给原来的来源`() {
-        assertEquals(7L, ExternalSubtitlePeriod(period, delay).setEndPositionUs(5L))
+        assertEquals(7L, ExternalSubtitlePeriod(period) { delay }.setEndPositionUs(5L))
     }
 
     @Test
     fun `字幕往后挪时，跳转后从该显示的那一句开始读`() {
         delay.set(SubtitleTiming(delayMillis = 2_000, driftPpm = 40_000))
-        val wrapped = ExternalSubtitlePeriod(period, delay)
+        val wrapped = ExternalSubtitlePeriod(period) { delay }
         assertEquals(100_000_000L, wrapped.seekToUs(100_000_000))
         wrapped.discardBuffer(200_000_000, false)
         assertEquals(1_000_000L, wrapped.seekToUs(1_000_000))
@@ -76,16 +76,29 @@ class ExternalSubtitlePeriodTest {
     }
 
     @Test
+    fun `换成第二条字幕后，用第二条的时间`() {
+        val delays = SubtitleDelays()
+        delays.primary.set(SubtitleTiming(delayMillis = 2_000))
+        delays.secondary.set(SubtitleTiming(delayMillis = 5_000))
+        var second = false
+        val wrapped = ExternalSubtitlePeriod(period) { if (second) delays.secondary else delays.primary }
+        wrapped.seekToUs(100_000_000)
+        second = true
+        wrapped.seekToUs(100_000_000)
+        assertEquals(listOf("跳到 98000000", "跳到 95000000"), asked)
+    }
+
+    @Test
     fun `字幕没按要求的位置跳时照实说`() {
         delay.set(SubtitleTiming(delayMillis = 2_000))
         seekResult = 0
-        assertEquals(0L, ExternalSubtitlePeriod(period, delay).seekToUs(100_000_000))
+        assertEquals(0L, ExternalSubtitlePeriod(period) { delay }.seekToUs(100_000_000))
     }
 
     @Test
     fun `读到哪按视频的时间说，字幕提前很多时才会接着往后读`() {
         delay.set(SubtitleTiming(delayMillis = -30_000))
-        val wrapped = ExternalSubtitlePeriod(period, delay)
+        val wrapped = ExternalSubtitlePeriod(period) { delay }
         buffered = 100_000_000
         assertEquals(70_000_000L, wrapped.bufferedPositionUs)
         assertEquals(70_000_000L, wrapped.nextLoadPositionUs)

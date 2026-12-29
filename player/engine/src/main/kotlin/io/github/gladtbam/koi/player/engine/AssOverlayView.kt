@@ -33,7 +33,7 @@ internal class AssOverlayView(
     private val stats: OverlayFrameStats,
     private val logStats: Boolean,
     private val debugLoadFile: File?,
-    private val subtitleDelay: SubtitleDelay,
+    private val subtitleDelays: SubtitleDelays,
     private val secondary: SecondarySubtitles,
 ) : SurfaceView(context), SurfaceHolder.Callback {
 
@@ -88,7 +88,7 @@ internal class AssOverlayView(
         super.onAttachedToWindow()
         player.setVideoFrameMetadataListener(frameListener)
         player.addListener(playerListener)
-        subtitleDelay.addListener(delayListener)
+        subtitleDelays.addListener(delayListener)
         secondary.addListener(secondaryListener)
         if (renderConfig.fitsDisplay) displayManager?.registerDisplayListener(displayListener, null)
         post(bufferedPositionPoller)
@@ -96,7 +96,7 @@ internal class AssOverlayView(
 
     override fun onDetachedFromWindow() {
         removeCallbacks(bufferedPositionPoller)
-        subtitleDelay.removeListener(delayListener)
+        subtitleDelays.removeListener(delayListener)
         secondary.removeListener(secondaryListener)
         if (renderConfig.fitsDisplay) displayManager?.unregisterDisplayListener(displayListener)
         player.clearVideoFrameMetadataListener(frameListener)
@@ -129,7 +129,7 @@ internal class AssOverlayView(
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        renderer = AssOverlayRenderer(assHandler, holder.surface, renderConfig, stats, logStats, debugLoadFile, subtitleDelay, secondary)
+        renderer = AssOverlayRenderer(assHandler, holder.surface, renderConfig, stats, logStats, debugLoadFile, subtitleDelays, secondary)
             .also { it.start() }
         publishBufferedPosition()
     }

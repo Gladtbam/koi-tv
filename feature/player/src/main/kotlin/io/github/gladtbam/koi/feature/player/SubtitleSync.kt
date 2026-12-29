@@ -82,12 +82,19 @@ internal class SubtitleSync(
         playing.subtitleTimings.show(playing.version.subtitleTracks.firstOrNull { it.index == shown })
         playing.alignedSubtitles = null
         stage.update { it.copy(subtitleAlignment = SubtitleAlignment.None, subtitleOffer = null) }
-        if (playing.subtitleTiming != before) use(playing.subtitleTiming)
+        if (playing.subtitleTiming != before) use(playing)
     }
 
-    private fun use(timing: SubtitleTiming) {
-        stage.playback.value?.subtitleTiming = timing
-        stage.update { it.copy(subtitleTiming = timing) }
+    /** 第二条字幕要换成序号是 [index] 的，null 是只显示一条：单独对齐过的用它自己的时间。在它显示出来之前调用。 */
+    fun onSecondaryChanging(index: Int?) {
+        val playing = stage.playing ?: return
+        playing.subtitleTimings.showSecond(playing.version.subtitleTracks.firstOrNull { it.index == index })
+        use(playing)
+    }
+
+    private fun use(playing: PlayingItem) {
+        stage.playback.value?.setSubtitleTimings(playing.subtitleTiming, playing.subtitleTimings.second)
+        stage.update { it.copy(subtitleTiming = playing.subtitleTiming) }
     }
 
     private fun change(playing: PlayingItem, timing: SubtitleTiming) {
@@ -96,7 +103,7 @@ internal class SubtitleSync(
     }
 
     private fun applyAndSave(playing: PlayingItem) {
-        use(playing.subtitleTiming)
+        use(playing)
         stage.update { it.copy(subtitleOffer = null) }
         val aligned = playing.subtitleTimings.alignedKey
         val timing = playing.subtitleTiming

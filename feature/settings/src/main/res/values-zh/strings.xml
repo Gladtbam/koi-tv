@@ -367,6 +367,7 @@
     <string name="fonts_server_skipped">%1$d 个超过 %2$s 上限，未同步：%3$s</string>
     <string name="fonts_server_unsupported">%1$d 个是网页字体格式，字幕无法使用：%2$s</string>
     <string name="fonts_server_failed_downloads">%1$d 个下载失败，将在下次同步时重试。</string>
+    <string name="fonts_server_no_space">存储空间不足，%1$d 个未同步，将在下次同步时重试。</string>
     <string name="fonts_server_error">上次同步失败：%1$s 已同步的字体仍可使用。</string>
     <string name="fonts_sync">立即同步</string>
     <string name="fonts_syncing">正在同步…</string>

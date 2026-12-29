@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.player.engine.PlayerTrack
 import io.github.gladtbam.koi.player.engine.TrackLayout
 import io.github.gladtbam.koi.player.engine.TrackMatch
@@ -29,8 +30,8 @@ internal class SelectedTracks(
         /** null 时关闭字幕。 */
         fun selectSubtitle(track: PlayerTrack?)
 
-        /** null 时只显示一条。没有播放器时返回 false。 */
-        fun selectSecondary(track: PlayerTrack?): Boolean
+        /** [track] 是服务器的第 [index] 条，null 时只显示一条。没有播放器时返回 false。 */
+        fun selectSecondary(track: PlayerTrack?, index: Int?): Boolean
     }
 
     private data class Wanted(val audio: Int? = null, val subtitle: Int? = null, val secondary: Int? = null)
@@ -94,9 +95,15 @@ internal class SelectedTracks(
             )
         }
         val after = stage.ready
-        val subtitleChanged = before?.selectedSubtitle != after?.selectedSubtitle
+        val subtitleChanged = before?.selectedSubtitle != after?.selectedSubtitle || isAnother(before?.shownSubtitle, after?.shownSubtitle)
         if (subtitleChanged || before?.selectedAudio != after?.selectedAudio) onChanged(subtitleChanged)
     }
+
+    private val PlayerUiState.Ready.shownSubtitle: SubtitleTrack?
+        get() = subtitleOptions.firstOrNull { it.track.index == selectedSubtitle }?.track
+
+    /** 服务器上多了、少了字幕后，同一个序号可能是另一条了。 */
+    private fun isAnother(before: SubtitleTrack?, after: SubtitleTrack?) = before != null && after != null && before != after
 
     fun audioOptions(version: MediaVersion): List<AudioOption> =
         audioOptions(version, match, stage.isServerStream, canSwitchViaServer())
@@ -135,8 +142,9 @@ internal class SelectedTracks(
     /** 第二条字幕不能显示时就不显示。 */
     private fun applySecondary(index: Int?) {
         val track = playable(index)
-        if (!engine.selectSecondary(track)) return
-        stage.update { it.copy(selectedSecondarySubtitle = if (track != null) index else null, subtitleOffer = null) }
+        val shown = index.takeIf { track != null }
+        if (!engine.selectSecondary(track, shown)) return
+        stage.update { it.copy(selectedSecondarySubtitle = shown) }
     }
 
     private fun playable(subtitle: Int?): PlayerTrack? = subtitle?.let { match.subtitles[it] }?.takeIf { it.supported }

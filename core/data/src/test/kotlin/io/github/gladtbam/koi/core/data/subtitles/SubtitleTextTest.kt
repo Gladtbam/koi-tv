@@ -66,6 +66,42 @@ class SubtitleTextTest {
         assertEquals(french, decode(french.toByteArray(Charset.forName("windows-1252"))))
     }
 
+    /** 大约和一集一样长的字幕。 */
+    private fun long(line: String) = (1..60).joinToString("") { "$it\n00:00:01,000 --> 00:00:03,500\n$line\n\n" }
+
+    @Test
+    fun `坏了一个字节、最后一个字被截断的，别的字照样解得出来`() {
+        for (charset in listOf("UTF-8", "GBK", "Shift_JIS", "Big5").map(Charset::forName)) {
+            val line = when (charset.name()) {
+                "Shift_JIS" -> "どうしてここにいるの？もう帰ったと思ってた。"
+                "Big5" -> "你們怎麼會在這裡？我以為你已經回去了。"
+                else -> "你们怎么会在这里？我以为你已经回去了。"
+            }
+            val text = long(line)
+            val broken = text.toByteArray(charset).also { it[it.size / 2 - it.size / 2 % 2] = 0xFF.toByte() }
+            val decoded = decode(broken)!!
+            assertTrue("$charset：$decoded", decoded.split(line).size > 58)
+            val cut = (text + line.last { it.code > 0x80 && it != '。' && it != '？' }).toByteArray(charset)
+            assertTrue("$charset 截断", decode(cut.copyOf(cut.size - 1))!!.startsWith(text))
+        }
+    }
+
+    @Test
+    fun `坏了的 UTF-8 写出来仍是正确的 UTF-8`() {
+        val source = folder.newFile().apply { writeBytes(long("你们怎么会在这里").toByteArray() + 0xE4.toByte()) }
+        val target = folder.newFile()
+        SubtitleText.writeUtf8(source, SubtitleText.detect(source)!!, target)
+        Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(target.readBytes()))
+    }
+
+    @Test
+    fun `西欧文字里的几个重音字母不会当成坏了的 UTF-8`() {
+        val text = long("Il est là-bas.")
+        assertEquals(text, decode(text.toByteArray(Charset.forName("windows-1252"))))
+        val single = "1\n00:00:01,000 --> 00:00:03,500\nCafé\n"
+        assertEquals(single, decode(single.toByteArray(Charset.forName("windows-1252"))))
+    }
+
     @Test
     fun `二进制文件不当文字`() {
         assertNull(decode(byteArrayOf(0x7F, 'E'.code.toByte(), 0, 0, 1, 2, 3, 0, 9, 8, 7, 0, 5, 5, 5, 5, 5, 5)))

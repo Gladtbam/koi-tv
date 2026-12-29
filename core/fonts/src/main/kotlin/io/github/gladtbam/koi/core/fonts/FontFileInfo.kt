@@ -11,10 +11,16 @@ data class FontFace(
     val family: String,
     /** 粗细、斜体之类，比如 Regular、Bold。 */
     val style: String?,
+    /** 文件里写的粗细，100 到 900；没写时为 null。有的字体写得不对。 */
+    val weight: Int? = null,
+    /** 可变字体能调的粗细，400 是常规、700 是粗体；不是可变字体时为 null。不调的话是文件里定的那种，常常是最细的。 */
+    val weights: IntRange? = null,
+    /** 它所有的名字，各种语言的字体名、全名和 PostScript 名都在里面。字幕里写的可能是其中任何一个。 */
+    val names: Set<String> = emptySet(),
 )
 
 /**
- * 字体文件的格式和里面各个字形的名字。只读文件头和名字表，不把整个文件读进内存。
+ * 字体文件的格式和里面各个字形的名字。只读文件头、名字表和粗细，不把整个文件读进内存。
  *
  * 支持 TrueType、OpenType（CFF）和 TTC/OTC 字体集，正好是 libass 用的 FreeType 能直接读的格式；
  * WOFF/WOFF2 是网页用的压缩格式，不支持。
@@ -40,9 +46,17 @@ data class FontFileInfo(val faces: List<FontFace>) {
         private const val TAG_APPLE_TRUE = 0x74727565 // true
         private const val TAG_COLLECTION = 0x74746366 // ttcf
         private const val TAG_NAME = 0x6E616D65 // name
+        private const val TAG_VARIATIONS = 0x66766172 // fvar
+        private const val TAG_METRICS = 0x4F532F32 // OS/2
+        private const val AXIS_WEIGHT = 0x77676874 // wght
+
+        /** 可变字体最多看这么多种参数，正常的只有几种。 */
+        private const val MAX_AXES = 64
 
         private const val NAME_FAMILY = 1
         private const val NAME_SUBFAMILY = 2
+        private const val NAME_FULL = 4
+        private const val NAME_POSTSCRIPT = 6
         private const val NAME_TYPOGRAPHIC_FAMILY = 16
         private const val NAME_TYPOGRAPHIC_SUBFAMILY = 17
 
@@ -87,18 +101,65 @@ data class FontFileInfo(val faces: List<FontFace>) {
             if (tableCount > MAX_TABLES) return null
             file.skipFully(6)
             var nameOffset = -1L
+            var variationsOffset = -1L
+            var metricsOffset = -1L
             repeat(tableCount) {
                 val tag = file.readInt()
                 file.readInt() // 校验和
                 val tableOffset = file.readInt().toLong() and 0xFFFFFFFFL
                 file.readInt() // 长度
                 if (tag == TAG_NAME) nameOffset = tableOffset
+                if (tag == TAG_VARIATIONS) variationsOffset = tableOffset
+                if (tag == TAG_METRICS) metricsOffset = tableOffset
             }
             if (nameOffset < 0) return null
             val names = readNames(file, nameOffset)
             val family = names.best(NAME_TYPOGRAPHIC_FAMILY) ?: names.best(NAME_FAMILY) ?: return null
             val style = names.best(NAME_TYPOGRAPHIC_SUBFAMILY) ?: names.best(NAME_SUBFAMILY)
-            return FontFace(family, style)
+            return FontFace(
+                family = family,
+                style = style,
+                weight = optional(metricsOffset) { readWeight(file, it) },
+                weights = optional(variationsOffset) { readWeights(file, it) },
+                names = names.map { it.text }.toSet(),
+            )
+        }
+
+        /** 读可有可无的一张表：没有、坏了时为 null，不影响别的。 */
+        private fun <T> optional(tableOffset: Long, read: (Long) -> T?): T? =
+            try {
+                if (tableOffset < 0) null else read(tableOffset)
+            } catch (_: IOException) {
+                null
+            }
+
+        private fun readWeight(file: RandomAccessFile, tableOffset: Long): Int? {
+            file.seek(tableOffset + 4) // 版本和平均字宽
+            return when (val weight = file.readUnsignedShort()) {
+                in 100..1000 -> weight
+                // 老字体写的是 1 到 9
+                in 1..9 -> weight * 100
+                else -> null
+            }
+        }
+
+        /** 可变字体的粗细能从多少调到多少；不能调粗细时为 null。 */
+        private fun readWeights(file: RandomAccessFile, tableOffset: Long): IntRange? {
+            file.seek(tableOffset + 4) // 版本
+            val axesOffset = tableOffset + file.readUnsignedShort()
+            file.readUnsignedShort()
+            val count = file.readUnsignedShort().coerceAtMost(MAX_AXES)
+            val size = file.readUnsignedShort()
+            for (index in 0 until count) {
+                file.seek(axesOffset + index * size)
+                if (file.readInt() != AXIS_WEIGHT) continue
+                // 定点数，高 16 位是整数
+                val lightest = file.readInt() shr 16
+                file.readInt() // 默认的
+                val boldest = file.readInt() shr 16
+                return (lightest..boldest).takeIf { it.first in 1..it.last }
+            }
+            return null
         }
 
         private class NameRecord(val nameId: Int, val language: Int, val windows: Boolean, val text: String)
@@ -119,7 +180,9 @@ data class FontFileInfo(val faces: List<FontFace>) {
                     offset = file.readUnsignedShort(),
                 )
             }
-            val wanted = setOf(NAME_FAMILY, NAME_SUBFAMILY, NAME_TYPOGRAPHIC_FAMILY, NAME_TYPOGRAPHIC_SUBFAMILY)
+            val wanted = setOf(
+                NAME_FAMILY, NAME_SUBFAMILY, NAME_FULL, NAME_POSTSCRIPT, NAME_TYPOGRAPHIC_FAMILY, NAME_TYPOGRAPHIC_SUBFAMILY,
+            )
             return raws.filter { it.nameId in wanted && it.length <= MAX_NAME_BYTES }.mapNotNull { raw ->
                 val utf16 = raw.platform == PLATFORM_WINDOWS || raw.platform == PLATFORM_UNICODE
                 // Mac 平台只认西文编码，中日韩的 Mac 编码很少见，跳过

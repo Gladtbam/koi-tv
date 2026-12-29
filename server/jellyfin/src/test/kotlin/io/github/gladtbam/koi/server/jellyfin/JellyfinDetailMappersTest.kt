@@ -46,7 +46,9 @@ class JellyfinDetailMappersTest {
         isExternal: Boolean = false,
         videoRangeType: VideoRangeType? = null,
         isInterlaced: Boolean = false,
+        path: String? = null,
     ) = MediaStream(
+        path = path,
         type = type,
         index = index,
         codec = codec,
@@ -94,7 +96,7 @@ class JellyfinDetailMappersTest {
             stream(MediaStreamType.AUDIO, 1, codec = "truehd", language = "jpn", isDefault = true),
             stream(MediaStreamType.AUDIO, 2, codec = "aac", language = "und"),
             stream(MediaStreamType.SUBTITLE, 3, codec = "ass", language = "chi", title = "简体中文"),
-            stream(MediaStreamType.SUBTITLE, 4, codec = "subrip", language = "eng", isExternal = true),
+            stream(MediaStreamType.SUBTITLE, 4, codec = "subrip", language = "eng", isExternal = true, path = "/media/剧/第1集.eng.srt"),
         ),
         defaultAudioStreamIndex = 1,
         defaultSubtitleStreamIndex = defaultSubtitle,
@@ -116,6 +118,7 @@ class JellyfinDetailMappersTest {
         assertNull(version.audioTracks[1].language)
         assertEquals("简体中文", version.subtitleTracks[0].title)
         assertTrue(version.subtitleTracks[1].isExternal)
+        assertEquals(listOf(null, "第1集.eng.srt"), version.subtitleTracks.map { it.fileName })
     }
 
     @Test

@@ -243,9 +243,9 @@ class KoiPlayerFactory(
         val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig(subtitleRenderConfig.maxPixels))
         // 换上 Koi 的 libass 消息回调，记下选字体的结果，播放信息里列出替代字体。要在渲染字幕之前装好，
         // 所以这里就创建 libass，不等读到 ASS 轨道；没有 ASS 字幕时多加载一个库，开销很小
-        val fontLog = AssFontLog.install(assHandler.ass)
+        val fontLog = AssFontLog.install(assHandler.ass, substituteRules)
         val assParserFactory = KoiAssSubtitleParserFactory(assHandler)
-        val subtitleDelay = SubtitleDelay()
+        val subtitleDelays = SubtitleDelays()
         val secondary = SecondarySubtitles(assHandler, assParserFactory)
         val trackSelector = KoiTrackSelector(context)
         val speedControl = PlaybackSpeedControl(trackSelector)
@@ -259,7 +259,7 @@ class KoiPlayerFactory(
         val renderersFactory = KoiRenderersFactory(
             context,
             logVideoStats = isDebuggable,
-            subtitleDelay = subtitleDelay,
+            subtitleDelays = subtitleDelays,
             secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
             passthroughAllowed = { speedControl.passthroughAllowed && tuning.passthrough.allowsMimeType(it) },
             effects = audioEffects,
@@ -310,7 +310,7 @@ class KoiPlayerFactory(
             assHandler = assHandler,
             fonts = playbackFonts,
             cueTimeline = cueTimeline,
-            subtitleDelay = subtitleDelay,
+            subtitleDelay = { id -> if (trackSelector.isSecondary(id)) subtitleDelays.secondary else subtitleDelays.primary },
             beforeSubtitleLoad = fontLoader::awaitLoaded,
             onSubtitleLoaded = secondary::onSubtitleLoaded,
             bufferBytes = bufferBytes,
@@ -374,7 +374,7 @@ class KoiPlayerFactory(
             subtitleDebugLoadFile = if (isDebuggable) File(context.filesDir, DEBUG_SUBTITLE_LOAD_FILE) else null,
             fontLog = fontLog,
             deviceTier = deviceTier,
-            subtitleDelay = subtitleDelay,
+            subtitleDelays = subtitleDelays,
             trackSelector = trackSelector,
             secondary = secondary,
             assTracks = assParserFactory,

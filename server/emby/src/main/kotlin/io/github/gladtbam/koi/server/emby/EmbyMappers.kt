@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.VideoStream
+import io.github.gladtbam.koi.core.model.fileNameIn
 import io.github.gladtbam.koi.core.model.mergedByPerson
 import io.github.gladtbam.koi.core.model.toCalendarDate
 import io.github.gladtbam.koi.server.common.CardImage
@@ -365,6 +366,7 @@ private fun MediaStreamDto.toSubtitleTrack() = SubtitleTrack(
     isForced = isForced,
     isExternal = isExternal,
     isHearingImpaired = isHearingImpaired,
+    fileName = path.takeIf { isExternal }?.let(::fileNameIn),
 )
 
 /**

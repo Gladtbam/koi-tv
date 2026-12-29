@@ -213,8 +213,15 @@ class SubtitleOffersTest {
         position = 0
         stage.update { it.copy(selectedSubtitle = 1) }
         nothing("片子里的字幕")
-        stage.update { it.copy(selectedSubtitle = 3, selectedSecondarySubtitle = 1) }
-        nothing("两条字幕")
+    }
+
+    @Test
+    fun `同时显示两条字幕时也提，只对齐第一条`() = runTest {
+        measured = SubtitleTiming(delayMillis = 2_000)
+        stage.update { it.copy(selectedSecondarySubtitle = 1) }
+        offers()
+        advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
+        assertEquals(2_000L, offer?.laterMillis)
     }
 
     @Test

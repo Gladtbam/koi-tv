@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.player.engine
 
+import io.github.gladtbam.koi.core.fonts.FontFace
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -15,6 +16,23 @@ class FontSelectionLogTest {
             listOf(FontSubstitution("微软雅黑", listOf("NotoSansCJKsc-Regular"), partial = false, missingGlyphs = 0)),
             log("fontselect: (微软雅黑, 400, 0) -> $bundled"),
         )
+    }
+
+    @Test
+    fun `用了用户选来替代的导入字体，也算替代`() {
+        val file = "/data/user/0/io.github.gladtbam.koi/files/fonts/wenkai.ttf"
+        val faces = listOf(FontFace("霞鹜文楷", "Regular", names = setOf("霞鹜文楷", "LXGW WenKai", "LXGWWenKai-Regular", "Regular")))
+        val reads = mutableListOf<String>()
+        fun substituted(requested: String, path: String = file, chosen: Set<String> = setOf("霞鹜文楷")) =
+            FontSelectionLog(chosen) { reads += it; faces }.apply {
+                repeat(2) { add("fontselect: ($requested, 400, 0) -> $path, 0, LXGWWenKai-Regular") }
+            }.substitutions().map { it.requested }
+        assertEquals(listOf("方正楷体_GBK"), substituted("方正楷体_GBK"))
+        assertEquals("同一个文件只读一次", listOf(file), reads)
+        // 要的就是它，写的是哪种名字都一样
+        assertEquals(emptyList<String>(), substituted("LXGW WenKai") + substituted("lxgwwenkai-regular") + substituted("@霞鹜文楷"))
+        // 片子里带的同名字体没有路径；没选过它的，是 libass 自己按名字找到的
+        assertEquals(emptyList<String>(), substituted("RZCBYOB8", path = "LXGWWenKai") + substituted("方正楷体_GBK", chosen = emptySet()))
     }
 
     @Test

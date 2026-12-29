@@ -235,6 +235,13 @@ class BrokenFilesTest {
         val header = EVENTS.substringBefore("Dialogue:")
         val badStyle = header.replace("\n\n[Events]", "\n" + header.lines().first { it.startsWith("Style:") }.replace("Style: Default", "Style: 坏的").replace(",28,", ",99999,") + "\n\n[Events]")
         assertEquals(listOf("还在"), kept("{\\r坏的}你好", "还在", header = badStyle))
+        // 文字后面垫底色时，很大的字距会让那块底色也变得很大；正常的长句子照画，斜着的也是
+        val boxed = header.replace(",0,0,1,2,1,", ",0,0,3,2,1,")
+        val long = "很长的一句话，".repeat(12)
+        assertEquals(
+            listOf("{\\frz5}$long", "{\\fsp20\\frz10}招牌", "{\\frz45\\fs90}招牌"),
+            kept("{\\frz5}$long", "{\\fsp30000\\frz30}你好", "{\\fsp20\\frz10}招牌", "{\\t(0,500,\\fsp-30000)\\frz30}你好", "{\\frz45\\fs90}招牌", header = boxed),
+        )
         // 脚本的画面只有几个像素时，每个字都比画面大得多。只坏了宽度时字不变大，描边会
         fun screen(size: String) = header.replace("PlayResX: 640\nPlayResY: 360", size)
         for (size in listOf("PlayResX: 1\nPlayResY: 1", "PlayResX: 640\nPlayResY: 3", "PlayResX: 6")) {

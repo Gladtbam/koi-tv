@@ -37,14 +37,14 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  * 解码出来的 PCM 在送去输出前经过 [effects]（对白增强、夜间模式、按设置混掉多出来的声道、音量增强）。
  * 音频输出外面套一层 [DelayedAudioSink]，按 [audioDelay] 错开声音和画面；[leadingSilenceMillis] 大于 0 时里面再套一层 [LeadingSilenceAudioSink]；[soundOutputs] 从这里得知声音用的是哪个设备。
  *
- * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelay] 错开显示时间。
+ * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelays] 错开显示时间。
  * 视频渲染器套一层 [FrameAdvancingRenderer]，暂停时能一帧一帧地走，字幕渲染器跟着它走到的那一帧。
  * 字幕渲染器有两个：第二个显示第二条字幕，输出交给 [secondaryOutput]，见 [KoiTrackSelector]。
  */
 internal class KoiRenderersFactory(
     context: Context,
     private val logVideoStats: Boolean,
-    private val subtitleDelay: SubtitleDelay,
+    private val subtitleDelays: SubtitleDelays,
     private val secondaryOutput: TextOutput,
     private val passthroughAllowed: (mimeType: String?) -> Boolean = { true },
     private val effects: AudioEffects,
@@ -167,10 +167,10 @@ internal class KoiRenderersFactory(
     ) {
         val textRenderers = ArrayList<Renderer>()
         super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, textRenderers)
-        textRenderers.mapTo(out) { DelayedTextRenderer(it, subtitleDelay, frameAdvancer) }
+        textRenderers.mapTo(out) { DelayedTextRenderer(it, subtitleDelays.primary, frameAdvancer) }
         // 第二条字幕：同样的渲染器，排在后面，字幕轨道都先归前面那个
         val secondary = ArrayList<Renderer>()
         super.buildTextRenderers(context, secondaryOutput, outputLooper, extensionRendererMode, secondary)
-        secondary.mapTo(out) { DelayedTextRenderer(it, subtitleDelay, frameAdvancer, KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE) }
+        secondary.mapTo(out) { DelayedTextRenderer(it, subtitleDelays.secondary, frameAdvancer, KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE) }
     }
 }

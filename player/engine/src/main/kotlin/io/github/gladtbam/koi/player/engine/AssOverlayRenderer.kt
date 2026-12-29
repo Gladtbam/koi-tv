@@ -37,7 +37,7 @@ internal class AssOverlayRenderer(
     private val stats: OverlayFrameStats,
     private val logStats: Boolean,
     private val debugLoadFile: File?,
-    private val subtitleDelay: SubtitleDelay,
+    private val subtitleDelays: SubtitleDelays,
     private val secondary: SecondarySubtitles,
 ) : HandlerThread("KoiAssOverlay", Process.THREAD_PRIORITY_DISPLAY), Handler.Callback {
 
@@ -186,7 +186,7 @@ internal class AssOverlayRenderer(
             stats = stats,
             logLevels = logStats,
             debugLoadFile = debugLoadFile,
-            subtitleDelay = subtitleDelay,
+            subtitleDelays = subtitleDelays,
             secondary = secondary,
             onFrameReady = {
                 handler?.let { if (!it.hasMessages(MSG_FRAME_READY)) it.sendEmptyMessage(MSG_FRAME_READY) }

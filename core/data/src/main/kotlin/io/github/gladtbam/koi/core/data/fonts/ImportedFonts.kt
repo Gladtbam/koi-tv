@@ -223,8 +223,8 @@ class ImportedFonts internal constructor(
         /** 单个字体的上限。常见的中文字体在 10–30 MB。 */
         const val MAX_FONT_BYTES = 64L * 1024 * 1024
 
-        /** 导入后至少还要留这么多空间给系统和缓存。 */
-        private const val RESERVED_SPACE_BYTES = 200L * 1024 * 1024
+        /** 导入、从服务器同步后至少还要留这么多空间给系统和缓存。 */
+        internal const val RESERVED_SPACE_BYTES = 200L * 1024 * 1024
 
         /** 防止损坏或恶意的压缩包。 */
         private const val MAX_ZIP_ENTRIES = 2_000
