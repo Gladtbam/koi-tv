@@ -51,9 +51,11 @@ internal fun MutableList<NavKey>.openFacet(facet: TitleFacet) =
 internal fun MutableList<NavKey>.openLibraryFacet(from: FacetsKey, facet: TitleFacet, title: String) =
     openOnce(LibraryKey(from.libraryId, title, from.kind, facet = facet))
 
-/** 首页上自己加的行：打开它的完整列表。 */
-internal fun MutableList<NavKey>.openRow(row: CustomHomeRow) =
-    openOnce(LibraryKey(row.parentId, row.name, row.kind, row.landscape, facet = row.facet, opened = row.view, listName = row.listName ?: row.facet?.name))
+/** 首页上自己加的行：打开它的完整列表。没选筛选和排序的，行的名字就是那一页的名字，不用另外写。 */
+internal fun MutableList<NavKey>.openRow(row: CustomHomeRow) {
+    val listName = if (row.view == null) null else row.listName ?: row.facet?.name
+    openOnce(LibraryKey(row.parentId, row.name, row.kind, row.landscape, facet = row.facet, opened = row.view, listName = listName))
+}
 
 /** 打开 [key]；已经打开过就退回到那一页。连按两次确认键时第二次不会又叠上一层。 */
 internal fun MutableList<NavKey>.openOnce(key: NavKey) {

@@ -71,6 +71,19 @@ class PlayPauseTest {
     }
 
     @Test
+    fun `先停一会儿时换了集，新的一集不算正在播，也不会自己接着放`() {
+        playPause.holdForNow()
+        assertFalse(player!!.wants)
+        assertEquals(PlayingPhase.PLAYING, playPause.phase)
+        player = null
+        playPause.onNewPlayer(paused = false, soundLost = false)
+        assertEquals(PlayingPhase.SWITCHING, playPause.phase)
+        player = FakePlayer().apply { wants = false }
+        playPause.resumeHeld()
+        assertFalse(player!!.wants)
+    }
+
+    @Test
     fun `正在换显示模式时先记下来，换好以后照做`() {
         holding = true
         player!!.wants = false

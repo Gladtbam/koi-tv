@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -21,9 +19,9 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.sync.SettingsSide
 import io.github.gladtbam.koi.core.data.sync.SyncStatus
-import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.PromptDialog
+import io.github.gladtbam.koi.core.ui.rememberTvConfirmation
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.R
@@ -59,11 +57,9 @@ internal fun SettingsSyncRow(
 /** 按一次先问，再按一次才清除；移开焦点就取消。 */
 @Composable
 internal fun ClearSyncedSettingsRow(uiState: SettingsSyncUiState, onClear: () -> Unit, modifier: Modifier = Modifier) {
-    var confirming by remember { mutableStateOf(false) }
-    // 最后这一下只能用电视的遥控器按，手机遥控不行
-    if (confirming) RefuseRemoteInput()
+    val confirmation = rememberTvConfirmation()
     val progress = when {
-        confirming -> stringResource(R.string.storage_confirm)
+        confirmation.isAsking -> stringResource(R.string.storage_confirm)
         uiState.step == SyncStep.CLEARING -> stringResource(R.string.storage_clearing)
         uiState.step == SyncStep.CLEARED -> stringResource(R.string.settings_sync_cleared)
         uiState.step == SyncStep.NOT_CLEARED ->
@@ -74,13 +70,12 @@ internal fun ClearSyncedSettingsRow(uiState: SettingsSyncUiState, onClear: () ->
         title = stringResource(R.string.settings_sync_clear),
         detail = progress ?: stringResource(R.string.settings_sync_clear_detail),
         onClick = {
-            if (confirming) onClear()
             // 刚清除完，没有可清除的了
             val cleared = uiState.step == SyncStep.CLEARED && uiState.status == SyncStatus.OFF
-            confirming = !confirming && !uiState.step.isBusy && !cleared
+            if (!uiState.step.isBusy && !cleared) confirmation.press(onClear)
         },
         modifier = modifier
-            .onFocusChanged { if (!it.hasFocus) confirming = false }
+            .onFocusChanged { if (!it.hasFocus) confirmation.cancel() }
             .spokenNow(progress),
     )
 }

@@ -376,6 +376,29 @@ class SyncRulesTest {
     }
 
     @Test
+    fun `升级后行多出来的几项不算改动，别的电视改的名字、去掉的行都照它的`() {
+        val (living, bedroom) = twoTvs()
+        living.changeHome { it.copy(customRows = listOf(row("动画"), row("纪录片"))) }
+        living.sync()
+        living.sync()
+        bedroom.sync()
+        // 客厅的电视刚升级，之前记的行里还没有 view 和 listName
+        fun JsonObject.asBefore(): JsonObject {
+            val home = getValue("home").jsonObject
+            val rows = home.getValue("customRows").jsonObject.mapValues { (_, row) -> JsonObject(row.jsonObject - "view" - "listName") }
+            return JsonObject(this + ("home" to JsonObject(home + ("customRows" to JsonObject(rows)))))
+        }
+        living.progress = living.progress.copy(synced = living.progress.synced!!.asBefore())
+        assertFalse(living.hasChanges)
+
+        bedroom.changeHome { it.copy(customRows = listOf(row("动画").copy(name = "周末看"))) }
+        bedroom.sync()
+        living.sync()
+        assertEquals(listOf("周末看"), living.settings.home.customRows.map { it.name })
+        assertEquals(setOf(row("动画").key), server.section("home").getValue("customRows").jsonObject.keys)
+    }
+
+    @Test
     fun `坏了的内容当作没有，这一组有改动时才覆盖`() {
         val (living, bedroom) = twoTvs()
         server.values = server.values + mapOf("koi.playback" to "{\"autoPlayNext\":fal", "koi.home" to "42", "koi.sync" to "[]")

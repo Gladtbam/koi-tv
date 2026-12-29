@@ -72,16 +72,19 @@ internal fun SubtitleSearchPanel(
                 modifier = Modifier.focusRequester(firstFocus).spokenWhenChanged(found),
             )
         }
-        item(key = "status") {
-            StatusRow(
-                phase = phase,
-                noResults = results.isEmpty(),
-                onRetry = {
-                    // 重新搜时这一行就没了，先把焦点移走
-                    firstFocus.tryRequestFocus()
-                    onRetry()
-                },
-            ) }
+        // 列出结果时没有这一行：按下结果后才多出来，焦点所在的一行留在原处
+        if (phase != RemoteSubtitlePhase.Done || results.isEmpty()) {
+            item(key = "status") {
+                StatusRow(
+                    phase = phase,
+                    onRetry = {
+                        // 重新搜时这一行就没了，先把焦点移走
+                        firstFocus.tryRequestFocus()
+                        onRetry()
+                    },
+                )
+            }
+        }
         // 下载中照样能按（不变灰，免得焦点所在的一行失去焦点），播放页这时不接着下载别的
         if (phase !is RemoteSubtitlePhase.Searching && phase !is RemoteSubtitlePhase.SearchFailed) {
             items(results, key = { "remote/${it.id}" }) { subtitle ->
@@ -118,16 +121,13 @@ internal fun SubtitleLanguagePanel(
     }
 }
 
-/** 搜索、下载到哪一步了；搜索失败时按下重试，其余的只是说明。搜完而且有结果时不显示。 */
+/** 搜索、下载到哪一步了；搜索失败时按下重试，其余的只是说明。[RemoteSubtitlePhase.Done] 时是没有搜到。 */
 @Composable
-private fun StatusRow(phase: RemoteSubtitlePhase, noResults: Boolean, onRetry: () -> Unit) {
+private fun StatusRow(phase: RemoteSubtitlePhase, onRetry: () -> Unit) {
     val (headline, supporting) = when (phase) {
         RemoteSubtitlePhase.Searching -> stringResource(R.string.player_subtitle_searching) to null
-        RemoteSubtitlePhase.Done -> if (noResults) {
+        RemoteSubtitlePhase.Done ->
             stringResource(R.string.player_subtitle_search_empty) to stringResource(R.string.player_subtitle_search_empty_detail)
-        } else {
-            return
-        }
         is RemoteSubtitlePhase.SearchFailed ->
             stringResource(R.string.player_subtitle_search_failed) to stringResource(phase.error.remoteSubtitleMessage())
         is RemoteSubtitlePhase.Downloading -> stringResource(R.string.player_subtitle_downloading) to phase.subtitle.name

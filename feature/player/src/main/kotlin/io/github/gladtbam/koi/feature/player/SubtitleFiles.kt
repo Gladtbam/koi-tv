@@ -25,6 +25,7 @@ internal class SubtitleFiles(
     private val host: Host,
 ) {
     interface Host {
+        /** 现在播的音轨，正在换成别的时是新的那条。 */
         fun currentAudio(): Int?
 
         fun currentSubtitle(): Int?

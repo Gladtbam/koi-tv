@@ -266,6 +266,8 @@ class GitHubUpdatesTest {
         advanceUntilIdle()
         assertEquals(true, prefs.testChannel)
         assertEquals(UpdateChannel.TEST, available(updates).channel)
+        // 比较没取到时也当作有新的，所以另外看取的是哪个地址
+        assertTrue("${http.requested}", "$api/compare/v0.8.0...$ciCommit?per_page=1&page=2" in http.requested)
     }
 
     @Test

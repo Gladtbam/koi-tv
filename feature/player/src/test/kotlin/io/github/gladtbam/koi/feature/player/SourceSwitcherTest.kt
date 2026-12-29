@@ -226,6 +226,20 @@ class SourceSwitcherTest {
     }
 
     @Test
+    fun `正在换音轨时，别的原因又要换播放器，用得上新选的音轨`() = runTest {
+        device.reason = { _, _ -> TranscodeReason.AUDIO }
+        val gate = hold()
+        val switcher = switcher()
+        assertNull(switcher.pendingAudio)
+        switcher.selectAudio(3)
+        runCurrent()
+        assertEquals(3, switcher.pendingAudio)
+        gate.complete(Unit)
+        runCurrent()
+        assertNull(switcher.pendingAudio)
+    }
+
+    @Test
     fun `正在换画质时又换音轨，两样一起换`() = runTest {
         val gate = hold()
         val switcher = switcher()

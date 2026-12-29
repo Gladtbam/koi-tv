@@ -643,7 +643,7 @@
 
     <!-- 设备能力页 -->
     <string name="settings_sync">Sync settings</string>
-    <string name="settings_sync_detail">TVs signed in to this account share playback settings, subtitle style, remote keys, home layout, font substitution rules, theme, title display and poster size. They are stored on \"%1$s\" under the account. Quality, picture, audio output and casting settings stay on each TV.</string>
+    <string name="settings_sync_detail">TVs signed in to this account share playback settings, subtitle style, remote keys, home layout, font substitution rules, theme, screen saver, title display and poster size. They are stored on \"%1$s\" under the account. Quality, picture, audio output and casting settings stay on each TV.</string>
     <string name="settings_sync_turning_on">Checking for settings on the server…</string>
     <string name="settings_sync_failing">On, but the last sync didn\'t work. Koi will keep trying.</string>
     <string name="settings_sync_unreachable">Not turned on: couldn\'t reach the server.</string>

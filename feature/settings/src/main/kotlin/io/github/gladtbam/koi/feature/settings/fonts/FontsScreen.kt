@@ -310,7 +310,7 @@ private fun LazyListScope.serverSection(server: ServerFonts?, focusMemory: Focus
             modifier = Modifier
                 .padding(top = 8.dp)
                 .restorableFocus(focusMemory, key = "sync")
-                .spokenWhenChanged(serverSummary(server.serverName, status)),
+                .spokenWhenChanged(syncResult(server.serverName, status)),
         ) {
             Text(stringResource(if (status?.syncing == true) R.string.fonts_syncing else R.string.fonts_sync))
         }
@@ -348,6 +348,24 @@ private fun serverSummary(serverName: String, status: FallbackFontStatus?): Stri
     )
 }
 
+/** 同步时出的问题。 */
+@Composable
+private fun serverProblems(status: FallbackFontStatus): List<String> = buildList {
+    if (status.failedDownloads > 0) add(stringResource(R.string.fonts_server_failed_downloads, status.failedDownloads))
+    if (status.skippedForSpace > 0) add(stringResource(R.string.fonts_server_no_space, status.skippedForSpace))
+    status.error?.takeIf { it != ServerError.NOT_SUPPORTED }?.let {
+        add(stringResource(R.string.fonts_server_error, stringResource(it.loadErrorMessage())))
+    }
+}
+
+/** 按下“同步”以后念的：先是正在同步，完了是结果和出的问题。和上次的结果一样时，中间隔着“正在同步”，也会念。 */
+@Composable
+private fun syncResult(serverName: String, status: FallbackFontStatus?): String = if (status?.syncing == true) {
+    stringResource(R.string.fonts_syncing)
+} else {
+    spokenList(serverSummary(serverName, status), *status?.let { serverProblems(it) }.orEmpty().toTypedArray())
+}
+
 @Composable
 private fun ServerNotes(status: FallbackFontStatus) {
     val separator = stringResource(R.string.fonts_list_separator)
@@ -372,11 +390,7 @@ private fun ServerNotes(status: FallbackFontStatus) {
         if (status.unsupported.isNotEmpty()) {
             add(stringResource(R.string.fonts_server_unsupported, status.unsupported.size, status.unsupported.joinToString(separator)))
         }
-        if (status.failedDownloads > 0) add(stringResource(R.string.fonts_server_failed_downloads, status.failedDownloads))
-        if (status.skippedForSpace > 0) add(stringResource(R.string.fonts_server_no_space, status.skippedForSpace))
-        status.error?.takeIf { it != ServerError.NOT_SUPPORTED }?.let {
-            add(stringResource(R.string.fonts_server_error, stringResource(it.loadErrorMessage())))
-        }
+        addAll(serverProblems(status))
     }
     notes.forEach { Paragraph(it) }
 }

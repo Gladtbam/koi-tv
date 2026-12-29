@@ -65,6 +65,7 @@ internal fun LibraryHeader(
     onOpenUpcoming: () -> Unit,
     onOpenFacets: () -> Unit,
     onHome: Boolean?,
+    addingToHome: Boolean,
     onToggleHomeRow: () -> Unit,
     onSelectSort: (BrowseSort) -> Unit,
     layout: LibraryLayout,
@@ -121,7 +122,13 @@ internal fun LibraryHeader(
                 ) { Text(stringResource(R.string.library_facets)) }
             }
             if (onHome != null) {
-                val label = stringResource(if (onHome) R.string.library_on_home else R.string.library_add_to_home)
+                val label = stringResource(
+                    when {
+                        addingToHome -> R.string.library_adding_to_home
+                        onHome -> R.string.library_on_home
+                        else -> R.string.library_add_to_home
+                    },
+                )
                 FilterChip(
                     selected = onHome,
                     onClick = onToggleHomeRow,

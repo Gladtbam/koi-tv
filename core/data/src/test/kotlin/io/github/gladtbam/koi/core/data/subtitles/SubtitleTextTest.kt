@@ -87,6 +87,16 @@ class SubtitleTextTest {
     }
 
     @Test
+    fun `UTF-8 的字幕里本来就有 � 的，不当作坏了`() {
+        for (line in listOf("你们\uFFFD么会\uFFFD这里？", "Fi\uFFFDne.")) {
+            val file = folder.newFile().apply { writeText(long(line)) }
+            val encoding = SubtitleText.detect(file)!!
+            assertEquals(Charsets.UTF_8 to false, encoding.charset to encoding.damaged)
+            assertEquals(long(line), decode(file.readBytes()))
+        }
+    }
+
+    @Test
     fun `坏了的 UTF-8 写出来仍是正确的 UTF-8`() {
         val source = folder.newFile().apply { writeBytes(long("你们怎么会在这里").toByteArray() + 0xE4.toByte()) }
         val target = folder.newFile()

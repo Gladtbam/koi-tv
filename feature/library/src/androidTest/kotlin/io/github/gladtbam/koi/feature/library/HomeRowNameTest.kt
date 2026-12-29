@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -24,14 +25,14 @@ class HomeRowNameTest {
     private val mystery = LibraryView(filter = BrowseFilter(genreIds = setOf("1")))
     private val names = mutableListOf<String>()
     private var state by mutableStateOf(LibraryUiState(view = mystery))
-    private var press: () -> Unit = {}
+    private var button = HomeRowButton(adding = false) {}
 
     private fun show(opened: HomeRowView? = null) = screen.show {
-        press = rememberToggleHomeRow(state, BrowseKind.MOVIES, title = "周末看", listName = "电影", opened = opened, onHome = false) { names += it }
+        button = rememberToggleHomeRow(state, BrowseKind.MOVIES, title = "周末看", listName = "电影", opened = opened, onHome = false) { names += it }
     }
 
     private fun pressButton() {
-        screen.compose.runOnUiThread { press() }
+        screen.compose.runOnUiThread { button.press() }
         screen.compose.waitForIdle()
     }
 
@@ -40,9 +41,11 @@ class HomeRowNameTest {
         show()
         pressButton()
         assertEquals(emptyList<String>(), names)
+        assertTrue(button.adding)
         state = state.copy(filterOptions = FilterOptions(genres = listOf(Genre("1", "悬疑"))))
         screen.compose.waitForIdle()
         assertTrue("$names", names.single().startsWith("电影") && names.single().endsWith("悬疑"))
+        assertFalse(button.adding)
     }
 
     @Test

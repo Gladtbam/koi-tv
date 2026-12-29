@@ -113,6 +113,36 @@ class RemoteInputTest {
     }
 
     @Test
+    fun 再按一次确认_手机连按两下不算_遥控器按才算() {
+        screen.show {
+            val confirmation = rememberTvConfirmation()
+            ActionListItem(
+                onClick = { confirmation.press { done += "退出了" } },
+                headlineContent = { Text(if (confirmation.isAsking) "再按一次" else "退出") },
+            )
+        }
+        screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
+        // 两下之间界面还没来得及更新
+        onMain {
+            RemoteInput.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            RemoteInput.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        }
+        assertEquals(emptyList<String>(), done)
+        screen.compose.onNode(hasText("再按一次")).assertExists()
+        assertFalse(onMain { RemoteInput.press(KeyEvent.KEYCODE_DPAD_CENTER) })
+        screen.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("退出了"), done)
+
+        // 一直没按就不问了，手机又能操作
+        assertTrue(onMain { RemoteInput.press(KeyEvent.KEYCODE_DPAD_CENTER) })
+        assertTrue(onMain { RemoteInput.isRefused })
+        screen.compose.mainClock.advanceTimeBy(6_000)
+        screen.compose.onNode(hasText("退出")).assertExists()
+        assertFalse(onMain { RemoteInput.isRefused })
+        assertEquals(listOf("退出了"), done)
+    }
+
+    @Test
     fun 输入PIN时不接收手机按键_输错太多次后不接收数字() {
         var check: PinCheck = PinCheck.Wrong
         val tried = mutableListOf<String>()

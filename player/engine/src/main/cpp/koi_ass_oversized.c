@@ -211,6 +211,25 @@ static double screens(const look_t *look, area_t size, area_t screen) {
     return (look->rotated ? side * side / 2 : sheared_width * sheared_height) / SCREEN_ASPECT;
 }
 
+static bool is_tilted(const look_t *look) {
+    return look->rotated || look->shear_x > 0 || look->shear_y > 0;
+}
+
+// 转过来、倾斜的文字连成一整块画，画面外的也不裁剪。width 是一直没法换行的一串有多宽（算上了横向缩放），中文没有空格也不换行
+static double block_screens(const look_t *look, double width, area_t screen) {
+    if (width <= 0 || !is_tilted(look)) return 0;
+    return screens(look, (area_t) {width / look->scale_x, look->font_size}, screen);
+}
+
+// 整句都不自动换行。标签写在哪里都管整句
+static bool never_wraps(const track_t *track, const char *text) {
+    if (track->wrap_style == 2) return true;
+    for (const char *p = strstr(text, "\\q"); p != NULL; p = strstr(p + 2, "\\q")) {
+        if (tag_number(p + 2, 0) == 2) return true;
+    }
+    return false;
+}
+
 // 一段 characters 个字的文字。字一个一个地画；垫底色的还要画连字距在内的一整块，旋转后画面外的也不裁剪。
 // 平常的字距下，一行写不下会换行，那一块最多和画面一样宽；字距比字还大时，一个字就可能比画面还宽
 static double text_screens(const look_t *look, int characters, area_t screen) {
@@ -228,14 +247,23 @@ static bool is_oversized(const track_t *track, const event_t *event, area_t scre
     const style_t *style = has_style ? &track->styles[event->style] : &no_style;
     state_t state = {.look = look_of(style)};
     const char *last_close = strrchr(event->text, '}');
+    bool no_wrap = never_wraps(track, event->text);
     double total = 0;
     int characters = 0;
+    // 从上一个能换行的地方到这里有多宽，只算这一段的，和连同前面几段的；以及各自最宽时那一块多大。
+    // 中间的标签没有真的改样子时，几段是一整块；卡拉 OK 一个字一段，不能每段都把前面的再加一遍
+    double part = 0, part_longest = 0, part_blocks = 0;
+    double run = 0, run_longest = 0, run_block = 0;
     const char *p = event->text;
     while (*p != '\0') {
         // 没有配对的 } 时，libass 把 { 和后面的标签都当作文字画出来
         if (*p == '{' && last_close != NULL && p < last_close) {
             total += text_screens(&state.look, characters, screen);
+            part_blocks += block_screens(&state.look, part_longest, screen);
+            run_block = fmax(run_block, block_screens(&state.look, run_longest, screen));
             characters = 0;
+            part = part_longest = 0;
+            run_longest = run;
             p = read_tags(p + 1, track, style, &state) + 1;
         } else if (state.level > 0) {
             const char *end = p + 1 + strcspn(p + 1, "{");
@@ -246,10 +274,22 @@ static bool is_oversized(const track_t *track, const event_t *event, area_t scre
         } else {
             // 数 UTF-8 的字，不数空白
             if ((unsigned char) *p > ' ' && ((unsigned char) *p & 0xC0) != 0x80) characters++;
+            if (starts_with(p, "\\N") || starts_with(p, "\\n") || (*p == ' ' && !no_wrap)) {
+                part = run = 0;
+            } else if (((unsigned char) *p & 0xC0) != 0x80) {
+                double step = (state.look.font_size + state.look.spacing) * state.look.scale_x;
+                part += step;
+                run += step;
+                part_longest = fmax(part_longest, part);
+                run_longest = fmax(run_longest, run);
+            }
             p++;
         }
     }
     total += text_screens(&state.look, characters, screen);
+    part_blocks += block_screens(&state.look, part_longest, screen);
+    run_block = fmax(run_block, block_screens(&state.look, run_longest, screen));
+    total += fmax(part_blocks, run_block);
     total += state.clip.width / screen.width * (state.clip.height / screen.height);
     // 坏数可能算成无穷大或者 NaN，都不算在范围里
     return !(total <= MAX_SCREENS);

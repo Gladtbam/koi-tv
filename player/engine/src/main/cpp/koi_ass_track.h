@@ -51,6 +51,8 @@ typedef struct {
     int track_type;
     int play_res_x;
     int play_res_y;
+    double timer;
+    int wrap_style;  // 2 是不自动换行
 } track_t;
 
 #endif

@@ -67,6 +67,9 @@ internal class LibraryHomeRow(
 /** 加到首页时带上的排序和筛选；都没选过时为 null。 */
 internal val LibraryView.forHome: HomeRowView? get() = HomeRowView(sort, filter).takeIf { it != HomeRowView() }
 
+/** “加到首页”这个按钮。[adding] 是按过了，还在等类型和制作公司的名字。 */
+internal class HomeRowButton(val adding: Boolean, val press: () -> Unit)
+
 /**
  * “加到首页”这个按钮做的事。[title] 是页面上写的，[listName] 是没选筛选和排序时的名字：从首页的一行打开后又改了筛选的，
  * 标题里写的还是原来的，要另外写。
@@ -80,7 +83,7 @@ internal fun rememberToggleHomeRow(
     opened: HomeRowView?,
     onHome: Boolean,
     toggle: (name: String) -> Unit,
-): () -> Unit {
+): HomeRowButton {
     val name = if (opened != null && uiState.view.forHome == opened) title else homeRowName(listName, kind, uiState.view, uiState.filterOptions)
     val named = uiState.filterOptions != null || uiState.filterOptionsFailed || uiState.filter.let { it.genreIds.isEmpty() && it.studioIds.isEmpty() }
     val currentToggle by rememberUpdatedState { toggle(name) }
@@ -91,7 +94,7 @@ internal fun rememberToggleHomeRow(
         waiting = false
         currentToggle()
     }
-    return { if (named || onHome) currentToggle() else waiting = true }
+    return HomeRowButton(adding = waiting) { if (named || onHome) currentToggle() else waiting = true }
 }
 
 /** 加到首页后的标题：这一页的名字，加上选了的筛选和排序，比如“动画 · 未看完 · 悬疑 · 排序：评分”。 */

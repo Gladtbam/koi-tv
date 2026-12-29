@@ -94,7 +94,7 @@ internal fun ServerWakeContent(
             }
         }
         state.result?.let { result ->
-            item(key = "result") {
+            item(key = "result/${state.attempt}") {
                 val text = stringResource(result.text())
                 Text(
                     text = text,

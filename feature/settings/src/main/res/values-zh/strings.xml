@@ -632,7 +632,7 @@
 
     <!-- 设备能力页 -->
     <string name="settings_sync">同步设置</string>
-    <string name="settings_sync_detail">登录此账号的电视共用播放设置、字幕样式、遥控器按键、首页布局、字体替代规则、主题、片名显示方式和海报大小，保存在“%1$s”的账号下。画质、画面、声音输出和投屏的设置不同步。</string>
+    <string name="settings_sync_detail">登录此账号的电视共用播放设置、字幕样式、遥控器按键、首页布局、字体替代规则、主题、屏保、片名显示方式和海报大小，保存在“%1$s”的账号下。画质、画面、声音输出和投屏的设置不同步。</string>
     <string name="settings_sync_turning_on">正在读取服务器上的设置…</string>
     <string name="settings_sync_failing">已开启，但上次同步未成功，Koi 会自动重试。</string>
     <string name="settings_sync_unreachable">未开启：无法连接服务器。</string>

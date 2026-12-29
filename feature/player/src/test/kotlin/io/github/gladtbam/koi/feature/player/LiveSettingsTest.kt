@@ -136,6 +136,26 @@ class LiveSettingsTest {
     }
 
     @Test
+    fun `刚过夜里那段时间就调亮度，画面不会变回原来的`() = runTest {
+        hour = 23
+        settings.update { it.copy(nightSchedule = NightSchedule(enabled = true)) }
+        val live = live()
+        backgroundScope.launch { night.settings.collect(live::follow) }
+        runCurrent()
+        live.setPictureBrightness(50)
+        runCurrent()
+
+        // 还没到下一次每分钟的检查
+        hour = 7
+        live.setPictureBrightness(70)
+        live.setPictureBrightness(80)
+        advanceTimeBy(NightTime.MINUTE_MS * 2)
+        assertEquals(80, live.pictureBrightnessPercent)
+        assertEquals(80 to false, stage.ready?.let { it.pictureBrightnessPercent to it.nightAdjusted })
+        assertEquals(80, settings.current.pictureBrightnessPercent)
+    }
+
+    @Test
     fun `连着调亮度时，存得慢的旧值不会把画面变回去`() = runTest {
         val live = live()
         live.follow(PlaybackSettings())

@@ -85,9 +85,8 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val onHome by viewModel.onHome.collectAsStateWithLifecycle()
-    val toggleHomeRow by rememberUpdatedState(
-        rememberToggleHomeRow(uiState, kind, title, listName, opened, onHome) { viewModel.toggleHomeRow(it, listName, landscape) },
-    )
+    val homeRowButton = rememberToggleHomeRow(uiState, kind, title, listName, opened, onHome) { viewModel.toggleHomeRow(it, listName, landscape) }
+    val toggleHomeRow by rememberUpdatedState(homeRowButton.press)
     val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onOpenFacets) {
         LibraryActions(
             onItemClick = onItemClick,
@@ -118,6 +117,7 @@ fun LibraryScreen(
         modifier = modifier,
         posterSize = posterSize,
         onHome = onHome.takeIf { canAddToHome || uiState.view.forHome != null },
+        addingToHome = homeRowButton.adding,
         facet = facet?.kind,
         wholeLibrary = facet == null && opened == null,
     )
@@ -134,6 +134,7 @@ internal fun LibraryScreenContent(
     posterSize: PosterSize = PosterSize.MEDIUM,
     /** 这一页在不在首页上；null 表示不能加到首页，没有这个按钮。 */
     onHome: Boolean? = null,
+    addingToHome: Boolean = false,
     /** 只列某一类时是哪一种。 */
     facet: TitleFacet.Kind? = null,
     /** 列的是整个媒体库，才有播出日历和类型总览；从首页的一行打开的不算。 */
@@ -207,6 +208,7 @@ internal fun LibraryScreenContent(
                     onOpenUpcoming = actions.onOpenUpcoming,
                     onOpenFacets = actions.onOpenFacets,
                     onHome = onHome,
+                    addingToHome = addingToHome,
                     onToggleHomeRow = actions.onToggleHomeRow,
                     onSelectSort = actions.onSelectSort,
                     layout = uiState.view.layout,

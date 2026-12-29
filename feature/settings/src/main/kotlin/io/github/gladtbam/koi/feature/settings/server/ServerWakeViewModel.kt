@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class ServerWakeUiState(
@@ -21,6 +22,8 @@ data class ServerWakeUiState(
     val macAddress: String? = null,
     /** 上一次操作的结果；还没有操作过时为 null。 */
     val result: ServerWakeResult? = null,
+    /** 是第几次操作的结果：连着两次一样时，读屏也要再念。 */
+    val attempt: Int = 0,
 )
 
 enum class ServerWakeResult { SAVED, REMOVED, INVALID }
@@ -32,15 +35,16 @@ class ServerWakeViewModel @Inject constructor(
     private val waker: ServerWaker,
 ) : ViewModel() {
 
-    private val result = MutableStateFlow<ServerWakeResult?>(null)
+    /** 第几次操作和它的结果。 */
+    private val result = MutableStateFlow<Pair<Int, ServerWakeResult>?>(null)
 
     val uiState: StateFlow<ServerWakeUiState> = combine(sessionRepository.activeSession, result) { session, result ->
-        ServerWakeUiState(session?.server?.name.orEmpty(), session?.server?.macAddress, result)
+        ServerWakeUiState(session?.server?.name.orEmpty(), session?.server?.macAddress, result?.second, result?.first ?: 0)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ServerWakeUiState())
 
     fun save(text: String) {
         val macAddress = normalizeMacAddress(text)
-        if (macAddress == null) result.value = ServerWakeResult.INVALID else store(macAddress, ServerWakeResult.SAVED)
+        if (macAddress == null) show(ServerWakeResult.INVALID) else store(macAddress, ServerWakeResult.SAVED)
     }
 
     fun remove() = store(null, ServerWakeResult.REMOVED)
@@ -48,7 +52,9 @@ class ServerWakeViewModel @Inject constructor(
     private fun store(macAddress: String?, done: ServerWakeResult) {
         viewModelScope.launch {
             waker.setMacAddress(sessionRepository.activeSession.first()?.server ?: return@launch, macAddress)
-            result.value = done
+            show(done)
         }
     }
+
+    private fun show(done: ServerWakeResult) = result.update { (it?.first ?: 0) + 1 to done }
 }

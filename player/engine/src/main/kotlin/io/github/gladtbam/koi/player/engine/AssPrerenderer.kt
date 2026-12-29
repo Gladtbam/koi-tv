@@ -282,7 +282,7 @@ internal class AssPrerenderer(
         if (assFrame != null && assFrame.changed == 0 && libassLast == null) {
             // libass 说和上次一样，可上次的结果不在手上（中间关过字幕之类），让它整张重新出图
             invalidate(render, frameWidth, frameHeight)
-            assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
+            assFrame = renderChecked(render, primaryOversized, assHandler.track, timeMs)
         }
         return when {
             assFrame == null -> {
@@ -332,7 +332,7 @@ internal class AssPrerenderer(
             var assFrame = renderChecked(render, secondaryOversized, track, timeMs)
             if (assFrame != null && assFrame.changed == 0 && secondaryLast == null) {
                 invalidate(render, frameWidth, frameHeight)
-                assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
+                assFrame = renderChecked(render, secondaryOversized, track, timeMs)
             }
             when {
                 assFrame == null -> {

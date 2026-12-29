@@ -169,6 +169,17 @@ class ItemSwitcherTest {
     }
 
     @Test
+    fun `转来的队列里也有后面的段时，不放两遍`() = runTest {
+        parts = FilmParts(itemDetail(movie("cd1")), listOf(FilmPart("cd2", null, null, null), FilmPart("cd3", null, null, null)))
+        start("cd2", "cd3", "other", item = movie("cd2"))
+        switcher.next()
+        expect("release cd2", "load cd3")
+        started(movie("cd3"))
+        switcher.next()
+        expect("release cd3", "load other")
+    }
+
+    @Test
     fun `跟着一起看的组时由组来换`() = runTest {
         start("e1")
         inGroup = true

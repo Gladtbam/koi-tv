@@ -34,15 +34,17 @@ internal class SyncRules(private val codec: SyncedSettingsCodec) {
     /** 电视上改过、还没写上去（或者不知道写上去没有之后又改了）。 */
     fun hasChanges(progress: SyncProgress, settings: SyncedSettings): Boolean {
         val known = progress.unconfirmed ?: progress.synced ?: return true
-        return merge.complete(known, codec.defaults) != codec.encode(settings)
+        return upToDate(known) != codec.encode(settings)
     }
+
+    /** 把记着的内容换成这个版本的写法：升级后多出来的字段，原来的记录里没有，和默认值一样就是没改过。 */
+    private fun upToDate(content: JsonObject): JsonObject = codec.rewriteRows(merge.complete(content, codec.defaults))
 
     /** [current] 是电视上现在的设置。[apply] 为 false 时电视上的先不动（正在播放），服务器上变了的留到下一次。 */
     fun plan(progress: SyncProgress, server: ServerSettings, current: SyncedSettings, apply: Boolean = true): SyncPlan {
         val local = codec.encode(current)
         val kept = progress.unconfirmed?.takeIf { server.writesOf(progress.tv) >= progress.writes } ?: progress.synced
-        // 升级后多出来的字段，原来的记录里没有：和默认值一样就是没改过
-        val base = kept?.let { merge.complete(it, codec.defaults) }
+        val base = kept?.let(::upToDate)
         val merged = merge.merge(server.content, base, local)
         // 别的版本没写的、坏了的字段，用电视上的补齐
         val completed = merge.complete(merged, local)

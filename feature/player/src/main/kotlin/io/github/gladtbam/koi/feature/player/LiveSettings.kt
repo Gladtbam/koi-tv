@@ -138,6 +138,11 @@ internal class LiveSettings(
         pictureBrightnessPercent = value
         stage.update { it.copy(pictureBrightnessPercent = value) }
         if (night.setBrightness(value)) return
+        // 刚过夜里那段时间，[follow] 可能还没跟上：不能等它来了又换回设置里原来的
+        if (followedNight == true) {
+            followedNight = false
+            stage.update { it.copy(nightAdjusted = false) }
+        }
         scope.launch { settings.update { it.copy(pictureBrightnessPercent = value) } }
     }
 

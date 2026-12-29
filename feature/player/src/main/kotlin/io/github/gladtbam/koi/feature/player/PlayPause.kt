@@ -105,7 +105,11 @@ internal class PlayPause(
     /** 马上要新建播放器。[paused] 是换之前就暂停着，[soundLost] 是刚断开了耳机或者关了电视，都停着开始。 */
     fun onNewPlayer(paused: Boolean, soundLost: Boolean) {
         startPaused = soundLost || paused
-        if (!paused) pausedAt = null
+        // 换了一集：上一集转到其他设备时的先停一会儿也不算了
+        if (!paused) {
+            pausedAt = null
+            heldForNow = false
+        }
     }
 
     /** 屏幕换好了（或者不用换、换不了），可以开始播放。 */

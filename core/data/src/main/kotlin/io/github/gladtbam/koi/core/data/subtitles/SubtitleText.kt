@@ -93,7 +93,7 @@ internal object SubtitleText {
     /** 按 [charset] 从头读到尾。文字里不会有 0，有就不是文字，返回 null。 */
     private fun scan(file: File, charset: Charset, markBytes: Int = 0): Scan? {
         val decoder = charset.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPLACE).onUnmappableCharacter(CodingErrorAction.REPLACE)
+            .onMalformedInput(CodingErrorAction.REPLACE).onUnmappableCharacter(CodingErrorAction.REPLACE).replaceWith(BROKEN.toString())
         val head = StringBuilder()
         val letters = StringBuilder()
         var decoded = 0
@@ -109,7 +109,7 @@ internal object SubtitleText {
                 for (index in 0 until read) {
                     val char = buffer[index]
                     if (char == '\u0000') return null
-                    if (char == REPLACEMENT) {
+                    if (char == BROKEN) {
                         broken++
                     } else if (char.code >= 0x80) {
                         decoded++
@@ -189,8 +189,8 @@ internal object SubtitleText {
 
     private const val HEAD_CHARS = 16 * 1024
 
-    /** 解码器用它代替解不出来的字。 */
-    private const val REPLACEMENT = '\uFFFD'
+    /** 扫一遍时代替解不出来的字节。不用 U+FFFD：有些字幕里本来就存着它，不算坏。 */
+    private const val BROKEN = '\uFFFF'
 
     /** 平均每这么多个字才坏一处的，仍然算是这种编码。 */
     private const val DECODED_PER_BROKEN = 100

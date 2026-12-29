@@ -342,7 +342,7 @@ class PlayerViewModel @AssistedInject constructor(
         choices,
         notices,
         object : SubtitleFiles.Host {
-            override fun currentAudio() = tracks.audio
+            override fun currentAudio() = sourceSwitcher.pendingAudio ?: tracks.audio
 
             override fun currentSubtitle() = tracks.subtitle
 
@@ -440,7 +440,7 @@ class PlayerViewModel @AssistedInject constructor(
 
             override fun currentAudio() = tracks.audio
 
-            override fun chosenAudio() = tracks.chosenAudio
+            override fun chosenAudio() = sourceSwitcher.chosenAudio
 
             override suspend fun softwareDecoding(version: MediaVersion) = sources.softwareDecoding(version)
 

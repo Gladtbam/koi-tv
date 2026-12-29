@@ -84,19 +84,33 @@ internal class SyncedSettingsCodec(
             hiddenLibraries = layout.hiddenLibraries.toSortedSet(),
             screensaverExcluded = layout.screensaverExcluded.toSortedSet(),
         )
-        val rows = layout.customRows.associate { row ->
-            val written = SyncJson.encodeToJsonElement(CustomHomeRow.serializer(), row)
-            // 旧版本读不懂的多包一层，它就不会当成别的一行
-            row.key to if (row.isPlain) written else JsonObject(mapOf(NEWER_ROW to written))
-        }
+        val rows = layout.customRows.associate { it.key to encodeRow(it) }
         return JsonObject(SyncJson.encodeToJsonElement(HomeLayout.serializer(), sorted).jsonObject + (CUSTOM_ROWS to JsonObject(rows)))
     }
 
+    private fun encodeRow(row: CustomHomeRow): JsonElement {
+        val written = SyncJson.encodeToJsonElement(CustomHomeRow.serializer(), row)
+        // 旧版本读不懂的多包一层，它就不会当成别的一行
+        return if (row.isPlain) written else JsonObject(mapOf(NEWER_ROW to written))
+    }
+
+    /** 键对不上的不要：是别的版本写的、有这个版本不认识的内容，显示出来也不对，还删不掉。 */
+    private fun decodeRow(key: String, row: JsonElement): CustomHomeRow? =
+        decodeOrNull(CustomHomeRow.serializer(), (row as? JsonObject)?.get(NEWER_ROW) ?: row)?.takeIf { it.key == key }
+
+    /**
+     * 把 [content] 里自己加的行换成这个版本的写法，读不懂的不动。行是一整项一起比的，旧版本记下的少几个字段，
+     * 不换的话每一行都像是这台电视刚改过，会盖掉别的电视上改的名字，删掉的行也会回来。
+     */
+    fun rewriteRows(content: JsonObject): JsonObject {
+        val home = content[HOME] as? JsonObject ?: return content
+        val rows = home[CUSTOM_ROWS] as? JsonObject ?: return content
+        val rewritten = rows.mapValues { (key, row) -> decodeRow(key, row)?.let(::encodeRow) ?: row }
+        return JsonObject(content + (HOME to JsonObject(home + (CUSTOM_ROWS to JsonObject(rewritten)))))
+    }
+
     private fun decodeHome(content: JsonObject, onto: HomeLayout): HomeLayout {
-        val rows = (content[CUSTOM_ROWS] as? JsonObject)?.mapNotNull { (key, row) ->
-            // 键对不上的，是别的版本写的、有这个版本不认识的内容：显示出来也不对，还删不掉
-            decodeOrNull(CustomHomeRow.serializer(), (row as? JsonObject)?.get(NEWER_ROW) ?: row)?.takeIf { it.key == key }
-        }
+        val rows = (content[CUSTOM_ROWS] as? JsonObject)?.mapNotNull { (key, row) -> decodeRow(key, row) }
         return decodeFields(HomeLayout.serializer(), onto, content - CUSTOM_ROWS).copy(customRows = rows ?: onto.customRows).coerced()
     }
 

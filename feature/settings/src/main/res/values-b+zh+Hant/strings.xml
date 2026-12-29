@@ -632,7 +632,7 @@
 
     <!-- 设备能力页 -->
     <string name="settings_sync">同步設定</string>
-    <string name="settings_sync_detail">登入此帳號的電視共用播放設定、字幕樣式、遙控器按鍵、首頁版面配置、字型替代規則、主題、片名顯示方式和海報大小，儲存在「%1$s」的帳號下。畫質、畫面、聲音輸出和投放的設定不同步。</string>
+    <string name="settings_sync_detail">登入此帳號的電視共用播放設定、字幕樣式、遙控器按鍵、首頁版面配置、字型替代規則、主題、螢幕保護程式、片名顯示方式和海報大小，儲存在「%1$s」的帳號下。畫質、畫面、聲音輸出和投放的設定不同步。</string>
     <string name="settings_sync_turning_on">正在讀取伺服器上的設定…</string>
     <string name="settings_sync_failing">已開啟，但上次同步未成功，Koi 會自動重試。</string>
     <string name="settings_sync_unreachable">未開啟：無法連線至伺服器。</string>

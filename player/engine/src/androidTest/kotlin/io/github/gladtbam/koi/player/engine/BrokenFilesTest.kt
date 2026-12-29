@@ -242,6 +242,17 @@ class BrokenFilesTest {
             listOf("{\\frz5}$long", "{\\fsp20\\frz10}招牌", "{\\frz45\\fs90}招牌"),
             kept("{\\frz5}$long", "{\\fsp30000\\frz30}你好", "{\\fsp20\\frz10}招牌", "{\\t(0,500,\\fsp-30000)\\frz30}你好", "{\\frz45\\fs90}招牌", header = boxed),
         )
+        // 斜着的中文没有空格就不换行，整串画成一块；有空格、\\N 的会换行，写了 \\q2 的有空格也不换
+        val chinese = "没有空格的一长串字".repeat(30)
+        val spaced = "every line wraps here ".repeat(12).trim()
+        val sung = "一句歌词里的每个字都有自己的标签".map { "{\\k20}$it" }.joinToString("")
+        assertEquals(
+            listOf(chinese, "{\\frz30}$spaced", "{\\frz10}$sung", "{\\frz30}" + "短的一行\\N".repeat(20)),
+            kept(
+                chinese, "{\\frz30}$chinese", "{\\fax0.5}{\\frz30}{\\b1}$chinese", "{\\frz30}$spaced", "{\\frz30\\q2}$spaced $spaced", "{\\frz10}$sung",
+                "{\\frz45\\fs170}六十个很大的字转过来没有空格不会换行", "{\\frz30}" + "短的一行\\N".repeat(20),
+            ),
+        )
         // 脚本的画面只有几个像素时，每个字都比画面大得多。只坏了宽度时字不变大，描边会
         fun screen(size: String) = header.replace("PlayResX: 640\nPlayResY: 360", size)
         for (size in listOf("PlayResX: 1\nPlayResY: 1", "PlayResX: 640\nPlayResY: 3", "PlayResX: 6")) {

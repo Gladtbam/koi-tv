@@ -1,11 +1,15 @@
 package io.github.gladtbam.koi.ui
 
 import androidx.navigation3.runtime.NavKey
+import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.data.HomeRowView
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.navigation.FacetsKey
@@ -56,6 +60,28 @@ class KoiBackStackTest {
         val comedy = TitleFacet(TitleFacet.Kind.GENRE, "1", "喜剧")
         stack.openLibraryFacet(overview, comedy, "喜剧 · 动画")
         assertEquals(LibraryKey("lib", "喜剧 · 动画", BrowseKind.TV_SHOWS, facet = comedy), stack.last())
+    }
+
+    @Test
+    fun `首页上自己加的行，没选筛选的打开后还叫行的名字，选了的另外带上那一页的名字`() {
+        val mystery = TitleFacet(TitleFacet.Kind.GENRE, "1", "悬疑")
+        stack.openRow(CustomHomeRow("lib", "周末看", BrowseKind.MOVIES, facet = mystery))
+        assertEquals(LibraryKey("lib", "周末看", BrowseKind.MOVIES, facet = mystery), stack.last())
+
+        val unwatched = HomeRowView(filter = BrowseFilter(played = PlayedFilter.UNPLAYED))
+        stack.openRow(CustomHomeRow("lib", "周末看", BrowseKind.MOVIES, facet = mystery, view = unwatched, listName = "悬疑 · 电影"))
+        assertEquals("悬疑 · 电影", (stack.last() as LibraryKey).listName)
+        stack.openRow(CustomHomeRow("lib", "周日看", BrowseKind.MOVIES, facet = mystery, view = unwatched))
+        assertEquals("悬疑", (stack.last() as LibraryKey).listName)
+    }
+
+    @Test
+    fun `从首页的一类点进影片，再点同一类，退回原来的列表`() {
+        val mystery = TitleFacet(TitleFacet.Kind.GENRE, "1", "悬疑")
+        stack.openRow(CustomHomeRow("", "悬疑", BrowseKind.ALL_TITLES, facet = mystery))
+        stack.openItem("movie")
+        stack.openFacet(mystery)
+        assertEquals(2, stack.size)
     }
 
     @Test

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +24,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.PinCheck
@@ -34,6 +32,7 @@ import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.rememberTvConfirmation
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.AccountItem
@@ -52,7 +51,6 @@ import io.github.gladtbam.koi.feature.settings.sync.ClearSyncedSettingsRow
 import io.github.gladtbam.koi.feature.settings.sync.SettingsSyncRow
 import io.github.gladtbam.koi.feature.settings.sync.SettingsSyncViewModel
 import io.github.gladtbam.koi.feature.settings.sync.SyncStep
-import kotlinx.coroutines.delay
 
 /** “账号”：切换、添加和退出账号，PIN 锁和设置锁，服务器地址、多连接加载，几台电视之间同步设置，批准别的设备的快速连接，管理员还能扫描媒体库。 */
 @Composable
@@ -302,16 +300,8 @@ private fun AccountActions(
     onSignOut: () -> Unit,
 ) {
     val addAccount = remember { FocusRequester() }
-    var confirming by remember { mutableStateOf(false) }
-    // 最后这一下只能用电视的遥控器按，手机遥控不行
-    if (confirming) RefuseRemoteInput()
-    val confirm = if (confirming) stringResource(R.string.settings_sign_out_confirm) else null
-    LaunchedEffect(confirming) {
-        if (confirming) {
-            delay(SIGN_OUT_CONFIRM_MS)
-            confirming = false
-        }
-    }
+    val confirmation = rememberTvConfirmation()
+    val confirm = if (confirmation.isAsking) stringResource(R.string.settings_sign_out_confirm) else null
     Row(
         modifier = Modifier
             .padding(top = 8.dp)
@@ -328,18 +318,12 @@ private fun AccountActions(
             Text(stringResource(R.string.settings_add_account))
         }
         Button(
-            onClick = {
-                when {
-                    signingOut -> Unit
-                    confirming -> onSignOut()
-                    else -> confirming = true
-                }
-            },
+            onClick = { if (!signingOut) confirmation.press(onSignOut) },
             // 正在退出时不禁用：按钮还有焦点，禁用了焦点会丢；再按不做什么
             enabled = canSignOut,
             modifier = Modifier
                 .restorableFocus(focusMemory, key = "signOut")
-                .onFocusChanged { if (!it.isFocused) confirming = false }
+                .onFocusChanged { if (!it.isFocused) confirmation.cancel() }
                 .spokenNow(confirm),
         ) {
             Text(
@@ -351,6 +335,3 @@ private fun AccountActions(
         }
     }
 }
-
-/** 按了一次“退出当前账号”后，等第二次确认的时间。 */
-private const val SIGN_OUT_CONFIRM_MS = 5_000L

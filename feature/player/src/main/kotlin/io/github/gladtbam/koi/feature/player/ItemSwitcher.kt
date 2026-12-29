@@ -145,7 +145,7 @@ internal class ItemSwitcher(
         }
         val part = host.filmParts?.next(current.item.id)
         if (part != null) {
-            play(part.toRequest(), queue)
+            play(part.toRequest(), queue.toPart(part.id))
             return
         }
         if ((current.seriesId == null && queue.items.size == 1) || waitingFor == Reason.NEXT) return
@@ -274,7 +274,7 @@ internal class ItemSwitcher(
     private fun play(next: NextItem, watched: Boolean = false) = play(
         next.request,
         when (next.kind) {
-            NextKind.PART -> queue
+            NextKind.PART -> queue.toPart(next.id)
             NextKind.QUEUE -> queue.next() ?: queue
             // 队列放完了，之后和没有队列时一样
             NextKind.EPISODE, NextKind.MOVIE -> PlayQueue.single(next.id)

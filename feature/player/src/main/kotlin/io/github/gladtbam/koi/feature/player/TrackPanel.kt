@@ -80,7 +80,7 @@ internal fun SubtitlePanel(
     // 当前字幕前面有标题、字幕时间、越播越偏、大小（ASS 才有）、亮度、关闭字幕几行
     val listState = rememberPanelListState((if (styled) 6 else 5) + state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle })
 
-    PanelColumn(stringResource(R.string.player_subtitles), modifier, listState) {
+    PanelColumn(stringResource(R.string.player_subtitles), modifier, listState, onFocusedRowGone = { if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus() }) {
         item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
         if (state.selectedSubtitle != null) {
             item(key = "subtitle-delay") {
@@ -221,7 +221,7 @@ internal fun AudioPanel(
     // 当前音轨前面有标题一行
     val listState = rememberPanelListState(1 + state.audioOptions.indexOfFirst { it.track.index == state.selectedAudio })
 
-    PanelColumn(stringResource(R.string.player_audio), modifier, listState) {
+    PanelColumn(stringResource(R.string.player_audio), modifier, listState, onFocusedRowGone = { if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus() }) {
         item(key = "audio-title") { SectionTitle(stringResource(R.string.player_audio)) }
         itemsIndexed(state.audioOptions, key = { _, it -> "audio/${it.track.index}" }) { index, option ->
             val selected = state.selectedAudio == option.track.index

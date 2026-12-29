@@ -32,6 +32,9 @@ internal class PlayQueue private constructor(
 
     fun next(): PlayQueue? = if (hasNext) PlayQueue(items, index + 1) else null
 
+    /** 换到分段影片的另一段 [itemId]：队列里下一个正好是它时往前走一个，放完不再放第二遍；不是时不动。 */
+    fun toPart(itemId: String): PlayQueue = next()?.takeIf { it.current.itemId == itemId } ?: this
+
     fun previous(): PlayQueue? = if (hasPrevious) PlayQueue(items, index - 1, backwards = true) else null
 
     /**
