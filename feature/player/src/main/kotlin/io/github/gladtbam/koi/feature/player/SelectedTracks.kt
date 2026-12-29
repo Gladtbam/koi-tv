@@ -53,8 +53,8 @@ internal class SelectedTracks(
     /** 同时显示的第二条字幕。 */
     val secondary: Int? get() = if (applied) stage.ready?.selectedSecondarySubtitle else wanted.secondary
 
-    /** 选的音轨，放不了时也算。 */
-    val chosenAudio: Int? get() = stage.ready?.selectedAudio ?: wanted.audio
+    /** 选的音轨，放不了时、还没读出文件里的轨道时也算。 */
+    val chosenAudio: Int? get() = if (applied) stage.ready?.selectedAudio ?: wanted.audio else wanted.audio ?: stage.ready?.selectedAudio
 
     /** 下一个播放器用这几条。 */
     fun want(audio: Int?, subtitle: Int?, secondary: Int?) {

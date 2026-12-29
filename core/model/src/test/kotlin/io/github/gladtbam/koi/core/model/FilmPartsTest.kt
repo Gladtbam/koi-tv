@@ -44,6 +44,14 @@ class FilmPartsTest {
     }
 
     @Test
+    fun `从中间的段放起时才要告诉别的设备后面还有哪几段`() {
+        assertEquals(emptyList<String>(), three.restAfter("cd1"))
+        assertEquals(listOf("cd3"), three.restAfter("cd2"))
+        assertEquals(emptyList<String>(), three.restAfter("cd3"))
+        assertEquals(emptyList<String>(), three.restAfter("别的"))
+    }
+
+    @Test
     fun `详情换上片名和第几段，时长还是这一段自己的`() {
         val shown = three.present(detail(MediaItem(id = "cd2", type = MediaType.VIDEO, name = "大决战-cd2", runTimeMillis = 201_000)))
         assertEquals("大决战", shown.item.name)

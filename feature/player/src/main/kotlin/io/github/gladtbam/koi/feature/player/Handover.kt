@@ -45,7 +45,7 @@ interface HandoverActions {
 
 /**
  * 见 [HandoverActions]。选了设备后先在这里暂停，让那台设备从这个位置播放；看到它真的播起来了，这里才停下。
- * 等了一会儿还没播起来，就在这里接着放。只在主线程上用。
+ * 等了一会儿还没播起来，就在这里接着放，见 [PlayPause.holdForNow]。只在主线程上用。
  */
 class Handover internal constructor(
     private val remote: RemoteControlService,
@@ -57,6 +57,8 @@ class Handover internal constructor(
     private val upcoming: () -> List<String>,
     /** 没有播放器时为 null。 */
     private val positionMillis: () -> Long?,
+    /** 选了的音轨，见 [PlaybackActions.chosenAudio]。 */
+    private val audio: () -> Int?,
     private val notify: (PlayerNotice) -> Unit,
     /** 那台设备播起来了，这里停下。 */
     private val onMoved: () -> Unit,
@@ -69,9 +71,10 @@ class Handover internal constructor(
             inGroup: () -> Boolean,
             upcoming: () -> List<String>,
             positionMillis: () -> Long?,
+            audio: () -> Int?,
             notify: (PlayerNotice) -> Unit,
             onMoved: () -> Unit,
-        ) = Handover(remote, stage, scope, playPause, inGroup, upcoming, positionMillis, notify, onMoved)
+        ) = Handover(remote, stage, scope, playPause, inGroup, upcoming, positionMillis, audio, notify, onMoved)
     }
 
     private val _state = MutableStateFlow(HandoverState())
@@ -109,8 +112,7 @@ class Handover internal constructor(
         if (_state.value.target != null) return
         val playing = stage.playing ?: return
         val command = command(playing, positionMillis() ?: return)
-        val wasPlaying = playPause.wantsToPlay
-        playPause.pause()
+        playPause.holdForNow()
         _state.update { it.copy(target = device) }
         scope.launch {
             val sent = remote.playOn(playing.session, device, command) is ServerResult.Success
@@ -120,7 +122,7 @@ class Handover internal constructor(
             if (stage.playing !== playing) return@launch
             if (moved) return@launch onMoved()
             notify(PlayerNotice.HANDOVER_FAILED)
-            if (wasPlaying) playPause.play()
+            playPause.resumeHeld()
         }
     }
 
@@ -129,10 +131,10 @@ class Handover internal constructor(
         val ready = stage.readyForCurrentItem
         val subtitle = ready?.selectedSubtitle
         return RemoteCommand.Play(
-            itemIds = listOf(playing.id) + upcoming().take(MAX_UPCOMING),
+            itemIds = listOf(playing.id) + (stage.filmParts?.restAfter(playing.id).orEmpty() + upcoming()).take(MAX_UPCOMING),
             startPositionMillis = positionMillis,
             mediaSourceId = playing.version.id,
-            audioStreamIndex = ready?.selectedAudio.forServer(),
+            audioStreamIndex = audio().forServer(),
             // 从手机传来的字幕只有这台电视上有，让那台设备自己选
             subtitleStreamIndex = if (ready != null && subtitle == null) PlaybackRequest.SUBTITLES_OFF else subtitle.forServer(),
         )
@@ -142,7 +144,8 @@ class Handover internal constructor(
         while (true) {
             delay(CHECK_INTERVAL_MS)
             val now = remote.playingElsewhere(playing.session)
-            if (now is ServerResult.Success && now.value.any { it.sessionId == device.sessionId && it.itemId == playing.id }) break
+            // 停在这一集上的不算：可能是它自己早先暂停着的
+            if (now is ServerResult.Success && now.value.any { it.sessionId == device.sessionId && it.itemId == playing.id && !it.isPaused }) break
         }
     } != null
 

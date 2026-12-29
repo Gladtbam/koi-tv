@@ -419,6 +419,8 @@ class CastViewModel @Inject constructor(
         _playback.value?.player?.seekTo(positionMillis.coerceAtLeast(0))
     }
 
+    override val chosenAudio: Int? get() = _uiState.value.selectedAudio
+
     override fun selectAudio(index: Int) {
         val track = audioTracks.getOrNull(index)?.takeIf { it.supported } ?: return
         _playback.value?.player?.selectAudioTrack(track)

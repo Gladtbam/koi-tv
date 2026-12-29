@@ -38,6 +38,9 @@ internal class PlayPause(
     /** 换显示模式、换播放方式之前是暂停的，换好以后也停着，不自己播起来。 */
     private var startPaused = false
 
+    /** 正在播时先停一会儿，见 [holdForNow]。 */
+    private var heldForNow = false
+
     /** 续播时往回退几秒，每次开始播放时从设置里读。 */
     var resumeRewindSeconds = 0
 
@@ -50,7 +53,7 @@ internal class PlayPause(
         }
 
     val phase: PlayingPhase
-        get() = playingPhase(player(), wantsToPlay || group.waiting.value, failed = stage.ready?.error != null)
+        get() = playingPhase(player(), wantsToPlay || heldForNow || group.waiting.value, failed = stage.ready?.error != null)
 
     /** 新的播放器能不能马上开始播放：跟着一起看的组时先不播，缓冲好了等组让大家一起开始。 */
     val startsRightAway: Boolean get() = !isHolding() && !group.following && !startPaused
@@ -61,6 +64,7 @@ internal class PlayPause(
 
     /** [beforeResuming] 在真的要在本机继续播放之前调用。 */
     fun play(beforeResuming: () -> Unit = {}) {
+        heldForNow = false
         if (group.play()) return
         val player = player() ?: return
         beforeResuming()
@@ -76,6 +80,7 @@ internal class PlayPause(
     }
 
     fun pause() {
+        heldForNow = false
         if (group.pause()) return
         if (isHolding()) {
             // 正在切换屏幕的显示模式，还没开始播放：记下来，换好以后也停着
@@ -84,6 +89,17 @@ internal class PlayPause(
             return
         }
         player()?.pause()
+    }
+
+    /** 先停下，等 [resumeHeld] 再接着播。这期间按了播放或暂停、断开了耳机、关了电视，都以那个为准，不再自己播起来。 */
+    fun holdForNow() {
+        val wasPlaying = wantsToPlay
+        pause()
+        heldForNow = wasPlaying
+    }
+
+    fun resumeHeld() {
+        if (heldForNow) play()
     }
 
     /** 马上要新建播放器。[paused] 是换之前就暂停着，[soundLost] 是刚断开了耳机或者关了电视，都停着开始。 */

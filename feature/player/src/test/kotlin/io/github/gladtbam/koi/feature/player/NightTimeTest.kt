@@ -41,4 +41,16 @@ class NightTimeTest {
         hour = 23
         assertEquals(on.copy(pictureBrightnessPercent = 60, nightMode = true), night.applied(on))
     }
+
+    @Test
+    fun `刚过了、刚到了那段时间，还没再看一次几点时改的，按现在的时间算`() {
+        night.applied(on)
+        hour = 12
+        // 天亮了：记进设置，不能当成夜里临时改的丢掉
+        assertFalse(night.setBrightness(70))
+        assertFalse(night.setNightMode(false))
+        hour = 23
+        assertTrue(night.setBrightness(50))
+        assertEquals(50, night.applied(on).pictureBrightnessPercent)
+    }
 }

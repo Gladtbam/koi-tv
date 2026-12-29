@@ -82,5 +82,5 @@ object ActiveSessions {
     private fun sameId(a: String?, b: String): Boolean = a?.replace("-", "").equals(b.replace("-", ""), ignoreCase = true)
 
     /** 和能直接播放的卡片一样；音乐、照片和电视直播不算。 */
-    private val VIDEO_TYPES = setOf("Movie", "Episode", "Video", "MusicVideo")
+    private val VIDEO_TYPES = setOf("Movie", "Episode", "Video", "MusicVideo", "Trailer")
 }

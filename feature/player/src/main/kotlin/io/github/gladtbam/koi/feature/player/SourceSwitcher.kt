@@ -76,6 +76,9 @@ internal class SourceSwitcher(
     /** 正在换播放方式。 */
     val isSwitching: Boolean get() = job?.isActive == true
 
+    /** 选了的音轨，还没换好时也是它。 */
+    val chosenAudio: Int? get() = request?.audioIndex?.takeIf { isSwitching } ?: host.chosenAudio()
+
     /** 还没换好的那一次（只换画质的不算）。这时又换了音轨、画质，要连同它一起重新换，不能把它丢了。 */
     private val pending: Request? get() = request?.takeIf { isSwitching && !it.onlyQuality }
 

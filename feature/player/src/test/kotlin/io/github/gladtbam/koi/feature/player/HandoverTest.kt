@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.feature.player
 
 import androidx.media3.common.Player
+import io.github.gladtbam.koi.core.model.FilmPart
+import io.github.gladtbam.koi.core.model.FilmParts
 import io.github.gladtbam.koi.core.model.OtherDevice
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlayingElsewhere
@@ -54,6 +56,7 @@ class HandoverTest {
 
         /** 选的设备正在播什么。 */
         var phonePlays: String? = null
+        var phonePaused = false
         val sent = mutableListOf<RemoteCommand.Play>()
 
         override suspend fun otherDevices(session: Session) = devices
@@ -64,7 +67,7 @@ class HandoverTest {
         }
 
         override suspend fun playingElsewhere(session: Session) =
-            ServerResult.Success(listOfNotNull(phonePlays?.let { PlayingElsewhere("phone", "Pixel 9", it, 0, canStop = true) }))
+            ServerResult.Success(listOfNotNull(phonePlays?.let { PlayingElsewhere("phone", "Pixel 9", it, 0, canStop = true, isPaused = phonePaused) }))
     }
 
     private val stage = stage()
@@ -75,10 +78,12 @@ class HandoverTest {
     private var upcoming = emptyList<String>()
     private val notices = mutableListOf<PlayerNotice>()
     private var stopped = 0
+    private var audio: Int? = null
+    private val playPause = PlayPause(stage, { player }, NoGroup(), { false }, { 0 })
 
     private fun TestScope.handover() = Handover(
-        remote, stage, this, PlayPause(stage, { player }, NoGroup(), { false }, { 0 }),
-        inGroup = { inGroup }, upcoming = { upcoming }, positionMillis = { 754_000 }, notify = { notices += it }, onMoved = { stopped++ },
+        remote, stage, this, playPause,
+        inGroup = { inGroup }, upcoming = { upcoming }, positionMillis = { 754_000 }, audio = { audio }, notify = { notices += it }, onMoved = { stopped++ },
     )
 
     @Test
@@ -117,6 +122,40 @@ class HandoverTest {
         advanceUntilIdle()
         assertFalse(player.wants)
         assertEquals(2, notices.size)
+    }
+
+    @Test
+    fun `那台设备早就停在这一集上的，不算播起来了`() = runTest {
+        remote.phonePlays = item.id
+        remote.phonePaused = true
+        handover().moveTo(phone)
+        advanceUntilIdle()
+        assertEquals(0 to listOf(PlayerNotice.HANDOVER_FAILED), stopped to notices)
+    }
+
+    @Test
+    fun `等的时候按了暂停、关了电视，没播起来也不自己接着放`() = runTest {
+        handover().moveTo(phone)
+        runCurrent()
+        // 停着也当作在播，断开耳机、关电视时照样会来暂停
+        assertEquals(PlayingPhase.PLAYING, playPause.phase)
+        playPause.pause()
+        assertEquals(PlayingPhase.STOPPED, playPause.phase)
+        advanceUntilIdle()
+        assertFalse(player.wants)
+        assertEquals(listOf(PlayerNotice.HANDOVER_FAILED), notices)
+    }
+
+    @Test
+    fun `用新选的音轨；从分段影片中间的段放起时带上后面的段`() = runTest {
+        audio = 2
+        upcoming = listOf("next")
+        stage.filmParts = FilmParts(itemDetail(movie("cd1")), listOf("e1", "cd3").map { FilmPart(it, null, null, null) })
+        handover().moveTo(phone)
+        runCurrent()
+        assertEquals(2, remote.sent.single().audioStreamIndex)
+        assertEquals(listOf("e1", "cd3", "next"), remote.sent.single().itemIds)
+        advanceUntilIdle()
     }
 
     @Test

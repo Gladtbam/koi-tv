@@ -148,6 +148,24 @@ class SelectedTracksTest {
     }
 
     @Test
+    fun `刚换了播放器、还没读出轨道时，选的音轨是新的那条`() = runTest {
+        val selected = selected()
+        selected.want(audio = 1, subtitle = null, secondary = null)
+        selected.onNewPlayer()
+        selected.report(0)
+        assertEquals(1, selected.chosenAudio)
+        selected.want(audio = 2, subtitle = null, secondary = null)
+        selected.onNewPlayer()
+        assertEquals(1, stage.ready?.selectedAudio)
+        assertEquals(2, selected.chosenAudio)
+        // 读出来一看放不了，还是选的那条
+        tracks = tracks.map { it.copy(supported = it.type != PlayerTrack.Type.AUDIO) }
+        selected.report()
+        assertNull(selected.audio)
+        assertEquals(2, selected.chosenAudio)
+    }
+
+    @Test
     fun `没有播放器时第二条字幕不算选上`() = runTest {
         val selected = selected()
         selected.onNewPlayer()

@@ -26,6 +26,7 @@ class ActiveSessionsTest {
         assertEquals(listOf(PlayingElsewhere("a", "Pixel 9", "42", 754_000, canStop = true)), read(session("a")))
         val paused = session("a").replace(""""IsPaused":false""", """"IsPaused":true""")
         assertEquals(listOf(true), read(paused).map { it.isPaused })
+        assertEquals(listOf("7"), read(session("a", item = """{"Id":"7","Type":"Trailer"}""")).map { it.itemId })
     }
 
     @Test

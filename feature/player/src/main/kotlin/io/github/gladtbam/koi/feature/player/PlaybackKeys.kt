@@ -40,6 +40,9 @@ interface PlaybackActions {
 
     fun seekTo(positionMillis: Long)
 
+    /** 选了的音轨。要请服务器转的，换好之前 [PlaybackStatus.selectedAudio] 还是原来那条，这里已经是新选的。 */
+    val chosenAudio: Int?
+
     fun selectAudio(index: Int)
 
     /** [index] 为 null 时关闭字幕。 */
@@ -240,7 +243,7 @@ internal abstract class PlaybackKeys(
                 actions.selectSubtitle(next)
                 onFeedback { KeyFeedback.Subtitle(next, it) }
             }
-            RemoteAction.NEXT_AUDIO -> TrackCycling.nextAudio(status.audioOptions, status.selectedAudio)?.let { next ->
+            RemoteAction.NEXT_AUDIO -> TrackCycling.nextAudio(status.audioOptions, actions.chosenAudio)?.let { next ->
                 actions.selectAudio(next)
                 onFeedback { KeyFeedback.Audio(next, it) }
             }

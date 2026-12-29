@@ -543,6 +543,7 @@ class PlayerViewModel @AssistedInject constructor(
         inGroup = { group.following },
         upcoming = { switcher.queue.upcoming },
         positionMillis = { playbackPosition()?.millis },
+        audio = { chosenAudio },
         notify = { notices.show(it, NoticeBoard.LONG_NOTICE_MS) },
         onMoved = ::finishPlayback,
     )
@@ -707,6 +708,8 @@ class PlayerViewModel @AssistedInject constructor(
         stage.update { it.copy(error = null, isBuffering = true) }
         startPlayer(playing, source, position, carriedFonts)
     }
+
+    override val chosenAudio: Int? get() = sourceSwitcher.chosenAudio
 
     override fun selectAudio(index: Int) = sourceSwitcher.selectAudio(index)
 

@@ -33,7 +33,11 @@ class CastKeysTest {
         override fun togglePlay() { log += "toggle" }
         override fun seekTo(positionMillis: Long) { log += "seek $positionMillis" }
         override fun selectSubtitle(index: Int?) { log += "subtitle $index" }
-        override fun selectAudio(index: Int) { log += "audio $index" }
+        override var chosenAudio: Int? = null
+        override fun selectAudio(index: Int) {
+            log += "audio $index"
+            chosenAudio = index
+        }
         override fun setNightMode(enabled: Boolean) { log += "night $enabled" }
     }
 
@@ -148,14 +152,18 @@ class CastKeysTest {
         bind(KeyEvent.KEYCODE_PROG_RED, RemoteAction.NEXT_SUBTITLE)
         bind(KeyEvent.KEYCODE_PROG_GREEN, RemoteAction.NEXT_AUDIO)
         state = state.copy(
-            audioOptions = listOf(audio(0), audio(1)),
+            audioOptions = listOf(audio(0), audio(1), audio(2)),
             subtitleOptions = listOf(subtitle(0)),
             selectedAudio = 0,
         )
+        actions.chosenAudio = 0
         press(KeyEvent.KEYCODE_PROG_RED)
         press(KeyEvent.KEYCODE_PROG_GREEN)
         assertEquals(listOf("subtitle 0", "audio 1"), actions.log)
         assertEquals(listOf(KeyFeedback.Subtitle(0, serial = 1), KeyFeedback.Audio(1, serial = 2)), feedback)
+        // 还没换好就又按了一下，从刚选的那条往下数
+        press(KeyEvent.KEYCODE_PROG_GREEN)
+        assertEquals("audio 2", actions.log.last())
     }
 
     @Test

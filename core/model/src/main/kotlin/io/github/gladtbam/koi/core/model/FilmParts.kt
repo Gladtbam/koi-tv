@@ -51,6 +51,15 @@ class FilmParts(private val film: ItemDetail, private val others: List<FilmPart>
 
     fun previous(itemId: String): MediaItem? = items.getOrNull(items.indexOfFirst { it.id == itemId } - 1)
 
+    /**
+     * 让别的设备从 [itemId] 这一段放起时，后面还要放哪几段。从第一段放起时是空的：各家的应用自己会接着放后面的，
+     * 再告诉它就放两遍了；从中间的段放起时，它不知道后面还有。
+     */
+    fun restAfter(itemId: String): List<String> {
+        val index = items.indexOfFirst { it.id == itemId }
+        return if (index > 0) items.drop(index + 1).map { it.id } else emptyList()
+    }
+
     /** 某一段的详情 [detail] 换上整部片的片名、图片和第几段。 */
     fun present(detail: ItemDetail): ItemDetail {
         val item = items.firstOrNull { it.id == detail.item.id } ?: return detail
