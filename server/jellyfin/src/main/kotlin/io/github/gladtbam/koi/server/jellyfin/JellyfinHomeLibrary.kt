@@ -195,15 +195,15 @@ internal class JellyfinHomeLibrary(clients: JellyfinClients) :
     private companion object {
         /** 屏保轮流显示的类型。 */
         val BACKDROP_TYPES = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
-
-        /** 首页“收藏”一行列出的类型。 */
-        val FAVORITE_TYPES = listOf(
-            BaseItemKind.MOVIE,
-            BaseItemKind.SERIES,
-            BaseItemKind.EPISODE,
-            BaseItemKind.VIDEO,
-            BaseItemKind.MUSIC_VIDEO,
-            BaseItemKind.BOX_SET,
-        )
     }
 }
+
+/** 首页“收藏”一行和它的完整列表列出的类型。 */
+internal val FAVORITE_TYPES = listOf(
+    BaseItemKind.MOVIE,
+    BaseItemKind.SERIES,
+    BaseItemKind.EPISODE,
+    BaseItemKind.VIDEO,
+    BaseItemKind.MUSIC_VIDEO,
+    BaseItemKind.BOX_SET,
+)

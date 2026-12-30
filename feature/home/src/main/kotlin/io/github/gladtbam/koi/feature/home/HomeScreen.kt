@@ -298,7 +298,8 @@ private fun HomeRows(
                         ) {
                             focusedCard?.takeIf { it.rowKey == rowKey }?.itemId
                         }
-                        CardRow(title = row.title.text(), state = rowState) {
+                        val title = row.title.text()
+                        CardRow(title = title, state = rowState) {
                             itemsIndexed(row.items, key = { _, item -> item.id }) { itemIndex, item ->
                                 val cardModifier = Modifier
                                     .restorableFocus(
@@ -340,7 +341,7 @@ private fun HomeRows(
                                     MoreCard(
                                         text = stringResource(R.string.home_row_more),
                                         landscape = row.style == CardStyle.THUMB,
-                                        onClick = { onOpenRow(more) },
+                                        onClick = { onOpenRow(more.copy(name = title)) },
                                         modifier = Modifier
                                             .restorableFocus(memory = focusMemory, key = "$rowKey/$MORE_KEY")
                                             .onFocusChanged {

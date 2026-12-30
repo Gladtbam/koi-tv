@@ -25,6 +25,13 @@ enum class BrowseKind {
 
     /** 服务器上所有电影和剧集，不属于哪个媒体库。从详情页点类型、标签看同类时用，见 [TitleFacet]。 */
     ALL_TITLES,
+
+    /** 收藏的所有内容，不分媒体库。从首页的“收藏”打开，不能加到首页：以前的版本读不懂。 */
+    FAVORITES,
+    ;
+
+    /** 不属于哪个媒体库，列的是整个服务器上的。 */
+    val wholeServer: Boolean get() = this == ALL_TITLES || this == FAVORITES
 }
 
 /** 媒体库页的排序方式。 */

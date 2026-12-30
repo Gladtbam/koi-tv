@@ -52,6 +52,9 @@ GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Back
 browse 所有作品
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&limit=60&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
+browse 收藏
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&filters=IsFavorite&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&limit=60&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+
 browse 文件夹
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 

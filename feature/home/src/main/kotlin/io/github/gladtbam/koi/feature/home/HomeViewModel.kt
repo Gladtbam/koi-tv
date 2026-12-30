@@ -258,7 +258,9 @@ class HomeViewModel @Inject constructor(
         fun built() = buildMap {
             putItemsRow(HomeRowKeys.CONTINUE_WATCHING, RowTitle.ContinueWatching, CardStyle.THUMB, continued, fallback)
             if (!merged) putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, following, fallback)
-            putItemsRow(HomeRowKeys.FAVORITES, RowTitle.Favorites, CardStyle.POSTER, favorites, fallback)
+            putItemsRow(HomeRowKeys.FAVORITES, RowTitle.Favorites, CardStyle.POSTER, favorites, fallback) { items ->
+                AllFavorites.takeIf { items.size >= FAVORITES_LIMIT }
+            }
             for ((library, result) in latest) {
                 putItemsRow(
                     HomeRowKeys.latest(library.id),
@@ -266,7 +268,7 @@ class HomeViewModel @Inject constructor(
                     library.type.latestStyle,
                     result,
                     fallback,
-                )
+                ) { allRecentlyAdded(library) }
             }
             for ((row, call) in customCalls) if (call.isCompleted) putCustomRow(row, call.getCompleted(), fallback)
             if (suggestionsCall?.isCompleted == true) {
@@ -341,11 +343,12 @@ class HomeViewModel @Inject constructor(
         style: CardStyle,
         result: ServerResult<List<MediaItem>>?,
         fallback: Map<String, HomeRow>,
+        more: (List<MediaItem>) -> CustomHomeRow? = { null },
     ) {
         if (result.failedForNow) fallback[key]?.let { put(key, it) }
         // 同一行里条目重复会让列表崩溃，去重一次
         val items = (result as? ServerResult.Success)?.value?.distinctBy { it.id }.orEmpty()
-        if (items.isNotEmpty()) put(key, HomeRow.Items(key, title, style, items))
+        if (items.isNotEmpty()) put(key, HomeRow.Items(key, title, style, items, more(items)))
     }
 
     private fun MutableMap<String, HomeRow>.putCustomRow(

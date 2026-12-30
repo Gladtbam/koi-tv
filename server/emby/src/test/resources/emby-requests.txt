@@ -52,6 +52,9 @@ GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=
 browse 所有作品
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Movie,Series&Limit=60&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
 
+browse 收藏
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&Filters=IsFavorite&ImageTypeLimit=1&IncludeItemTypes=Movie,Series,Episode,Video,MusicVideo,BoxSet&Limit=60&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+
 browse 文件夹
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&Limit=60&ParentId=1&Recursive=false&SortBy=SortName&SortOrder=Ascending&StartIndex=0
 

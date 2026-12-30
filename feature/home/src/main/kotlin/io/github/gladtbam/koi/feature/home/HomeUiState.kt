@@ -44,7 +44,7 @@ sealed interface HomeRow {
         val title: RowTitle,
         val style: CardStyle,
         val items: List<MediaItem>,
-        /** 自己加的行没列完时是这一行，最后放一张“查看全部”。 */
+        /** 这一行没列完时，最后放一张“查看全部”，打开它。标题用这一行的，不用里面的名字。 */
         val more: CustomHomeRow? = null,
     ) : HomeRow {
         /** 这一行要不要标出新入库的：收藏、推荐和自己加的行不是为了看有什么新的，不标。 */

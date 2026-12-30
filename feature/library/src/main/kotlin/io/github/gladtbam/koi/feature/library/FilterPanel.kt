@@ -106,14 +106,16 @@ internal fun FilterPanel(
                 modifier = Modifier.focusRequester(firstFocus),
             )
         }
-        item(key = "favorites") {
-            FilterRow(
-                title = stringResource(R.string.library_filter_favorites),
-                options = listOf(false, true),
-                selected = filter.favoritesOnly,
-                label = { if (it) stringResource(R.string.library_filter_favorites_only) else all },
-                onSelect = { chosen -> onChange { it.copy(favoritesOnly = chosen) } },
-            )
+        if (kind != BrowseKind.FAVORITES) {
+            item(key = "favorites") {
+                FilterRow(
+                    title = stringResource(R.string.library_filter_favorites),
+                    options = listOf(false, true),
+                    selected = filter.favoritesOnly,
+                    label = { if (it) stringResource(R.string.library_filter_favorites_only) else all },
+                    onSelect = { chosen -> onChange { it.copy(favoritesOnly = chosen) } },
+                )
+            }
         }
         if (kind == BrowseKind.TV_SHOWS) {
             item(key = "status") {

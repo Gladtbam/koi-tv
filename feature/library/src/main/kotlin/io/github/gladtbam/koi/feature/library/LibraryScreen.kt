@@ -118,7 +118,9 @@ fun LibraryScreen(
         actions = actions,
         modifier = modifier,
         posterSize = posterSize,
-        onHome = onHome.takeIf { canAddToHome || uiState.view.forHome != null },
+        onHome = onHome.takeIf {
+            kind != BrowseKind.FAVORITES && (canAddToHome || uiState.view.forHome != null)
+        },
         addingToHome = homeRowButton.adding,
         facet = facet?.kind,
         wholeLibrary = facet == null && opened == null,

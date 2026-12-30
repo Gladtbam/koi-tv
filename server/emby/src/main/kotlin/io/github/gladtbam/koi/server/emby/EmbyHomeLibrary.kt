@@ -46,7 +46,7 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
             "/Users/${urlEncode(session.userId)}/Items",
             CARD_QUERY + mapOf(
                 "Recursive" to true,
-                "IncludeItemTypes" to "Movie,Series,Episode,Video,MusicVideo,BoxSet",
+                "IncludeItemTypes" to FAVORITE_TYPES,
                 "Filters" to "IsFavorite",
                 "SortBy" to "SortName",
                 "SortOrder" to "Ascending",
@@ -155,3 +155,6 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
         ServerResult.Success(items.toMediaItems(session.server.baseUrl))
     }
 }
+
+/** 首页“收藏”一行和它的完整列表列出的类型。 */
+internal const val FAVORITE_TYPES = "Movie,Series,Episode,Video,MusicVideo,BoxSet"

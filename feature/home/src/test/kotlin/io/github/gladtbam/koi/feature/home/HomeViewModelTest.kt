@@ -282,6 +282,22 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `收藏列不下时可以看全部，最近添加总是可以`() = runTest {
+        service.libraries = ServerResult.Success(listOf(movies))
+        service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
+        service.favorites = ServerResult.Success(List(23) { item("f$it") })
+        val viewModel = viewModel()
+        fun more(key: String) = (viewModel.rows().first { it.key == key } as HomeRow.Items).more
+        assertNull(more("favorites"))
+        assertEquals(movies.id, more("latest-movies")?.parentId)
+        assertEquals(BrowseSort.DATE_ADDED, more("latest-movies")?.sort)
+
+        service.favorites = ServerResult.Success(List(24) { item("f$it") })
+        viewModel.refresh()
+        assertEquals(BrowseKind.FAVORITES, more("favorites")?.kind)
+    }
+
+    @Test
     fun `同一行里重复的条目只保留一个`() = runTest {
         service.nextUp = ServerResult.Success(listOf(item("e1"), item("e1"), item("e2")))
         val row = viewModel().rows().first() as HomeRow.Items

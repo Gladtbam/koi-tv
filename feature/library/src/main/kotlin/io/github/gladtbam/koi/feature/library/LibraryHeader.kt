@@ -271,6 +271,6 @@ private val BrowseKind.sorts: List<BrowseSort>
     get() = when (this) {
         BrowseKind.MOVIES -> BrowseSort.entries
         BrowseKind.TV_SHOWS, BrowseKind.FOLDER -> BrowseSort.entries - BrowseSort.RUNTIME
-        BrowseKind.COLLECTIONS, BrowseKind.ALL_TITLES ->
+        BrowseKind.COLLECTIONS, BrowseKind.ALL_TITLES, BrowseKind.FAVORITES ->
             BrowseSort.entries - setOf(BrowseSort.LAST_PLAYED, BrowseSort.RUNTIME)
     }

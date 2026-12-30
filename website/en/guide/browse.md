@@ -30,6 +30,13 @@ When the same account is playing something on a phone, a computer or another TV,
 
 If the other device doesn't support remote control, Koi can't stop it, and you have to stop it there yourself. On a phone, playback has to be in the Jellyfin or Emby app or web page, connected to the same server.
 
+## See all
+
+On the home page, **Favorites** and the **Recently added** rows of movie and TV libraries list only the first titles. **See all** at the end of the row opens the full list:
+
+- **Favorites**: movies, shows, episodes, videos and collections from every library in one list. You can sort it, or show only what you haven't watched. With fewer than 24 favorites, the home page already lists them all, so there is no **See all**.
+- **Recently added**: the whole library, newest first.
+
 ## Filter and sort
 
 At the top right of a library you find **Sort by** and **Filter**:

@@ -170,7 +170,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         val itemTypes = kind.itemTypes()
         val (sortBy, sortOrder) = sortFields(kind, sort)
         return mapOf(
-            "ParentId" to parentId.takeIf { kind != BrowseKind.ALL_TITLES },
+            "ParentId" to parentId.takeUnless { kind.wholeServer },
             "Recursive" to (itemTypes != null),
             "IncludeItemTypes" to itemTypes,
             "Filters" to listOfNotNull(
@@ -179,7 +179,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
                     PlayedFilter.UNPLAYED -> "IsUnplayed"
                     PlayedFilter.PLAYED -> "IsPlayed"
                 },
-                "IsFavorite".takeIf { filter.favoritesOnly },
+                "IsFavorite".takeIf { filter.favoritesOnly || kind == BrowseKind.FAVORITES },
             ).joinToString(",").ifEmpty { null },
             "GenreIds" to filter.genreIds.anyOf(),
             "Years" to filter.year?.takeIf { filter.premiereDates == null },
@@ -208,19 +208,19 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         BrowseKind.TV_SHOWS -> "Series"
         BrowseKind.COLLECTIONS -> "BoxSet"
         BrowseKind.ALL_TITLES -> "Movie,Series"
+        BrowseKind.FAVORITES -> FAVORITE_TYPES
         BrowseKind.FOLDER -> null
     }
 
     /** 排序字段和各自的方向。数值相同或者没有数值时按名称排，翻页时顺序才稳定。 */
     private fun sortFields(kind: BrowseKind, sort: BrowseSort): Pair<String, String> {
-        val series = kind == BrowseKind.TV_SHOWS
         val field = when (sort) {
             BrowseSort.NAME -> return "SortName" to "Ascending"
             // 剧集按最近一次加入新集的时间，追的剧更新了会排到前面
-            BrowseSort.DATE_ADDED -> if (series) "DateLastContentAdded" else "DateCreated"
+            BrowseSort.DATE_ADDED -> if (kind == BrowseKind.TV_SHOWS) "DateLastContentAdded" else "DateCreated"
             BrowseSort.YEAR -> "ProductionYear"
             BrowseSort.RATING -> "CommunityRating"
-            BrowseSort.LAST_PLAYED -> if (series) "SeriesDatePlayed" else "DatePlayed"
+            BrowseSort.LAST_PLAYED -> if (kind == BrowseKind.TV_SHOWS) "SeriesDatePlayed" else "DatePlayed"
             BrowseSort.RUNTIME -> return "Runtime,SortName" to "Ascending,Ascending"
         }
         return "$field,SortName" to "Descending,Ascending"

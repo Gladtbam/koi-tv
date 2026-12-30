@@ -200,7 +200,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
         val itemTypes = kind.itemTypes()
         val (sortBy, sortOrder) = sortFields(kind, sort)
         return mapOf(
-            "parentId" to parentId.takeIf { kind != BrowseKind.ALL_TITLES },
+            "parentId" to parentId.takeUnless { kind.wholeServer },
             "includeItemTypes" to itemTypes,
             "recursive" to (itemTypes != null),
             "filters" to listOfNotNull(
@@ -209,7 +209,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
                     PlayedFilter.UNPLAYED -> ItemFilter.IS_UNPLAYED
                     PlayedFilter.PLAYED -> ItemFilter.IS_PLAYED
                 },
-                ItemFilter.IS_FAVORITE.takeIf { filter.favoritesOnly },
+                ItemFilter.IS_FAVORITE.takeIf { filter.favoritesOnly || kind == BrowseKind.FAVORITES },
             ).ifEmpty { null },
             "genreIds" to filter.genreIds.toList().ifEmpty { null },
             "years" to filter.year?.takeIf { filter.premiereDates == null }?.let(::listOf),
@@ -235,6 +235,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
         BrowseKind.TV_SHOWS -> listOf(BaseItemKind.SERIES)
         BrowseKind.COLLECTIONS -> listOf(BaseItemKind.BOX_SET)
         BrowseKind.ALL_TITLES -> listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
+        BrowseKind.FAVORITES -> FAVORITE_TYPES
         BrowseKind.FOLDER -> null
     }
 
@@ -260,8 +261,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
             val played = if (kind == BrowseKind.TV_SHOWS) ItemSortBy.SERIES_DATE_PLAYED else ItemSortBy.DATE_PLAYED
             listOf(played, ItemSortBy.SORT_NAME) to listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
         }
-        BrowseSort.RUNTIME ->
-            listOf(ItemSortBy.RUNTIME, ItemSortBy.SORT_NAME) to listOf(SortOrder.ASCENDING, SortOrder.ASCENDING)
+        BrowseSort.RUNTIME -> listOf(ItemSortBy.RUNTIME, ItemSortBy.SORT_NAME) to List(2) { SortOrder.ASCENDING }
     }
 
     override suspend fun upcomingEpisodes(
