@@ -170,7 +170,7 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 
 ## 版本号和安装包
 
-版本号只在 `app/build.gradle.kts` 的 `versionName` 里改，格式是 `主.次.修订`，比如 `0.8.0`。`versionCode` 由它算出：`(主 × 10000 + 次 × 100 + 修订) × 10`，个位按 ABI 区分。
+版本号只在 `app/build.gradle.kts` 的 `versionName` 里改，格式是 `主.次.修订`，比如 `0.8.0`。开始做一个新版本时先改它，测试版就带着正在做的版本号。`versionCode` 由它算出：`(主 × 10000 + 次 × 100 + 修订) × 10`，个位按 ABI 区分。
 
 每次构建按 ABI 输出三个安装包：
 
@@ -192,7 +192,7 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 
 ### 检查更新
 
-正式版和 CI 构建都从 `https://api.github.com/repos/Gladtbam/koi-tv` 检查更新：没开“接收测试版更新”时读 `releases/latest`（不含预发布和草稿），按版本号比较；开了时读 `ci` 预发布，按提交比较。CI 构建默认接收测试版，`v*` 标签发布的正式版和本地构建默认不接收。按当前安装包的类型（标准版或无遥测版、ABI）选同名的安装包，核对 SHA-256（先用 GitHub 给的摘要，再找 `SHA256SUMS`），再确认包名相同、`versionCode` 不低于当前、签名证书一致，然后用 `ACTION_INSTALL_PACKAGE` 打开系统自带的安装界面。不要改用 `PackageInstaller` 的安装会话：用户确认后系统界面就会关闭，看不到安装进度，系统随后结束 Koi，看上去只是退回了桌面。Android 9、10 读还没安装的 APK 时，要同时给 `GET_SIGNATURES` 才会读证书；读不到证书时不当成签名不同，由系统安装时核对。
+正式版和 CI 构建都从 `https://api.github.com/repos/Gladtbam/koi-tv` 检查更新：没开“接收测试版更新”时读 `releases/latest`（不含预发布和草稿），按版本号比较，装着的是版本号相同的测试版时按提交比较；开了时读 `ci` 预发布，按提交比较。CI 构建默认接收测试版，`v*` 标签发布的正式版和本地构建默认不接收。按当前安装包的类型（标准版或无遥测版、ABI）选同名的安装包，核对 SHA-256（先用 GitHub 给的摘要，再找 `SHA256SUMS`），再确认包名相同、`versionCode` 不低于当前、签名证书一致，然后用 `ACTION_INSTALL_PACKAGE` 打开系统自带的安装界面。不要改用 `PackageInstaller` 的安装会话：用户确认后系统界面就会关闭，看不到安装进度，系统随后结束 Koi，看上去只是退回了桌面。Android 9、10 读还没安装的 APK 时，要同时给 `GET_SIGNATURES` 才会读证书；读不到证书时不当成签名不同，由系统安装时核对。
 
 调试版默认不检查更新。要调试，用 `-Pkoi.update.api=<地址>` 指定一个模仿 GitHub 接口的地址，比如在电脑上起一个本地服务，模拟器里用 `http://10.0.2.2:<端口>/repos/Gladtbam/koi-tv`：
 
@@ -202,7 +202,7 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 
 正式发版由 `.github/workflows/release.yml` 完成，推送 `v*` 标签时触发：
 
-1. 在 `app/build.gradle.kts` 里改好 `versionName`，提交到 `main`；在网站的两份 `changelog.md` 里加上这个版本的一行（见[网站](#网站)）。发布说明不列提交，只链接到这一页。再写出这个版本存数据的格式，加进 `OldFormatsTest` 的 `VERSIONS`，以后的改动读不出这些数据时测试会发现：
+1. 确认 `app/build.gradle.kts` 里的 `versionName` 是要发的版本，提交在 `main` 上；在网站的两份 `changelog.md` 里加上这个版本的一行（见[网站](#网站)）。发布说明不列提交，只链接到这一页。再写出这个版本存数据的格式，加进 `OldFormatsTest` 的 `VERSIONS`，以后的改动读不出这些数据时测试会发现：
 
    ```bash
    KOI_FORMATS=v0.8.0 ./gradlew :core:data:testDebugUnitTest --tests '*OldFormatsTest' --rerun

@@ -114,15 +114,24 @@ internal sealed interface Candidate {
     data class Found(val asset: GitHubAsset, val versionName: String, val commit: String?) : Candidate
 }
 
-/** 正式版：最新正式发布的版本比现在的新时，选出这台设备的安装包。 */
+/**
+ * 正式版：最新正式发布的版本比现在的新时，选出这台设备的安装包。
+ *
+ * 开发一个版本时先改版本号，所以这个版本的测试版和后来的正式版版本号相同。装着测试版时，版本号相同的也选出来，
+ * 谁新谁旧还要问 GitHub，见 [needsComparison]。
+ */
 internal fun releaseCandidate(release: GitHubRelease, target: UpdateTarget): Candidate {
     if (release.draft || release.prerelease) return Candidate.None
     val version = release.tagName.removePrefix("v")
-    if (!isNewer(version, target.versionName)) return Candidate.None
+    if (!isNewer(version, target.versionName) && !needsComparison(version, target)) return Candidate.None
     val asset = release.assets.firstOrNull { it.name == releaseApkName(version, target.assetSuffix) }
         ?: return Candidate.Error(UpdateError.NO_APK)
     return Candidate.Found(asset, version, commit = null)
 }
+
+/** 装着的是测试版，正式版 [version] 和它版本号相同：看不出谁新，要比较提交。 */
+internal fun needsComparison(version: String, target: UpdateTarget): Boolean =
+    target.commit != null && version == target.versionName
 
 /**
  * 测试版：预发布的提交和自己相同时没有更新，否则选出这台设备的安装包。

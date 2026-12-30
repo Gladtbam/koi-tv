@@ -259,6 +259,37 @@ class GitHubUpdatesTest {
     }
 
     @Test
+    fun `测试版改收正式版时，版本号相同的按提交先后判断`() = runTest {
+        val own = ciCommit.take(7)
+        val compareUrl = "$api/compare/$own...v0.8.0?per_page=1&page=2"
+        val http = releaseHttp("0.8.0")
+        http.texts[compareUrl] = """{"status":"ahead"}"""
+        val updates = updates(this, http, FakePrefs(testChannel = false), commit = own)
+        updates.check()
+        advanceUntilIdle()
+        val update = available(updates)
+        assertEquals(UpdateChannel.RELEASE, update.channel)
+        assertEquals("0.8.0", update.versionName)
+        assertTrue("${http.requested}", compareUrl in http.requested)
+
+        // 正式版就是这个提交，或者装着的测试版是发版以后的
+        for (status in listOf("identical", "behind")) {
+            http.texts[compareUrl] = """{"status":"$status"}"""
+            updates.check()
+            advanceUntilIdle()
+            assertTrue(status, updates.status.value is UpdateStatus.UpToDate)
+        }
+
+        // 版本号更高的不用比较
+        val newer = releaseHttp("0.9.0")
+        val direct = updates(this, newer, FakePrefs(testChannel = false), commit = own)
+        direct.check()
+        advanceUntilIdle()
+        assertEquals("0.9.0", available(direct).versionName)
+        assertTrue("${newer.requested}", newer.requested.none { "/compare/" in it })
+    }
+
+    @Test
     fun `正式版选了收测试版时用版本标签比较`() = runTest {
         val http = FakeHttp(
             texts = mutableMapOf(

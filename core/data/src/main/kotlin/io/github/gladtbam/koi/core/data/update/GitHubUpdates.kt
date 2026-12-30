@@ -254,7 +254,13 @@ class GitHubUpdates internal constructor(
             resolve(candidate, release, UpdateChannel.TEST, checkedAt)
         } else {
             val release = release("$api/releases/latest") ?: return UpdateStatus.UpToDate(checkedAt)
-            resolve(releaseCandidate(release, target), release, UpdateChannel.RELEASE, checkedAt)
+            val candidate = releaseCandidate(release, target)
+            if (candidate is Candidate.Found && needsComparison(candidate.versionName, target) &&
+                !isAhead(api, target.ref, release.tagName)
+            ) {
+                return UpdateStatus.UpToDate(checkedAt)
+            }
+            resolve(candidate, release, UpdateChannel.RELEASE, checkedAt)
         }
     }
 
