@@ -7,8 +7,10 @@ import org.junit.Test
 class AttendedCommandsTest {
     private val done = mutableListOf<String>()
     private val actions = object : PlayerActions by unused() {
-        override fun dismissSleepPrompt() {
-            done += "醒着"
+        override val sleep = object : SleepActions by unused() {
+            override fun dismissPrompt() {
+                done += "醒着"
+            }
         }
 
         override fun play() {

@@ -221,7 +221,7 @@ private fun PlaybackContent(
             overlays = overlays,
             scrubber = scrubber,
             onExit = { currentOnExit() },
-            onScreenshot = { actions.takeScreenshot(capture) },
+            onScreenshot = { actions.screenshots.take(capture) },
             onFeedback = { currentOnKeyFeedback(it) },
             onTimeTyped = { jumpFocus.tryRequestFocus() },
         )
@@ -319,7 +319,7 @@ private fun PlaybackContent(
             scrubber = scrubber,
             subtitlePage = subtitlePage,
             screenshots = screenshots,
-            onScreenshot = { actions.takeScreenshot(capture) },
+            onScreenshot = { actions.screenshots.take(capture) },
             jumpFocus = jumpFocus,
         )
         val notice = state.notice
@@ -419,7 +419,7 @@ private fun CloseFrameStep(state: PlayerUiState.Ready, actions: PlayerActions, o
     val currentState by rememberUpdatedState(state)
     LaunchedEffect(overlays.frameStep) {
         if (!overlays.frameStep) {
-            actions.closeFrameStep()
+            actions.frames.close()
             return@LaunchedEffect
         }
         // 刚开始时，暂停还没反映到界面状态上

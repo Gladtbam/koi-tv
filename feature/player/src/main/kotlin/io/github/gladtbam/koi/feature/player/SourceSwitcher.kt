@@ -27,7 +27,7 @@ internal class SourceSwitcher(
     private val choices: TrackChoices,
     private val notices: NoticeBoard,
     private val host: Host,
-) {
+) : SourceActions {
     /** 播放页要提供的。 */
     interface Host {
         /** 服务器的轨道对应到现在的播放器里的哪条。 */
@@ -241,7 +241,7 @@ internal class SourceSwitcher(
      * 换画质，从当前位置接着播。原来直接播放、换了以后也不超过上限时不用换播放器；
      * 服务器不肯转码时退回原来的画质并提示。
      */
-    fun selectQuality(quality: StreamQuality) {
+    override fun selectQuality(quality: StreamQuality) {
         val playing = stage.playing ?: return
         val previous = plans.currentQuality
         // 上一次还没换好时，退回去要退到真正在播的画质
@@ -285,7 +285,7 @@ internal class SourceSwitcher(
      * 换视频解码方式，从当前位置重新加载，这部剧以后都用它。
      * 之前解码出错、软解跟不上而改用服务器的，换了方式就重新试一次。服务器不肯转码时退回原来的方式。
      */
-    fun selectDecoding(decoding: VideoDecoding) {
+    override fun selectDecoding(decoding: VideoDecoding) {
         val playing = stage.playing ?: return
         if (decoding == playing.videoDecoding) return
         val pending = pending

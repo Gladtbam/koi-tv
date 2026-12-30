@@ -33,7 +33,7 @@ internal class RemoteCommands(
     }
 
     fun on(command: RemoteCommand) {
-        if (command !is RemoteCommand.DisplayMessage) actions.dismissSleepPrompt()
+        if (command !is RemoteCommand.DisplayMessage) actions.sleep.dismissPrompt()
         val ready = stage.ready
         when (command) {
             is RemoteCommand.Play -> when (command.mode) {

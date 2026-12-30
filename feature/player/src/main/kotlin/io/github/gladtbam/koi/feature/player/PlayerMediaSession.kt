@@ -52,7 +52,7 @@ internal class AttendedCommands(
             childLock.hint()
             return
         }
-        actions.dismissSleepPrompt()
+        actions.sleep.dismissPrompt()
         action()
     }
 }

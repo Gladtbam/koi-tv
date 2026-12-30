@@ -102,7 +102,7 @@ internal class LiveSettings(
     }
 
     /** 改声音正在用的设备的音画同步：正数让声音晚出现，负数让声音早出现。马上生效，见 [AudioSync]。 */
-    fun updateAudioDelay(transform: (Long) -> Long) {
+    override fun updateAudioDelay(transform: (Long) -> Long) {
         audioSync.change(adjustments.audioDelays, soundOutput(), transform)?.let {
             adjust(adjustments.copy(audioDelays = it))
         }

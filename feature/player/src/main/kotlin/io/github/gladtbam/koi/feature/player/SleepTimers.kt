@@ -72,7 +72,7 @@ internal class SleepCountdown(
     /** 到时间了，没人取消。 */
     private val onTimeUp: () -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
-) {
+) : SleepActions {
     var timer: SleepTimer? = null
         private set
     private var job: Job? = null
@@ -82,7 +82,7 @@ internal class SleepCountdown(
     var volume = 1f
         private set
 
-    fun set(option: SleepTimerOption) {
+    override fun set(option: SleepTimerOption) {
         job?.cancel()
         job = null
         if (prompting) fadeTo(1f)
@@ -117,8 +117,7 @@ internal class SleepCountdown(
         setVolume(volume)
     }
 
-    /** 正在提示时用户按了键：还有人在看，取消定时。没在提示时什么都不做。 */
-    fun dismissPrompt() {
+    override fun dismissPrompt() {
         if (prompting) set(SleepTimerOption.OFF)
     }
 

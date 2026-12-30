@@ -57,14 +57,14 @@ internal fun BoxScope.PlayerPanels(
         SidePanel.Subtitles -> SubtitlePanel(
             state = state,
             onSelectSubtitle = actions::selectSubtitle,
-            onSelectSecondarySubtitle = actions::selectSecondarySubtitle,
-            onSubtitleDelayChange = actions::updateSubtitleDelay,
-            onAlignSubtitles = actions::alignSubtitles,
+            onSelectSecondarySubtitle = actions.subtitles::selectSecondary,
+            onSubtitleDelayChange = actions.subtitles::updateDelay,
+            onAlignSubtitles = actions.subtitles::align,
             onSubtitleLookChange = actions.adjust::updateSubtitleLook,
             onAddFromPhone = { overlays.panel = SidePanel.LocalSubtitles },
             onSearchOnline = {
                 // 搜过的话保留上次的结果
-                if (state.remoteSubtitles == null) actions.searchRemoteSubtitles(defaultLanguage)
+                if (state.remoteSubtitles == null) actions.subtitles.search(defaultLanguage)
                 overlays.panel = SidePanel.SubtitleSearch
             },
             modifier = end,
@@ -72,22 +72,22 @@ internal fun BoxScope.PlayerPanels(
         SidePanel.LocalSubtitles -> LocalSubtitlePanel(
             page = subtitlePage,
             subtitles = state.localSubtitles,
-            onOpen = actions::openSubtitlePage,
-            onClose = actions::closeSubtitlePage,
-            onDelete = actions::deleteLocalSubtitle,
+            onOpen = actions.subtitles::openPage,
+            onClose = actions.subtitles::closePage,
+            onDelete = actions.subtitles::delete,
             modifier = end,
         )
         SidePanel.SubtitleSearch -> SubtitleSearchPanel(
             search = state.remoteSubtitles,
             onPickLanguage = { overlays.panel = SidePanel.SubtitleLanguages },
-            onRetry = { actions.searchRemoteSubtitles(state.remoteSubtitles?.language ?: defaultLanguage) },
-            onDownload = actions::downloadRemoteSubtitle,
+            onRetry = { actions.subtitles.search(state.remoteSubtitles?.language ?: defaultLanguage) },
+            onDownload = actions.subtitles::download,
             modifier = end,
         )
         SidePanel.SubtitleLanguages -> SubtitleLanguagePanel(
             selected = state.remoteSubtitles?.language,
             onSelect = {
-                actions.searchRemoteSubtitles(it)
+                actions.subtitles.search(it)
                 overlays.panel = SidePanel.SubtitleSearch
             },
             modifier = end,
@@ -101,7 +101,7 @@ internal fun BoxScope.PlayerPanels(
             onStereoSideChange = actions.adjust::setStereoSide,
             onStepVolumeBoost = actions.adjust::stepVolumeBoost,
             onResetVolumeBoost = { actions.adjust.setVolumeBoost(0) },
-            onAudioDelayChange = actions::updateAudioDelay,
+            onAudioDelayChange = actions.adjust::updateAudioDelay,
             passthrough = rememberPassthrough(diagnostics),
             modifier = end,
         )
@@ -116,19 +116,19 @@ internal fun BoxScope.PlayerPanels(
             },
             modifier = end,
         )
-        SidePanel.Quality -> QualityPanel(state = state, onSelect = actions::selectQuality, modifier = end)
+        SidePanel.Quality -> QualityPanel(state = state, onSelect = actions.sources::selectQuality, modifier = end)
         SidePanel.Picture -> PicturePanel(
             state = state,
             blackBars = blackBars,
             onSelectSize = actions.adjust::setPictureSize,
             onBrightnessChange = actions.adjust::setPictureBrightness,
-            onSelectDecoding = actions::selectVideoDecoding,
+            onSelectDecoding = actions.sources::selectDecoding,
             modifier = end,
         )
         SidePanel.Speed -> SpeedPanel(speed = state.playbackSpeed, onSelect = actions.speed::set, modifier = end)
         SidePanel.SleepTimer -> SleepTimerPanel(
             timer = state.sleepTimer,
-            onSelect = actions::setSleepTimer,
+            onSelect = actions.sleep::set,
             modifier = end,
         )
         SidePanel.More -> MorePanel(
@@ -136,7 +136,7 @@ internal fun BoxScope.PlayerPanels(
             from = returningFrom,
             onOpenAbout = { openInner(SidePanel.About) },
             onOpenHandover = { if (actions.handover.open()) openInner(SidePanel.Handover) },
-            onFrameStep = { if (actions.openFrameStep()) overlays.openFrameStep() },
+            onFrameStep = { if (actions.frames.open()) overlays.openFrameStep() },
             onScreenshot = onScreenshot,
             onChildLock = actions::lockForChild,
             onOpenScreenshots = { openInner(SidePanel.Screenshots) },
@@ -146,8 +146,8 @@ internal fun BoxScope.PlayerPanels(
         SidePanel.Screenshots -> ScreenshotsPanel(
             page = screenshots.page,
             count = screenshots.count,
-            onOpen = actions::openScreenshotPage,
-            onClose = actions::closeScreenshotPage,
+            onOpen = actions.screenshots::openPage,
+            onClose = actions.screenshots::closePage,
             modifier = end,
         )
         SidePanel.About -> AboutPanel(

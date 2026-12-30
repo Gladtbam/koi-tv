@@ -94,7 +94,8 @@ internal class GroupFollower(
     /** 屏幕正在换显示模式，黑着：这时还不算准备好，不然组一开始，这台电视上看不到开头。换好后要再调一次 [onReady]。 */
     private val isScreenBlank: () -> Boolean = { false },
     private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
-) : GroupControl {
+) : GroupControl,
+    GroupItems {
     /** 正在播的组的那一项；不跟着组时为 null。放在 StateFlow 里，不跟着组了 [waiting] 也马上跟着变。 */
     private val followed = MutableStateFlow<SyncPlayQueueItem?>(null)
     private var item: SyncPlayQueueItem?
@@ -138,7 +139,7 @@ internal class GroupFollower(
     }
 
     /** 离开组，见 [SyncPlay.leaveNow]。 */
-    fun leave() = syncPlay.leaveNow()
+    override fun leave() = syncPlay.leaveNow()
 
     /**
      * 开始加载 [itemId] 时调用：是组正在播的那一项就跟着组（加载好了不自己播放），返回 true。
@@ -231,16 +232,15 @@ internal class GroupFollower(
         return true
     }
 
-    /** 跟着组时换到组播放列表的下一项；返回 null 表示不跟着组，由播放页自己处理。 */
-    fun next(): Boolean? = if (following) syncPlay.next() else null
+    override fun next(): Boolean? = if (following) syncPlay.next() else null
 
-    fun previous(): Boolean? = if (following) syncPlay.previous() else null
+    override fun previous(): Boolean? = if (following) syncPlay.previous() else null
 
     /**
      * 这一项播完了：同 [next]，每个人都会发，服务器只换一次。发了却没有换（断了网、服务器没理）时，
      * 过一会儿 [finish]，不一直停在最后一帧。
      */
-    fun ended(): Boolean? {
+    override fun ended(): Boolean? {
         val moved = next()
         if (moved == true) {
             val ended = player()
@@ -253,8 +253,7 @@ internal class GroupFollower(
         return moved
     }
 
-    /** 跟着组时让整个组从 [request] 开始播，返回 true；不跟着组时返回 false，由播放页自己换。 */
-    fun playItem(request: PlaybackRequest): Boolean = following && syncPlay.playInGroup(request)
+    override fun playItem(request: PlaybackRequest): Boolean = following && syncPlay.playInGroup(request)
 
     // ---- 组的指令 ----
 

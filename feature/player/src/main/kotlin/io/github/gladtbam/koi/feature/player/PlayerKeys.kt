@@ -44,7 +44,7 @@ internal class PlayerKeys(
             // 播放出错时不显示提示，按键照常
             state.sleepPromptSeconds != null && state.error == null && key.down -> {
                 swallowed = keyCode
-                actions.dismissSleepPrompt()
+                actions.sleep.dismissPrompt()
                 true
             }
             // 显示着按键说明时，任意键都是看完了；音量键之类照样交给系统
@@ -81,7 +81,7 @@ internal class PlayerKeys(
         when {
             state.error != null -> onExit()
             // Android 16 起返回键可能不当作按键发来，直接调到这里
-            state.sleepPromptSeconds != null -> actions.dismissSleepPrompt()
+            state.sleepPromptSeconds != null -> actions.sleep.dismissPrompt()
             overlays.keyHelp -> closeKeyHelp()
             overlays.pauseInfo -> overlays.pauseInfo = false
             overlays.panel != null -> overlays.panel = overlays.panel?.parent
@@ -102,7 +102,7 @@ internal class PlayerKeys(
         val state = state()
         when {
             state.error != null -> Unit
-            state.sleepPromptSeconds != null -> actions.dismissSleepPrompt()
+            state.sleepPromptSeconds != null -> actions.sleep.dismissPrompt()
             overlays.keyHelp -> closeKeyHelp()
             overlays.pauseInfo -> {
                 overlays.pauseInfo = false
@@ -146,8 +146,8 @@ internal class PlayerKeys(
     private fun onFrameStepKey(key: KeyInput): Boolean {
         if (!overlays.frameStep || !RemoteKeyBindings.isNavigation(key.keyCode)) return false
         when (RemoteKeyBindings.canonical(key.keyCode)) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (key.down) actions.stepFrame(forward = false, held = !key.isFirstDown)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (key.down) actions.stepFrame(forward = true, held = !key.isFirstDown)
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (key.down) actions.frames.step(forward = false, held = !key.isFirstDown)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (key.down) actions.frames.step(forward = true, held = !key.isFirstDown)
             RemoteKeyBindings.CONFIRM -> if (key.isFirstDown) {
                 swallowed = key.keyCode
                 overlays.frameStep = false
@@ -199,9 +199,9 @@ internal class PlayerKeys(
     override fun performHeld(action: RemoteAction, repeatCount: Int): Boolean {
         when (action) {
             RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD -> {
-                if (!overlays.frameStep && repeatCount == 0 && actions.openFrameStep()) overlays.openFrameStep()
+                if (!overlays.frameStep && repeatCount == 0 && actions.frames.open()) overlays.openFrameStep()
                 if (overlays.frameStep) {
-                    actions.stepFrame(
+                    actions.frames.step(
                         forward = action == RemoteAction.FRAME_FORWARD,
                         held = repeatCount > 0,
                     )
@@ -209,7 +209,7 @@ internal class PlayerKeys(
             }
             RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER -> {
                 val direction = if (action == RemoteAction.SUBTITLE_LATER) 1 else -1
-                actions.updateSubtitleDelay { it + direction * subtitleDelayStep(repeatCount) }
+                actions.subtitles.updateDelay { it + direction * subtitleDelayStep(repeatCount) }
                 onFeedback { KeyFeedback.SubtitleDelay(it) }
             }
             else -> return false
@@ -237,7 +237,7 @@ internal class PlayerKeys(
             RemoteAction.PREVIOUS_SUBTITLE_LINE, RemoteAction.NEXT_SUBTITLE_LINE -> {
                 // 不打开控制栏，免得挡住要看的字幕
                 scrubber.cancel()
-                actions.seekToSubtitleLine(next = action == RemoteAction.NEXT_SUBTITLE_LINE)
+                actions.subtitles.seekToLine(next = action == RemoteAction.NEXT_SUBTITLE_LINE)
             }
             RemoteAction.FAST_WHILE_HELD -> {
                 fastKey = keyCode

@@ -22,7 +22,7 @@ class PlayerScreenshots internal constructor(
     private val tier: DeviceTier,
     localNetwork: LocalNetworkAccess,
     private val notify: (PlayerNotice) -> Unit,
-) {
+) : ScreenshotActions {
     class Factory @Inject constructor(
         private val screenshots: Screenshots,
         private val server: ScreenshotServer,
@@ -47,8 +47,7 @@ class PlayerScreenshots internal constructor(
         scope.launch { screenshots.removeOld() }
     }
 
-    /** 上一张还没存好时再按不算。 */
-    fun take(source: FrameSource) {
+    override fun take(source: FrameSource) {
         if (job?.isActive == true) return
         job = scope.launch {
             notify(
@@ -73,9 +72,9 @@ class PlayerScreenshots internal constructor(
         bitmap.recycle()
     }
 
-    fun openPage() = page.start()
+    override fun openPage() = page.start()
 
-    fun closePage() = page.stop()
+    override fun closePage() = page.stop()
 
     internal companion object {
         /** 字幕的边缘清楚，比 PNG 小得多、也快得多。 */

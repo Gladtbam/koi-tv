@@ -30,6 +30,8 @@ interface LiveAdjustments {
     /** 统一各片音量。 */
     fun setVolumeLeveling(enabled: Boolean)
 
+    fun updateAudioDelay(transform: (Long) -> Long)
+
     fun setPictureSize(size: PictureSize)
 
     /** 画面调暗到 [percent]，见 [PictureBrightness]。 */
@@ -48,7 +50,74 @@ interface SubtitleOfferActions {
     fun expire()
 }
 
-/** 播放页上能做的操作，由 [PlayerViewModel] 执行。 */
+/** 字幕面板、在线搜索和从手机添加字幕的面板里能做的，由 [SubtitleControls] 执行。选主字幕见 [PlaybackActions.selectSubtitle]。 */
+interface SubtitleActions {
+    fun selectSecondary(index: Int?)
+
+    fun updateDelay(transform: (Long) -> Long)
+
+    /** 按现在的位置对准，见 [SubtitleSync.alignByHand]。 */
+    fun align()
+
+    /**
+     * 跳到上一句或下一句（[next]）字幕。上一句没读到时（刚从中间开始播）后退几秒，一样能重听；
+     * 没有下一句时提示。
+     */
+    fun seekToLine(next: Boolean)
+
+    /** 让服务器在字幕网站上搜索这一集的，[language] 是三个字母的代码。正在下载时不打断。 */
+    fun search(language: String)
+
+    /** 让服务器下载 [subtitle] 存成外挂字幕，等它出现在条目里，再从当前位置换上它，并按剧记下。 */
+    fun download(subtitle: RemoteSubtitle)
+
+    /** 打开收字幕的局域网网页，只在“从手机添加字幕”面板显示时开着。 */
+    fun openPage()
+
+    fun closePage()
+
+    fun delete(subtitle: LocalSubtitle)
+}
+
+/** 逐帧看，由 [FrameSteps] 执行。 */
+interface FrameStepActions {
+    /** 开始逐帧看：先暂停。一起看时不能，返回 false。 */
+    fun open(): Boolean
+
+    /** 前进或后退一帧，[held] 表示是按住不放时系统重复发来的。上一步还没走完时，按住的不理会。 */
+    fun step(forward: Boolean, held: Boolean)
+
+    /** 不逐帧看了，播放器跟到画面上这一帧。没在逐帧看时什么都不做。 */
+    fun close()
+}
+
+/** 截图，由 [PlayerScreenshots] 执行。 */
+interface ScreenshotActions {
+    /** 截 [source] 现在的画面，存成图片。上一张还没存好时再按不算。 */
+    fun take(source: FrameSource)
+
+    /** 打开给手机看截图的局域网网页，只在“在手机上查看截图”面板显示时开着。 */
+    fun openPage()
+
+    fun closePage()
+}
+
+/** 睡眠定时，由 [SleepCountdown] 执行。 */
+interface SleepActions {
+    fun set(option: SleepTimerOption)
+
+    /** 睡眠定时快到时按了键：还有人在看，取消定时。没在提示时什么都不做。 */
+    fun dismissPrompt()
+}
+
+/** 换画质、换解码方式，由 [SourceSwitcher] 执行。 */
+interface SourceActions {
+    fun selectQuality(quality: StreamQuality)
+
+    fun selectDecoding(decoding: VideoDecoding)
+}
+
+/** 播放页上能做的操作，由 [PlayerViewModel] 执行；成组的几项各由一个类执行，加新的操作先看放进哪一组。 */
 interface PlayerActions : PlaybackActions {
     /** 面板里改了马上生效的几项。 */
     val adjust: LiveAdjustments
@@ -62,25 +131,15 @@ interface PlayerActions : PlaybackActions {
     /** 跳过片头、片尾。 */
     val skipping: SkipActions
 
-    /** 跳到上一句或下一句（[next]）字幕。 */
-    fun seekToSubtitleLine(next: Boolean)
+    val subtitles: SubtitleActions
 
-    /** 开始逐帧看：先暂停。一起看时不能，返回 false。 */
-    fun openFrameStep(): Boolean
+    val sources: SourceActions
 
-    /** 前进或后退一帧。上一步还没走完时不理会。 */
-    fun stepFrame(forward: Boolean, held: Boolean)
+    val frames: FrameStepActions
 
-    /** 不逐帧看了，播放器跟到画面上这一帧。没在逐帧看时什么都不做。 */
-    fun closeFrameStep()
+    val screenshots: ScreenshotActions
 
-    /** 截 [source] 现在的画面，存成图片。 */
-    fun takeScreenshot(source: FrameSource)
-
-    /** 打开给手机看截图的局域网网页。 */
-    fun openScreenshotPage()
-
-    fun closeScreenshotPage()
+    val sleep: SleepActions
 
     /** 开童锁，见 [ChildLock]。暂停着的接着播。 */
     fun lockForChild()
@@ -91,35 +150,6 @@ interface PlayerActions : PlaybackActions {
 
     /** 播“本季剧集”里选的一集。 */
     fun playSeasonEpisode(episode: MediaItem)
-
-    fun selectSecondarySubtitle(index: Int?)
-
-    fun updateSubtitleDelay(transform: (Long) -> Long)
-
-    fun alignSubtitles()
-
-    /** 让服务器在字幕网站上搜索，[language] 是三个字母的代码。 */
-    fun searchRemoteSubtitles(language: String)
-
-    fun downloadRemoteSubtitle(subtitle: RemoteSubtitle)
-
-    /** 打开收字幕的局域网网页。 */
-    fun openSubtitlePage()
-
-    fun closeSubtitlePage()
-
-    fun deleteLocalSubtitle(subtitle: LocalSubtitle)
-
-    fun updateAudioDelay(transform: (Long) -> Long)
-
-    fun selectQuality(quality: StreamQuality)
-
-    fun selectVideoDecoding(decoding: VideoDecoding)
-
-    fun setSleepTimer(option: SleepTimerOption)
-
-    /** 睡眠定时快到时按了键：还有人在看，取消定时。 */
-    fun dismissSleepPrompt()
 
     /** 把诊断报告（纯文本）传到服务器的日志里。 */
     fun uploadDiagnostics(report: String)

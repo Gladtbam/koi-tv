@@ -59,8 +59,10 @@ class PlayerKeysTest {
                 log += "undo"
             }
         }
-        override fun dismissSleepPrompt() {
-            log += "awake"
+        override val sleep = object : SleepActions by unused() {
+            override fun dismissPrompt() {
+                log += "awake"
+            }
         }
         override fun closeKeyHelp() {
             log += "helpRead"
@@ -71,15 +73,19 @@ class PlayerKeysTest {
         override fun lockForChild() {
             log += "lock"
         }
-        override fun openFrameStep(): Boolean {
-            log += "openFrames"
-            return !inGroup
+        override val frames = object : FrameStepActions by unused() {
+            override fun open(): Boolean {
+                log += "openFrames"
+                return !inGroup
+            }
+            override fun step(forward: Boolean, held: Boolean) {
+                log += (if (forward) "frame+" else "frame-") + if (held) " held" else ""
+            }
         }
-        override fun stepFrame(forward: Boolean, held: Boolean) {
-            log += (if (forward) "frame+" else "frame-") + if (held) " held" else ""
-        }
-        override fun updateSubtitleDelay(transform: (Long) -> Long) {
-            log += "delay ${transform(0)}"
+        override val subtitles = object : SubtitleActions by unused() {
+            override fun updateDelay(transform: (Long) -> Long) {
+                log += "delay ${transform(0)}"
+            }
         }
     }
 

@@ -25,8 +25,8 @@ class RemoteCommandsTest {
     private var inGroup = false
 
     private val actions = object : PlayerActions by unused() {
-        override fun dismissSleepPrompt() {
-            done += "还在看"
+        override val sleep = object : SleepActions by unused() {
+            override fun dismissPrompt() = log("还在看")
         }
 
         override fun play() = log("播放")
