@@ -42,6 +42,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.focusLine
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /**
@@ -152,7 +153,7 @@ internal fun LoginContent(
                     )
                     Row(
                         // 从密码框按下键先到“登录”，不会落到更宽的“用手机登录”上
-                        modifier = Modifier.focusRestorer(signInFocus).focusGroup(),
+                        modifier = Modifier.focusLine().focusRestorer(signInFocus).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Button(onClick = submit, modifier = Modifier.focusRequester(signInFocus)) {

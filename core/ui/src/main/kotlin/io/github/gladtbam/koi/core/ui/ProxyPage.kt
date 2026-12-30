@@ -196,7 +196,7 @@ fun ProxyPage(
                 }
                 item(key = "actions") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.focusLine(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(
                                 onClick = save,
                                 modifier = Modifier.focusRequester(saveButton).restorableFocus(

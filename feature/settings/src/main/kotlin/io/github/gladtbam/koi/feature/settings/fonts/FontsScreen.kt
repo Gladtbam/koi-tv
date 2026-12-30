@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.settings.fonts
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +54,7 @@ import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.LanAddress
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.focusLine
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorText
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
@@ -304,14 +306,15 @@ private fun LazyListScope.serverSection(server: ServerFonts?, focusMemory: Focus
     }
     item {
         // 同步中也不禁用：按下后按钮还有焦点，禁用了焦点会跳走；同步中再按不做什么
-        Button(
-            onClick = { if (status?.syncing != true) onSync() },
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .restorableFocus(focusMemory, key = "sync")
-                .spokenWhenChanged(syncResult(server.serverName, status)),
-        ) {
-            Text(stringResource(if (status?.syncing == true) R.string.fonts_syncing else R.string.fonts_sync))
+        Box(Modifier.padding(top = 8.dp).focusLine()) {
+            Button(
+                onClick = { if (status?.syncing != true) onSync() },
+                modifier = Modifier
+                    .restorableFocus(focusMemory, key = "sync")
+                    .spokenWhenChanged(syncResult(server.serverName, status)),
+            ) {
+                Text(stringResource(if (status?.syncing == true) R.string.fonts_syncing else R.string.fonts_sync))
+            }
         }
     }
     status?.fonts?.takeIf { it.isNotEmpty() }?.let { fonts ->

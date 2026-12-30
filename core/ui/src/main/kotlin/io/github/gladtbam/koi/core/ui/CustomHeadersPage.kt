@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -147,8 +148,10 @@ fun CustomHeadersPage(
                 }
                 item(key = "add") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = add, modifier = Modifier.restorableFocus(focusMemory, key = "add")) {
-                            Text(stringResource(R.string.ui_headers_add))
+                        Box(Modifier.focusLine()) {
+                            Button(onClick = add, modifier = Modifier.restorableFocus(focusMemory, key = "add")) {
+                                Text(stringResource(R.string.ui_headers_add))
+                            }
                         }
                         // 和按钮放在同一项里：单独一项时，界面调大后它在屏幕外，列表根本不会排它
                         state.result?.let { ResultText(it) }

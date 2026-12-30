@@ -72,6 +72,65 @@ internal class Viewer {
         node.label().takeIf { node.config.getOrNull(SemanticsActions.OnClick) != null }
     }.filterNotNull().filter { it.isNotBlank() }
 
+    /**
+     * 从最上面一直按下键走到底，返回看得到、但没有走到过的控件。和焦点在同一行的算走到了，按左右键就能过去；
+     * 分成左右两栏的页面，右边那栏也走一遍。
+     */
+    fun skippedGoingDown(): Set<String> {
+        val seen = mutableSetOf<String>()
+        val reached = mutableSetOf<String>()
+        for (rightColumn in listOf(false, true)) {
+            walk(KeyEvent.KEYCODE_DPAD_UP) {}
+            if (rightColumn) {
+                if (seen == reached) break
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                walk(KeyEvent.KEYCODE_DPAD_UP) {}
+            }
+            walk(KeyEvent.KEYCODE_DPAD_DOWN) { stops ->
+                seen += stops.map { it.label }
+                val focused = stops.firstOrNull { it.focused } ?: return@walk
+                reached += stops.filter { it.isBeside(focused) }.map { it.label }
+            }
+        }
+        return seen - reached
+    }
+
+    /** 一直按 [key]，直到焦点不再动；每到一处交给 [look]。 */
+    private fun walk(key: Int, look: (List<Stop>) -> Unit) {
+        var before: List<Stop>? = null
+        repeat(MAX_STEPS) {
+            // 滚动有动画，停下来才算
+            var stops = stops()
+            while (true) {
+                SystemClock.sleep(POLL_MILLIS)
+                val now = stops()
+                if (now == stops) break
+                stops = now
+            }
+            if (stops == before) return
+            look(stops)
+            before = stops
+            press(key)
+        }
+        error("按了 $MAX_STEPS 下还没到头：${labels()}")
+    }
+
+    /** 能获得焦点的控件和它上下的位置。 */
+    private data class Stop(val label: String, val focused: Boolean, val top: Float, val bottom: Float) {
+        fun isBeside(other: Stop) = middle in other.top..other.bottom || other.middle in top..bottom
+
+        private val middle get() = (top + bottom) / 2
+    }
+
+    private fun stops(): List<Stop> = nodes(merged = true) { node ->
+        val focused = node.config.getOrNull(SemanticsProperties.Focused)
+        if (focused == null || SemanticsProperties.Disabled in node.config || node.label().isBlank()) {
+            return@nodes null
+        }
+        val top = node.positionInRoot.y
+        Stop(node.label(), focused, top, top + node.size.height)
+    }.filterNotNull()
+
     /** 按下字以 [label] 开头的控件，不移焦点；它不在屏幕上时返回 false。 */
     fun click(label: String): Boolean = nodes(merged = true) { it.takeIf { node -> node.label().startsWith(label) } }
         .firstNotNullOfOrNull { it?.config?.getOrNull(SemanticsActions.OnClick)?.action }
@@ -170,6 +229,7 @@ internal class Viewer {
         const val SCROLL_SHARE = 0.7f
         const val AFTER_BACK_MILLIS = 4_000L
         const val MAX_MOVES = 60
+        const val MAX_STEPS = 200
         const val MAX_BACKS = 4
     }
 }

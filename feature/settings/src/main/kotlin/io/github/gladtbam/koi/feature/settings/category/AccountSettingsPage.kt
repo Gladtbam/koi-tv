@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.focusLine
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberTvConfirmation
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -320,6 +321,7 @@ private fun AccountActions(
     Row(
         modifier = Modifier
             .padding(top = 8.dp)
+            .focusLine()
             .focusRestorer(addAccount)
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),

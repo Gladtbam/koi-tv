@@ -66,10 +66,10 @@ class SimpleControlsTest {
         FocusOnOpen(seekBar)
     }
 
-    /** 从进度条到按钮那一行，先到最左边，再往右把每个按钮按一遍。 */
+    /** 从进度条到按钮那一行，先从“播放”到最左边（再按就绕到最右边了），再往右把每个按钮按一遍。 */
     private fun pressEveryButton() {
         screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
-        repeat(3) { screen.press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        repeat(2) { screen.press(KeyEvent.KEYCODE_DPAD_LEFT) }
         repeat(20) { screen.press(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_RIGHT) }
     }
 

@@ -28,6 +28,7 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.focusLine
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -78,7 +79,7 @@ internal fun ServerWakeContent(
             )
         }
         item(key = "actions") {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.focusLine(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { onSave(input.text.toString()) }, modifier = Modifier.focusRequester(saveButton)) {
                     Text(stringResource(R.string.server_wake_save))
                 }
