@@ -6,11 +6,11 @@ import org.junit.Test
 
 /**
  * 媒体库、播出日历和观看历史的每个文件都不能太长，免得又长回一个大文件。新功能单独成文件；超过时先从里面拆点东西出去。
- * [exceptions] 里是还没拆的，只往下调：拆小了以后改成现在的行数。
+ * [exceptions] 是单独定的，只往下调。
  */
 class FileSizeTest {
 
-    private val exceptions = mapOf("LibraryViewModel.kt" to 523)
+    private val exceptions = mapOf("LibraryViewModel.kt" to 240)
 
     @Test
     fun `文件不会越来越长`() {
