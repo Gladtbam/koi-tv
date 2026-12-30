@@ -1,6 +1,6 @@
 # 版本历史
 
-各版本的安装包和更新说明见 [Releases](https://github.com/Gladtbam/koi-tv/releases)。正式版有 v0.10.0、v0.20.0 和 v0.22.0，其他版本的内容包含在下一个正式版里。
+各版本的安装包和更新说明见 [Releases](https://github.com/Gladtbam/koi-tv/releases)。不是每个版本都单独发布正式版，没有发布的，内容包含在下一个正式版里。
 
 | 版本 | 内容 |
 | --- | --- |

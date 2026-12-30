@@ -1,6 +1,6 @@
 # Version history
 
-Packages and release notes for each version are on [Releases](https://github.com/Gladtbam/koi-tv/releases). The stable releases are v0.10.0, v0.20.0 and v0.22.0. What the other versions added is part of the next stable release.
+Packages and release notes for each version are on [Releases](https://github.com/Gladtbam/koi-tv/releases). Not every version gets a stable release of its own; what is in the others is part of the next stable release.
 
 | Version | Changes |
 | --- | --- |
