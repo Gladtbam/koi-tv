@@ -1,0 +1,206 @@
+{
+    "app": "x",
+    "format": 7,
+    "device": "x",
+    "playback": {
+        "autoFrameRate": true,
+        "matchResolution": true,
+        "defaultQuality": "P480_1M5",
+        "awayQuality": "P480_1M5",
+        "lowerQualityOnSlowNetwork": true,
+        "bufferSize": "MAX",
+        "bufferToStorage": true,
+        "secondarySubtitlePosition": "TOP",
+        "textSubtitleStyle": {
+            "size": "EXTRA_LARGE",
+            "margin": "HIGH",
+            "edge": "NONE",
+            "color": "YELLOW",
+            "font": "x",
+            "bold": true
+        },
+        "subtitleLook": {
+            "assSizePercent": 7,
+            "brightnessPercent": 7
+        },
+        "subtitleResolution": "P2160",
+        "slowSoftwareDecoding": [
+            "x"
+        ],
+        "hdrVideo": "SDR_ON_SERVER",
+        "remoteKeyBindings": {
+            "7": "x"
+        },
+        "remoteLongPressBindings": {
+            "7": "x"
+        },
+        "autoPlayNext": true,
+        "autoPlayCollection": true,
+        "suggestAfterPlay": true,
+        "showMissingEpisodes": true,
+        "animations": true,
+        "simpleInterface": true,
+        "backdropFollowsFocus": true,
+        "pauseInfo": true,
+        "playingClock": "ALWAYS",
+        "castReceiver": true,
+        "resumeOnOpen": true,
+        "screensaver": {
+            "slideSeconds": 7,
+            "showTitle": true,
+            "showClock": true
+        },
+        "subtitlesInBlackBar": true,
+        "alignSubtitles": true,
+        "pictureBrightnessPercent": 7,
+        "nightSchedule": {
+            "enabled": true,
+            "startHour": 7,
+            "endHour": 7,
+            "brightnessPercent": 7,
+            "nightMode": true
+        },
+        "volumeLeveling": true,
+        "nightMode": true,
+        "dialogueBoost": "HIGH",
+        "audioPassthrough": {
+            "mode": "CUSTOM",
+            "ac3": true,
+            "eAc3": true,
+            "dts": true,
+            "dtsHd": true,
+            "trueHd": true
+        },
+        "dolbyDigitalOutput": true,
+        "pcmChannels": "SURROUND_5_1",
+        "leadingSilence": "TWO_SECONDS",
+        "audioDelayMillis": 7,
+        "audioDelayByOutput": {
+            "x": 7
+        },
+        "languages": {
+            "audio": "x",
+            "subtitle": "x",
+            "hideOtherSubtitles": true,
+            "understood": [
+                "x"
+            ]
+        },
+        "subtitleKeywords": [
+            "x"
+        ],
+        "skipPreferences": {
+            "intro": "NEVER",
+            "outro": "NEVER",
+            "preview": "NEVER"
+        },
+        "recognizeOpenings": true,
+        "seekSeconds": {
+            "back": 7,
+            "forward": 7,
+            "step": 7
+        },
+        "resumeRewindSeconds": 7
+    },
+    "playbackFields": [
+        "x"
+    ],
+    "homeLayouts": {
+        "x": {
+            "rowOrder": [
+                "x"
+            ],
+            "hiddenRows": [
+                "x"
+            ],
+            "hiddenLibraries": [
+                "x"
+            ],
+            "customRows": [
+                {
+                    "parentId": "x",
+                    "name": "x",
+                    "kind": "ALL_TITLES",
+                    "landscape": true,
+                    "facet": {
+                        "kind": "TAG",
+                        "id": "x",
+                        "name": "x"
+                    },
+                    "view": {
+                        "sort": "RUNTIME",
+                        "filter": {
+                            "played": "PLAYED",
+                            "genreId": "x",
+                            "favoritesOnly": true,
+                            "year": 7,
+                            "tag": "x",
+                            "studioId": "x",
+                            "only4k": true,
+                            "status": "ENDED",
+                            "officialRating": "x",
+                            "hasSubtitles": true,
+                            "quarter": "AUTUMN"
+                        }
+                    },
+                    "listName": "x"
+                }
+            ],
+            "mergeNextUp": true,
+            "screensaverExcluded": [
+                "x"
+            ]
+        }
+    },
+    "homeRows": {
+        "x": [
+            {
+                "parentId": "x",
+                "name": "x",
+                "kind": "ALL_TITLES",
+                "landscape": true,
+                "facet": {
+                    "kind": "TAG",
+                    "id": "x",
+                    "name": "x"
+                },
+                "view": {
+                    "sort": "RUNTIME",
+                    "filter": {
+                        "played": "PLAYED",
+                        "genreId": "x",
+                        "favoritesOnly": true,
+                        "year": 7,
+                        "tag": "x",
+                        "studioId": "x",
+                        "only4k": true,
+                        "status": "ENDED",
+                        "officialRating": "x",
+                        "hasSubtitles": true,
+                        "quarter": "AUTUMN"
+                    }
+                },
+                "listName": "x"
+            }
+        ]
+    },
+    "fontRules": {
+        "styles": {
+            "x": "x"
+        },
+        "fonts": {
+            "x": "x"
+        }
+    },
+    "theme": "x",
+    "themeSwitching": {
+        "mode": "x",
+        "light": "x",
+        "dark": "x",
+        "dayStartHour": 7,
+        "dayEndHour": 7
+    },
+    "posterSize": "x",
+    "uiScale": "x",
+    "titleDisplay": "x"
+}

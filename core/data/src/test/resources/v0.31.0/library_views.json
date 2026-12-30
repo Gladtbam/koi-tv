@@ -1,0 +1,23 @@
+{
+    "accounts": {
+        "x": {
+            "x": {
+                "sort": "RUNTIME",
+                "filter": {
+                    "played": "PLAYED",
+                    "genreId": "x",
+                    "favoritesOnly": true,
+                    "year": 7,
+                    "tag": "x",
+                    "studioId": "x",
+                    "only4k": true,
+                    "status": "ENDED",
+                    "officialRating": "x",
+                    "hasSubtitles": true,
+                    "quarter": "AUTUMN"
+                },
+                "layout": "LIST"
+            }
+        }
+    }
+}

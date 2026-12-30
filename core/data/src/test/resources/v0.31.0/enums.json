@@ -1,0 +1,202 @@
+{
+    "HomeRowKeys": [
+        "resume",
+        "next-up",
+        "favorites",
+        "suggestions",
+        "latest-x"
+    ],
+    "RemoteAction": [
+        "PLAY_PAUSE",
+        "PLAY",
+        "PAUSE",
+        "SCRUB_BACK",
+        "SCRUB_FORWARD",
+        "SEEK_BACK",
+        "SEEK_FORWARD",
+        "PREVIOUS_CHAPTER",
+        "NEXT_CHAPTER",
+        "CHAPTER_OR_BIG_STEP_BACK",
+        "CHAPTER_OR_BIG_STEP_FORWARD",
+        "JUMP_BY_DIGIT",
+        "JUMP_TO_TIME",
+        "FRAME_BACK",
+        "FRAME_FORWARD",
+        "PREVIOUS_EPISODE",
+        "NEXT_EPISODE",
+        "SHOW_CONTROLS",
+        "SUBTITLE_PANEL",
+        "AUDIO_PANEL",
+        "QUALITY_PANEL",
+        "SPEED_PANEL",
+        "PICTURE_SIZE_PANEL",
+        "SLEEP_TIMER_PANEL",
+        "CHAPTER_PANEL",
+        "PLAYBACK_INFO",
+        "NEXT_SUBTITLE",
+        "NEXT_AUDIO",
+        "SUBTITLE_EARLIER",
+        "SUBTITLE_LATER",
+        "PREVIOUS_SUBTITLE_LINE",
+        "NEXT_SUBTITLE_LINE",
+        "FAST_WHILE_HELD",
+        "TOGGLE_NIGHT_MODE",
+        "SCREENSHOT",
+        "CHILD_LOCK",
+        "EXIT",
+        "NONE"
+    ],
+    "io.github.gladtbam.koi.core.data.LibraryLayout": [
+        "POSTERS",
+        "LIST"
+    ],
+    "io.github.gladtbam.koi.core.model.BrowseKind": [
+        "MOVIES",
+        "TV_SHOWS",
+        "COLLECTIONS",
+        "FOLDER",
+        "ALL_TITLES"
+    ],
+    "io.github.gladtbam.koi.core.model.BrowseSort": [
+        "NAME",
+        "DATE_ADDED",
+        "YEAR",
+        "RATING",
+        "LAST_PLAYED",
+        "RUNTIME"
+    ],
+    "io.github.gladtbam.koi.core.model.BufferSize": [
+        "AUTO",
+        "LARGE",
+        "MAX"
+    ],
+    "io.github.gladtbam.koi.core.model.DialogueBoost": [
+        "OFF",
+        "LOW",
+        "MEDIUM",
+        "HIGH"
+    ],
+    "io.github.gladtbam.koi.core.model.HdrVideoMode": [
+        "AUTO",
+        "ORIGINAL",
+        "SDR_ON_DEVICE",
+        "SDR_ON_SERVER"
+    ],
+    "io.github.gladtbam.koi.core.model.LeadingSilence": [
+        "OFF",
+        "HALF_SECOND",
+        "ONE_SECOND",
+        "TWO_SECONDS"
+    ],
+    "io.github.gladtbam.koi.core.model.PassthroughMode": [
+        "AUTO",
+        "OFF",
+        "CUSTOM"
+    ],
+    "io.github.gladtbam.koi.core.model.PcmChannels": [
+        "AUTO",
+        "STEREO",
+        "SURROUND_5_1"
+    ],
+    "io.github.gladtbam.koi.core.model.PictureSize": [
+        "ORIGINAL",
+        "TRIM",
+        "FILL",
+        "ZOOM",
+        "STRETCH"
+    ],
+    "io.github.gladtbam.koi.core.model.PlayedFilter": [
+        "ALL",
+        "UNPLAYED",
+        "PLAYED"
+    ],
+    "io.github.gladtbam.koi.core.model.PlayingClock": [
+        "OFF",
+        "ON_THE_HOUR",
+        "ALWAYS"
+    ],
+    "io.github.gladtbam.koi.core.model.PremiereQuarter": [
+        "WINTER",
+        "SPRING",
+        "SUMMER",
+        "AUTUMN"
+    ],
+    "io.github.gladtbam.koi.core.model.ProxyType": [
+        "HTTP",
+        "SOCKS5"
+    ],
+    "io.github.gladtbam.koi.core.model.SecondarySubtitlePosition": [
+        "AVOID",
+        "ABOVE",
+        "BELOW",
+        "TOP"
+    ],
+    "io.github.gladtbam.koi.core.model.SeriesStatus": [
+        "CONTINUING",
+        "ENDED"
+    ],
+    "io.github.gladtbam.koi.core.model.ServerType": [
+        "JELLYFIN",
+        "EMBY"
+    ],
+    "io.github.gladtbam.koi.core.model.SkipMode": [
+        "ASK",
+        "AUTO",
+        "NEVER"
+    ],
+    "io.github.gladtbam.koi.core.model.StereoSide": [
+        "BOTH",
+        "LEFT",
+        "RIGHT"
+    ],
+    "io.github.gladtbam.koi.core.model.StreamQuality": [
+        "AUTO",
+        "P1080_20M",
+        "P1080_10M",
+        "P720_6M",
+        "P720_3M",
+        "P480_1M5"
+    ],
+    "io.github.gladtbam.koi.core.model.SubtitleResolution": [
+        "AUTO",
+        "P720",
+        "P1080",
+        "P2160"
+    ],
+    "io.github.gladtbam.koi.core.model.SyncPlayAccess": [
+        "NONE",
+        "JOIN",
+        "CREATE_AND_JOIN"
+    ],
+    "io.github.gladtbam.koi.core.model.TextSubtitleColor": [
+        "WHITE",
+        "YELLOW"
+    ],
+    "io.github.gladtbam.koi.core.model.TextSubtitleEdge": [
+        "OUTLINE",
+        "SHADOW",
+        "BACKGROUND",
+        "NONE"
+    ],
+    "io.github.gladtbam.koi.core.model.TextSubtitleMargin": [
+        "LOW",
+        "STANDARD",
+        "HIGH"
+    ],
+    "io.github.gladtbam.koi.core.model.TextSubtitleSize": [
+        "SMALL",
+        "STANDARD",
+        "LARGE",
+        "EXTRA_LARGE"
+    ],
+    "io.github.gladtbam.koi.core.model.TitleFacet.Kind": [
+        "GENRE",
+        "STUDIO",
+        "TAG"
+    ],
+    "io.github.gladtbam.koi.core.model.VideoDecoding": [
+        "AUTO",
+        "SOFTWARE",
+        "SERVER"
+    ]
+}

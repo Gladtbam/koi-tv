@@ -202,7 +202,12 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 
 正式发版由 `.github/workflows/release.yml` 完成，推送 `v*` 标签时触发：
 
-1. 在 `app/build.gradle.kts` 里改好 `versionName`，提交到 `main`；在网站的两份 `changelog.md` 里加上这个版本的一行（见[网站](#网站)）。发布说明不列提交，只链接到这一页。
+1. 在 `app/build.gradle.kts` 里改好 `versionName`，提交到 `main`；在网站的两份 `changelog.md` 里加上这个版本的一行（见[网站](#网站)）。发布说明不列提交，只链接到这一页。再写出这个版本存数据的格式，加进 `OldFormatsTest` 的 `VERSIONS`，以后的改动读不出这些数据时测试会发现：
+
+   ```bash
+   KOI_FORMATS=v0.8.0 ./gradlew :core:data:testDebugUnitTest --tests '*OldFormatsTest' --rerun
+   ```
+
 2. 打标签并推送，标签必须是 `v` 加上 `versionName`，比如 `versionName = "0.8.0"` 对应 `v0.8.0`，不一致时工作流直接失败；标签指向的提交不在 `main` 上时也一样。
 
    ```bash

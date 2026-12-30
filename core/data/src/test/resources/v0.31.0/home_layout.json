@@ -1,0 +1,49 @@
+{
+    "accounts": {
+        "x": {
+            "rowOrder": [
+                "x"
+            ],
+            "hiddenRows": [
+                "x"
+            ],
+            "hiddenLibraries": [
+                "x"
+            ],
+            "customRows": [
+                {
+                    "parentId": "x",
+                    "name": "x",
+                    "kind": "ALL_TITLES",
+                    "landscape": true,
+                    "facet": {
+                        "kind": "TAG",
+                        "id": "x",
+                        "name": "x"
+                    },
+                    "view": {
+                        "sort": "RUNTIME",
+                        "filter": {
+                            "played": "PLAYED",
+                            "genreId": "x",
+                            "favoritesOnly": true,
+                            "year": 7,
+                            "tag": "x",
+                            "studioId": "x",
+                            "only4k": true,
+                            "status": "ENDED",
+                            "officialRating": "x",
+                            "hasSubtitles": true,
+                            "quarter": "AUTUMN"
+                        }
+                    },
+                    "listName": "x"
+                }
+            ],
+            "mergeNextUp": true,
+            "screensaverExcluded": [
+                "x"
+            ]
+        }
+    }
+}

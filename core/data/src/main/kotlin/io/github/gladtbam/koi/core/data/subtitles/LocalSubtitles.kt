@@ -258,14 +258,6 @@ class LocalSubtitles(
         if (folder.isDirectory && read(folder).files.isEmpty()) folder.deleteRecursively()
     }
 
-    @Serializable
-    private data class StoredSubtitles(val files: List<StoredSubtitle> = emptyList(), val selectedId: Int? = null)
-
-    @Serializable
-    private data class StoredSubtitle(val id: Int, val name: String, val format: String) {
-        val fileName: String get() = "$id.$format"
-    }
-
     companion object {
         private const val TAG = "LocalSubtitles"
         private const val LIST_NAME = "list.json"
@@ -294,4 +286,13 @@ class LocalSubtitles(
 
         private val json = Json { ignoreUnknownKeys = true }
     }
+}
+
+/** 一集或一部影片的字幕清单，存在字幕旁边。 */
+@Serializable
+internal data class StoredSubtitles(val files: List<StoredSubtitle> = emptyList(), val selectedId: Int? = null)
+
+@Serializable
+internal data class StoredSubtitle(val id: Int, val name: String, val format: String) {
+    val fileName: String get() = "$id.$format"
 }

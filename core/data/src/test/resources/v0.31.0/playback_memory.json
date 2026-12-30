@@ -1,0 +1,93 @@
+{
+    "tracks": {
+        "x": {
+            "preference": {
+                "audio": {
+                    "language": "x",
+                    "title": "x",
+                    "codec": "x",
+                    "channels": 7
+                },
+                "subtitle": {
+                    "language": "x",
+                    "title": "x",
+                    "codec": "x",
+                    "isForced": true,
+                    "isExternal": true,
+                    "isHearingImpaired": true
+                },
+                "subtitlesOff": true,
+                "secondarySubtitle": {
+                    "language": "x",
+                    "title": "x",
+                    "codec": "x",
+                    "isForced": true,
+                    "isExternal": true,
+                    "isHearingImpaired": true
+                }
+            },
+            "updatedAt": 7
+        }
+    },
+    "subtitleDelays": {
+        "x": {
+            "delayMillis": 7,
+            "updatedAt": 7
+        }
+    },
+    "subtitleDrifts": {
+        "x": {
+            "ppm": 7,
+            "updatedAt": 7
+        }
+    },
+    "alignedSubtitles": {
+        "x": {
+            "delayMillis": 7,
+            "driftPpm": 7,
+            "settled": true,
+            "updatedAt": 7
+        }
+    },
+    "pictureSizes": {
+        "x": {
+            "size": "STRETCH",
+            "updatedAt": 7
+        }
+    },
+    "volumeBoosts": {
+        "x": {
+            "db": 7,
+            "updatedAt": 7
+        }
+    },
+    "loudness": {
+        "x": {
+            "lufs": 1.5,
+            "seconds": 1.5,
+            "updatedAt": 7
+        }
+    },
+    "stereoSides": {
+        "x": {
+            "side": "RIGHT",
+            "updatedAt": 7
+        }
+    },
+    "videoDecodings": {
+        "x": {
+            "decoding": "SERVER",
+            "updatedAt": 7
+        }
+    },
+    "versions": {
+        "x": {
+            "version": {
+                "name": "x",
+                "resolution": 7,
+                "hdr": true
+            },
+            "updatedAt": 7
+        }
+    }
+}
