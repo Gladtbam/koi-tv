@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.ui.paced
 import kotlinx.coroutines.launch
 
 /**
@@ -34,7 +35,7 @@ import kotlinx.coroutines.launch
 internal fun DetailList(state: LazyListState, content: LazyListScope.() -> Unit) {
     val marginPx = with(LocalDensity.current) { KoiDimens.SafeAreaVertical.toPx() }
     val bringIntoView = remember(marginPx) { minimalBringIntoView(marginPx) }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
+    CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView.paced()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = state,

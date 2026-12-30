@@ -54,7 +54,7 @@ internal class LibraryPages(
     fun open(target: JumpTarget) {
         // 从整页的位置开始读：一页的数量是一行卡片数的整数倍，往回读前一页时卡片还在原来那一列。
         // 读两页：目标在第一页里，后面至少还有一页，滚动不会马上又要读
-        val page = wholeRows()
+        val page = wholeRows(PAGE_SIZE)
         fetchWindow(target.serverIndex / page * page, page * 2, focusItemId = target.itemId)
     }
 
@@ -73,8 +73,8 @@ internal class LibraryPages(
         if (retry || !content.loadEarlierFailed) fetchEarlierPage(content)
     }
 
-    /** 差不多一页、正好排满若干行的数量。 */
-    private fun wholeRows(): Int = (PAGE_SIZE + columns - 1) / columns * columns
+    /** 不少于 [count]、正好排满若干行的数量。 */
+    private fun wholeRows(count: Int): Int = (count + columns - 1) / columns * columns
 
     /** 读服务器列表里从 [start] 开始的 [limit] 项，替换掉现在显示的内容。 */
     private fun fetchWindow(start: Int, limit: Int, focusItemId: String?) {
@@ -116,7 +116,7 @@ internal class LibraryPages(
         updateItems { it.copy(loadingMore = true, loadMoreFailed = false) }
         launchLoad {
             val session = sessions.activeSession.first() ?: return@launchLoad
-            when (val result = browse(session, view, start, PAGE_SIZE)) {
+            when (val result = browse(session, view, start, NEXT_PAGE_SIZE)) {
                 is ServerResult.Success -> uiState.update { state ->
                     val current = state.content as? LibraryContent.Items ?: return@update state
                     state.copy(content = current.append(result.value, start).orEmpty())
@@ -135,7 +135,7 @@ internal class LibraryPages(
             return
         }
         val view = uiState.value.view
-        val start = maxOf(0, content.startIndex - wholeRows())
+        val start = maxOf(0, content.startIndex - wholeRows(NEXT_PAGE_SIZE))
         val limit = content.startIndex - start
         updateItems { it.copy(loadingEarlier = true, loadEarlierFailed = false) }
         launchLoad {
@@ -236,8 +236,11 @@ internal class LibraryPages(
     }
 
     private companion object {
-        /** 一页大约 10 行海报。 */
+        /** 第一页大约 10 行海报，读得快。 */
         const val PAGE_SIZE = 60
+
+        /** 接着读的每一页。多读一些和少读一些等的时间差不多，慢在一来一回上。 */
+        const val NEXT_PAGE_SIZE = 180
 
         /** 显示着的比这多时，别处引起的变化不刷新。 */
         const val MAX_REFRESH_ITEMS = 600

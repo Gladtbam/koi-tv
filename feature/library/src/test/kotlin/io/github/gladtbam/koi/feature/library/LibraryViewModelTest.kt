@@ -226,14 +226,14 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun `接着往后读，读完就不再请求`() = runTest {
-        service.items = movies(150)
+    fun `接着往后读，后面的每页多读一些，读完就不再请求`() = runTest {
+        service.items = movies(300)
         val viewModel = viewModel()
 
         viewModel.loadMore()
         viewModel.loadMore()
-        assertEquals(listOf(0, 60, 120), service.requests.map { it.startIndex })
-        assertEquals(150, viewModel.items().items.size)
+        assertEquals(listOf(0 to 60, 60 to 180, 240 to 180), service.requests.map { it.startIndex to it.limit })
+        assertEquals(300, viewModel.items().items.size)
         assertFalse(viewModel.items().hasMore)
 
         viewModel.loadMore()
@@ -662,7 +662,7 @@ class LibraryViewModelTest {
 
     @Test
     fun `后台刷新时滚到了底，刷新完接着读下一页`() = runTest {
-        service.items = movies(150)
+        service.items = movies(300)
         val viewModel = viewModel()
         val refresh = CompletableDeferred<Unit>().also { service.hold = it }
         playbackEvents.onUserDataChanged("m1")
@@ -672,13 +672,13 @@ class LibraryViewModelTest {
         service.hold = null
         refresh.complete(Unit)
         assertEquals(listOf(0, 0, 60), service.requests.map { it.startIndex })
-        assertEquals(120, viewModel.items().items.size)
+        assertEquals(240, viewModel.items().items.size)
         assertFalse(viewModel.items().loadingMore)
     }
 
     @Test
     fun `读下一页时有条目变了，读完再刷新`() = runTest {
-        service.items = movies(150)
+        service.items = movies(300)
         val viewModel = viewModel()
         val page = CompletableDeferred<Unit>().also { service.hold = it }
         viewModel.loadMore()
@@ -687,7 +687,7 @@ class LibraryViewModelTest {
 
         service.hold = null
         page.complete(Unit)
-        assertEquals(listOf(0 to 60, 60 to 60, 0 to 120), service.requests.map { it.startIndex to it.limit })
-        assertEquals(120, viewModel.items().items.size)
+        assertEquals(listOf(0 to 60, 60 to 180, 0 to 240), service.requests.map { it.startIndex to it.limit })
+        assertEquals(240, viewModel.items().items.size)
     }
 }

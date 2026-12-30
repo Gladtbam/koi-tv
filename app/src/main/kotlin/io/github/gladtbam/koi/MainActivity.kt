@@ -1,10 +1,12 @@
 package io.github.gladtbam.koi
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -24,7 +26,9 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
+import io.github.gladtbam.koi.core.ui.HeldScrolling
 import io.github.gladtbam.koi.core.ui.InterfaceEffects
+import io.github.gladtbam.koi.core.ui.ProvideHeldScrolling
 import io.github.gladtbam.koi.core.ui.ProvideInterfaceEffects
 import io.github.gladtbam.koi.core.ui.ProvideShownTitles
 import io.github.gladtbam.koi.ui.KoiApp
@@ -49,6 +53,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var settings: PlaybackSettingsRepository
+
+    private val heldScrolling = HeldScrolling()
 
     // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {
@@ -80,7 +86,9 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(style) { onThemeShown(style) }
             KoiTheme(style = style) {
                 ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) {
-                    ProvideInterfaceEffects(effects) { PointerRoot { KoiApp() } }
+                    ProvideInterfaceEffects(effects) {
+                        ProvideHeldScrolling(heldScrolling) { PointerRoot { KoiApp() } }
+                    }
                 }
                 RecreateOnScaleChange()
             }
@@ -99,6 +107,13 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             splashScreen.setSplashScreenTheme(if (style.isLight) R.style.Theme_Koi_Light else R.style.Theme_Koi)
         }
+    }
+
+    // Activity 的公开方法，androidx 只是在自己的类里标了限制
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val dropped = heldScrolling.onKey(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount)
+        return dropped || super.dispatchKeyEvent(event)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

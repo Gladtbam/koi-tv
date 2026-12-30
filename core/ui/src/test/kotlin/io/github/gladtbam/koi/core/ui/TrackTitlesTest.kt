@@ -9,7 +9,8 @@ class TrackTitlesTest {
     @Test
     fun `标题里说了语言`() {
         val titles = listOf(
-            "简日双语", "簡體中文", "繁中", "CHS", "[Nekomoe] CHS&JPN", "chs_jp", "SC", "BIG5", "Chinese (Simplified)",
+            "简日双语", "简日双语（VCB-Studio）", "簡體中文",
+            "繁中", "CHS", "[Nekomoe] CHS&JPN", "chs_jp", "SC", "BIG5", "Chinese (Simplified)",
             "English SDH", "Signs & Songs [ENG]", "日本語", "国语 5.1", "Español (Latinoamérica)", "Français", "German",
             "台配", "zh-Hant",
         )

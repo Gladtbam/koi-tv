@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.feature.library
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -32,6 +35,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,11 +44,15 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
+import io.github.gladtbam.koi.core.ui.LocalHeldScrolling
 import io.github.gladtbam.koi.core.ui.MediaRow
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.ThumbCard
+import io.github.gladtbam.koi.core.ui.paced
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.core.ui.usualBringIntoViewSpec
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /** 卡片之间的间距。海报 128dp 加 16dp 间距，1080p 电视上一行正好 6 张。 */
@@ -53,9 +61,13 @@ private val CardGap = 16.dp
 /** 列表视图里两行之间的间距。 */
 private val RowGap = 4.dp
 
-/** 离最后一项（或第一项）还有这么多项时开始读下一页（或前一页），大约 3 行海报。 */
-private const val LOAD_AHEAD = 18
+/** 离最后一项（或第一项）还有这么多项时开始读下一页（或前一页），大约 5 行海报。 */
+private const val LOAD_AHEAD = 30
 
+/** 按住方向键时提前这么多，大约 20 行、滚 3 秒：外网的服务器读一页常要一两秒，到了末尾就得停下来等。 */
+private const val LOAD_AHEAD_HELD = 120
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ItemGrid(
     content: LibraryContent.Items,
@@ -80,19 +92,20 @@ internal fun ItemGrid(
     var focusedIndex by remember(gridState) { mutableIntStateOf(0) }
     var gridHasFocus by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val held = LocalHeldScrolling.current
     val lastFocusedRequester = remember { FocusRequester() }
     // 数量变了也要再看一次：读完一页还停在末尾附近时接着读
     LaunchedEffect(gridState) {
         snapshotFlow {
             val visible = gridState.layoutInfo.visibleItemsInfo
-            Triple(
-                visible.firstOrNull()?.index ?: -1,
-                visible.lastOrNull()?.index ?: -1,
-                gridState.layoutInfo.totalItemsCount,
-            )
-        }.collect { (firstVisible, lastVisible, total) ->
-            if (total > 0 && lastVisible >= total - LOAD_AHEAD) currentActions.onLoadMore()
-            if (firstVisible in 0 until LOAD_AHEAD && currentContent.hasEarlier) currentActions.onLoadEarlier()
+            val before = visible.firstOrNull()?.index ?: return@snapshotFlow null
+            val total = gridState.layoutInfo.totalItemsCount
+            val ahead = if (held.isHeld) LOAD_AHEAD_HELD else LOAD_AHEAD
+            // 变了的只会是这几项，两边够不够在 collect 里再看
+            listOf(before, total - visible.last().index, total, ahead)
+        }.filterNotNull().collect { (before, after, _, ahead) ->
+            if (after <= ahead) currentActions.onLoadMore()
+            if (before < ahead && currentContent.hasEarlier) currentActions.onLoadEarlier()
         }
     }
     // 读到的一页全是打不开的条目时网格是空的，滚动触发不了，直接接着读
@@ -128,124 +141,141 @@ internal fun ItemGrid(
         listOfNotNull(EARLIER_KEY.takeIf { content.showsEarlierRow }) + content.items.map { it.id }
     }
     KeepFocusedInPlace(gridState, keys) { focusedItemId }
+    val steps = rememberGridSteps(gridState, content)
+    val rowGap = with(LocalDensity.current) { CardGap.roundToPx() }
+    val bringIntoView = usualBringIntoViewSpec().paced {
+        rowGap + (gridState.layoutInfo.visibleItemsInfo.lastOrNull { it.contentType == CARD_TYPE }?.size?.height ?: 0)
+    }
 
-    LazyVerticalGrid(
-        // 海报按屏宽排：一行放得下几张就放几张，卡片再拉宽填满，右边不留一大块空白
-        columns = if (layout == LibraryLayout.LIST) GridCells.Fixed(1) else GridCells.Adaptive(cellMinWidth),
-        state = gridState,
-        modifier = Modifier
-            .fillMaxSize()
-            .focusRequester(gridFocus)
-            .onFocusChanged { state ->
-                val lost = gridHasFocus && !state.hasFocus
-                gridHasFocus = state.hasFocus
-                // 焦点是因为卡片没了才离开网格的（移到别处时那张卡片还在）
-                val shown = currentContent
-                val gone = focusedItemId?.let { id -> shown.items.none { it.id == id } } == true
-                if (lost && gone && shown.items.isNotEmpty()) {
-                    val target = shown.items[focusedIndex.coerceIn(0, shown.items.lastIndex)]
-                    focusedItemId = target.id
-                    scope.launch {
-                        val index = shown.gridIndexOf(target.id)
-                        if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-                            gridState.scrollToItem(index)
+    CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
+        LazyVerticalGrid(
+            // 海报按屏宽排：一行放得下几张就放几张，卡片再拉宽填满，右边不留一大块空白
+            columns = if (layout == LibraryLayout.LIST) GridCells.Fixed(1) else GridCells.Adaptive(cellMinWidth),
+            state = gridState,
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(gridFocus)
+                .onFocusChanged { state ->
+                    val lost = gridHasFocus && !state.hasFocus
+                    gridHasFocus = state.hasFocus
+                    // 焦点是因为卡片没了才离开网格的（移到别处时那张卡片还在）
+                    val shown = currentContent
+                    val gone = focusedItemId?.let { id -> shown.items.none { it.id == id } } == true
+                    if (lost && gone && shown.items.isNotEmpty()) {
+                        val target = shown.items[focusedIndex.coerceIn(0, shown.items.lastIndex)]
+                        focusedItemId = target.id
+                        scope.launch {
+                            val index = shown.gridIndexOf(target.id)
+                            if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                                gridState.scrollToItem(index)
+                            }
+                            withFrameNanos { }
+                            lastFocusedRequester.tryRequestFocus()
                         }
-                        withFrameNanos { }
-                        lastFocusedRequester.tryRequestFocus()
                     }
                 }
-            }
-            // 从左侧导航、跳转栏或排序按钮按方向键移回来时，回到原来那张卡片。不用 focusRestorer：
-            // 代码直接请求某张卡片的焦点（字母跳转、从详情页返回）它也会改到原来那张
-            .focusProperties {
-                onEnter = {
-                    if (requestedFocusDirection != FocusDirection.Enter) lastFocusedRequester.tryRequestFocus()
-                }
-            }
-            .onPreviewKeyEvent { event ->
-                // 跳到后面以后，前面的内容还在读：焦点停在第一行，不让它跑到上面的排序按钮去
-                if (event.key != Key.DirectionUp || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val shown = currentContent
-                if (!shown.hasEarlier || shown.loadEarlierFailed) return@onPreviewKeyEvent false
-                val visible = gridState.layoutInfo.visibleItemsInfo
-                val firstRow = visible.firstOrNull { it.key == shown.items.firstOrNull()?.id }?.row
-                val focusedRow = visible.firstOrNull { it.key == focusedItemId }?.row
-                if (firstRow == null || focusedRow != firstRow) return@onPreviewKeyEvent false
-                currentActions.onLoadEarlier()
-                true
-            },
-        // 上方留出空间，卡片获得焦点放大时不会被裁掉
-        contentPadding = PaddingValues(
-            start = KoiDimens.SafeAreaHorizontal,
-            end = KoiDimens.SafeAreaHorizontal,
-            top = 8.dp,
-            bottom = KoiDimens.SafeAreaVertical,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(CardGap),
-        verticalArrangement = Arrangement.spacedBy(if (layout == LibraryLayout.LIST) RowGap else CardGap),
-    ) {
-        if (content.showsEarlierRow) {
-            item(key = EARLIER_KEY, span = { GridItemSpan(maxLineSpan) }) {
-                LoadStatusRow(
-                    failed = content.loadEarlierFailed,
-                    failedText = stringResource(R.string.library_load_earlier_failed),
-                    onRetry = { retry(actions.onRetryLoadEarlier) },
-                )
-            }
-        }
-        itemsIndexed(content.items, key = { _, item -> item.id }, contentType = { _, _ -> CARD_TYPE }) { index, item ->
-            // 直接读 focusedItemId 的话，焦点每动一下，屏幕上的卡片就全部重组一遍
-            val wasFocused by remember(item.id, focusedItem) { derivedStateOf { focusedItem.value == item.id } }
-            val cardModifier = Modifier
-                .restorableFocus(
-                    memory = focusMemory,
-                    key = ITEM_FOCUS_PREFIX + item.id,
-                    // 从头显示时焦点默认在第一张卡片上；跳到后面时由跳转放焦点
-                    isDefault = !content.hasEarlier && item.id == content.items.first().id,
-                )
-                .then(if (item.id == jumpFocus?.itemId) Modifier.focusRequester(jumpRequester) else Modifier)
-                .then(if (wasFocused) Modifier.focusRequester(lastFocusedRequester) else Modifier)
-                .onFocusChanged {
-                    if (it.isFocused) {
-                        focusedItemId = item.id
-                        focusedIndex = index
-                        onItemFocused(item.id)
+                // 从左侧导航、跳转栏或排序按钮按方向键移回来时，回到原来那张卡片。不用 focusRestorer：
+                // 代码直接请求某张卡片的焦点（字母跳转、从详情页返回）它也会改到原来那张
+                .focusProperties {
+                    onEnter = {
+                        if (requestedFocusDirection != FocusDirection.Enter) lastFocusedRequester.tryRequestFocus()
                     }
                 }
-            if (layout == LibraryLayout.LIST) {
-                MediaRow(
-                    item,
-                    landscape = landscape,
-                    onClick = { actions.onItemClick(item) },
-                    modifier = cardModifier,
-                    onLongClick = { actions.onItemMenu(item) },
-                )
-            } else if (landscape) {
-                ThumbCard(
-                    item,
-                    onClick = { actions.onItemClick(item) },
-                    modifier = cardModifier,
-                    fillWidth = true,
-                    onLongClick = { actions.onItemMenu(item) },
-                )
-            } else {
-                PosterCard(
-                    item,
-                    onClick = { actions.onItemClick(item) },
-                    modifier = cardModifier,
-                    fillWidth = true,
-                    showRuntime = showRuntime,
-                    onLongClick = { actions.onItemMenu(item) },
-                )
+                .onPreviewKeyEvent { event ->
+                    if (steps.onKey(event, currentContent, focusedItemId)) return@onPreviewKeyEvent true
+                    // 跳到后面以后，前面的内容还在读：焦点停在第一行，不让它跑到上面的排序按钮去
+                    if (event.key != Key.DirectionUp ||
+                        event.type != KeyEventType.KeyDown
+                    ) {
+                        return@onPreviewKeyEvent false
+                    }
+                    val shown = currentContent
+                    if (!shown.hasEarlier || shown.loadEarlierFailed) return@onPreviewKeyEvent false
+                    val visible = gridState.layoutInfo.visibleItemsInfo
+                    val firstRow = visible.firstOrNull { it.key == shown.items.firstOrNull()?.id }?.row
+                    val focusedRow = visible.firstOrNull { it.key == focusedItemId }?.row
+                    if (firstRow == null || focusedRow != firstRow) return@onPreviewKeyEvent false
+                    currentActions.onLoadEarlier()
+                    true
+                },
+            // 上方留出空间，卡片获得焦点放大时不会被裁掉
+            contentPadding = PaddingValues(
+                start = KoiDimens.SafeAreaHorizontal,
+                end = KoiDimens.SafeAreaHorizontal,
+                top = 8.dp,
+                bottom = KoiDimens.SafeAreaVertical,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(CardGap),
+            verticalArrangement = Arrangement.spacedBy(if (layout == LibraryLayout.LIST) RowGap else CardGap),
+        ) {
+            if (content.showsEarlierRow) {
+                item(key = EARLIER_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                    LoadStatusRow(
+                        failed = content.loadEarlierFailed,
+                        failedText = stringResource(R.string.library_load_earlier_failed),
+                        onRetry = { retry(actions.onRetryLoadEarlier) },
+                    )
+                }
             }
-        }
-        if (content.loadingMore || content.loadMoreFailed) {
-            item(key = FOOTER_KEY, span = { GridItemSpan(maxLineSpan) }) {
-                LoadStatusRow(
-                    failed = content.loadMoreFailed,
-                    failedText = stringResource(R.string.library_load_more_failed),
-                    onRetry = { retry(actions.onRetryLoadMore) },
-                )
+            itemsIndexed(content.items, key = { _, item -> item.id }, contentType = { _, _ -> CARD_TYPE }) {
+                    index,
+                    item,
+                ->
+                // 直接读 focusedItemId 的话，焦点每动一下，屏幕上的卡片就全部重组一遍
+                val wasFocused by remember(item.id, focusedItem) { derivedStateOf { focusedItem.value == item.id } }
+                val isNext by remember(item.id, steps) { derivedStateOf { steps.target == item.id } }
+                val cardModifier = Modifier
+                    .restorableFocus(
+                        memory = focusMemory,
+                        key = ITEM_FOCUS_PREFIX + item.id,
+                        // 从头显示时焦点默认在第一张卡片上；跳到后面时由跳转放焦点
+                        isDefault = !content.hasEarlier && item.id == content.items.first().id,
+                    )
+                    .then(if (item.id == jumpFocus?.itemId) Modifier.focusRequester(jumpRequester) else Modifier)
+                    .then(if (isNext) Modifier.focusRequester(steps.requester) else Modifier)
+                    .then(if (wasFocused) Modifier.focusRequester(lastFocusedRequester) else Modifier)
+                    .onFocusChanged {
+                        if (it.isFocused) {
+                            focusedItemId = item.id
+                            focusedIndex = index
+                            onItemFocused(item.id)
+                        }
+                    }
+                if (layout == LibraryLayout.LIST) {
+                    MediaRow(
+                        item,
+                        landscape = landscape,
+                        onClick = { actions.onItemClick(item) },
+                        modifier = cardModifier,
+                        onLongClick = { actions.onItemMenu(item) },
+                    )
+                } else if (landscape) {
+                    ThumbCard(
+                        item,
+                        onClick = { actions.onItemClick(item) },
+                        modifier = cardModifier,
+                        fillWidth = true,
+                        onLongClick = { actions.onItemMenu(item) },
+                    )
+                } else {
+                    PosterCard(
+                        item,
+                        onClick = { actions.onItemClick(item) },
+                        modifier = cardModifier,
+                        fillWidth = true,
+                        showRuntime = showRuntime,
+                        onLongClick = { actions.onItemMenu(item) },
+                    )
+                }
+            }
+            if (content.loadingMore || content.loadMoreFailed) {
+                item(key = FOOTER_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                    LoadStatusRow(
+                        failed = content.loadMoreFailed,
+                        failedText = stringResource(R.string.library_load_more_failed),
+                        onRetry = { retry(actions.onRetryLoadMore) },
+                    )
+                }
             }
         }
     }

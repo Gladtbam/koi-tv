@@ -36,6 +36,7 @@ import io.github.gladtbam.koi.core.model.WatchedItem
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.LoadErrorMessage
+import io.github.gladtbam.koi.core.ui.LocalHeldScrolling
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.announced
@@ -140,6 +141,7 @@ private fun HistoryList(
     val ids = remember(state.days) { state.days.flatMap { day -> day.items.map { it.item.id } } }
     var focusedIndex by remember { mutableIntStateOf(0) }
     var focusedId by remember { mutableStateOf<String?>(null) }
+    val held = LocalHeldScrolling.current
     KeepFocusedInPlace(
         listState,
         keys = remember(state.days) {
@@ -191,7 +193,8 @@ private fun HistoryList(
                                 focusedIndex = index
                                 focusedId = id
                                 onBackdrop(watched.item.backdrop)
-                                if (index >= ids.size - LOAD_MORE_WITHIN) onLoadMore()
+                                val ahead = if (held.isHeld) LOAD_MORE_WITHIN_HELD else LOAD_MORE_WITHIN
+                                if (index >= ids.size - ahead) onLoadMore()
                             }
                         },
                 )
@@ -212,6 +215,9 @@ private fun HistoryList(
 
 /** 离底部不到这么多项时接着读下一页。 */
 private const val LOAD_MORE_WITHIN = 10
+
+/** 按住方向键时提前这么多，免得到了底停下来等。 */
+private const val LOAD_MORE_WITHIN_HELD = 50
 
 @Composable
 private fun HistoryRow(
