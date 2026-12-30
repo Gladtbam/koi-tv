@@ -5,7 +5,6 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import java.io.IOException
 import java.net.ConnectException
-import java.net.ServerSocket
 import java.net.UnknownHostException
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.runBlocking
@@ -62,7 +61,8 @@ class JellyfinErrorsTest {
 
     @Test
     fun `真的连不上的地址，SDK 照样说得出原因`() = runBlocking {
-        val port = ServerSocket(0).use { it.localPort }
+        // 系统保留的端口，没有程序监听，连它一定被拒绝
+        val port = 1
         System.setProperty("kotlin-logging-to-android-native", "true")
         val http = OkHttpFactory(OkHttpClient())
         val api = Jellyfin(

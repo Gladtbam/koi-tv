@@ -11,7 +11,6 @@ import io.github.gladtbam.koi.core.model.ServerRoutes
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.ServerSocket
 import java.net.URI
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
@@ -161,8 +160,7 @@ class ProxiedConnectionsTest {
     @Test
     fun `连不上代理时失败，不会改成直接连`() {
         nas = "http://127.0.0.1:${serve("服务器")}"
-        val closed = ServerSocket(0).use { it.localPort }
-        proxy = http(closed)
+        proxy = http(CLOSED_PORT)
         assertThrows(IOException::class.java) { get("$nas/Items") }
         assertEquals(emptyList<String>(), received.toList())
     }

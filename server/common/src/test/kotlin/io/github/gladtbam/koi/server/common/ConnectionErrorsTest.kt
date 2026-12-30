@@ -55,8 +55,6 @@ class ConnectionErrorsTest {
         return server.localPort
     }
 
-    private fun closedPort() = ServerSocket(0).use { it.localPort }
-
     private fun error(url: String): ServerError = assertThrows(IOException::class.java) {
         client.newCall(Request.Builder().url(url).build()).execute().close()
     }.toConnectionError()
@@ -68,7 +66,7 @@ class ConnectionErrorsTest {
 
     @Test
     fun `真的去连，说出原因`() {
-        assertEquals(ServerError.CONNECTION_REFUSED, error("http://127.0.0.1:${closedPort()}/"))
+        assertEquals(ServerError.CONNECTION_REFUSED, error("http://127.0.0.1:${CLOSED_PORT}/"))
         assertEquals(ServerError.HOST_NOT_FOUND, error("http://koi-test.invalid/"))
         val silent = listen { Thread.sleep(2_000) }
         assertEquals(ServerError.NO_RESPONSE, error("http://127.0.0.1:$silent/"))
@@ -80,7 +78,7 @@ class ConnectionErrorsTest {
     @Test
     fun `经过代理时，没接通都算代理的问题`() {
         for (type in ProxyType.entries) {
-            proxy = ServerProxy(type, "127.0.0.1", closedPort())
+            proxy = ServerProxy(type, "127.0.0.1", CLOSED_PORT)
             assertEquals("$type", ServerError.PROXY_FAILED, error("https://nas.example.com/"))
             proxy = ServerProxy(type, "koi-proxy.invalid", 1080)
             assertEquals("$type", ServerError.PROXY_FAILED, error("https://nas.example.com/"))
@@ -132,3 +130,8 @@ class ConnectionErrorsTest {
         assertEquals(ServerError.CONNECTION_REFUSED, first.toConnectionError())
     }
 }
+
+/**
+ * 系统保留、没有程序监听的端口，连它一定被拒绝。不要借一个空闲端口再放掉：几个模块的测试同时在跑，别的测试可能马上拿去用。
+ */
+internal const val CLOSED_PORT = 1
