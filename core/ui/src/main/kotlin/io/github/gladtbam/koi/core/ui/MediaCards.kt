@@ -349,9 +349,11 @@ private fun Badge(
 internal fun progressText(item: MediaItem): String? =
     item.progress?.let { stringResource(R.string.ui_spoken_progress, (it * 100).roundToInt()) }
 
-/** 卡片副标题：单集显示季和集（横版卡片再加集名），其他显示年份，设置里选了时再加原名。 */
+/** 卡片副标题：单集显示季和集（横版卡片再加集名），季显示第几季，其他显示年份，设置里选了时再加原名。 */
 @Composable
 internal fun MediaItem.cardSubtitle(includeEpisodeName: Boolean): String? {
+    // 最近添加里，一季一次加了几集时列的是这一季。标题写剧名，见 [workTitle]
+    if (type == MediaType.SEASON && seriesName != null) return name
     if (type != MediaType.EPISODE) {
         return joinWithDot(listOfNotNull(productionYear?.toString(), addedOriginalTitle(this))).ifEmpty { null }
     }

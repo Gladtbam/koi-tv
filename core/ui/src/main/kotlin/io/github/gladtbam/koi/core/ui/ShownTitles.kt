@@ -44,10 +44,10 @@ fun OtherServerTitles(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalShownTitles provides ShownTitles(current.display), content = content)
 }
 
-/** 作品的名字：单集是所属的剧名，其他是自己的名字。 */
+/** 作品的名字：单集和季是所属的剧名，其他是自己的名字。 */
 @Composable
 fun workTitle(item: MediaItem): String = when {
-    item.type == MediaType.EPISODE -> seriesTitle(item) ?: item.name
+    item.type == MediaType.EPISODE || item.type == MediaType.SEASON -> seriesTitle(item) ?: item.name
     LocalShownTitles.current.display == TitleDisplay.ORIGINAL -> item.originalTitle ?: item.name
     else -> item.name
 }
