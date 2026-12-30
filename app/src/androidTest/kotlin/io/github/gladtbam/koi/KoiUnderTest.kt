@@ -43,6 +43,7 @@ internal class KoiUnderTest {
         server.missing.clear()
         server.reports.clear()
         server.reportedMillis.clear()
+        server.reportedPaused.clear()
         launch()
         AppLanguageSetting.set(context, language)
         lateinit var settings: PlaybackSettingsRepository

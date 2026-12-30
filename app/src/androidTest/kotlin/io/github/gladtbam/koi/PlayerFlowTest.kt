@@ -69,28 +69,30 @@ class PlayerFlowTest {
     }
 
     @Test
-    fun 播放中换解码方式_从原来的位置接着播() {
+    fun 播放中换解码方式_从原来的位置接着播_暂停着的还停着() {
         koi.open()
         koi.play(EPISODE_1)
         koi.waitForPicture()
 
+        switchDecoding(PlayerR.string.player_video_decoding_software, paused = false)
+        viewer.press(KeyEvent.KEYCODE_MEDIA_PAUSE)
         // 按剧记住，最后要换回自动的
-        for (decoding in listOf(
-            PlayerR.string.player_video_decoding_software,
-            PlayerR.string.player_video_decoding_auto,
-        )) {
-            val before = server.reports.size
-            clickButton(PlayerR.string.player_picture)
-            val name = koi.string(decoding)
-            viewer.waitUntil("“$name”") { viewer.click(name) || false.also { viewer.scrollDown() } }
-            viewer.waitUntil("换了播放器") { server.reports.size >= before + 2 }
-            assertEquals(listOf("停止 $EPISODE_1", "开始 $EPISODE_1"), server.reports.drop(before))
-            val (stoppedAt, startedAt) = server.reportedMillis.drop(before)
-            assertTrue("停在 $stoppedAt，从 $startedAt 接着播", stoppedAt > 0 && startedAt - stoppedAt in 0..3_000)
-            viewer.press(KeyEvent.KEYCODE_BACK)
-            koi.waitForPicture()
-        }
+        switchDecoding(PlayerR.string.player_video_decoding_auto, paused = true)
         leave(EPISODE_1)
+    }
+
+    private fun switchDecoding(@StringRes decoding: Int, paused: Boolean) {
+        val before = server.reports.size
+        clickButton(PlayerR.string.player_picture)
+        val name = koi.string(decoding)
+        viewer.waitUntil("“$name”") { viewer.click(name) || false.also { viewer.scrollDown() } }
+        viewer.waitUntil("换了播放器") { server.reports.size >= before + 2 }
+        assertEquals(listOf("停止 $EPISODE_1", "开始 $EPISODE_1"), server.reports.drop(before))
+        val (stoppedAt, startedAt) = server.reportedMillis.drop(before)
+        assertTrue("停在 $stoppedAt，从 $startedAt 接着播", stoppedAt > 0 && startedAt - stoppedAt in 0..3_000)
+        assertEquals("换好以后暂停着", paused, server.reportedPaused.last())
+        viewer.press(KeyEvent.KEYCODE_BACK)
+        koi.waitForPicture()
     }
 
     private fun nextEpisode() = clickButton(PlayerR.string.player_next_episode)

@@ -33,6 +33,9 @@ internal class FakeEmbyServer(private val film: ByteArray) {
     /** [reports] 里的每一次播到了哪里。 */
     val reportedMillis = CopyOnWriteArrayList<Long>()
 
+    /** [reports] 里的每一次是不是暂停着。 */
+    val reportedPaused = CopyOnWriteArrayList<Boolean>()
+
     /** 这些路径现在回答 404。 */
     val missing = CopyOnWriteArraySet<String>()
 
@@ -88,6 +91,7 @@ internal class FakeEmbyServer(private val film: ByteArray) {
                 }
                 if (report != null) {
                     reportedMillis += POSITION.find(body)?.run { groupValues[1].toLong() / TICKS_PER_MILLI } ?: 0
+                    reportedPaused += "\"IsPaused\":true" in body
                     reports += report
                 }
                 output.send(204, "")

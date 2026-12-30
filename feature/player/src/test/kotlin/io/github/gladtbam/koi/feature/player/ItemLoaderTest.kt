@@ -20,16 +20,20 @@ import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
 import io.github.gladtbam.koi.core.testing.forServers
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
+import io.github.gladtbam.koi.player.engine.PreloadedVideo
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -91,13 +95,21 @@ class ItemLoaderTest {
         }
     }
 
+    private lateinit var nextItem: NextItemPreparer
+    private lateinit var upNext: UpNext
+
+    /** 提前读好的视频开头。构造函数只给 player:engine 用，里面是什么在这里不要紧。 */
+    private val preloaded =
+        PreloadedVideo::class.java.constructors.first().newInstance("", 0L, emptyList<Any>()) as PreloadedVideo
+
     private fun TestScope.loader(): ItemLoader {
         val settings = FakePlaybackSettingsRepository(PlaybackSettings(lowerQualityOnSlowNetwork = true)).forServers()
         val memory = FakePlaybackMemoryRepository()
         val measured = RecentBandwidth { null }
-        val upNext = UpNext(backgroundScope, library, FakePlaybackSettingsRepository()) { _, _ ->
+        upNext = UpNext(backgroundScope, library, FakePlaybackSettingsRepository()) { _, _ ->
             ServerResult.Success(null)
         }
+        nextItem = NextItemPreparer(backgroundScope, library, upNext, { true }, { _, _ -> preloaded }, { currentTime })
         return ItemLoader(
             stage,
             backgroundScope,
@@ -117,7 +129,7 @@ class ItemLoaderTest {
                 unused(),
             ),
             PlayPlans(stage, backgroundScope, settings, memory, measured, { Bandwidth(total = 5_000_000) }, {}),
-            NextItemPreparer(backgroundScope, library, upNext, { false }, { _, _ -> null }, { currentTime }),
+            nextItem,
             PlaybackRequest("e1"),
             host,
         )
@@ -135,6 +147,8 @@ class ItemLoaderTest {
     fun `读到详情、量好网速后开始播放`() = runTest {
         val detail = answer(episode("e1"))
         val loader = loader()
+        // 上一个停在错误页上
+        stage.ui.value = PlayerUiState.Failed(PlayerError.NoMedia)
         loader.load(PlaybackRequest("e1", startPositionMillis = 5_000))
         assertEquals(PlayerUiState.Loading, stage.ui.value)
         expect("加载 e1")
@@ -143,6 +157,24 @@ class ItemLoaderTest {
         assertEquals(testSession, item.session)
         assertEquals(5_000L, item.request.startPositionMillis)
         assertEquals(Bandwidth(total = 5_000_000), item.bandwidth)
+        assertNull(item.video)
+    }
+
+    @Test
+    fun `上一集快播完时读好的，连视频开头一起拿来用，不再读一次`() = runTest {
+        answer(episode("e1"))
+        val detail = answer(episode("e2"))
+        val loader = loader()
+        upNext.find(testSession, episode("e1"), queued = listOf("e2"))
+        nextItem.watch(testSession)
+        advanceTimeBy(60_000)
+        assertEquals(listOf("e2"), library.requested)
+        loader.load(PlaybackRequest("e2"))
+        runCurrent()
+        val item = started.single()
+        assertSame(detail, item.detail)
+        assertSame(preloaded, item.video)
+        assertEquals(listOf("e2"), library.requested)
     }
 
     @Test
