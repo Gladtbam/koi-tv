@@ -43,6 +43,7 @@ import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.connectionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -90,7 +91,7 @@ internal fun ServerAddressesContent(
     LaunchedEffect(state.result) { if (state.result == AddAddressResult.Added) input.clearText() }
     val result = resultText(state.result)?.let { text ->
         listOfNotNull(
-            stringResource(text),
+            text,
             stringResource(R.string.server_addresses_add_anyway_hint).takeIf { canAddAnyway },
         ).joinToString("\n")
     }
@@ -238,18 +239,20 @@ private fun AddressAction.label(): Int = when (this) {
     AddressAction.REMOVE -> R.string.server_addresses_remove
 }
 
-@StringRes
-private fun resultText(result: AddAddressResult?): Int? = when (result) {
+@Composable
+private fun resultText(result: AddAddressResult?): String? = when (result) {
     null -> null
-    AddAddressResult.Added -> R.string.server_addresses_added
-    AddAddressResult.Duplicate -> R.string.server_addresses_duplicate
-    AddAddressResult.OtherServer -> R.string.server_addresses_other_server
-    is AddAddressResult.Failed -> when (result.error) {
-        ServerError.INVALID_ADDRESS -> R.string.server_addresses_error_invalid
-        ServerError.NOT_A_SERVER -> R.string.server_addresses_error_not_a_server
-        ServerError.SECURE_CONNECTION_FAILED -> R.string.server_addresses_error_secure_connection
-        else -> R.string.server_addresses_error_unreachable
-    }
+    AddAddressResult.Added -> stringResource(R.string.server_addresses_added)
+    AddAddressResult.Duplicate -> stringResource(R.string.server_addresses_duplicate)
+    AddAddressResult.OtherServer -> stringResource(R.string.server_addresses_other_server)
+    is AddAddressResult.Failed -> result.error.connectionText(
+        otherwise = when (result.error) {
+            ServerError.INVALID_ADDRESS -> R.string.server_addresses_error_invalid
+            ServerError.NOT_A_SERVER -> R.string.server_addresses_error_not_a_server
+            ServerError.SECURE_CONNECTION_FAILED -> R.string.server_addresses_error_secure_connection
+            else -> R.string.server_addresses_error_unreachable
+        },
+    )
 }
 
 @Preview(device = "id:tv_1080p")

@@ -82,7 +82,7 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
         coroutineScope {
             val probes = candidates.map { base ->
                 async {
-                    withTimeoutOrNull(PROBE_TIMEOUT) { probe(base) } ?: ServerResult.Failure(ServerError.UNREACHABLE)
+                    withTimeoutOrNull(PROBE_TIMEOUT) { probe(base) } ?: ServerResult.Failure(ServerError.NO_RESPONSE)
                 }
             }
             val errors = mutableListOf<ServerError>()
@@ -95,7 +95,7 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
                     is ServerResult.Failure -> errors += result.error
                 }
             }
-            ServerResult.Failure(mostUseful(errors))
+            ServerResult.Failure(ServerError.mostUseful(errors))
         }
     }
 
@@ -241,11 +241,3 @@ internal fun parseDiscoveryReply(text: String): DiscoveredServer? {
     val address = reply.address?.takeIf { it.isNotBlank() } ?: return null
     return DiscoveredServer(id = id, name = reply.name?.takeIf { it.isNotBlank() } ?: address, address = address)
 }
-
-/** 所有候选地址都不可用时，挑最能说明问题的原因：真的连上了的地址给出的原因比“连不上”有用。 */
-private fun mostUseful(errors: List<ServerError>): ServerError = listOf(
-    ServerError.UNSUPPORTED_VERSION,
-    ServerError.NOT_A_SERVER,
-    ServerError.SECURE_CONNECTION_FAILED,
-    ServerError.UNREACHABLE,
-).firstOrNull { it in errors } ?: ServerError.UNREACHABLE

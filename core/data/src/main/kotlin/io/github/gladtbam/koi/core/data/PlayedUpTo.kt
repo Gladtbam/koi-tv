@@ -74,10 +74,9 @@ internal suspend fun MediaLibraryService.markPlayedUpTo(
                         is ServerResult.Success -> unreachable.set(0)
                         is ServerResult.Failure -> {
                             failure.compareAndSet(null, result)
-                            when (result.error) {
-                                ServerError.UNREACHABLE -> unreachable.incrementAndGet()
-                                ServerError.SESSION_EXPIRED -> expired.set(true)
-                                else -> Unit
+                            when {
+                                result.error.isUnreachable -> unreachable.incrementAndGet()
+                                result.error == ServerError.SESSION_EXPIRED -> expired.set(true)
                             }
                         }
                     }

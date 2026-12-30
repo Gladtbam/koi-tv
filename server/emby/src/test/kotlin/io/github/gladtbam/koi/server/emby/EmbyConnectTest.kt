@@ -231,6 +231,17 @@ class EmbyConnectTest {
     }
 
     @Test
+    fun `连不上时说出原因`() = runBlocking {
+        val authenticator = authenticator { _, _ -> emptyList() }
+        suspend fun error(address: String) = (authenticator.connect(address) as ServerResult.Failure).error
+
+        val stopped = server { 200 to INFO }.also { servers.last().stop(0) }
+        assertEquals(ServerError.CONNECTION_REFUSED, error(stopped))
+        assertEquals(ServerError.SERVER_DOWN, error(server { 502 to "" }))
+        assertEquals(ServerError.HOST_NOT_FOUND, error("http://koi-test.invalid"))
+    }
+
+    @Test
     fun `换了域名的服务器：登录过的先问，正在登录的直接用新的`() = runBlocking {
         // 127.0.0.1 和 localhost 是两个主机名，通的是同一个地方
         val now = server { 200 to INFO }.replace("127.0.0.1", "localhost")

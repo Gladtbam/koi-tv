@@ -112,7 +112,7 @@ internal class RoutingServerAuthenticator @Inject constructor(
 
     override suspend fun connect(address: String): ServerResult<ServerInfo> {
         val jellyfin = servers.of(ServerType.JELLYFIN).connect(address)
-        if (jellyfin !is ServerResult.Failure || jellyfin.error !in TRY_EMBY_AFTER) return jellyfin
+        if (jellyfin !is ServerResult.Failure || !jellyfin.error.mayBeEmby) return jellyfin
         val emby = servers.of(ServerType.EMBY).connect(address)
         return when {
             emby is ServerResult.Success -> emby
@@ -141,15 +141,10 @@ internal class RoutingServerAuthenticator @Inject constructor(
 
     override suspend fun logout(session: Session) = servers.of(session.server.type).logout(session)
 
-    private companion object {
-        /** 地址本身没写错就再按 Emby 试一次：两家试的端口和路径不完全一样，也有只接受其中一种的反向代理。 */
-        val TRY_EMBY_AFTER = setOf(
-            ServerError.NOT_A_SERVER,
-            ServerError.UNSUPPORTED_VERSION,
-            ServerError.UNREACHABLE,
-            ServerError.SECURE_CONNECTION_FAILED,
-        )
-    }
+    /** 地址本身没写错就再按 Emby 试一次：两家试的端口和路径不完全一样，也有只接受其中一种的反向代理。 */
+    private val ServerError.mayBeEmby: Boolean
+        get() = isUnreachable || this == ServerError.NOT_A_SERVER || this == ServerError.UNSUPPORTED_VERSION ||
+            this == ServerError.SECURE_CONNECTION_FAILED
 }
 
 @Singleton

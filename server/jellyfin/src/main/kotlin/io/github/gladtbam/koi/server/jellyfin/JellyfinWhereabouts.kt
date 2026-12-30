@@ -8,7 +8,9 @@ import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.server.common.ServerAt
 import io.github.gladtbam.koi.server.common.await
 import io.github.gladtbam.koi.server.common.forServer
+import io.github.gladtbam.koi.server.common.httpStatusError
 import io.github.gladtbam.koi.server.common.redirectedBase
+import io.github.gladtbam.koi.server.common.toConnectionError
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -38,7 +40,13 @@ internal class JellyfinWhereabouts(private val http: OkHttpClient) {
             ?: return@withContext ServerResult.Failure(ServerError.INVALID_ADDRESS)
         try {
             http.newCall(Request.Builder().url(url).build()).await().use { response ->
-                if (!response.isSuccessful) return@use ServerResult.Failure(ServerError.NOT_A_SERVER)
+                if (!response.isSuccessful) {
+                    // 公开信息谁都能读：不是反向代理说服务器没有回应的话，就是这里没有 Jellyfin
+                    val error = httpStatusError(response.code, ServerError.NOT_A_SERVER, ServerError.NOT_A_SERVER)
+                    return@use ServerResult.Failure(
+                        if (error == ServerError.SERVER_DOWN) error else ServerError.NOT_A_SERVER,
+                    )
+                }
                 val info = JSON.decodeFromString<PublicInfoDto>(response.body.string())
                 // 没被转走时原样返回，不改用户填的写法
                 val address = if (response.request.url == url) {
@@ -57,7 +65,7 @@ internal class JellyfinWhereabouts(private val http: OkHttpClient) {
         } catch (e: IOException) {
             // 异常信息里可能有地址，只记类型
             Log.w(TAG, "问地址上是哪台服务器时连不上：${e.javaClass.simpleName}")
-            ServerResult.Failure(ServerError.UNREACHABLE)
+            ServerResult.Failure(e.toConnectionError())
         }
     }
 

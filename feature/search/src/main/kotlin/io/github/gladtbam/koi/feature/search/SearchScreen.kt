@@ -80,7 +80,7 @@ import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.letterKeyOf
 import io.github.gladtbam.koi.core.ui.letterKeyboardWidth
-import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.loadErrorText
 import io.github.gladtbam.koi.core.ui.press
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -524,7 +524,7 @@ private fun ErrorMessage(error: ServerError, focusMemory: FocusMemory, onRetry: 
         modifier = Modifier.padding(ResultsPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        val text = stringResource(error.loadErrorMessage())
+        val text = error.loadErrorText()
         StatusText(text, Modifier.spokenNow(text))
         Button(onClick = onRetry, modifier = Modifier.restorableFocus(focusMemory, key = RETRY_KEY)) {
             Text(stringResource(UiR.string.ui_retry))

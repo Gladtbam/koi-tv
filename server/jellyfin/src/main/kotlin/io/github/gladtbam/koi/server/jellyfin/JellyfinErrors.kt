@@ -5,13 +5,14 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.server.common.httpStatusError
 import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
+import io.github.gladtbam.koi.server.common.toConnectionError
+import java.io.IOException
 import java.time.DateTimeException
 import kotlin.coroutines.cancellation.CancellationException
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidContentException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.exception.SecureConnectionException
-import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.discovery.RecommendedServerIssue
 
 /**
@@ -60,23 +61,17 @@ internal fun ApiClientException.toServerError(
 ): ServerError = when (this) {
     is InvalidStatusException -> httpStatusError(status, unauthorized, notFound)
     is SecureConnectionException -> ServerError.SECURE_CONNECTION_FAILED
-    is TimeoutException -> ServerError.UNREACHABLE
     // 返回的不是预期的 JSON：连接时说明这个地址上不是 Jellyfin，登录后是服务器返回的数据不对
     is InvalidContentException -> if (notFound == ServerError.NOT_A_SERVER) {
         ServerError.NOT_A_SERVER
     } else {
         ServerError.UNKNOWN
     }
-    // 其余是网络层错误，例如连接被拒绝、域名解析失败
-    else -> ServerError.UNREACHABLE
+    // 其余是网络层错误，例如连接被拒绝、域名解析失败，SDK 把原来的异常带在里面
+    else -> (cause as? IOException)?.toConnectionError() ?: ServerError.UNREACHABLE
 }
 
-/**
- * 所有候选地址都不可用时，挑最能说明问题的原因。
- *
- * 只要有一个候选地址真的连上了服务器，它给出的原因（版本太旧、不是 Jellyfin）
- * 就比其他候选地址的“连不上”更有用。
- */
+/** 所有候选地址都不可用时，挑最能说明问题的原因，见 [ServerError.mostUseful]。 */
 internal fun List<RecommendedServerIssue>.toServerError(): ServerError {
     val errors = map { issue ->
         when (issue) {
@@ -94,11 +89,12 @@ internal fun List<RecommendedServerIssue>.toServerError(): ServerError {
                 else -> ServerError.UNREACHABLE
             }
             is RecommendedServerIssue.SecureConnectionFailed -> ServerError.SECURE_CONNECTION_FAILED
-            is RecommendedServerIssue.ServerUnreachable -> ServerError.UNREACHABLE
+            is RecommendedServerIssue.ServerUnreachable ->
+                (issue.throwable as? ApiClientException)?.toServerError() ?: ServerError.UNREACHABLE
             else -> ServerError.UNKNOWN
         }
     }
-    return ISSUE_PRIORITY.firstOrNull { it in errors } ?: ServerError.UNREACHABLE
+    return ServerError.mostUseful(errors)
 }
 
 /**
@@ -113,11 +109,3 @@ internal fun List<RecommendedServerIssue>.withoutImpliedIssues(): List<Recommend
     }
     return if (noAnswer) filterNot { it == RecommendedServerIssue.MissingVersion } else this
 }
-
-private val ISSUE_PRIORITY = listOf(
-    ServerError.UNSUPPORTED_VERSION,
-    ServerError.NOT_A_SERVER,
-    ServerError.SECURE_CONNECTION_FAILED,
-    ServerError.UNREACHABLE,
-    ServerError.UNKNOWN,
-)

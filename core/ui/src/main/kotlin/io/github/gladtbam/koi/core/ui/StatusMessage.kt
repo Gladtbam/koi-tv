@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.core.ui
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +33,7 @@ val LocalReconnections = compositionLocalOf { 0 }
 /** 还停在连不上的提示 [error] 上时，用户在弹窗里信任了证书、改用了新地址就自动重试，不用再按一次。 */
 @Composable
 fun RetryWhenReconnected(error: ServerError, onRetry: () -> Unit) {
-    if (error != ServerError.UNREACHABLE && error != ServerError.SECURE_CONNECTION_FAILED) return
+    if (!error.isUnreachable && error != ServerError.SECURE_CONNECTION_FAILED) return
     val reconnections = LocalReconnections.current
     val before = remember { reconnections }
     LaunchedEffect(reconnections) { if (reconnections != before) onRetry() }
@@ -51,7 +50,7 @@ fun LoadErrorMessage(
 ) {
     RetryWhenReconnected(error, onRetry)
     StatusMessage(
-        text = stringResource(error.loadErrorMessage()),
+        text = error.loadErrorText(),
         modifier = modifier,
         primaryAction = StatusAction(stringResource(R.string.ui_retry), onRetry),
         secondaryAction = secondaryAction,
@@ -108,15 +107,4 @@ fun StatusMessage(
             }
         }
     }
-}
-
-/** 已登录后读取内容失败时的提示。令牌失效不在这里处理，会直接退回登录。 */
-@StringRes
-fun ServerError.loadErrorMessage(): Int = when (this) {
-    ServerError.UNREACHABLE -> R.string.ui_error_unreachable
-    ServerError.SECURE_CONNECTION_FAILED -> R.string.ui_error_secure_connection
-    ServerError.ITEM_NOT_FOUND -> R.string.ui_error_item_not_found
-    ServerError.TRANSCODE_NOT_ALLOWED -> R.string.ui_error_transcode_not_allowed
-    ServerError.TRANSCODE_UNAVAILABLE -> R.string.ui_error_transcode_unavailable
-    else -> R.string.ui_error_unknown
 }

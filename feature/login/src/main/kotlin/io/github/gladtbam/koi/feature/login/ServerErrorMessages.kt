@@ -6,7 +6,14 @@ import io.github.gladtbam.koi.core.model.ServerError
 @StringRes
 internal fun ServerError.messageRes(): Int = when (this) {
     ServerError.INVALID_ADDRESS -> R.string.login_error_invalid_address
-    ServerError.UNREACHABLE -> R.string.login_error_unreachable
+    // 看得出原因的由 connectionText 写明，这里只用来兜底
+    ServerError.UNREACHABLE,
+    ServerError.HOST_NOT_FOUND,
+    ServerError.CONNECTION_REFUSED,
+    ServerError.NO_RESPONSE,
+    ServerError.PROXY_FAILED,
+    ServerError.SERVER_DOWN,
+    -> R.string.login_error_unreachable
     ServerError.SECURE_CONNECTION_FAILED -> R.string.login_error_secure_connection
     ServerError.NOT_A_SERVER -> R.string.login_error_not_a_server
     ServerError.UNSUPPORTED_VERSION -> R.string.login_error_unsupported_version

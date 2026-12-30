@@ -159,15 +159,10 @@ internal class DefaultStoppedReports(
 
     private suspend fun catchUp(session: Session, stops: List<StoredStop>) {
         for (stop in stops) {
-            when (catchUp(session, stop)) {
-                ServerError.SESSION_EXPIRED -> {
-                    rejectedTokens += session.accessToken
-                    return
-                }
-                // 又断网了，剩下的也不用试
-                ServerError.UNREACHABLE -> return
-                else -> Unit
-            }
+            val error = catchUp(session, stop) ?: continue
+            if (error == ServerError.SESSION_EXPIRED) rejectedTokens += session.accessToken
+            // 又断网了，剩下的也不用试
+            if (error == ServerError.SESSION_EXPIRED || error.isUnreachable) return
         }
     }
 

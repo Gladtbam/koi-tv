@@ -58,10 +58,11 @@ class JellyfinWhereaboutsTest {
     @Test
     fun `不是 Jellyfin 的、连不上的和写错的地址`() {
         assertEquals(ServerError.NOT_A_SERVER, ask(server { 200 to "<html>login</html>" }))
-        assertEquals(ServerError.NOT_A_SERVER, ask(server { 502 to "" }))
+        assertEquals(ServerError.NOT_A_SERVER, ask(server { 403 to "" }))
+        assertEquals(ServerError.SERVER_DOWN, ask(server { 502 to "" }))
         val stopped = server { 200 to INFO }
         servers.last().stop(0)
-        assertEquals(ServerError.UNREACHABLE, ask(stopped))
+        assertEquals(ServerError.CONNECTION_REFUSED, ask(stopped))
         assertEquals(ServerError.INVALID_ADDRESS, ask("nas local"))
     }
 

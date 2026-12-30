@@ -9,6 +9,21 @@ Report problems and suggest improvements in [Issues](https://github.com/Gladtbam
 - playback info: open **Playback info** in the player controls during playback and take a photo of the decoding, subtitles and network speed. With Jellyfin, you can also upload the diagnostic report to the server log and copy it from there;
 - a photo of the page **Settings → About → Device capabilities**.
 
+## Can't connect to the server
+
+When Koi can't connect, it tells you what it found:
+
+| Message | What to check |
+| --- | --- |
+| The TV isn't connected to a network | Wi-Fi or the network cable in the system settings |
+| Can't find the server's domain name | Whether the address is correct, and the TV's DNS settings. A new domain can take a while to work |
+| The server refused the connection | The device is on, but nothing is listening on this port. Make sure Jellyfin or Emby is running and the port is correct |
+| The server didn't respond | Whether the server is turned on, whether it is on the same network as the TV, and whether a firewall blocks the connection |
+| Can't connect to the server through the proxy | The address, username and password in **Settings → Accounts → Proxy**, and whether the proxy is running |
+| The reverse proxy responded, but the server behind it didn't | Whether Jellyfin or Emby is running. If it has just started, wait a moment and try again |
+
+If the server has moved to a new domain, see [When the server's address changes](./connect.md#when-the-server-s-address-changes). If its certificate can't be verified, see [Self-signed certificates](./connect.md#self-signed-certificates).
+
 ## Playback info
 
 Press **Playback info** in the player controls during playback to see how video and audio are decoded, how subtitles are rendered, which fonts are missing and have been replaced, the network speed and more. With Jellyfin, you can upload the diagnostic report to the server log. Include this information when you report a playback problem.

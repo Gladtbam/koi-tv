@@ -26,7 +26,9 @@ internal fun OkHttpClient.Builder.through(routes: ServerRoutes): OkHttpClient.Bu
 private class ServerProxySelection(private val routes: ServerRoutes) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val proxy = routes.proxyFor(chain.request().url.toUrl()) ?: return chain.proceed(chain.request())
-        return chain.withProxy(proxy.toJavaProxy()).withProxyAuthenticator(ProxyLogin(proxy)).proceed(chain.request())
+        return throughProxy {
+            chain.withProxy(proxy.toJavaProxy()).withProxyAuthenticator(ProxyLogin(proxy)).proceed(chain.request())
+        }
     }
 }
 

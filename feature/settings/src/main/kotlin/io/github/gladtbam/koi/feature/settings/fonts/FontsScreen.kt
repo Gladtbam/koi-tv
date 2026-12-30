@@ -54,7 +54,7 @@ import io.github.gladtbam.koi.core.ui.LanAddress
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
-import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.loadErrorText
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -352,7 +352,7 @@ private fun serverProblems(status: FallbackFontStatus): List<String> = buildList
     if (status.failedDownloads > 0) add(stringResource(R.string.fonts_server_failed_downloads, status.failedDownloads))
     if (status.skippedForSpace > 0) add(stringResource(R.string.fonts_server_no_space, status.skippedForSpace))
     status.error?.takeIf { it != ServerError.NOT_SUPPORTED }?.let {
-        add(stringResource(R.string.fonts_server_error, stringResource(it.loadErrorMessage())))
+        add(stringResource(R.string.fonts_server_error, it.loadErrorText()))
     }
 }
 

@@ -44,7 +44,7 @@ import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.joinWithDot
-import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.loadErrorText
 import io.github.gladtbam.koi.core.ui.remoteKeyHelpSpeech
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -231,11 +231,11 @@ internal fun ErrorOverlay(
     @StringRes networkMessage: Int = R.string.player_error_network,
 ) {
     val message = when (error) {
-        is PlayerError.Load -> stringResource(error.error.loadErrorMessage())
+        is PlayerError.Load -> error.error.loadErrorText()
         PlayerError.NoMedia -> stringResource(R.string.player_error_no_media)
         is PlayerError.Playback -> listOfNotNull(
             stringResource(if (error.kind == PlaybackErrorKind.NETWORK) networkMessage else error.kind.messageRes()),
-            error.transcodeError?.let { stringResource(it.afterPlaybackErrorMessage(error.kind)) },
+            error.transcodeError?.afterPlaybackErrorText(error.kind),
             stringResource(R.string.player_error_code, error.codeName),
         ).joinToString("\n")
     }
@@ -266,11 +266,12 @@ internal fun ErrorOverlay(
 }
 
 /** 直接播放出错后才发现服务器也帮不上。解码出错时上一句已经说了设备解不了，这里不再重复。 */
-private fun ServerError.afterPlaybackErrorMessage(kind: PlaybackErrorKind): Int = when {
-    kind != PlaybackErrorKind.DECODER -> loadErrorMessage()
-    this == ServerError.TRANSCODE_NOT_ALLOWED -> R.string.player_error_transcode_not_allowed
-    this == ServerError.TRANSCODE_UNAVAILABLE -> R.string.player_error_transcode_unavailable
-    else -> loadErrorMessage()
+@Composable
+private fun ServerError.afterPlaybackErrorText(kind: PlaybackErrorKind): String = when {
+    kind != PlaybackErrorKind.DECODER -> loadErrorText()
+    this == ServerError.TRANSCODE_NOT_ALLOWED -> stringResource(R.string.player_error_transcode_not_allowed)
+    this == ServerError.TRANSCODE_UNAVAILABLE -> stringResource(R.string.player_error_transcode_unavailable)
+    else -> loadErrorText()
 }
 
 private fun PlaybackErrorKind.messageRes(): Int = when (this) {

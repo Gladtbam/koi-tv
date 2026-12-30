@@ -18,8 +18,12 @@ const val TICKS_PER_MILLISECOND = 10_000L
 fun httpStatusError(status: Int, unauthorized: ServerError, notFound: ServerError): ServerError = when (status) {
     HTTP_UNAUTHORIZED -> unauthorized
     HTTP_NOT_FOUND -> notFound
+    in GATEWAY_ERRORS -> ServerError.SERVER_DOWN
     else -> ServerError.UNKNOWN
 }
+
+/** 反向代理说后面的服务器没有回应：502 到 504，还有 Cloudflare 自己的几个。Jellyfin 正在启动时自己也回 503。 */
+private val GATEWAY_ERRORS = setOf(502, 503, 504, 520, 521, 522, 523, 524, 530)
 
 /**
  * 还没登录、只读服务器的公开信息时回了 [status]，说明这个地址上回应的不是服务器：公开信息谁都能读，
@@ -100,7 +104,7 @@ suspend fun checkCandidates(
                         AddressCheck.OtherServer
                     }
                 is ServerResult.Failure ->
-                    if (result.error in NOTHING_SENT) AddressCheck.NoAnswer else AddressCheck.OtherServer
+                    if (result.error.isNoAnswer) AddressCheck.NoAnswer else AddressCheck.OtherServer
             }
         }
     }
@@ -138,4 +142,4 @@ fun redirectedBase(baseUrl: String, finalUrl: String, path: String): String = fi
     it.endsWith(path, ignoreCase = true)
 }?.dropLast(path.length)?.takeIf { it.isNotEmpty() } ?: baseUrl
 
-private val NOTHING_SENT = setOf(ServerError.UNREACHABLE, ServerError.SECURE_CONNECTION_FAILED)
+private val ServerError.isNoAnswer: Boolean get() = isUnreachable || this == ServerError.SECURE_CONNECTION_FAILED

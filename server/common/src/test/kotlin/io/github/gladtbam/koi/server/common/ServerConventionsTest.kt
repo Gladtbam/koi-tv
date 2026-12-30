@@ -34,6 +34,13 @@ class ServerConventionsTest {
             ServerError.UNKNOWN,
             httpStatusError(500, ServerError.INVALID_CREDENTIALS, ServerError.NOT_A_SERVER),
         )
+        // 反向代理在，后面的服务器不在；521 是 Cloudflare 的
+        for (status in listOf(502, 503, 504, 521)) {
+            assertEquals(
+                ServerError.SERVER_DOWN,
+                httpStatusError(status, ServerError.INVALID_CREDENTIALS, ServerError.NOT_A_SERVER),
+            )
+        }
     }
 
     @Test

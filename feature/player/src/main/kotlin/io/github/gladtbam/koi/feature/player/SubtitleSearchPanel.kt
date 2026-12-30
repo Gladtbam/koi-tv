@@ -29,7 +29,7 @@ import io.github.gladtbam.koi.core.ui.LOADING_SPEECH_DELAY_MS
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.joinWithDot
-import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.loadErrorText
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.spokenWhenChanged
@@ -137,24 +137,18 @@ private fun StatusRow(phase: RemoteSubtitlePhase, onRetry: () -> Unit) {
                 R.string.player_subtitle_search_empty_detail,
             )
         is RemoteSubtitlePhase.SearchFailed ->
-            stringResource(R.string.player_subtitle_search_failed) to stringResource(
-                phase.error.remoteSubtitleMessage(),
-            )
+            stringResource(R.string.player_subtitle_search_failed) to phase.error.remoteSubtitleText()
         is RemoteSubtitlePhase.Downloading -> stringResource(R.string.player_subtitle_downloading) to
             phase.subtitle.name
         is RemoteSubtitlePhase.Waiting -> stringResource(R.string.player_subtitle_waiting) to phase.subtitle.name
         is RemoteSubtitlePhase.DownloadFailed ->
-            stringResource(R.string.player_subtitle_download_failed) to stringResource(
-                phase.error.remoteSubtitleMessage(),
-            )
+            stringResource(R.string.player_subtitle_download_failed) to phase.error.remoteSubtitleText()
         RemoteSubtitlePhase.NotAppeared ->
             stringResource(R.string.player_subtitle_not_appeared) to stringResource(
                 R.string.player_subtitle_not_appeared_detail,
             )
         is RemoteSubtitlePhase.SwitchFailed ->
-            stringResource(R.string.player_subtitle_switch_failed) to stringResource(
-                phase.error.remoteSubtitleMessage(),
-            )
+            stringResource(R.string.player_subtitle_switch_failed) to phase.error.remoteSubtitleText()
     }
     val spoken =
         Modifier.spokenNow(
@@ -227,15 +221,17 @@ private fun PanelText(text: String, maxLines: Int) {
     )
 }
 
-@StringRes
-private fun ServerError.remoteSubtitleMessage(): Int = when (this) {
-    ServerError.NOT_ALLOWED -> R.string.player_subtitle_error_not_allowed
-    ServerError.UNREACHABLE,
+@Composable
+private fun ServerError.remoteSubtitleText(): String = when {
+    this == ServerError.NOT_ALLOWED -> stringResource(R.string.player_subtitle_error_not_allowed)
+    isUnreachable || this in EXPLAINED -> loadErrorText()
+    // 字幕插件出错（比如字幕网站的账号不对）时服务器一般返回 500
+    else -> stringResource(R.string.player_subtitle_error_server)
+}
+
+private val EXPLAINED = setOf(
     ServerError.SECURE_CONNECTION_FAILED,
     ServerError.ITEM_NOT_FOUND,
     ServerError.TRANSCODE_NOT_ALLOWED,
     ServerError.TRANSCODE_UNAVAILABLE,
-    -> loadErrorMessage()
-    // 字幕插件出错（比如字幕网站的账号不对）时服务器一般返回 500
-    else -> R.string.player_subtitle_error_server
-}
+)

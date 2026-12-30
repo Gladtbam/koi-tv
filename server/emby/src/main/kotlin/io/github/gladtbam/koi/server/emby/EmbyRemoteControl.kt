@@ -66,7 +66,8 @@ internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp)
         while (isActive) {
             val refused = declare(session)
             if (refused == ServerError.SESSION_EXPIRED) return@channelFlow
-            if (refused in NOT_CONNECTED) {
+            // 根本没连上服务器，长连接也不用试
+            if (refused != null && (refused.isUnreachable || refused == ServerError.SECURE_CONNECTION_FAILED)) {
                 delay(retryDelay)
                 retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
                 continue
@@ -204,9 +205,6 @@ internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp)
     }.toString()
 
     private companion object {
-        /** 根本没连上服务器，长连接也不用试。 */
-        val NOT_CONNECTED = setOf(ServerError.UNREACHABLE, ServerError.SECURE_CONNECTION_FAILED)
-
         const val RETRY_MIN_MS = 5_000L
         const val RETRY_MAX_MS = 60_000L
         const val STABLE_NANOS = 60_000_000_000L

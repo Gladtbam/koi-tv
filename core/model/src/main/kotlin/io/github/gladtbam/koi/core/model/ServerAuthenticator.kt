@@ -77,8 +77,23 @@ enum class ServerError {
     /** 输入的不是合法地址。 */
     INVALID_ADDRESS,
 
-    /** 连不上：地址写错、服务器没启动或网络不通。 */
+    /** 连不上，看不出原因。看得出时用下面几个；只关心连没连上的看 [isUnreachable]。 */
     UNREACHABLE,
+
+    /** 找不到地址里的域名。 */
+    HOST_NOT_FOUND,
+
+    /** 那台设备在，但端口上没有服务。 */
+    CONNECTION_REFUSED,
+
+    /** 一直等不到回应：没开机、网络不通或者被防火墙拦下。 */
+    NO_RESPONSE,
+
+    /** 连不上用户填的代理，或者代理没能接通服务器。 */
+    PROXY_FAILED,
+
+    /** 服务器前面的反向代理有回应，后面的服务器没有。 */
+    SERVER_DOWN,
 
     /** HTTPS 证书无法验证。 */
     SECURE_CONNECTION_FAILED,
@@ -123,7 +138,37 @@ enum class ServerError {
     ;
 
     /** 多半是一时的问题（网络断了、服务器忙或者正在重启），过一会儿再请求可能就好了。 */
-    val isTemporary: Boolean get() = this == UNREACHABLE || this == NOT_A_SERVER || this == UNKNOWN
+    val isTemporary: Boolean get() = isUnreachable || this == NOT_A_SERVER || this == UNKNOWN
+
+    /** 没有连上服务器，不管是什么原因。 */
+    val isUnreachable: Boolean
+        get() = when (this) {
+            UNREACHABLE, HOST_NOT_FOUND, CONNECTION_REFUSED, NO_RESPONSE, PROXY_FAILED, SERVER_DOWN -> true
+            else -> false
+        }
+
+    companion object {
+        /**
+         * 几个候选地址都不行时，挑最能说明问题的原因：真的连上了的地址给出的（版本太旧、不是服务器）比“连不上”有用；
+         * 都连不上时，走得最远的那个最接近用户要找的。
+         */
+        fun mostUseful(errors: Collection<ServerError>): ServerError =
+            BY_USEFULNESS.firstOrNull { it in errors } ?: UNREACHABLE
+
+        private val BY_USEFULNESS = listOf(
+            UNSUPPORTED_VERSION,
+            NOT_A_SERVER,
+            // 写明 http:// 的地址也会用 https 试，那边一定是证书错误：反向代理说服务器没有回应的更有用
+            SERVER_DOWN,
+            SECURE_CONNECTION_FAILED,
+            PROXY_FAILED,
+            CONNECTION_REFUSED,
+            HOST_NOT_FOUND,
+            NO_RESPONSE,
+            UNREACHABLE,
+            UNKNOWN,
+        )
+    }
 }
 
 /** 快速连接的进度。 */

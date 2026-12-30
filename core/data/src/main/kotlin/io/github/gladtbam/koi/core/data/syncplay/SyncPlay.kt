@@ -189,7 +189,7 @@ class SyncPlay internal constructor(
         var pause = LEAVE_RETRY_MIN_MS
         while (_state.value !is SyncPlayState.InGroup) {
             val result = service.leaveGroup(current)
-            if (result !is ServerResult.Failure || result.error != ServerError.UNREACHABLE) return
+            if (result !is ServerResult.Failure || !result.error.isUnreachable) return
             delay(pause)
             pause = (pause * 2).coerceAtMost(LEAVE_RETRY_MAX_MS)
         }

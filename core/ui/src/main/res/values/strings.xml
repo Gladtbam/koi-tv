@@ -62,6 +62,12 @@
     <string name="ui_loading">Loading…</string>
     <string name="ui_retry">Retry</string>
     <string name="ui_error_unreachable">Can\'t reach the server. Check the network, or make sure the server is still running.</string>
+    <string name="ui_error_offline">The TV isn\'t connected to a network. Check Wi-Fi or the network cable in the system settings.</string>
+    <string name="ui_error_host_not_found">Can\'t find the server\'s domain name. Check the server address, and the TV\'s network and DNS settings.</string>
+    <string name="ui_error_connection_refused">The server refused the connection. Make sure Jellyfin or Emby is running, and check the port in the address.</string>
+    <string name="ui_error_no_response">The server didn\'t respond. Make sure it is turned on, and check the network and firewall between the TV and the server.</string>
+    <string name="ui_error_proxy_failed">Can\'t connect to the server through the proxy. Check the proxy\'s address, username and password, and make sure the proxy is running.</string>
+    <string name="ui_error_server_down">The reverse proxy responded, but the server behind it didn\'t. Make sure Jellyfin or Emby is running. If it has just started, try again later.</string>
     <string name="ui_error_secure_connection">Secure connection failed: the server\'s HTTPS certificate can\'t be verified. You can choose to trust it the next time you open Koi.</string>
     <string name="ui_certificate_title">Can\'t verify the server\'s certificate</string>
     <string name="ui_certificate_body">\"%1$s\" uses an HTTPS certificate this TV doesn\'t trust. It may be self-signed. Compare the SHA-256 fingerprint below with the one on your server, and trust it only if they match.</string>

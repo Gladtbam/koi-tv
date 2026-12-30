@@ -1,14 +1,26 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import android.content.ContextWrapper
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import java.io.IOException
+import java.net.ConnectException
+import java.net.ServerSocket
+import java.net.UnknownHostException
 import java.time.format.DateTimeParseException
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.jellyfin.sdk.Jellyfin
+import org.jellyfin.sdk.JellyfinOptions
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.exception.SecureConnectionException
 import org.jellyfin.sdk.api.client.exception.TimeoutException
+import org.jellyfin.sdk.api.client.extensions.systemApi
+import org.jellyfin.sdk.api.okhttp.OkHttpFactory
 import org.jellyfin.sdk.discovery.RecommendedServerIssue
+import org.jellyfin.sdk.model.ClientInfo
+import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.ServerVersion
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -32,6 +44,39 @@ class JellyfinErrorsTest {
     fun `网络层错误算作连不上`() {
         assertEquals(ServerError.UNREACHABLE, TimeoutException().toServerError())
         assertEquals(ServerError.UNREACHABLE, ApiClientException("连接被拒绝", IOException()).toServerError())
+    }
+
+    @Test
+    fun `从 SDK 包着的异常里看出连不上的原因`() {
+        val unknownHost = TimeoutException("HTTP host unreachable", UnknownHostException("nas.invalid"))
+        assertEquals(ServerError.HOST_NOT_FOUND, unknownHost.toServerError())
+        val refused = TimeoutException("", ConnectException("ECONNREFUSED (Connection refused)"))
+        val issues = listOf(
+            RecommendedServerIssue.ServerUnreachable(unknownHost),
+            RecommendedServerIssue.ServerUnreachable(refused),
+        )
+        assertEquals(ServerError.CONNECTION_REFUSED, issues.toServerError())
+        val down = RecommendedServerIssue.MissingSystemInfo(InvalidStatusException(502))
+        assertEquals(ServerError.SERVER_DOWN, (issues + down).toServerError())
+    }
+
+    @Test
+    fun `真的连不上的地址，SDK 照样说得出原因`() = runBlocking {
+        val port = ServerSocket(0).use { it.localPort }
+        System.setProperty("kotlin-logging-to-android-native", "true")
+        val http = OkHttpFactory(OkHttpClient())
+        val api = Jellyfin(
+            JellyfinOptions(
+                context = ContextWrapper(null),
+                clientInfo = ClientInfo("Koi", "1.0.0"),
+                deviceInfo = DeviceInfo("device", "电视"),
+                apiClientFactory = http,
+                socketConnectionFactory = http,
+                minimumServerVersion = ServerVersion(10, 0, 0, 0),
+            ),
+        ).createApi(baseUrl = "http://127.0.0.1:$port")
+        val result = callJellyfin("test") { ServerResult.Success(api.systemApi.getPublicSystemInfo().content) }
+        assertEquals(ServerResult.Failure(ServerError.CONNECTION_REFUSED), result)
     }
 
     @Test

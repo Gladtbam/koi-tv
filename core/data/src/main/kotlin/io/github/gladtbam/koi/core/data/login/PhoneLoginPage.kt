@@ -184,6 +184,31 @@ internal object PhoneLoginPage {
             "电视无法连接此地址。请检查地址和端口，并确认服务器已启动。",
             "電視無法連線至此位址。請檢查位址和連接埠，並確認伺服器已啟動。",
         )
+        ServerError.HOST_NOT_FOUND -> lang.pick(
+            "Can't find this domain name. Check the address, and the TV's network and DNS settings.",
+            "找不到这个域名。请检查地址，以及电视的网络和 DNS 设置。",
+            "找不到這個網域名稱。請檢查位址，以及電視的網路和 DNS 設定。",
+        )
+        ServerError.CONNECTION_REFUSED -> lang.pick(
+            "The server refused the connection. Make sure Jellyfin or Emby is running, and check the port.",
+            "服务器拒绝了连接。请确认 Jellyfin 或 Emby 正在运行，并检查端口。",
+            "伺服器拒絕了連線。請確認 Jellyfin 或 Emby 正在執行，並檢查連接埠。",
+        )
+        ServerError.NO_RESPONSE -> lang.pick(
+            "The server didn't respond. Check the address, and make sure the server is turned on.",
+            "服务器没有响应。请检查地址，并确认服务器已开机。",
+            "伺服器沒有回應。請檢查位址，並確認伺服器已開機。",
+        )
+        ServerError.PROXY_FAILED -> lang.pick(
+            "Can't connect to the server through the proxy. Check the proxy settings on the TV.",
+            "无法通过代理连接服务器。请在电视上检查代理的设置。",
+            "無法透過代理伺服器連線到伺服器。請在電視上檢查代理伺服器的設定。",
+        )
+        ServerError.SERVER_DOWN -> lang.pick(
+            "The reverse proxy responded, but the server behind it didn't. Make sure Jellyfin or Emby is running.",
+            "反向代理有响应，但后面的服务器没有。请确认 Jellyfin 或 Emby 正在运行。",
+            "反向代理有回應，但後面的伺服器沒有。請確認 Jellyfin 或 Emby 正在執行。",
+        )
         ServerError.SECURE_CONNECTION_FAILED -> lang.pick(
             "Secure connection failed: the server's HTTPS certificate can't be verified.",
             "安全连接失败：服务器的 HTTPS 证书无法验证。",

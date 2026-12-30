@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
 import io.github.gladtbam.koi.server.common.await
 import io.github.gladtbam.koi.server.common.httpStatusError
 import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
+import io.github.gladtbam.koi.server.common.toConnectionError
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -328,5 +329,5 @@ internal suspend fun <T> callEmby(
     ServerResult.Failure(ServerError.UNKNOWN)
 } catch (e: IOException) {
     Log.w(tag, "连不上 Emby 服务器", e)
-    ServerResult.Failure(ServerError.UNREACHABLE)
+    ServerResult.Failure(e.toConnectionError())
 }

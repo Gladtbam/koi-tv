@@ -109,7 +109,7 @@ class SettingsSyncViewModel @Inject constructor(
     fun clearServer() = act(SyncStep.CLEARING) { session ->
         when (val error = settingsSync.clearServer(session)) {
             null -> Progress(SyncStep.CLEARED)
-            else -> Progress(SyncStep.NOT_CLEARED, unreachable = error == ServerError.UNREACHABLE)
+            else -> Progress(SyncStep.NOT_CLEARED, unreachable = error.isUnreachable)
         }
     }
 
@@ -119,7 +119,7 @@ class SettingsSyncViewModel @Inject constructor(
             TurnOnResult.Choose -> Progress(SyncStep.CHOOSING)
             is TurnOnResult.Failed -> Progress(
                 SyncStep.NOT_TURNED_ON,
-                unreachable = result.error == ServerError.UNREACHABLE,
+                unreachable = result.error.isUnreachable,
             )
         }
     }

@@ -51,6 +51,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.connectionText
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
@@ -305,7 +306,7 @@ internal fun HintText(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun ErrorText(error: ServerError, modifier: Modifier = Modifier) {
-    val text = stringResource(error.messageRes())
+    val text = error.connectionText(otherwise = error.messageRes())
     Text(
         text = text,
         modifier = modifier.fillMaxWidth().spokenNow(text),

@@ -327,7 +327,7 @@ internal class DefaultServerAddresses(
             is ServerResult.Failure -> AddAddressResult.Failed(
                 error = result.error,
                 unverifiedAddress = completeAddress(address)?.takeIf {
-                    result.error in MAY_WORK_ELSEWHERE && it !in known(server)
+                    result.error.isTemporary && it !in known(server)
                 },
                 certificate = certificates.rejectedAt(address),
             )
@@ -421,9 +421,6 @@ internal class DefaultServerAddresses(
         val PROBE_TIMEOUT = 4.seconds
         val PREFER_EARLIER = 1.5.seconds
         val RETRY_INTERVAL = 10.seconds
-
-        /** 换个网络可能就连得上的失败。 */
-        val MAY_WORK_ELSEWHERE = setOf(ServerError.UNREACHABLE, ServerError.NOT_A_SERVER, ServerError.UNKNOWN)
 
         /** 这么久以内选过就不再选。 */
         const val RECENT_MILLIS = 10_000L
