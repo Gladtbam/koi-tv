@@ -58,6 +58,7 @@ import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.ThumbHeight
 import io.github.gladtbam.koi.core.ui.ThumbWidth
 import io.github.gladtbam.koi.core.ui.WatchProgressBar
+import io.github.gladtbam.koi.core.ui.belowCardBorder
 import io.github.gladtbam.koi.core.ui.cardFocusBorder
 import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.positionText
@@ -69,7 +70,8 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 /** 控制栏下方按下键进入的几排，从上到下。 */
 internal enum class OsdRow { CHAPTERS, EPISODES }
 
-private val CardShape = RoundedCornerShape(8.dp)
+private val CardRadius = 8.dp
+private val CardShape = RoundedCornerShape(CardRadius)
 private val CardGap = 16.dp
 
 /** 一排的列表位置和“当前那一项”的焦点。进入这一排时滚到当前项，把焦点给它。 */
@@ -294,7 +296,7 @@ private fun ChapterCard(
             shape = CardDefaults.shape(CardShape),
             colors = CardDefaults.colors(containerColor = KoiTheme.colors.videoBackground),
             scale = CardDefaults.scale(focusedScale = 1.05f),
-            border = CardDefaults.border(focusedBorder = cardFocusBorder(CardShape)),
+            border = CardDefaults.border(focusedBorder = cardFocusBorder(CardRadius)),
         ) {
             Box(modifier = Modifier.fillMaxSize().notSpoken(), contentAlignment = Alignment.Center) {
                 ChapterImage(chapter, number, trickplay, loadThumbnail)
@@ -303,7 +305,7 @@ private fun ChapterCard(
         }
         Text(
             text = name,
-            modifier = Modifier.notSpoken(),
+            modifier = Modifier.belowCardBorder().notSpoken(),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

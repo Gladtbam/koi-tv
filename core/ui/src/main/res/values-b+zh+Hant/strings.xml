@@ -172,7 +172,7 @@
     <string name="ui_remote_action_big_step_detail">沒有章節時跳過片長的十分之一，最多 10 分鐘</string>
     <string name="ui_remote_action_jump_by_digit">跳到片長的幾成（1 為 10%，0 為開頭）</string>
     <string name="ui_remote_action_jump_to_time">跳到指定時間</string>
-    <string name="ui_remote_action_jump_back">回到跳轉前的位置</string>
+    <string name="ui_remote_action_jump_back">回到跳過去之前的位置</string>
     <string name="ui_remote_action_frame_back">上一影格</string>
     <string name="ui_remote_action_frame_forward">下一影格</string>
     <string name="ui_remote_action_frame_detail">暫停後一格一格地看，按住可連續</string>

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +19,7 @@ import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.ui.positionText
+import io.github.gladtbam.koi.core.ui.spokenTime
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -31,8 +33,9 @@ private const val SKIP_PROMPT_MS = 8_000L
 /** 对齐字幕的提示显示多久。 */
 private const val SUBTITLE_OFFER_MS = 10_000L
 
-/** 回到跳转前位置的提示显示多久。 */
+/** 回到跳转前位置的提示显示多久；没东西盖着以后过一会儿才显示，见 [TrackSkipSegments]。 */
 private const val JUMP_BACK_MS = 6_000L
+private const val JUMP_BACK_DELAY_MS = 1_000L
 
 /** 右下角的几种提示。 */
 internal enum class CornerPrompt {
@@ -57,7 +60,7 @@ internal fun cornerPrompts(state: PlayerUiState.Ready, overlays: PlayerOverlays)
     if (overlays.covered || state.error != null) return emptyList()
     if (state.autoSkipped != null) return listOf(CornerPrompt.AUTO_SKIPPED)
     val prompts = listOfNotNull(
-        CornerPrompt.JUMP_BACK.takeIf { state.jumpedFrom?.offered == true },
+        CornerPrompt.JUMP_BACK.takeIf { overlays.jumpBack && state.jumpedFrom?.offered == true },
         CornerPrompt.SKIP.takeIf { overlays.skipPrompt != null },
     )
     return prompts.ifEmpty { listOfNotNull(CornerPrompt.ALIGN_SUBTITLES.takeIf { state.subtitleOffer != null }) }
@@ -105,15 +108,19 @@ internal fun TrackSkipSegments(
             overlays.skipPrompt = null
         }
     }
-    // 这两种看得见时才算时间：对齐字幕的提示一共只有几次，跳转后控制栏还会盖着一会儿
-    val prompts = cornerPrompts(state, overlays)
-    val offersJump = CornerPrompt.JUMP_BACK in prompts
-    LaunchedEffect(offersJump, state.jumpedFrom) {
-        if (!offersJump) return@LaunchedEffect
+    // 跳完以后控制栏还会盖着一会儿，看得见时才算时间。刚收起控制栏时可能是连按返回键要退出，过一会儿再提示，
+    // 不然按到的是“回去”：那样看到的位置也跟着变了。正提示着再按一次退出时也不提示
+    LaunchedEffect(state.jumpedFrom, overlays.covered, overlays.exitArmed) {
+        overlays.jumpBack = false
+        if (state.jumpedFrom?.offered != true || overlays.covered || overlays.exitArmed) return@LaunchedEffect
+        delay(JUMP_BACK_DELAY_MS)
+        overlays.jumpBack = true
         delay(JUMP_BACK_MS)
+        overlays.jumpBack = false
         actions.jumps.expire()
     }
-    val offersAlign = CornerPrompt.ALIGN_SUBTITLES in prompts
+    // 这一种一共只提示几次，也是看得见时才算时间
+    val offersAlign = CornerPrompt.ALIGN_SUBTITLES in cornerPrompts(state, overlays)
     LaunchedEffect(offersAlign, state.subtitleOffer) {
         if (!offersAlign) return@LaunchedEffect
         delay(SUBTITLE_OFFER_MS)
@@ -139,7 +146,16 @@ internal fun BoxScope.SkipPrompts(
     ) {
         prompts.forEach { prompt ->
             val (text, hint) = promptText(prompt, state, overlays) ?: return@forEach
-            SkipPrompt(text = text, hint = hint, modifier = Modifier.pointerTap { onTap(prompt) })
+            val spoken = when (prompt) {
+                CornerPrompt.JUMP_BACK -> state.jumpedFrom?.let {
+                    stringResource(R.string.player_jump_back, spokenTime(it.positionMillis))
+                }
+                else -> null
+            }
+            // 少了上面一个时，下面的不用再念一遍
+            key(prompt) {
+                SkipPrompt(text, hint, Modifier.pointerTap { onTap(prompt) }, spoken = spoken ?: text)
+            }
         }
     }
 }

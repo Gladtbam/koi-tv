@@ -74,6 +74,7 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         )
         add("browse 所有作品" to { browse(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browse 文件夹" to { browse(session, id(1), BrowseKind.FOLDER, BrowseSort.NAME, BrowseFilter(), 0, 60) })
+        add("browse 合集" to { browse(session, id(1), BrowseKind.COLLECTIONS, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browseNames 电影 全部筛选" to { browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, everything) })
         add(
             "browseNames 所有作品" to {

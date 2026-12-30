@@ -46,11 +46,13 @@ class SeekingTest {
     @Test
     fun `跳得远才提示，快进快退不提示`() = runTest {
         val seeking = seeking()
-        seeking.seekTo(630_000)
-        seeking.seekTo(570_000)
+        seeking.seekTo(660_000)
+        // 按了 60 秒的后退键，真的跳之前又播过去一点
+        position = 661_400
+        seeking.seekTo(600_000)
         assertNull(origin)
-        seeking.seekTo(630_001)
-        assertEquals(JumpOrigin(570_000, offered = true), origin)
+        seeking.seekTo(665_001)
+        assertEquals(JumpOrigin(600_000, offered = true), origin)
         assertEquals(3, seeks)
     }
 
@@ -70,6 +72,18 @@ class SeekingTest {
         assertEquals(JumpOrigin(600_000, offered = true), origin)
         seeking.goBack()
         assertEquals(600_000, position)
+    }
+
+    @Test
+    fun `自己找回了原来的地方，不再提示`() = runTest {
+        val seeking = seeking()
+        seeking.seekTo(900_000)
+        position = 905_000
+        seeking.seekTo(610_000)
+        assertEquals(JumpOrigin(905_000, offered = false), origin)
+        advanceTimeBy(Seeking.OFFER_MS + 1)
+        seeking.goBack()
+        assertEquals(905_000, position)
     }
 
     @Test
@@ -122,9 +136,15 @@ class SeekingTest {
         group.following = true
         val seeking = seeking()
         seeking.seekTo(900_000)
-        position = 900_000
+        // 组还没发话，播放器没动，马上按键来回
         seeking.goBack()
-        assertEquals(listOf(900_000L, 600_000L), group.sought)
-        assertEquals("自己的播放器不动，等组来跳", 900_000, position)
+        seeking.goBack()
+        assertEquals(listOf(900_000L, 600_000L, 900_000L), group.sought)
+        assertEquals("自己的播放器不动，等组来跳", 600_000, position)
+        // 过一会儿以播放器的位置为准
+        position = 907_000
+        advanceTimeBy(Seeking.GROUP_SEEK_MS + 1)
+        seeking.goBack()
+        assertEquals(JumpOrigin(907_000, offered = false), origin)
     }
 }

@@ -7,13 +7,13 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.ui.durationText
 import io.github.gladtbam.koi.core.ui.joinWithDot
 
-/** 这部剧还剩多少没看。正片夹着的特别篇不算，和服务器数的一样。 */
+/** 这部剧还剩多少没看。 */
 data class EpisodesLeft(
-    /** 选中的这一季还剩几集。 */
+    /** 选中的这一季还剩几集，就是下面那一排里没看的，夹着的特别篇也算。 */
     val inSeason: Int,
     /** 这几集一共还要看多久，看了一半的只算剩下的；单集还没读到，或者有的不知道片长时为 null。 */
     val seasonMillis: Long?,
-    /** 正片一共还剩几集；除了这一季没有别的可看，或者服务器没说时为 null。 */
+    /** 各季一共还剩几集，不算单独的特别篇那一季；没有别的季可看、选中的是特别篇，或者服务器没说时为 null。 */
     val inSeries: Int?,
 )
 
@@ -23,9 +23,9 @@ internal val MediaItem.episodesLeft: Int? get() = if (played) 0 else unplayedCou
 /** 都看完了，或者不知道时为 null。[seasons] 是有文件的季，[episodes] 是选中的 [selectedSeasonId] 这一季的单集。 */
 internal fun episodesLeft(seasons: List<MediaItem>, selectedSeasonId: String?, episodes: EpisodeList): EpisodesLeft? {
     val selected = seasons.firstOrNull { it.id == selectedSeasonId }
-    // 单集读到了就自己数：刚标记过看没看时，它和下面显示的那一排总是一致的
-    val unwatched = (episodes as? EpisodeList.Loaded)?.items.takeIf { selected != null }
-        ?.filter { !it.played && (it.seasonNumber == null || it.seasonNumber == selected?.seasonNumber) }
+    // 单集读到了就自己数，和下面显示的那一排总是一致。服务器数的可能差一点：刚标记过看没看，
+    // 或者季里夹着特别篇，Jellyfin 不算它们，Emby 算
+    val unwatched = (episodes as? EpisodeList.Loaded)?.items.takeIf { selected != null }?.filter { !it.played }
     val inSeason = unwatched?.size ?: selected?.episodesLeft ?: 0
     val regular = seasons.filter { it.seasonNumber != 0 }
     val inSeries = regular.fold(0 as Int?) { sum, season ->
@@ -40,7 +40,8 @@ internal fun episodesLeft(seasons: List<MediaItem>, selectedSeasonId: String?, e
     return EpisodesLeft(
         inSeason = inSeason,
         seasonMillis = durations.takeIf { it.isNotEmpty() && null !in it }?.sumOf { it ?: 0 },
-        inSeries = inSeries.takeIf { inOthers > 0 },
+        // 特别篇的集数和正片的写在一起，“全剧”反而可能比“这一季”少
+        inSeries = inSeries.takeIf { inOthers > 0 && (inSeason == 0 || selected in regular) },
     )
 }
 

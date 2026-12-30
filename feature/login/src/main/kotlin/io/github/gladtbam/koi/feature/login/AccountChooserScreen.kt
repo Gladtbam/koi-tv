@@ -144,7 +144,7 @@ private fun AccountCard(account: ChooserAccount, onClick: () -> Unit, modifier: 
         modifier = modifier.width(CardWidth),
         shape = CardDefaults.shape(CardShape),
         scale = CardDefaults.scale(focusedScale = 1.05f),
-        border = CardDefaults.border(focusedBorder = cardFocusBorder(CardShape)),
+        border = CardDefaults.border(focusedBorder = cardFocusBorder(CardRadius)),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp),
@@ -185,7 +185,8 @@ private fun AccountCard(account: ChooserAccount, onClick: () -> Unit, modifier: 
 }
 
 private val CardWidth = 180.dp
-private val CardShape = RoundedCornerShape(12.dp)
+private val CardRadius = 12.dp
+private val CardShape = RoundedCornerShape(CardRadius)
 
 @Preview(widthDp = 960, heightDp = 540)
 @Composable

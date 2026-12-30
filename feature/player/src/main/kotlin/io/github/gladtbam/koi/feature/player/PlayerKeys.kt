@@ -91,7 +91,7 @@ internal class PlayerKeys(
             overlays.controls && overlays.row != null -> overlays.row = null
             overlays.controls -> overlays.controls = false
             state.autoSkipped != null -> actions.skipping.undo()
-            state.jumpedFrom?.offered == true -> actions.jumps.goBack()
+            CornerPrompt.JUMP_BACK in cornerPrompts(state, overlays) -> actions.jumps.goBack()
             overlays.skipPrompt != null -> overlays.skipPrompt = null
             state.subtitleOffer != null -> actions.subtitleOffers.dismiss()
             overlays.exitArmed -> onExit()

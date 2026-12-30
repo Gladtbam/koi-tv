@@ -255,6 +255,7 @@ class PlayerKeysTest {
             jumpedFrom = JumpOrigin(600_000, offered = true),
             subtitleOffer = SubtitleOffer(SubtitleTiming(delayMillis = 1_000), laterMillis = 1_000),
         )
+        overlays.jumpBack = true
         assertEquals(listOf(CornerPrompt.JUMP_BACK), cornerPrompts(state, overlays))
         // 对齐字幕的提示排在后面，这时看不见，确认键不归它
         press(OK)
@@ -274,8 +275,21 @@ class PlayerKeysTest {
     }
 
     @Test
+    fun `跳远了马上连按返回键是要退出，不会按到回去`() {
+        state = state.copy(jumpedFrom = JumpOrigin(600_000, offered = true))
+        overlays.openControls()
+        back()
+        back()
+        assertTrue(overlays.exitArmed)
+        assertEquals(emptyList<String>(), actions.log)
+        back()
+        assertEquals(1, exits)
+    }
+
+    @Test
     fun `跳到了片头，两个提示一起显示：确认键跳过，返回键回去`() {
         state = state.copy(jumpedFrom = JumpOrigin(600_000, offered = true))
+        overlays.jumpBack = true
         val opening = MediaSegment(SegmentType.INTRO, 0, 90_000)
         overlays.segment = opening
         overlays.skipPrompt = opening

@@ -55,6 +55,9 @@ GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=
 browse 文件夹
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&Limit=60&ParentId=1&Recursive=false&SortBy=SortName&SortOrder=Ascending&StartIndex=0
 
+browse 合集
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=BoxSet&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+
 browseNames 电影 全部筛选
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&Filters=IsUnplayed,IsFavorite&GenreIds=2|12&HasSubtitles=false&IncludeItemTypes=Movie&Is4K=true&OfficialRatings=PG-13&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StudioIds=3&Tags=百合&Years=2019
 

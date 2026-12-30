@@ -32,7 +32,7 @@ On Android 9 and 10, v0.10.0 wrongly reports that the package has a different si
 
 When you turn on **Settings → About → Receive test builds**, Koi checks for test builds instead. They are built automatically after every change to the code and are found in the [ci pre-release](https://github.com/Gladtbam/koi-tv/releases/tag/ci). You get changes sooner, but these builds aren't fully tested.
 
-- Test builds and stable releases have the same signature, so you can install either over the other. To go from a test build back to a stable release, wait for the next stable release with a higher version number.
+- Test builds and stable releases have the same signature, so you can install either over the other. To go from a test build back to stable releases, turn this off. Koi offers the next stable release that is newer than your test build; it may have the same version number.
 - Test builds older than v0.31 may not find newer ones. Download a new version and install it over the old one once, and updating works again.
 
 ## Download mirror

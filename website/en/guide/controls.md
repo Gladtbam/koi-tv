@@ -21,7 +21,7 @@ The first time you play something, Koi pauses first and shows on the screen what
 | Rewind, Fast forward | Same as Left and Right | |
 | Previous, Next | Previous or next chapter, if there are chapters | |
 | Stop | Stop playback | |
-| Back | Close the player controls or a panel. Press twice to stop playing | |
+| Back | Close the player controls or a panel. While **Go back to 12:34** is showing, return there. Press twice to stop playing | |
 
 Holding a button for about half a second counts as a long press. While a button has a long press, a short press takes effect when you let go. The number, channel and info buttons do nothing by default. Set them yourself if you need them.
 
@@ -45,7 +45,7 @@ You can change the arrow buttons and OK too, but their **Press** can't be set to
 
 On TV boxes with an air mouse, and on projectors and all-in-one devices with a touchpad, you can click things directly. The remote keeps working as usual.
 
-- During playback, click the picture to open the player controls, and click again to hide them. When **Skip intro** or **Skip credits** appears, click it to skip.
+- During playback, click the picture to open the player controls, and click again to hide them. When **Skip intro** or **Skip credits** appears, click it to skip. When **Go back to 12:34** appears, click it to return there.
 - Click the seek bar to jump there, or hold to drag. Swipe up or scroll the wheel on the player control buttons to bring up the chapters and this season's episodes below them.
 - Click outside a panel to close it. Items you can adjust in a panel have ‹ and › on either side. Each click changes the value by one step.
 - While the child lock is on, clicking does nothing except show how to unlock with the remote.
@@ -79,7 +79,7 @@ You can also set the number buttons to **Go to time** in **Remote buttons**. Pre
 
 ## Return to before the last jump
 
-When a single jump is longer than a minute, for example after pressing the wrong chapter button or dragging the seek bar too far, **Go back to 12:34** appears briefly in the bottom right corner once the player controls close. Press Back to return to where you were. After several jumps in a row, it returns to where you started. Skipping back or forward a few seconds, and skipping intros and credits, does not show it.
+When a single jump is longer than a minute, for example after pressing the wrong chapter button or dragging the seek bar too far, **Go back to 12:34** appears briefly in the bottom right corner once the player controls close. Press Back to return to where you were. After several jumps in a row, it returns to where you started. A single step back or forward is never longer than 60 seconds, so it doesn't show this. Neither does skipping intros and credits.
 
 You can also set a button to **Return to before the last jump** in **Remote buttons**. It keeps working after the hint is gone, and pressing it again takes you back to where you just were.
 

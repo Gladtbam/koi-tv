@@ -81,7 +81,7 @@ The details pages of movies and episodes have **File details**. It lists the con
 
 ## How much is left to watch
 
-Below the year and rating, a series page shows how many episodes you haven't watched and roughly how long they take, for example **6 episodes left to watch, about 2 h 20 min**. For an episode you are partway through, only the remaining time counts. With several seasons, it is about the selected season and changes when you select another one. If other seasons have unwatched episodes too, the number left in the whole series follows. Specials are not counted, unless you select the specials season. This matches the number on the corner of the poster.
+Below the year and rating, a series page shows how many episodes you haven't watched and roughly how long they take, for example **6 episodes left to watch, about 2 h 20 min**. For an episode you are partway through, only the remaining time counts. With several seasons, it is about the selected season and changes when you select another one. If other seasons have unwatched episodes too, the number left in the whole series follows. Specials listed within a season count toward that season. The separate specials season is not part of the number for the whole series.
 
 ## Overview of each season
 

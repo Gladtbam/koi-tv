@@ -88,6 +88,9 @@ internal class PlayerOverlays {
     /** 右下角正提示着可以跳过的片段：进入片段时提示一会儿。 */
     var skipPrompt by mutableStateOf<MediaSegment?>(null)
 
+    /** 右下角正提示着按返回键回到跳转前的位置。 */
+    var jumpBack by mutableStateOf(false)
+
     /** 按过一次返回键，再按一次就退出。 */
     var exitArmed by mutableStateOf(false)
 

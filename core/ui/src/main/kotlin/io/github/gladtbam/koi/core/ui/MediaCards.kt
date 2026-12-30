@@ -47,7 +47,8 @@ val ThumbHeight = 126.dp
 val PersonWidth = 104.dp
 val PersonHeight = 156.dp
 
-private val CardShape = RoundedCornerShape(8.dp)
+private val CardRadius = 8.dp
+private val CardShape = RoundedCornerShape(CardRadius)
 
 /** 没有文件的单集，图片变暗到这么多。 */
 private const val MISSING_IMAGE_ALPHA = 0.35f
@@ -254,7 +255,7 @@ private fun CardWithCaption(
             shape = CardDefaults.shape(CardShape),
             colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             scale = CardDefaults.scale(focusedScale = 1.05f),
-            border = CardDefaults.border(focusedBorder = cardFocusBorder(CardShape)),
+            border = CardDefaults.border(focusedBorder = cardFocusBorder(CardRadius)),
         ) {
             Box(modifier = Modifier.fillMaxSize().notSpoken(), content = image)
         }
@@ -264,7 +265,7 @@ private fun CardWithCaption(
             color = titleColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.notSpoken(),
+            modifier = Modifier.belowCardBorder().notSpoken(),
         )
         if (subtitle != null) {
             Text(

@@ -21,13 +21,16 @@ internal object SubtitleColors {
     fun videoSpace(video: AssVideoColorSpace, subtitle: AssVideoColorSpace?): AssVideoColorSpace =
         if (video == AssVideoColorSpace.BT709_TV) video else subtitle ?: AssVideoColorSpace.BT601_TV
 
-    /** 文件头里写的色彩空间。没写和认不出的，libass-android 都当作 BT.601。 */
+    /**
+     * 文件头里写的色彩空间。没写和认不出的，libass-android 都当作 BT.601。240M 和 FCC 它认得，但这里没有对应的，
+     * 用最接近的：几乎没有这样的文件。
+     */
     fun subtitleSpace(data: ByteArray, offset: Int = 0, length: Int = data.size): AssVideoColorSpace {
         val head = String(data, offset, minOf(length, HEAD_BYTES), Charsets.ISO_8859_1)
         return when (MATRIX.find(head)?.groupValues?.get(1)?.uppercase()) {
-            "TV.709" -> AssVideoColorSpace.BT709_TV
-            "PC.709" -> AssVideoColorSpace.BT709_PC
-            "PC.601" -> AssVideoColorSpace.BT601_PC
+            "TV.709", "TV.240M" -> AssVideoColorSpace.BT709_TV
+            "PC.709", "PC.240M" -> AssVideoColorSpace.BT709_PC
+            "PC.601", "PC.FCC" -> AssVideoColorSpace.BT601_PC
             else -> AssVideoColorSpace.BT601_TV
         }
     }

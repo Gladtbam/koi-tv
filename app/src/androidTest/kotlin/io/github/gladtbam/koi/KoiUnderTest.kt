@@ -48,12 +48,15 @@ internal class KoiUnderTest {
     /** 打开 Koi，停在首页，设置都是默认的：前面的测试可能改过。第一次打开时先关掉说明、登录假服务器。 */
     fun open(language: AppLanguage = AppLanguage.SYSTEM, scale: UiScale = UiScale.STANDARD) {
         server.missing.clear()
+        launch()
+        // 前面的测试没跑完时，它的播放页这时才关：等它报告停了再清空，不然会算到这次头上
+        fun reported(what: String) = server.reports.count { it.startsWith(what) }
+        runCatching { viewer.waitUntil("前一次播放停下来") { reported("开始") <= reported("停止") } }
         server.reports.clear()
         server.reportedMillis.clear()
         server.reportedPaused.clear()
         server.endedSessions.clear()
         server.paused = null
-        launch()
         AppLanguageSetting.set(context, language)
         checkNotNull(scenario).onActivity {
             settings = it.settings

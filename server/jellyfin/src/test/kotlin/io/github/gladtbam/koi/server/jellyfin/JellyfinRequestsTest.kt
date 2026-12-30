@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.testing.LibraryRequests
 import kotlinx.coroutines.runBlocking
+import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -45,6 +46,13 @@ class JellyfinRequestsTest {
 
         val expected = checkNotNull(javaClass.getResource("/jellyfin-requests.txt")).readText().trim()
         assertEquals(expected, actual)
+    }
+
+    @Test
+    fun `移出继续观看是把上次的位置清零，别的不动`() {
+        val api = FakeJellyfinApi { "{}" }
+        runBlocking { JellyfinLibraryService(api.clients).removeFromResume(session, id(6)) }
+        assertEquals(listOf(UpdateUserItemDataDto(playbackPositionTicks = 0)), api.bodies.toList())
     }
 
     @Test

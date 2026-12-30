@@ -15,17 +15,16 @@ internal class CastingPhone {
         call("Play", "Speed" to "1")
     }
 
-    /** 电视说自己在做什么，比如 PLAYING。 */
-    val state: String get() = call("GetTransportInfo").value("CurrentTransportState")
+    /** 电视说自己在做什么，比如 PLAYING；没答上来时为 null。 */
+    val state: String? get() = ask("GetTransportInfo", "CurrentTransportState")
 
-    /** 电视说播到了哪里，“时:分:秒”。 */
-    val position: String get() = call("GetPositionInfo").value("RelTime")
+    /** 电视说播到了哪里，“时:分:秒”；没答上来时为 null。 */
+    val position: String? get() = ask("GetPositionInfo", "RelTime")
 
-    /** Koi 开始接收投屏了。 */
-    fun findsTv(): Boolean = try {
-        state.isNotEmpty()
+    private fun ask(action: String, name: String): String? = try {
+        call(action).substringAfter("<$name>", "").substringBefore("</$name>")
     } catch (_: IOException) {
-        false
+        null
     }
 
     fun call(action: String, vararg arguments: Pair<String, String>): String {
@@ -43,13 +42,11 @@ internal class CastingPhone {
         connection.doOutput = true
         connection.setRequestProperty("SOAPACTION", "\"$service#$action\"")
         connection.outputStream.use { it.write(body.encodeToByteArray()) }
-        check(connection.responseCode == 200) {
-            "$action 没做成：${connection.errorStream?.use { it.readBytes().decodeToString() }}"
+        if (connection.responseCode != 200) {
+            throw IOException("$action 没做成：${connection.errorStream?.use { it.readBytes().decodeToString() }}")
         }
         return connection.inputStream.use { it.readBytes().decodeToString() }
     }
-
-    private fun String.value(name: String) = substringAfter("<$name>", "").substringBefore("</$name>")
 
     private companion object {
         /** Koi 投屏用的端口，见 DlnaHttpServer。 */

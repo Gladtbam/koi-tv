@@ -31,35 +31,56 @@ internal class Seeking(
 ) : JumpActions {
     private var forgetJob: Job? = null
 
+    /** 交给组去跳、播放器还没动时要去的位置。 */
+    private var heading: Long? = null
+    private var headingJob: Job? = null
+
+    private val position: Long? get() = heading ?: player()?.currentPosition
+
     /** 用户自己跳到 [positionMillis]。 */
     fun seekTo(positionMillis: Long) {
-        val from = player()?.currentPosition
-        jump(positionMillis)
-        if (from != null && abs(positionMillis.coerceAtLeast(0) - from) > FAR_MS) offer(from)
+        val from = position
+        val target = positionMillis.coerceAtLeast(0)
+        jump(target)
+        if (from == null) return
+        val offered = stage.ready?.jumpedFrom?.takeIf { it.offered }
+        when {
+            // 自己找回去了，不用再提示；键仍然能回到刚才的地方
+            offered != null && abs(target - offered.positionMillis) <= NEAR_MS -> remember(from, offer = false)
+            // 上一次的提示还在：连着跳了几次，要回的是最开始的地方
+            abs(target - from) > FAR_MS -> remember(offered?.positionMillis ?: from, offer = true)
+        }
     }
 
     /** 播放页替用户跳到 [positionMillis]，比如跳过片头：有自己的撤销，不记位置。 */
     fun jump(positionMillis: Long) {
         onSeek()
         val target = positionMillis.coerceAtLeast(0)
-        if (!group.seekTo(target)) player()?.seekTo(target)
+        headingJob?.cancel()
+        heading = target.takeIf { group.seekTo(it) }
+        if (heading == null) {
+            player()?.seekTo(target)
+        } else {
+            headingJob = scope.launch {
+                delay(GROUP_SEEK_MS)
+                heading = null
+            }
+        }
     }
 
     override fun goBack() {
         val origin = stage.ready?.jumpedFrom ?: return
-        val from = player()?.currentPosition ?: return
-        forgetJob?.cancel()
+        val from = position ?: return
         jump(origin.positionMillis)
-        stage.update { it.copy(jumpedFrom = JumpOrigin(from, offered = false)) }
+        remember(from, offer = false)
     }
 
     override fun expire() = stage.update { it.copy(jumpedFrom = it.jumpedFrom?.copy(offered = false)) }
 
-    private fun offer(from: Long) {
-        // 上一次的提示还在：连着跳了几次，要回的是最开始的地方
-        val origin = stage.ready?.jumpedFrom?.takeIf { it.offered }?.positionMillis ?: from
-        stage.update { it.copy(jumpedFrom = JumpOrigin(origin, offered = true)) }
+    private fun remember(origin: Long, offer: Boolean) {
+        stage.update { it.copy(jumpedFrom = JumpOrigin(origin, offered = offer)) }
         forgetJob?.cancel()
+        if (!offer) return
         forgetJob = scope.launch {
             // 控制栏、面板一直盖着时提示显示不出来，隔久了再冒出来就不知道说的是哪次了
             delay(OFFER_MS)
@@ -68,10 +89,16 @@ internal class Seeking(
     }
 
     companion object {
-        /** 比这更远才提示：快进快退最多一次 60 秒，不算跳错。 */
-        const val FAR_MS = 60_000L
+        /** 比这更远才提示：快进快退最多一次 60 秒，不算跳错。多出的 5 秒是按键到真的跳过去之间又播过的。 */
+        const val FAR_MS = 65_000L
 
-        /** 跳完以后最多过这么久还提示。 */
-        const val OFFER_MS = 20_000L
+        /** 离要回的地方不到这么远，就算已经回去了。 */
+        const val NEAR_MS = 15_000L
+
+        /** 跳完以后最多过这么久还提示。读屏开着时控制栏要 20 秒才收起，得比它久。 */
+        const val OFFER_MS = 30_000L
+
+        /** 组里跳转要等服务器发话，一般用不了这么久。 */
+        const val GROUP_SEEK_MS = 5_000L
     }
 }

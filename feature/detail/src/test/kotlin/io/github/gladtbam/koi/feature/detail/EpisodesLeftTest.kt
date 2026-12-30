@@ -69,17 +69,24 @@ class EpisodesLeftTest {
     }
 
     @Test
-    fun `特别篇不算在正片里，选中它时单独数`() {
+    fun `夹在季里的特别篇按显示的算，单独的特别篇那一季不算进全剧`() {
         assertNull(left(season(1, 0), season(0, 3), episodes = loaded(episode(24, watched = true))))
-        // 服务器把特别篇排在正片中间
         assertEquals(
-            EpisodesLeft(1, 24 * 60_000L, null),
+            EpisodesLeft(2, 29 * 60_000L, null),
             left(season(1, 1), season(0, 3), episodes = loaded(episode(24), episode(5, season = 0))),
         )
+        // 季号和文件名对不上的也照样算
         assertEquals(
-            EpisodesLeft(1, 5 * 60_000L, inSeries = 4),
-            left(season(1, 4), season(0, 1), selected = 0, episodes = loaded(episode(5, season = 0))),
+            EpisodesLeft(1, 24 * 60_000L, null),
+            left(season(2, 1), selected = 2, episodes = loaded(episode(24))),
         )
+    }
+
+    @Test
+    fun `选中特别篇时只写它的，看完了才写全剧的`() {
+        val seasons = arrayOf(season(1, 2), season(0, 10))
+        assertEquals(EpisodesLeft(10, null, null), left(*seasons, selected = 0))
+        assertEquals(EpisodesLeft(0, null, 2), left(season(1, 2), season(0, 0), selected = 0))
     }
 
     @Test

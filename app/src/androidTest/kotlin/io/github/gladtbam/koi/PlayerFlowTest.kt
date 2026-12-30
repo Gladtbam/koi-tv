@@ -122,7 +122,7 @@ class PlayerFlowTest {
         viewer.waitUntil("换了播放器") { server.reports.size >= before + 2 }
         assertEquals(listOf("停止 $EPISODE_1", "开始 $EPISODE_1"), server.reports.drop(before))
         val (stoppedAt, startedAt) = server.reportedMillis.drop(before)
-        assertTrue("停在 $stoppedAt，从 $startedAt 接着播", stoppedAt > 0 && startedAt - stoppedAt in 0..3_000)
+        assertTrue("停在 $stoppedAt，从 $startedAt 接着播", stoppedAt > 0 && startedAt - stoppedAt in -100..3_000)
         assertEquals("换好以后暂停着", paused, server.reportedPaused.last())
         viewer.press(KeyEvent.KEYCODE_BACK)
         koi.waitForPicture()

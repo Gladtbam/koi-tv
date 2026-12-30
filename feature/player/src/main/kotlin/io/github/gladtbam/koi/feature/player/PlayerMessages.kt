@@ -114,11 +114,11 @@ internal fun keyFeedbackText(feedback: KeyFeedback, status: PlaybackStatus, subt
 
 /** 进入片头、片尾等片段时，或者自动跳过之后，右下角的半透明小提示：[text] 是什么事，[hint] 是按哪个键。 */
 @Composable
-internal fun SkipPrompt(text: String, hint: String, modifier: Modifier = Modifier) {
+internal fun SkipPrompt(text: String, hint: String, modifier: Modifier = Modifier, spoken: String = text) {
     // 半透明的小提示，不挡画面；和控制栏的按钮一样的底色
     Row(
         modifier = modifier
-            .spokenNow(spokenList(text, hint))
+            .spokenNow(spokenList(spoken, hint))
             .background(KoiTheme.colors.osdButton, RoundedCornerShape(percent = 50))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
