@@ -10,12 +10,14 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.concurrent.thread
 
 /**
- * 测试用的假服务器：按 Emby 的接口回答，只有一个账号、一个电影库、一部片。没写到的接口回答“什么也没有”。
+ * 测试用的假服务器：按 Emby 的接口回答，只有一个账号、一个电影库、一部片，还有一部两集的剧，不在任何一个库里。
+ * 没写到的接口回答“什么也没有”。
  *
- * [film] 是 assets 里的 film.mkv：60 秒纯绿色画面，内封一条整屏居中的洋红色 ASS 字幕，用 FFmpeg 生成。
+ * 片和剧集播的都是 [film]，assets 里的 film.mkv：60 秒纯绿色画面，内封一条整屏居中的洋红色 ASS 字幕，用 FFmpeg 生成。
  */
 internal class FakeEmbyServer(private val film: ByteArray) {
 
@@ -25,10 +27,11 @@ internal class FakeEmbyServer(private val film: ByteArray) {
     /** 收到的请求，“方法 路径”，不带参数。 */
     val requests = CopyOnWriteArrayList<String>()
 
-    /** 收到的最后一次停止播放的内容。 */
-    @Volatile
-    var stopped: String? = null
-        private set
+    /** 收到的开始和停止播放的报告，按先后：“开始 条目”“停止 条目”。 */
+    val reports = CopyOnWriteArrayList<String>()
+
+    /** 这些路径现在回答 404。 */
+    val missing = CopyOnWriteArraySet<String>()
 
     init {
         thread(isDaemon = true, name = "fake-server") {
@@ -69,14 +72,16 @@ internal class FakeEmbyServer(private val film: ByteArray) {
 
         val output = connection.getOutputStream()
         when {
-            path == "/Videos/$FILM/stream" -> output.sendFilm(headers["range"])
+            path in missing -> output.send(404, "")
+            path.startsWith("/Videos/") && path.endsWith("/stream") -> output.sendFilm(headers["range"])
             path == "/Users/AuthenticateByName" ->
                 if ("\"$PASSWORD\"" in body) output.send(200, SIGNED_IN) else output.send(401, "")
-            path == "/Sessions/Playing/Stopped" -> {
-                stopped = body
+            path.startsWith("/Sessions/") -> {
+                val item = ITEM_ID.find(body)?.groupValues?.get(1)
+                if (path == "/Sessions/Playing") reports += "开始 $item"
+                if (path == "/Sessions/Playing/Stopped") reports += "停止 $item"
                 output.send(204, "")
             }
-            path.startsWith("/Sessions/") -> output.send(204, "")
             // 没有推送消息用的 WebSocket
             path.startsWith("/embywebsocket") -> output.send(404, "")
             else -> output.send(200, json(path))
@@ -89,7 +94,10 @@ internal class FakeEmbyServer(private val film: ByteArray) {
         "/Users/$USER/Views" -> list("""{"Id":"films","Name":"$LIBRARY","CollectionType":"movies"}""")
         "/Users/$USER/Items/Latest" -> "[$FILM_ITEM]"
         "/Users/$USER/Items/$FILM" -> FILM_ITEM
-        "/Items/$FILM/PlaybackInfo" -> """{"MediaSources":[$FILM_SOURCE],"PlaySessionId":"play-1"}"""
+        "/Users/$USER/Items/$EPISODE_1" -> episode(EPISODE_1, 1)
+        "/Users/$USER/Items/$EPISODE_2" -> episode(EPISODE_2, 2)
+        "/Shows/$SERIES/Episodes" -> list(episode(EPISODE_1, 1), episode(EPISODE_2, 2))
+        "/Items/$FILM/PlaybackInfo" -> """{"MediaSources":[${source(FILM)}],"PlaySessionId":"play-1"}"""
         else -> list()
     }
 
@@ -152,17 +160,27 @@ internal class FakeEmbyServer(private val film: ByteArray) {
         const val LIBRARY = "Films"
         const val FILM = "film-1"
         const val FILM_NAME = "Green Film"
+        const val EPISODE_1 = "episode-1"
+        const val EPISODE_2 = "episode-2"
+        private const val SERIES = "series-1"
+
+        private val ITEM_ID = Regex(""""ItemId":"([^"]*)"""")
 
         /** 分辨率和码率比真的文件写得高，播放时才有更低的画质可选。 */
-        private const val FILM_SOURCE = """{"Id":"$FILM","Type":"Default","Name":"film","Container":"mkv",
+        private fun source(id: String) = """{"Id":"$id","Type":"Default","Name":"film","Container":"mkv",
             "Size":76120,"Bitrate":20000000,"DefaultAudioStreamIndex":1,"DefaultSubtitleStreamIndex":2,"MediaStreams":[
             {"Index":0,"Type":"Video","Codec":"h264","Profile":"Main","Width":1920,"Height":1080,"BitDepth":8,
             "RealFrameRate":24,"VideoRange":"SDR","IsDefault":true},
             {"Index":1,"Type":"Audio","Codec":"aac","Language":"eng","Channels":2,"IsDefault":true},
             {"Index":2,"Type":"Subtitle","Codec":"ass","Language":"chi","IsDefault":true}]}"""
 
-        private const val FILM_ITEM = """{"Id":"$FILM","Name":"$FILM_NAME","Type":"Movie","ProductionYear":2026,
-            "RunTimeTicks":600000000,"Overview":"A film made for tests.","UserData":{},"MediaSources":[$FILM_SOURCE]}"""
+        private val FILM_ITEM = """{"Id":"$FILM","Name":"$FILM_NAME","Type":"Movie","ProductionYear":2026,
+            "RunTimeTicks":600000000,"Overview":"A film made for tests.","UserData":{},"MediaSources":[${source(FILM)}]}"""
+
+        private fun episode(id: String, number: Int) = """{"Id":"$id","Name":"Part $number","Type":"Episode",
+            "SeriesId":"$SERIES","SeriesName":"Green Series","SeasonId":"season-1","ParentIndexNumber":1,
+            "IndexNumber":$number,"LocationType":"FileSystem","RunTimeTicks":600000000,"UserData":{},
+            "MediaSources":[${source(id)}]}"""
 
         private const val SIGNED_IN =
             """{"User":{"Id":"$USER","Name":"$USER"},"AccessToken":"test-token","ServerId":"koi-test"}"""

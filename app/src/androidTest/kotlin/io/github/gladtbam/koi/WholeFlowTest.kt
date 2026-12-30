@@ -1,7 +1,5 @@
 package io.github.gladtbam.koi
 
-import android.graphics.Bitmap
-import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.gladtbam.koi.feature.detail.R as DetailR
 import io.github.gladtbam.koi.feature.login.R as LoginR
@@ -22,11 +20,11 @@ class WholeFlowTest {
         val viewer = koi.viewer
 
         koi.playFilm()
-        viewer.waitUntil("画面和字幕") { viewer.screenshot().let { it.share(GREEN) > 0.5f && it.share(MAGENTA) > 0.01f } }
-        assertTrue("没有报告开始播放", "POST /Sessions/Playing" in koi.server.requests)
+        koi.waitForPicture()
+        assertTrue("没有报告开始播放", "开始 ${FakeEmbyServer.FILM}" in koi.server.reports)
 
         viewer.leavePlayer(koi.string(DetailR.string.detail_play))
-        viewer.waitUntil("停止播放的报告") { koi.server.stopped != null }
+        viewer.waitUntil("停止播放的报告") { "停止 ${FakeEmbyServer.FILM}" in koi.server.reports }
     }
 
     @Test
@@ -44,30 +42,5 @@ class WholeFlowTest {
         koi.chooseFoundServer { connected = true }
         assertTrue(viewer.click(koi.string(LoginR.string.login_new_address_found_add)))
         viewer.waitUntil("去登录") { connected }
-    }
-
-    /** 画面里接近 [color] 的占多少，隔几个像素看一个。 */
-    private fun Bitmap.share(color: Int): Float {
-        val software = copy(Bitmap.Config.ARGB_8888, false)
-        var matching = 0
-        var total = 0
-        for (y in 0 until software.height step STEP) {
-            for (x in 0 until software.width step STEP) {
-                total++
-                if (software.getPixel(x, y).isCloseTo(color)) matching++
-            }
-        }
-        return matching / total.toFloat()
-    }
-
-    /** 视频解码出来的颜色有一点偏差。 */
-    private fun Int.isCloseTo(color: Int): Boolean = listOf(Color::red, Color::green, Color::blue)
-        .all { channel -> kotlin.math.abs(channel(this) - channel(color)) < TOLERANCE }
-
-    private companion object {
-        val GREEN = Color.rgb(0, 160, 0)
-        val MAGENTA = Color.rgb(255, 0, 255)
-        const val TOLERANCE = 40
-        const val STEP = 8
     }
 }

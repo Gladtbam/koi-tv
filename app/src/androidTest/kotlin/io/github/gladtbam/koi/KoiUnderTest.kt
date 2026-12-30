@@ -12,11 +12,13 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.designsystem.PointerRoot
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.UiScale
-import io.github.gladtbam.koi.core.ui.R as KeyHelpR
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.feature.detail.R as DetailR
 import io.github.gladtbam.koi.feature.login.R as LoginR
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
+import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.settings.R as SettingsR
 import kotlinx.coroutines.runBlocking
 
@@ -38,6 +40,8 @@ internal class KoiUnderTest {
 
     /** 打开 Koi，停在首页，设置都是默认的：前面的测试可能改过。第一次打开时先关掉说明、登录假服务器。 */
     fun open(language: AppLanguage = AppLanguage.SYSTEM, scale: UiScale = UiScale.STANDARD) {
+        server.missing.clear()
+        server.reports.clear()
         launch()
         AppLanguageSetting.set(context, language)
         lateinit var settings: PlaybackSettingsRepository
@@ -73,8 +77,23 @@ internal class KoiUnderTest {
         viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
         viewer.waitUntil("播放器读视频") { "GET /Videos/${FakeEmbyServer.FILM}/stream" in server.requests }
         viewer.pause()
-        // 第一次播放时先显示按键说明，按任意键开始
-        val keyHelp = string(KeyHelpR.string.ui_remote_help_title)
+        closeKeyHelp()
+    }
+
+    /** 不经过详情页，直接播放 [itemId]，要先 [open]。 */
+    fun play(itemId: String) {
+        checkNotNull(scenario).onActivity { it.startActivity(PlayerActivity.intent(it, PlaybackRequest(itemId))) }
+    }
+
+    /** 等画面和字幕都出来。第一次播放时先显示按键说明，关掉它。 */
+    fun waitForPicture() = viewer.waitUntil("画面和字幕") {
+        closeKeyHelp()
+        viewer.screenshot().showsFilm()
+    }
+
+    /** 第一次播放时先显示按键说明，按任意键开始。 */
+    private fun closeKeyHelp() {
+        val keyHelp = string(UiR.string.ui_remote_help_title)
         if (viewer.labels().any { keyHelp in it }) viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
     }
 
