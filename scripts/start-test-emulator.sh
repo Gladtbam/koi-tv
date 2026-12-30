@@ -25,6 +25,10 @@ grep -v '^disk.dataPartition.size=' "$config" > "$config.new"
 echo "disk.dataPartition.size=2G" >> "$config.new"
 mv "$config.new" "$config"
 
+# 先启动 adb，让它把调试密钥生成好：新建的模拟器只认建数据分区时的那份密钥。
+# 两边同时启动的话会各生成一份，对不上时 adb 一直是 unauthorized，重启也没用
+"$ADB" start-server
+
 nohup "$ANDROID_HOME/emulator/emulator" -avd "$NAME" \
     -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none \
     > "$LOG" 2>&1 &
@@ -33,7 +37,8 @@ pid=$!
 deadline=$((SECONDS + BOOT_TIMEOUT))
 until [ "$("$ADB" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; do
     if ! kill -0 "$pid" 2> /dev/null || [ "$SECONDS" -ge "$deadline" ]; then
-        echo "模拟器没有启动成功，日志最后几行：" >&2
+        echo "模拟器没有启动成功，adb 看到的设备和日志最后几行：" >&2
+        "$ADB" devices >&2 || true
         tail -20 "$LOG" >&2
         exit 1
     fi
