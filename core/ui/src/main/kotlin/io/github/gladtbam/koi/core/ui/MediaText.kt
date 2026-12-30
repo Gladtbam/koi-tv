@@ -75,8 +75,8 @@ fun positionText(millis: Long): String {
     }
 }
 
-/** 音轨或字幕在列表里的两行文字。 */
-data class TrackText(val headline: String, val supporting: String?)
+/** 音轨或字幕在列表里的两行文字。只有一行的地方用 [oneLine]。 */
+data class TrackText(val headline: String, val supporting: String?, val oneLine: String = headline)
 
 /** 有标题用标题，没有就用语言名；第二行是语言、格式和各种标记。 */
 @Composable
@@ -85,6 +85,7 @@ fun audioTrackText(track: AudioTrack): TrackText {
     val default = stringResource(R.string.ui_track_default)
     return TrackText(
         headline = track.title ?: language ?: stringResource(R.string.ui_track_unknown_language),
+        oneLine = trackOneLine(track.title, language) ?: stringResource(R.string.ui_track_unknown_language),
         supporting = joinWithDot(
             listOfNotNull(
                 language.takeIf { track.title != null },
@@ -105,6 +106,7 @@ fun subtitleTrackText(track: SubtitleTrack): TrackText {
     val hearingImpaired = stringResource(R.string.ui_track_hearing_impaired)
     return TrackText(
         headline = track.title ?: language ?: stringResource(R.string.ui_track_unknown_language),
+        oneLine = trackOneLine(track.title, language) ?: stringResource(R.string.ui_track_unknown_language),
         supporting = joinWithDot(
             listOfNotNull(
                 language.takeIf { track.title != null },
@@ -116,6 +118,14 @@ fun subtitleTrackText(track: SubtitleTrack): TrackText {
             ),
         ).ifEmpty { null },
     )
+}
+
+/** 标题里没有说是什么语言的（只写了字幕组、只写了音频格式）时把语言放在前面。都没有时为 null。 */
+@Composable
+private fun trackOneLine(title: String?, language: String?): String? = when {
+    title == null -> language
+    language == null || titleNamesLanguage(title, language) -> title
+    else -> joinWithDot(listOf(language, title))
 }
 
 @Composable

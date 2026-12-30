@@ -171,7 +171,7 @@ private fun LazyListScope.trackRows(
             val selected = version.audioTracks.firstOrNull { it.index == state.audioIndex }
             ChoiceSettingRow(
                 title = stringResource(R.string.detail_audio),
-                value = selected?.let { audioTrackText(it).headline }.orEmpty(),
+                value = selected?.let { audioTrackText(it).oneLine }.orEmpty(),
                 options = version.audioTracks,
                 isSelected = { it.index == state.audioIndex },
                 label = { audioTrackText(it).headline },
@@ -187,7 +187,7 @@ private fun LazyListScope.trackRows(
         val selected = version.subtitleTracks.firstOrNull { it.index == state.subtitleIndex }
         ChoiceSettingRow(
             title = stringResource(R.string.detail_subtitles),
-            value = selected?.let { subtitleTrackText(it).headline } ?: off,
+            value = selected?.let { subtitleTrackText(it).oneLine } ?: off,
             // 第一项是关闭字幕
             options = listOf<SubtitleTrack?>(null) + version.subtitleTracks,
             isSelected = { it?.index == state.subtitleIndex },

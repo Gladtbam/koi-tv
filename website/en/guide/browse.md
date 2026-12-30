@@ -77,7 +77,9 @@ If the server has a logo for a movie or series, its details page and the screen 
 
 ## File details
 
-The details pages of movies and episodes have **File details**. It lists the container, size and bitrate of each version and the specifications of its video, audio and subtitles.
+The details pages of movies and episodes show the selected audio track and subtitles. If the title only contains the name of a release group or an audio format, the language comes first, such as "Simplified Chinese · VCB-Studio".
+
+The details pages of movies and episodes also have **File details**. It lists the container, size and bitrate of each version and the specifications of its video, audio and subtitles.
 
 ## How much is left to watch
 
