@@ -100,6 +100,15 @@ internal fun InterfaceSettingsPage(
         }
         item {
             SwitchSettingRow(
+                title = stringResource(R.string.settings_strong_focus),
+                checked = state.playback.strongFocus,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(strongFocus = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "strongFocus"),
+                detail = stringResource(R.string.settings_strong_focus_detail),
+            )
+        }
+        item {
+            SwitchSettingRow(
                 title = stringResource(R.string.settings_simple_interface),
                 checked = state.playback.simpleInterface,
                 onChange = { enabled -> viewModel.updatePlayback { it.copy(simpleInterface = enabled) } },

@@ -103,6 +103,8 @@
     <string name="settings_title_display_original_detail">沒有原名的仍顯示譯名</string>
     <string name="settings_title_display_both">譯名和原名</string>
     <string name="settings_title_display_both_detail">原名寫在卡片的第二行，單集的卡片只顯示譯名</string>
+    <string name="settings_strong_focus">焦點更醒目</string>
+    <string name="settings_strong_focus_detail">選取的卡片用更粗的邊框和主題的強調色，坐得遠也看得清楚</string>
     <string name="settings_simple_interface">簡潔介面</string>
     <string name="settings_animations">動畫效果</string>
     <string name="settings_simple_interface_detail">適合長輩和孩子使用。側邊欄只保留搜尋、首頁和設定，詳細資料頁只保留播放和選集，控制列只保留播放、快轉/倒轉、上一集和下一集</string>

@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.feature.player
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
@@ -60,6 +58,7 @@ import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.ThumbHeight
 import io.github.gladtbam.koi.core.ui.ThumbWidth
 import io.github.gladtbam.koi.core.ui.WatchProgressBar
+import io.github.gladtbam.koi.core.ui.cardFocusBorder
 import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenAs
@@ -295,9 +294,7 @@ private fun ChapterCard(
             shape = CardDefaults.shape(CardShape),
             colors = CardDefaults.colors(containerColor = KoiTheme.colors.videoBackground),
             scale = CardDefaults.scale(focusedScale = 1.05f),
-            border = CardDefaults.border(
-                focusedBorder = Border(BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface), shape = CardShape),
-            ),
+            border = CardDefaults.border(focusedBorder = cardFocusBorder(CardShape)),
         ) {
             Box(modifier = Modifier.fillMaxSize().notSpoken(), contentAlignment = Alignment.Center) {
                 ChapterImage(chapter, number, trickplay, loadThumbnail)

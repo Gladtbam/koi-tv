@@ -89,7 +89,9 @@ class PlayerActivity : ComponentActivity() {
         if (deviceTier == DeviceTier.LOW) SingletonImageLoader.get(this).memoryCache?.clear()
         KoiThemeSetting.applyPlayerWindowBackground(this)
         val effects =
-            settings.settings.map { InterfaceEffects(it.animations, it.backdropFollowsFocus, it.simpleInterface) }
+            settings.settings.map {
+                InterfaceEffects(it.animations, it.backdropFollowsFocus, it.simpleInterface, it.strongFocus)
+            }
         setContent {
             KoiTheme(style = savedPlayerThemeStyle()) {
                 PointerRoot {

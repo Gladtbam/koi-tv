@@ -78,6 +78,8 @@ data class PlaybackSettings(
     val animations: Boolean = true,
     /** 简洁界面：给老人和孩子用，只留最常用的按钮。 */
     val simpleInterface: Boolean = false,
+    /** 选中的卡片用更粗、更显眼的边框。 */
+    val strongFocus: Boolean = false,
     /** 首页、媒体库这些页面的背景图，跟着焦点所在的卡片换。 */
     val backdropFollowsFocus: Boolean = true,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */

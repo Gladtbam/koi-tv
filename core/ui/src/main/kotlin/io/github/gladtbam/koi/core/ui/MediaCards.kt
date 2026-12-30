@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.core.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +25,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
@@ -256,9 +254,7 @@ private fun CardWithCaption(
             shape = CardDefaults.shape(CardShape),
             colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             scale = CardDefaults.scale(focusedScale = 1.05f),
-            border = CardDefaults.border(
-                focusedBorder = Border(BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface), shape = CardShape),
-            ),
+            border = CardDefaults.border(focusedBorder = cardFocusBorder(CardShape)),
         ) {
             Box(modifier = Modifier.fillMaxSize().notSpoken(), content = image)
         }

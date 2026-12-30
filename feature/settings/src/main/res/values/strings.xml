@@ -104,6 +104,8 @@
     <string name="settings_title_display_original_detail">Items without an original title keep the localized one</string>
     <string name="settings_title_display_both">Both</string>
     <string name="settings_title_display_both_detail">The original title goes on the second line of the card; episode cards show only the localized one</string>
+    <string name="settings_strong_focus">Stronger focus highlight</string>
+    <string name="settings_strong_focus_detail">The selected card gets a thicker border in the theme\'s accent color, easier to see from far away</string>
     <string name="settings_simple_interface">Simple interface</string>
     <string name="settings_animations">Animations</string>
     <string name="settings_simple_interface_detail">For children and older people. The sidebar keeps only Search, Home and Settings, detail pages keep only playback and episodes, and the control bar keeps only play, seek, previous and next</string>

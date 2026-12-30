@@ -19,6 +19,8 @@ data class InterfaceEffects(
     val backdropFollowsFocus: Boolean = true,
     /** 简洁界面：侧栏、详情页和控制栏只留最常用的，按住卡片也不打开菜单。 */
     val simple: Boolean = false,
+    /** 选中的卡片用更醒目的边框，见 [cardFocusBorder]。 */
+    val strongFocus: Boolean = false,
 )
 
 val LocalInterfaceEffects = staticCompositionLocalOf { InterfaceEffects() }

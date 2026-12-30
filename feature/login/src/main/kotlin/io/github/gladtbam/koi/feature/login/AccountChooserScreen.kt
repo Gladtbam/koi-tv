@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.feature.login
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,7 +34,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -50,6 +48,7 @@ import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.cardFocusBorder
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /** 打开 Koi 时选谁在看；有 PIN 的账号选中后输入 PIN。 */
@@ -145,9 +144,7 @@ private fun AccountCard(account: ChooserAccount, onClick: () -> Unit, modifier: 
         modifier = modifier.width(CardWidth),
         shape = CardDefaults.shape(CardShape),
         scale = CardDefaults.scale(focusedScale = 1.05f),
-        border = CardDefaults.border(
-            focusedBorder = Border(BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface), shape = CardShape),
-        ),
+        border = CardDefaults.border(focusedBorder = cardFocusBorder(CardShape)),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp),
