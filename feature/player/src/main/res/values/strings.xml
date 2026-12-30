@@ -246,6 +246,8 @@
     <string name="player_skipped_preview">Preview skipped</string>
     <string name="player_skipped_commercial">Ad skipped</string>
     <string name="player_skipped_hint">Press Back to undo</string>
+    <string name="player_jump_back">Go back to %1$s</string>
+    <string name="player_jump_back_hint">Press Back</string>
     <string name="player_subtitles_early">Subtitles are %1$s s early</string>
     <string name="player_subtitles_late">Subtitles are %1$s s late</string>
     <string name="player_subtitles_align_hint">OK to align, Back to stop asking</string>

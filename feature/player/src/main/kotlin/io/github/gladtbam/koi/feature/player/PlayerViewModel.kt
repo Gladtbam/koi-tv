@@ -440,7 +440,7 @@ class PlayerViewModel @AssistedInject constructor(
             override val durationMillis get() = exoPlayer?.duration?.takeIf { it != C.TIME_UNSET }
             override val mayAutoSkip get() = !group.following && !switcher.isFindingPrevious
 
-            override fun seekTo(positionMillis: Long) = this@PlayerViewModel.seekTo(positionMillis)
+            override fun seekTo(positionMillis: Long) = seeking.jump(positionMillis)
 
             override fun skippedToEnd(otherwise: () -> Unit, onSwitched: () -> Unit) =
                 ending.onSkippedToEnd(otherwise, onSwitched)
@@ -516,6 +516,9 @@ class PlayerViewModel @AssistedInject constructor(
     )
 
     private val playPause = PlayPause(stage, { exoPlayer }, group, display::holding)
+
+    override val jumps: JumpActions get() = seeking
+    private val seeking: Seeking = Seeking(stage, viewModelScope, { exoPlayer }, group) { switcher.onSeek() }
 
     override val handover: HandoverActions = handovers.create(
         stage, viewModelScope, playPause,
@@ -696,11 +699,7 @@ class PlayerViewModel @AssistedInject constructor(
         if (playPause.wantsToPlay) pause() else play()
     }
 
-    override fun seekTo(positionMillis: Long) {
-        switcher.onSeek()
-        val target = positionMillis.coerceAtLeast(0)
-        if (!group.seekTo(target)) exoPlayer?.seekTo(target)
-    }
+    override fun seekTo(positionMillis: Long) = seeking.seekTo(positionMillis)
 
     /** 离开了播放页，或者要停下：结束播放，播放器放掉时照常报告进度。 */
     fun finishPlayback() {

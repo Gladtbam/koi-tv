@@ -92,6 +92,7 @@ internal class PlayerKeys(
             overlays.controls -> overlays.controls = false
             state.autoSkipped != null -> actions.skipping.undo()
             overlays.skipPrompt != null -> overlays.skipPrompt = null
+            state.jumpedFrom?.offered == true -> actions.jumps.goBack()
             state.subtitleOffer != null -> actions.subtitleOffers.dismiss()
             overlays.exitArmed -> onExit()
             else -> overlays.exitArmed = true
@@ -112,14 +113,17 @@ internal class PlayerKeys(
         }
     }
 
-    /** 用鼠标或手指点了右下角的提示：没跳过的跳过，已经自动跳过的退回去。 */
-    fun onSkipPromptTap() {
-        if (state().autoSkipped != null) actions.skipping.undo() else acceptPrompt()
+    /** 用鼠标或手指点了右下角的提示：没跳过的跳过，已经自动跳过的、跳远了的退回去。 */
+    fun onSkipPromptTap() = when (cornerPrompt(state(), overlays)) {
+        CornerPrompt.AUTO_SKIPPED -> actions.skipping.undo()
+        CornerPrompt.JUMP_BACK -> actions.jumps.goBack()
+        CornerPrompt.SKIP, CornerPrompt.ALIGN_SUBTITLES -> acceptPrompt()
+        null -> Unit
     }
 
     /** 右下角有按确认键的提示：跳过片段，或者对齐字幕。 */
     private val showsPrompt: Boolean get() = overlays.skipPrompt != null ||
-        (state().subtitleOffer != null && state().autoSkipped == null)
+        cornerPrompt(state(), overlays) == CornerPrompt.ALIGN_SUBTITLES
 
     /** 照右下角的提示做，两个都有时先跳过，画面上显示的也是它。 */
     private fun acceptPrompt() {
@@ -191,6 +195,7 @@ internal class PlayerKeys(
             RemoteAction.PREVIOUS_SUBTITLE_LINE, RemoteAction.NEXT_SUBTITLE_LINE,
             -> state.selectedSubtitle != null
             RemoteAction.FAST_WHILE_HELD -> state.wantsToPlay && !overlays.frameStep
+            RemoteAction.JUMP_BACK -> state.jumpedFrom != null
             RemoteAction.NONE -> false
             else -> true
         }
@@ -225,6 +230,11 @@ internal class PlayerKeys(
                 overlays.openPanel(SidePanel.JumpToTime)
                 // 用数字键打开时，按下的那个数字就是输入的第一位
                 RemoteKeyBindings.digit(keyCode)?.let { overlays.typedTime = TimeEntry.add("", it) }
+            }
+            RemoteAction.JUMP_BACK -> {
+                scrubber.cancel()
+                actions.jumps.goBack()
+                overlays.controls = true
             }
             RemoteAction.PREVIOUS_EPISODE -> actions.playPreviousEpisode()
             RemoteAction.NEXT_EPISODE -> actions.playNextEpisode()

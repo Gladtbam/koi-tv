@@ -81,6 +81,8 @@ sealed interface PlayerUiState {
         val skipPreferences: SkipPreferences = SkipPreferences(),
         /** 刚自动跳过的片段，还能撤销时不为 null。 */
         val autoSkipped: AutoSkipped? = null,
+        /** 这一集里跳远之前播到哪，见 [JumpOrigin]；没跳远过时为 null。 */
+        val jumpedFrom: JumpOrigin? = null,
         /** 拖动预览用的缩略图；服务器没生成时为 null，预览只显示时间和章节名。 */
         val trickplay: TrickplayInfo? = null,
         /** 这一季的每一集，控制栏下方“本季剧集”那一排用；不是剧集或者还没读到时为空。 */

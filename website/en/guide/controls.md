@@ -36,7 +36,7 @@ In **Settings → Remote → Remote buttons**, choose **Add a button**, press a 
 - Switch to the next subtitle or audio track (no panel opens; the top of the screen briefly shows which one is on now)
 - Show subtitles 0.1 seconds earlier or later (same as the adjustment in the subtitle panel, remembered for each file)
 - Go to the previous or next subtitle line: if you missed something, go back to the start of that line and hear it again, or jump straight to the next line. In ASS subtitles only dialogue counts, not effects. PGS and other image subtitles work too
-- Go to the previous or next chapter or episode, jump to 10%, 20% and so on of the video (number buttons), or stop playback
+- Go to the previous or next chapter or episode, jump to 10%, 20% and so on of the video (number buttons), return to before the last jump, or stop playback
 - Step frame by frame, take a screenshot, or turn on the child lock
 
 You can change the arrow buttons and OK too, but their **Press** can't be set to **Nothing**. While a skip prompt is showing, OK still skips. A button whose action repeats while you hold it, as with Left and Right, has no long press. Back, Home, volume, power and voice belong to the system and can't be set. **Reset to default** clears all your changes.
@@ -76,6 +76,12 @@ All of these are under **More** in the player controls. You can also put them on
 Press **0:00** on the player controls, enter a time on the number pad, then press **Go**. Enter only digits, no colons. From right to left they are seconds, minutes and hours, so 12345 means 1:23:45. If your remote has number buttons, you can press those.
 
 You can also set the number buttons to **Go to time** in **Remote buttons**. Pressing a number during playback then opens the panel, with that number as the first digit.
+
+## Return to before the last jump
+
+When a single jump is longer than a minute, for example after pressing the wrong chapter button or dragging the seek bar too far, **Go back to 12:34** appears briefly in the bottom right corner once the player controls close. Press Back to return to where you were. After several jumps in a row, it returns to where you started. Skipping back or forward a few seconds, and skipping intros and credits, does not show it.
+
+You can also set a button to **Return to before the last jump** in **Remote buttons**. It keeps working after the hint is gone, and pressing it again takes you back to where you just were.
 
 ## How far to skip
 

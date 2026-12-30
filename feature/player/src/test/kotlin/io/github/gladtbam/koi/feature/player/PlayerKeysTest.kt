@@ -59,6 +59,11 @@ class PlayerKeysTest {
                 log += "undo"
             }
         }
+        override val jumps = object : JumpActions by unused() {
+            override fun goBack() {
+                log += "goBack"
+            }
+        }
         override val sleep = object : SleepActions by unused() {
             override fun dismissPrompt() {
                 log += "awake"
@@ -242,6 +247,55 @@ class PlayerKeysTest {
         state = state.copy(autoSkipped = AutoSkipped(SegmentType.INTRO, "e1", 0))
         keys.onSkipPromptTap()
         assertEquals(listOf("skip", "undo"), actions.log)
+    }
+
+    @Test
+    fun `跳远了按返回键回去，确认键照常`() {
+        state = state.copy(
+            jumpedFrom = JumpOrigin(600_000, offered = true),
+            subtitleOffer = SubtitleOffer(SubtitleTiming(delayMillis = 1_000), laterMillis = 1_000),
+        )
+        assertEquals(CornerPrompt.JUMP_BACK, cornerPrompt(state, overlays))
+        // 对齐字幕的提示排在后面，这时看不见，确认键不归它
+        press(OK)
+        assertEquals(listOf("toggle"), actions.log)
+        // 按了确认键控制栏打开着：先收起，再回去
+        back()
+        assertFalse(overlays.controls)
+        back()
+        keys.onSkipPromptTap()
+        assertEquals(listOf("toggle", "goBack", "goBack"), actions.log)
+
+        // 收起以后，返回键照旧
+        state = state.copy(jumpedFrom = JumpOrigin(600_000, offered = false), subtitleOffer = null)
+        assertNull(cornerPrompt(state, overlays))
+        back()
+        assertTrue(overlays.exitArmed)
+    }
+
+    @Test
+    fun `跳过提示先显示，按返回键先收起它`() {
+        state = state.copy(jumpedFrom = JumpOrigin(600_000, offered = true))
+        overlays.skipPrompt = MediaSegment(SegmentType.INTRO, 0, 90_000)
+        assertEquals(CornerPrompt.SKIP, cornerPrompt(state, overlays))
+        back()
+        assertEquals(emptyList<String>(), actions.log)
+        assertEquals(CornerPrompt.JUMP_BACK, cornerPrompt(state, overlays))
+        overlays.openControls()
+        assertNull(cornerPrompt(state, overlays))
+    }
+
+    @Test
+    fun `设了回到跳转前位置的键，跳远过才有用，提示收起了也行`() {
+        val key = KeyEvent.KEYCODE_PROG_RED
+        bind(key, RemoteAction.JUMP_BACK)
+        assertFalse(press(key))
+        state = state.copy(jumpedFrom = JumpOrigin(600_000, offered = false))
+        scrubber.step(forward = true, repeatCount = 0, stepMillis = 10_000)
+        assertTrue(press(key))
+        assertNull(scrubber.target)
+        assertTrue(overlays.controls)
+        assertEquals(listOf("goBack"), actions.log)
     }
 
     @Test

@@ -70,6 +70,7 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
     RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> R.string.ui_remote_action_chapter_or_big_step_forward
     RemoteAction.JUMP_BY_DIGIT -> R.string.ui_remote_action_jump_by_digit
     RemoteAction.JUMP_TO_TIME -> R.string.ui_remote_action_jump_to_time
+    RemoteAction.JUMP_BACK -> R.string.ui_remote_action_jump_back
     RemoteAction.FRAME_BACK -> R.string.ui_remote_action_frame_back
     RemoteAction.FRAME_FORWARD -> R.string.ui_remote_action_frame_forward
     RemoteAction.PREVIOUS_EPISODE -> R.string.ui_remote_action_previous_episode

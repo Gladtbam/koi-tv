@@ -28,6 +28,9 @@ enum class RemoteAction {
     /** 打开输入时间的面板；数字键绑定它时，按下的数字就是输入的第一位。 */
     JUMP_TO_TIME,
 
+    /** 跳得很远之后回到跳之前的位置，再按一次又回来。 */
+    JUMP_BACK,
+
     /** 暂停后退回上一帧、走到下一帧，按住连续走。 */
     FRAME_BACK,
     FRAME_FORWARD,

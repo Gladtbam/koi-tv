@@ -241,6 +241,8 @@
     <string name="player_skipped_preview">已跳過預告</string>
     <string name="player_skipped_commercial">已跳過廣告</string>
     <string name="player_skipped_hint">按返回鍵復原</string>
+    <string name="player_jump_back">回到 %1$s</string>
+    <string name="player_jump_back_hint">按返回鍵</string>
     <string name="player_subtitles_early">字幕早了 %1$s 秒</string>
     <string name="player_subtitles_late">字幕晚了 %1$s 秒</string>
     <string name="player_subtitles_align_hint">按確定鍵對齊，按返回鍵不再提示</string>

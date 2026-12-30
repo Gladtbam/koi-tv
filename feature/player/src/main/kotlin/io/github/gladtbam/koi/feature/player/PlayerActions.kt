@@ -131,6 +131,8 @@ interface PlayerActions : PlaybackActions {
     /** 跳过片头、片尾。 */
     val skipping: SkipActions
 
+    val jumps: JumpActions
+
     val subtitles: SubtitleActions
 
     val sources: SourceActions
