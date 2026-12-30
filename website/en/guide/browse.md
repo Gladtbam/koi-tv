@@ -79,6 +79,10 @@ If the server has a logo for a movie or series, its details page and the screen 
 
 The details pages of movies and episodes have **File details**. It lists the container, size and bitrate of each version and the specifications of its video, audio and subtitles.
 
+## How much is left to watch
+
+Below the year and rating, a series page shows how many episodes you haven't watched and roughly how long they take, for example **6 episodes left to watch, about 2 h 20 min**. For an episode you are partway through, only the remaining time counts. With several seasons, it is about the selected season and changes when you select another one. If other seasons have unwatched episodes too, the number left in the whole series follows. Specials are not counted, unless you select the specials season. This matches the number on the corner of the poster.
+
 ## Overview of each season
 
 When you move to a season, the overview above changes to the one for that season. When you move to an episode, it shows the one for that episode. If the server has no overview for the season, the one for the whole series is shown.

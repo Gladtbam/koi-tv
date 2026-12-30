@@ -10,6 +10,19 @@
         <item quantity="one">%1$d part</item>
         <item quantity="other">%1$d parts</item>
     </plurals>
+    <plurals name="detail_left">
+        <item quantity="one">%1$d episode left to watch</item>
+        <item quantity="other">%1$d episodes left to watch</item>
+    </plurals>
+    <plurals name="detail_left_in_season">
+        <item quantity="one">%1$d episode left in this season</item>
+        <item quantity="other">%1$d episodes left in this season</item>
+    </plurals>
+    <plurals name="detail_left_in_series">
+        <item quantity="one">%1$d left in the series</item>
+        <item quantity="other">%1$d left in the series</item>
+    </plurals>
+    <string name="detail_left_time">%1$s, about %2$s</string>
     <string name="detail_restart">Play from start</string>
     <string name="detail_play_unrecorded">Play without saving progress</string>
     <string name="detail_go_to_series">Go to show</string>

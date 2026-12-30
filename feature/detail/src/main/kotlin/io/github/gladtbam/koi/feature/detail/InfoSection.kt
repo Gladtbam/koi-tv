@@ -51,6 +51,8 @@ internal fun InfoSection(
     /** 从下面移上来时焦点先到这个按钮，之后回到上次停留的按钮。 */
     buttonsEntry: FocusRequester,
     modifier: Modifier = Modifier,
+    /** 基本信息下面的一行，剧集写还剩多少没看。 */
+    progress: String? = null,
     overview: String? = detail.overview,
     /** 为 true 时简介固定占 [OVERVIEW_LINES] 行，换成别的简介时下面的内容不会跳动。 */
     reserveOverviewLines: Boolean = false,
@@ -98,7 +100,7 @@ internal fun InfoSection(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        metaLine(detail)?.let {
+        listOfNotNull(metaLine(detail), progress).forEach {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (mediaBadges.isNotEmpty()) {

@@ -44,6 +44,9 @@ sealed interface DetailUiState {
         /** 没在重看时能不能开始重看。 */
         val canRewatch: Boolean = isWatchedOnce(seasons, episodes)
 
+        /** 还剩多少没看；都看完了、在重看时为 null。 */
+        val left: EpisodesLeft? = if (rewatch == null) episodesLeft(seasons, selectedSeasonId, episodes) else null
+
         /**
          * 上面显示谁的简介：焦点在某一集 [episode] 上时是这一集的，没写的用它那一季的；在某一季 [season] 上时是这一季的；
          * 都没有时是整部剧的。

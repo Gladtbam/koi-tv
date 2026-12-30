@@ -20,7 +20,7 @@ internal fun isWatchedOnce(seasons: List<MediaItem>, episodes: EpisodeList): Boo
     val regular = seasons.filter { it.seasonNumber != 0 }
     if (regular.isEmpty()) return false
     // 服务器没给还剩几集时不知道，当作没看完
-    val left = regular.sumOf { season -> if (season.played) 0 else season.unplayedCount ?: return false }
+    val left = regular.sumOf { it.episodesLeft ?: return false }
     if (left == 0) return true
     if (left > NEARLY_WATCHED) return false
     if (regular.any { it.played }) return true

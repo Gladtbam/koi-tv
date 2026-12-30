@@ -9,6 +9,16 @@
     <plurals name="detail_parts">
         <item quantity="other">共 %1$d 段</item>
     </plurals>
+    <plurals name="detail_left">
+        <item quantity="other">還有 %1$d 集未看</item>
+    </plurals>
+    <plurals name="detail_left_in_season">
+        <item quantity="other">這一季還有 %1$d 集未看</item>
+    </plurals>
+    <plurals name="detail_left_in_series">
+        <item quantity="other">整部影集還有 %1$d 集未看</item>
+    </plurals>
+    <string name="detail_left_time">%1$s，約 %2$s</string>
     <string name="detail_restart">從頭播放</string>
     <string name="detail_play_unrecorded">播放但不記錄</string>
     <string name="detail_go_to_series">前往影集</string>
