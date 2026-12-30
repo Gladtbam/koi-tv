@@ -117,9 +117,12 @@ internal class KoiUnderTest {
     }
 
     /** 等画面和字幕都出来。第一次播放时先显示按键说明，关掉它。 */
-    fun waitForPicture() = viewer.waitUntil("画面和字幕") {
-        closeKeyHelp()
-        viewer.screenshot().showsFilm()
+    fun waitForPicture() {
+        var picture: FilmPicture? = null
+        viewer.waitUntil({ "画面和字幕（$picture）" }) {
+            closeKeyHelp()
+            viewer.screenshot().filmPicture().also { picture = it }.isComplete
+        }
     }
 
     /** 第一次播放时先显示按键说明，按任意键开始。 */

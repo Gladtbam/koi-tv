@@ -17,6 +17,8 @@ import kotlin.concurrent.thread
  * 没写到的接口回答“什么也没有”。
  *
  * 片和剧集播的都是 [assets] 里的 film.mkv：60 秒纯绿色画面，内封一条整屏居中的洋红色 ASS 字幕，用 FFmpeg 生成。
+ * 字幕一直是同样的字，但每 2 秒一句，和关键帧对齐：MKV 里每句只存在开始的地方，整片只有一句的话，
+ * 从中间接着播时不一定读得到它，机器慢的时候测试就会失败。
  * 要它转码时给的是 film.m3u8 和 film.ts（同样的画面，每秒 6 帧，文件小一些），字幕单独取，是 film.ass。
  */
 internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {

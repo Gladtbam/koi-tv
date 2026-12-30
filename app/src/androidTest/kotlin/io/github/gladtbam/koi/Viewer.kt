@@ -124,10 +124,13 @@ internal class Viewer {
         waitUntil(what, left)
     }
 
-    fun waitUntil(what: String, condition: () -> Boolean) {
+    fun waitUntil(what: String, condition: () -> Boolean) = waitUntil({ what }, condition)
+
+    /** [what] 到没等到时才取，可以写上最后看到的样子。 */
+    fun waitUntil(what: () -> String, condition: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS
         while (!condition()) {
-            check(SystemClock.uptimeMillis() < deadline) { "没等到$what。焦点在“${focused()}”，屏幕上有：${labels()}" }
+            check(SystemClock.uptimeMillis() < deadline) { "没等到${what()}。焦点在“${focused()}”，屏幕上有：${labels()}" }
             SystemClock.sleep(POLL_MILLIS)
         }
     }

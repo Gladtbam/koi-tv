@@ -157,6 +157,8 @@ jobs:
           path: |
             */build/reports/androidTests/
             */*/build/reports/androidTests/
+            */build/outputs/androidTest-results/
+            */*/build/outputs/androidTest-results/
             ${{ runner.temp }}/emulator.log
           retention-days: 7
 

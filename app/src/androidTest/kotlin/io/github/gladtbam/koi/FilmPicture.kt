@@ -3,10 +3,18 @@ package io.github.gladtbam.koi
 import android.graphics.Bitmap
 import android.graphics.Color
 
-/** [FakeEmbyServer] 的片子放出来的样子：纯绿色画面，中间洋红色的 ASS 字幕。两样都看得到时返回 true。 */
-internal fun Bitmap.showsFilm(): Boolean {
+/** [FakeEmbyServer] 的片子放出来的样子：纯绿色画面，中间洋红色的 ASS 字幕。屏幕上这两样各占多少。 */
+internal class FilmPicture(private val video: Float, private val subtitle: Float) {
+
+    /** 两样都看得到。 */
+    val isComplete: Boolean get() = video > 0.5f && subtitle > 0.01f
+
+    override fun toString() = "画面占 %.1f%%，字幕占 %.1f%%".format(video * 100, subtitle * 100)
+}
+
+internal fun Bitmap.filmPicture(): FilmPicture {
     val software = copy(Bitmap.Config.ARGB_8888, false)
-    return software.share(GREEN) > 0.5f && software.share(MAGENTA) > 0.01f
+    return FilmPicture(video = software.share(GREEN), subtitle = software.share(MAGENTA))
 }
 
 /** 画面里接近 [color] 的占多少，隔几个像素看一个。 */
