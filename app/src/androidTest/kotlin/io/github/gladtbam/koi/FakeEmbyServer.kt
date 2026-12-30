@@ -30,6 +30,9 @@ internal class FakeEmbyServer(private val film: ByteArray) {
     /** 收到的开始和停止播放的报告，按先后：“开始 条目”“停止 条目”。 */
     val reports = CopyOnWriteArrayList<String>()
 
+    /** [reports] 里的每一次播到了哪里。 */
+    val reportedMillis = CopyOnWriteArrayList<Long>()
+
     /** 这些路径现在回答 404。 */
     val missing = CopyOnWriteArraySet<String>()
 
@@ -78,8 +81,15 @@ internal class FakeEmbyServer(private val film: ByteArray) {
                 if ("\"$PASSWORD\"" in body) output.send(200, SIGNED_IN) else output.send(401, "")
             path.startsWith("/Sessions/") -> {
                 val item = ITEM_ID.find(body)?.groupValues?.get(1)
-                if (path == "/Sessions/Playing") reports += "开始 $item"
-                if (path == "/Sessions/Playing/Stopped") reports += "停止 $item"
+                val report = when (path) {
+                    "/Sessions/Playing" -> "开始 $item"
+                    "/Sessions/Playing/Stopped" -> "停止 $item"
+                    else -> null
+                }
+                if (report != null) {
+                    reportedMillis += POSITION.find(body)?.run { groupValues[1].toLong() / TICKS_PER_MILLI } ?: 0
+                    reports += report
+                }
                 output.send(204, "")
             }
             // 没有推送消息用的 WebSocket
@@ -164,6 +174,8 @@ internal class FakeEmbyServer(private val film: ByteArray) {
         const val EPISODE_2 = "episode-2"
         private const val SERIES = "series-1"
 
+        private val POSITION = Regex(""""PositionTicks":(\d+)""")
+        private const val TICKS_PER_MILLI = 10_000
         private val ITEM_ID = Regex(""""ItemId":"([^"]*)"""")
 
         /** 分辨率和码率比真的文件写得高，播放时才有更低的画质可选。 */

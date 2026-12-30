@@ -42,6 +42,7 @@ internal class KoiUnderTest {
     fun open(language: AppLanguage = AppLanguage.SYSTEM, scale: UiScale = UiScale.STANDARD) {
         server.missing.clear()
         server.reports.clear()
+        server.reportedMillis.clear()
         launch()
         AppLanguageSetting.set(context, language)
         lateinit var settings: PlaybackSettingsRepository

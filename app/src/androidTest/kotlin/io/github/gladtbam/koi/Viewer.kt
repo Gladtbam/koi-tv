@@ -108,17 +108,20 @@ internal class Viewer {
         waitForFocus(text)
     }
 
-    /** 退出播放，直到焦点回到写着 [text] 的控件上。要连按两次返回键；控制栏开着时第一次只收起它，那就再来一遍。 */
-    fun leavePlayer(text: String) {
+    /** 退出播放，直到焦点回到写着 [text] 的控件上。 */
+    fun leavePlayer(text: String) = leavePlayer("焦点到“$text”上") { text in focused() }
+
+    /** 退出播放，直到 [left]。要连按两次返回键；控制栏开着时第一次只收起它，那就再来一遍。 */
+    fun leavePlayer(what: String, left: () -> Boolean) {
         repeat(MAX_BACKS) {
             press(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BACK)
             val deadline = SystemClock.uptimeMillis() + AFTER_BACK_MILLIS
             while (SystemClock.uptimeMillis() < deadline) {
-                if (text in focused()) return
+                if (left()) return
                 SystemClock.sleep(POLL_MILLIS)
             }
         }
-        waitForFocus(text)
+        waitUntil(what, left)
     }
 
     fun waitUntil(what: String, condition: () -> Boolean) {
@@ -162,7 +165,7 @@ internal class Viewer {
         /** 滚动有动画。 */
         const val SCROLL_MILLIS = 400L
         const val SCROLL_SHARE = 0.7f
-        const val AFTER_BACK_MILLIS = 2_000L
+        const val AFTER_BACK_MILLIS = 4_000L
         const val MAX_MOVES = 60
         const val MAX_BACKS = 4
     }
