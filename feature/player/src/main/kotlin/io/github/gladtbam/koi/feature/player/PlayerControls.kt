@@ -83,6 +83,8 @@ import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.clockFormat
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.loopItem
+import io.github.gladtbam.koi.core.ui.loopsAround
 import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.screenWidth
@@ -227,6 +229,7 @@ internal fun PlayerControls(
                                 .fillMaxWidth()
                                 // 从下面回来时回到原来那个按钮；focusRestorer 要配 focusGroup 才生效
                                 .focusRequester(buttonsFocus)
+                                .loopsAround()
                                 .focusRestorer(playFocus)
                                 .focusGroup()
                                 .onPreviewKeyEvent { event ->
@@ -406,6 +409,7 @@ internal fun OsdButton(
             ),
             modifier = Modifier
                 .size(scaledSize)
+                .loopItem()
                 .spokenAs(label)
                 .onFocusChanged { focused = it.isFocused },
         ) {

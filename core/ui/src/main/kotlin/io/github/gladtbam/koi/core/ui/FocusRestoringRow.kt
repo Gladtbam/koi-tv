@@ -35,7 +35,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * 横向的一行，离开再回来时，焦点回到上次停留的那一项。里面可以获得焦点的控件要加上 [restorableFocus]。
+ * 横向的一行，离开再回来时，焦点回到上次停留的那一项；左右走到头再按一下绕到另一头，见 [loopsAround]。
+ * 里面可以获得焦点的控件要加上 [restorableFocus]。
  *
  * 不用 Compose 的 `focusRestorer`：这一行滚出屏幕再滚回来时，Compose 从后往前复用原来的卡片，
  * `focusRestorer` 会认错，离开时在第一张，回来就到了屏幕上的最后一张。这里按 [restorableFocus] 的 key 认。
@@ -54,6 +55,7 @@ fun FocusRestoringRow(
     LazyRow(
         modifier = modifier
             .fillMaxWidth()
+            .loopsAround(state)
             .then(RowFocusElement(lastFocused)),
         state = state,
         contentPadding = contentPadding,
@@ -122,6 +124,7 @@ internal data class RowFocusItemElement(private val key: String, private val mem
 
 internal class RowFocusItemNode(key: String, memory: FocusMemory) :
     Modifier.Node(),
+    LoopStop,
     TraversableNode,
     FocusEventModifierNode,
     FocusRequesterModifierNode {
@@ -134,6 +137,10 @@ internal class RowFocusItemNode(key: String, memory: FocusMemory) :
 
     private var settleJob: Job? = null
     private var lastState: FocusState? = null
+
+    override val hasFocus: Boolean get() = lastState?.hasFocus == true
+
+    override fun focus(): Boolean = requestFocus()
 
     override fun onAttach() = memory.onAttached(this)
 

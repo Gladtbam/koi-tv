@@ -16,6 +16,7 @@ import androidx.tv.material3.MaterialTheme
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
+import io.github.gladtbam.koi.core.ui.loopsAround
 import io.github.gladtbam.koi.feature.player.BUTTON_GAP
 import io.github.gladtbam.koi.feature.player.Clock
 import io.github.gladtbam.koi.feature.player.OsdButton
@@ -68,7 +69,7 @@ internal fun CastControls(
                 onTop = onBottomBarTop,
             )
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().loopsAround(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
             ) {

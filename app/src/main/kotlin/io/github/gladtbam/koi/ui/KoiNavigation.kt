@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.RemotePage
 import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
+import io.github.gladtbam.koi.core.ui.LocalSideBarOnLeft
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.feature.detail.AfterPlayScreen
 import io.github.gladtbam.koi.feature.detail.DetailScreen
@@ -158,7 +160,7 @@ internal fun KoiNavigation(root: NavKey, onReconnected: () -> Unit, promptsSuppr
                 }
             },
             onOpen = navigationViewModel::reloadIfFailed,
-            content = content,
+            content = { CompositionLocalProvider(LocalSideBarOnLeft provides true, content) },
             account = accounts.firstOrNull { it.isActive },
             onSwitchAccount = { accountPanelOpen = true },
             syncPlayLabel = syncPlayLabel,

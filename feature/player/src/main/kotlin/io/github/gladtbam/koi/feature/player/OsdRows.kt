@@ -60,6 +60,8 @@ import io.github.gladtbam.koi.core.ui.ThumbWidth
 import io.github.gladtbam.koi.core.ui.WatchProgressBar
 import io.github.gladtbam.koi.core.ui.belowCardBorder
 import io.github.gladtbam.koi.core.ui.cardFocusBorder
+import io.github.gladtbam.koi.core.ui.loopItem
+import io.github.gladtbam.koi.core.ui.loopsAround
 import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenAs
@@ -195,6 +197,7 @@ private fun RowSection(
             modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal),
         )
         LazyRow(
+            modifier = Modifier.loopsAround(listState),
             state = listState,
             contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal),
             horizontalArrangement = Arrangement.spacedBy(CardGap),
@@ -203,8 +206,8 @@ private fun RowSection(
     }
 }
 
-/** 第一项按左键、最后一项按右键时焦点不动，不跑到画面上别的地方。 */
-private fun Modifier.stayInRow(index: Int, count: Int): Modifier = focusProperties {
+/** 第一项按左键、最后一项按右键时绕到另一头，见 [loopsAround]；只有一项时焦点不动，不跑到画面上别的地方。 */
+private fun Modifier.stayInRow(index: Int, count: Int): Modifier = loopItem().focusProperties {
     if (index == 0) left = FocusRequester.Cancel
     if (index == count - 1) right = FocusRequester.Cancel
 }

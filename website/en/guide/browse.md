@@ -14,6 +14,12 @@ Hold OK on a card on the home page, in a library or in search results, or on an 
 - **Stop listing this show**: only on cards in **Next up**. For a series you gave up after a few episodes. The home page no longer lists its next episode. If you watch the series again later, also on a phone, it comes back by itself. This is remembered only on this TV and separately for each account
 - Remove from **Continue watching**. On Emby the title is only no longer listed, and its progress is kept. Jellyfin has no such feature, so the progress is cleared as well, and the menu says so
 
+## Looping rows
+
+At the right end of a row of posters, episodes, cast members or buttons, press Right again to go back to the first one. At the left end, press Left again to go to the last one. The player controls work the same way.
+
+The home page, libraries and the search page have a side bar on the left, so Left opens it there. If you hold the button, the row stops at the end. Release it and press again to go around.
+
 ## Mark for new titles
 
 In **Next up** and **Recently added** on the home page, movies and series added since you last opened Koi have **New** in the corner of the card. The mark disappears after you watch the title, or after three days. It is worked out separately for each account, and nothing is marked the first time you use Koi.

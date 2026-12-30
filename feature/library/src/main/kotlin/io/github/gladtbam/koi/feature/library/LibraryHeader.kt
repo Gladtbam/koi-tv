@@ -41,6 +41,7 @@ import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.loopsAround
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenToggle
 import io.github.gladtbam.koi.core.ui.spokenWhenChanged
@@ -103,6 +104,7 @@ internal fun LibraryHeader(
                 .leaveRoomFor(TitleMinWidth)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = HeaderFocusRoom)
+                .loopsAround()
                 .focusRestorer()
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

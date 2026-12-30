@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.core.ui.TitleLogoImage
 import io.github.gladtbam.koi.core.ui.durationText
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.loopsAround
 import io.github.gladtbam.koi.core.ui.otherTitle
 import io.github.gladtbam.koi.core.ui.rememberTitleLogo
 import io.github.gladtbam.koi.core.ui.screenWidth
@@ -125,6 +126,7 @@ internal fun InfoSection(
                 .padding(top = 8.dp)
                 .wrapContentWidth(align = Alignment.Start, unbounded = true)
                 .widthIn(max = screenWidth() - KoiDimens.SafeAreaHorizontal * 2)
+                .loopsAround()
                 .focusRestorer(buttonsEntry)
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
