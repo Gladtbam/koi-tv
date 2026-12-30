@@ -64,7 +64,8 @@ class ServerWaker @Inject internal constructor(
     private suspend fun ServerInfo.answers(): Boolean = withTimeoutOrNull(PROBE_TIMEOUT) {
         allAddresses.map { address -> flow { emit(authenticator.checkAddress(this@answers, address)) } }
             .merge()
-            .firstOrNull { it is AddressCheck.Found }
+            // 换了域名的也醒着，接下来会问用户要不要改用新地址
+            .firstOrNull { it is AddressCheck.Found || it is AddressCheck.Moved }
     } != null
 
     private companion object {

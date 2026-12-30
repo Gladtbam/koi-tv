@@ -29,7 +29,7 @@ import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.designsystem.blocksPointer
 import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
-import io.github.gladtbam.koi.core.ui.LocalTrustedCertificates
+import io.github.gladtbam.koi.core.ui.LocalReconnections
 import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.navigation.AccountChooserKey
@@ -53,11 +53,11 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
     } else {
         // 登录前后必须是同一处调用，返回栈才会原地替换；分开调用会整个重建导航，旧页面的状态清理不干净。
         // 换账号也一样：首页的键带着账号，换账号就是换起点，旧账号的页面全部清掉
-        var trustedCertificates by remember { mutableIntStateOf(0) }
-        CompositionLocalProvider(LocalTrustedCertificates provides trustedCertificates) {
+        var reconnections by remember { mutableIntStateOf(0) }
+        CompositionLocalProvider(LocalReconnections provides reconnections) {
             KoiNavigation(
                 root = root,
-                onCertificateTrusted = { trustedCertificates++ },
+                onReconnected = { reconnections++ },
                 promptsSuppressed = askingLocalNetwork,
             )
         }

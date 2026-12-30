@@ -21,6 +21,8 @@ internal class FakeAddresses : ServerAddresses {
     override val checks: Flow<Any> = unchecked
     override fun isChecked(server: ServerInfo): Boolean = server.baseUrl !in unchecked.value
     override val unusable = MutableStateFlow(emptySet<String>())
+    override val moved = MutableStateFlow(emptyMap<String, MovedAddress>())
+    override suspend fun follow(server: ServerInfo, moved: MovedAddress) = error("用不到")
     override fun setForeground(visible: Boolean) = Unit
     override fun start(scope: CoroutineScope) = error("用不到")
     override suspend fun prepare(key: String, recheck: Boolean) = error("用不到")

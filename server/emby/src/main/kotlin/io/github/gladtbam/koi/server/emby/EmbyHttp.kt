@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
+import io.github.gladtbam.koi.server.common.await
 import io.github.gladtbam.koi.server.common.httpStatusError
 import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
 import java.io.File
@@ -16,8 +17,6 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -25,11 +24,9 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -296,22 +293,6 @@ private suspend fun <T> Call.answer(read: suspend (Response) -> T): T = coroutin
     } finally {
         watcher.cancel()
     }
-}
-
-/** 等 OkHttp 的请求有回应；协程取消时取消请求。 */
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
-    continuation.invokeOnCancellation { cancel() }
-    enqueue(
-        object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                continuation.resumeWithException(e)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                continuation.resume(response) { _, value, _ -> value.close() }
-            }
-        },
-    )
 }
 
 /**

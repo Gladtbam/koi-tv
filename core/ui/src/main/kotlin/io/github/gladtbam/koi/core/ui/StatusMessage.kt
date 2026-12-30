@@ -28,8 +28,36 @@ import io.github.gladtbam.koi.core.model.ServerError
 /** 一个按钮：文字和点击动作。 */
 data class StatusAction(val label: String, val onClick: () -> Unit)
 
-/** 用户每信任一张服务器证书加一：还停在“证书无法验证”上的页面自动重试，不用再按一次。 */
-val LocalTrustedCertificates = compositionLocalOf { 0 }
+/** 用户每让服务器重新连得上（信任了证书、改用了新地址）一次加一，见 [RetryWhenReconnected]。 */
+val LocalReconnections = compositionLocalOf { 0 }
+
+/** 还停在连不上的提示 [error] 上时，用户在弹窗里信任了证书、改用了新地址就自动重试，不用再按一次。 */
+@Composable
+fun RetryWhenReconnected(error: ServerError, onRetry: () -> Unit) {
+    if (error != ServerError.UNREACHABLE && error != ServerError.SECURE_CONNECTION_FAILED) return
+    val reconnections = LocalReconnections.current
+    val before = remember { reconnections }
+    LaunchedEffect(reconnections) { if (reconnections != before) onRetry() }
+}
+
+/** 已登录后读取内容失败时的整页提示，第一个按钮是“重试”。 */
+@Composable
+fun LoadErrorMessage(
+    error: ServerError,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    secondaryAction: StatusAction? = null,
+    takesFocus: Boolean = true,
+) {
+    RetryWhenReconnected(error, onRetry)
+    StatusMessage(
+        text = stringResource(error.loadErrorMessage()),
+        modifier = modifier,
+        primaryAction = StatusAction(stringResource(R.string.ui_retry), onRetry),
+        secondaryAction = secondaryAction,
+        takesFocus = takesFocus,
+    )
+}
 
 /**
  * 整页居中的提示，比如加载中、读取失败；有按钮时焦点放在第一个按钮上（只有第二个按钮时放在它上面）。
@@ -55,11 +83,6 @@ fun StatusMessage(
             withFrameNanos { }
             if (!primaryFocus.tryRequestFocus()) secondaryFocus.tryRequestFocus()
         }
-    }
-    if (text == stringResource(R.string.ui_error_secure_connection)) {
-        val trusted = LocalTrustedCertificates.current
-        val trustedBefore = remember { trusted }
-        LaunchedEffect(trusted) { if (trusted != trustedBefore) primaryAction?.onClick?.invoke() }
     }
     Box(
         modifier = modifier.fillMaxSize().spokenNow(text, delayMillis = if (loading) LOADING_SPEECH_DELAY_MS else 300),

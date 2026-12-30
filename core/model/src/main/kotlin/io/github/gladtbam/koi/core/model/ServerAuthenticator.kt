@@ -53,6 +53,12 @@ sealed interface AddressCheck {
      */
     data class Found(val address: String, val redirected: Boolean = false) : AddressCheck
 
+    /**
+     * 是它，但服务器把这个地址转到了别的主机上的 [address]，多半是换了域名。检查时的回应谁都能伪造，
+     * 用户同意之前不能改用，令牌也不能发过去。
+     */
+    data class Moved(val address: String) : AddressCheck
+
     /** 有回应，但不是它。把令牌发过去就泄露了。 */
     data object OtherServer : AddressCheck
 

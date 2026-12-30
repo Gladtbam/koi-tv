@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.server.emby
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.KnownServerRoutes
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerHeader
@@ -23,7 +24,6 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -163,28 +163,6 @@ class EmbyConnectTest {
         assertEquals("https://nas/emby/Users/u1/Items?Limit=20&SearchTerm=%E8%99%AB%E5%B8%88", url.toString())
     }
 
-    @Test
-    fun `检查时被转到 https，以后直接用转过去的地址`() {
-        val path = "/System/Info/Public"
-        assertEquals("http://nas/emby", redirectedBase("http://nas/emby", "http://nas/emby$path", path))
-        assertEquals(
-            "https://nas.example.com/emby",
-            redirectedBase("http://nas.example.com/emby", "https://nas.example.com/emby$path", path),
-        )
-        assertEquals(
-            "https://nas:8920/media/emby",
-            redirectedBase("http://nas/emby", "https://nas:8920/media/emby/system/info/public?x=1", path),
-        )
-        // 转到了登录网页之类
-        assertEquals("http://nas/emby", redirectedBase("http://nas/emby", "https://nas/login", path))
-    }
-
-    @Test
-    fun `已经登录过的服务器只跟着换协议、端口和路径，不换主机`() {
-        assertTrue(sameHost("https://nas.example.com/emby", "http://NAS.example.com:8096/emby"))
-        assertFalse(sameHost("https://evil.example.org/emby", "http://nas.example.com/emby"))
-    }
-
     private val servers = mutableListOf<HttpServer>()
 
     @After
@@ -205,7 +183,7 @@ class EmbyConnectTest {
     /** 要求带 `X-Key: secret` 的代理后面的 Emby。 */
     private fun behindProxy(refuse: (HttpExchange) -> Pair<Int, String>) = server { exchange ->
         if (exchange.requestHeaders.getFirst("X-Key") == "secret") {
-            200 to """{"ServerName":"NAS","Version":"4.10.3.0","Id":"bef2"}"""
+            200 to INFO
         } else {
             refuse(exchange)
         }
@@ -250,5 +228,26 @@ class EmbyConnectTest {
             val connected = authenticator(headers).connect(nas)
             assertEquals("bef2", (connected as ServerResult.Success).value.id)
         }
+    }
+
+    @Test
+    fun `换了域名的服务器：登录过的先问，正在登录的直接用新的`() = runBlocking {
+        // 127.0.0.1 和 localhost 是两个主机名，通的是同一个地方
+        val now = server { 200 to INFO }.replace("127.0.0.1", "localhost")
+        val before = server {
+            it.responseHeaders.add("Location", now + it.requestURI)
+            308 to ""
+        }
+        val authenticator = authenticator { _, _ -> emptyList() }
+        val connected = authenticator.connect(before) as ServerResult.Success
+        assertEquals("$now/emby", connected.value.baseUrl)
+        val saved = connected.value.copy(baseUrl = "$before/emby")
+        assertEquals(AddressCheck.Moved("$now/emby"), authenticator.checkAddress(saved, saved.baseUrl))
+        assertEquals(AddressCheck.Found("$now/emby"), authenticator.checkAddress(saved, "$now/emby"))
+        assertEquals(AddressCheck.OtherServer, authenticator.checkAddress(saved.copy(id = "别的"), saved.baseUrl))
+    }
+
+    private companion object {
+        const val INFO = """{"ServerName":"NAS","Version":"4.10.3.0","Id":"bef2"}"""
     }
 }

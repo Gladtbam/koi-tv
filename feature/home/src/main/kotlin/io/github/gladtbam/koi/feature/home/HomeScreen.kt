@@ -53,10 +53,10 @@ import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
+import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.MoreCard
 import io.github.gladtbam.koi.core.ui.PosterCard
-import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
@@ -65,7 +65,6 @@ import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
-import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -157,9 +156,9 @@ internal fun HomeScreenContent(
                 primaryAction = StatusAction(stringResource(logoutLabel(uiState.loggingOut)), onLogout),
                 takesFocus = takesFocus,
             )
-            is HomeContent.Error -> StatusMessage(
-                text = stringResource(content.error.loadErrorMessage()),
-                primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),
+            is HomeContent.Error -> LoadErrorMessage(
+                error = content.error,
+                onRetry = onRetry,
                 secondaryAction = StatusAction(stringResource(logoutLabel(uiState.loggingOut)), onLogout),
                 takesFocus = takesFocus,
             )

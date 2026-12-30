@@ -35,16 +35,14 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.WatchedItem
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
-import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
-import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.clockFormat
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
-import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -110,10 +108,7 @@ internal fun WatchHistoryContent(
                         text = stringResource(R.string.library_loading),
                         loading = true,
                     )
-                    is WatchHistoryUiState.Error -> StatusMessage(
-                        text = stringResource(uiState.error.loadErrorMessage()),
-                        primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),
-                    )
+                    is WatchHistoryUiState.Error -> LoadErrorMessage(uiState.error, onRetry)
                     is WatchHistoryUiState.Loaded -> if (uiState.days.isEmpty()) {
                         StatusMessage(text = stringResource(R.string.library_history_empty))
                     } else {

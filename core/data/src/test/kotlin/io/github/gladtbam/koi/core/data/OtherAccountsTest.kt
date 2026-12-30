@@ -80,5 +80,7 @@ class OtherAccountsTest {
         override suspend fun answers(server: ServerInfo) = error("用不到")
         override suspend fun confirm(server: ServerInfo) = server.id !in unchecked
         override val unusable: StateFlow<Set<String>> = MutableStateFlow(emptySet())
+        override val moved: StateFlow<Map<String, MovedAddress>> = MutableStateFlow(emptyMap())
+        override suspend fun follow(server: ServerInfo, moved: MovedAddress) = error("用不到")
     }
 }

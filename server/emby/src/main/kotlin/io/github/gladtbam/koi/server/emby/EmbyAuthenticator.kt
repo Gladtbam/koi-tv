@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.server.common.ServerAt
 import io.github.gladtbam.koi.server.common.broadcastAddresses
 import io.github.gladtbam.koi.server.common.checkCandidates
 import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
+import io.github.gladtbam.koi.server.common.redirectedBase
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -101,9 +102,7 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
     override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = withContext(Dispatchers.IO) {
         checkCandidates(server.id, embyCandidates(address)) { candidate ->
             when (val result = probe(candidate)) {
-                is ServerResult.Success -> ServerResult.Success(
-                    ServerAt(result.value.id, result.value.baseUrl.takeIf { sameHost(it, candidate) } ?: candidate),
-                )
+                is ServerResult.Success -> ServerResult.Success(ServerAt(result.value.id, result.value.baseUrl))
                 is ServerResult.Failure -> result
             }
         }
@@ -175,18 +174,6 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
 
 /** 最低支持的 Emby 版本。字体附件的接口 4.9 才有，4.8 上片子里的字体在服务器转码时用不上。 */
 private val MIN_VERSION = listOf(4, 8)
-
-/** 检查已经登录过的服务器时，只跟着换协议、端口和路径，不跟着换主机：令牌之后要发到这个地址，而检查时的回应谁都能伪造。 */
-internal fun sameHost(a: String, b: String): Boolean {
-    val host = a.toHttpUrlOrNull()?.host ?: return false
-    return host == b.toHttpUrlOrNull()?.host
-}
-
-/** 请求 [baseUrl] 加 [path] 最后到了 [finalUrl]：没被转走时就是 [baseUrl]，转走了就去掉末尾的 [path]；转到别的页面上时不管。 */
-internal fun redirectedBase(baseUrl: String, finalUrl: String, path: String): String =
-    finalUrl.substringBefore('?').takeIf {
-        it.endsWith(path, ignoreCase = true)
-    }?.dropLast(path.length)?.takeIf { it.isNotEmpty() } ?: baseUrl
 
 /** 检查公开信息是不是来自 Emby，而且版本够新。Jellyfin 的这个接口带 ProductName，Emby 没有。 */
 internal fun checkServerInfo(info: PublicSystemInfoDto, baseUrl: String): ServerResult<ServerInfo> {

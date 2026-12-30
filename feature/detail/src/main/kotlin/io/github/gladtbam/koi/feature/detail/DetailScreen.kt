@@ -13,14 +13,12 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.TitleFacet
-import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
-import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
-import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.seriesTitle
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -55,10 +53,7 @@ fun DetailScreen(
     Surface(modifier = modifier.fillMaxSize().announced(uiState.spokenTitle()).focusMemoryContainer(focusMemory)) {
         when (val state = uiState) {
             DetailUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading), loading = true)
-            is DetailUiState.Error -> StatusMessage(
-                text = stringResource(state.error.loadErrorMessage()),
-                primaryAction = StatusAction(stringResource(UiR.string.ui_retry), viewModel::retry),
-            )
+            is DetailUiState.Error -> LoadErrorMessage(state.error, viewModel::retry)
             is DetailUiState.Playable -> {
                 // 播放回来后按钮可能变了（比如从头播放后进度被清掉，“从头播放”按钮没了），
                 // 焦点所在的按钮消失时重新恢复焦点；焦点还在页面上时 RestoreFocusEffect 不会动它

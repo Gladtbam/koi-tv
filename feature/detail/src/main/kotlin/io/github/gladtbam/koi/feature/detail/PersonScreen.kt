@@ -40,18 +40,16 @@ import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
+import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.PosterHeight
 import io.github.gladtbam.koi.core.ui.PosterWidth
-import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
-import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
-import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 
@@ -73,10 +71,7 @@ fun PersonScreen(
     ) {
         when (val state = uiState) {
             PersonUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading), loading = true)
-            is PersonUiState.Error -> StatusMessage(
-                text = stringResource(state.error.loadErrorMessage()),
-                primaryAction = StatusAction(stringResource(UiR.string.ui_retry), viewModel::retry),
-            )
+            is PersonUiState.Error -> LoadErrorMessage(state.error, viewModel::retry)
             is PersonUiState.Loaded -> {
                 RestoreFocusEffect(focusMemory, state.person.id)
                 PersonContent(state, focusMemory, onOpenItem)

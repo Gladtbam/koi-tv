@@ -44,10 +44,13 @@ class ServerWakerTest {
     /** [upAt] 之前没有回应；不在里面的地址一直没有回应。 */
     private val upAt = mutableMapOf<String, Long>()
 
+    /** 服务器醒着，但换了域名。 */
+    private var moved = false
+
     private fun TestScope.authenticator() = object : ServerAuthenticator by unused() {
         override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck {
             if (currentTime < (upAt[address] ?: Long.MAX_VALUE)) awaitCancellation()
-            return AddressCheck.Found(address)
+            return if (moved) AddressCheck.Moved("https://new.example.com") else AddressCheck.Found(address)
         }
     }
 
@@ -81,6 +84,18 @@ class ServerWakerTest {
         assertFalse(waker(repository).awaitServer(session.key))
         assertEquals(0L, currentTime)
         assertEquals(listOf(MAC), sent)
+    }
+
+    @Test
+    fun `换了域名的服务器醒着，不用等`() = runTest {
+        val repository = repository().apply {
+            setActive(session)
+            setMacAddress("server-1", MAC)
+        }
+        upAt[LAN] = 0
+        moved = true
+        assertFalse(waker(repository).awaitServer(session.key))
+        assertEquals(0L, currentTime)
     }
 
     @Test

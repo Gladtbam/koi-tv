@@ -54,6 +54,7 @@ import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.server.CertificatePrompt
+import io.github.gladtbam.koi.feature.settings.server.MovedServerPrompt
 import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.navigation.AccountChooserKey
 import io.github.gladtbam.koi.navigation.AfterPlayKey
@@ -83,7 +84,7 @@ private const val SWITCH_ACCOUNT_TIMEOUT_MS = 10_000L
 private const val TRANSITION_MILLIS = 150
 
 @Composable
-internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promptsSuppressed: Boolean) {
+internal fun KoiNavigation(root: NavKey, onReconnected: () -> Unit, promptsSuppressed: Boolean) {
     val backStack = rememberNavBackStack(root)
     val context = LocalContext.current
     val currentRoot by rememberUpdatedState(root)
@@ -361,13 +362,12 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
         suppressed = promptsSuppressed || backStack.lastOrNull() is LegalDocumentKey ||
             backStack.firstOrNull() is AccountChooserKey,
     )
-    CertificatePrompt(
-        suppressed = backStack.firstOrNull() is AccountChooserKey,
-        onTrusted = {
-            navigationViewModel.reloadIfFailed()
-            onCertificateTrusted()
-        },
-    )
+    val reconnected = {
+        navigationViewModel.reloadIfFailed()
+        onReconnected()
+    }
+    CertificatePrompt(suppressed = backStack.firstOrNull() is AccountChooserKey, onTrusted = reconnected)
+    MovedServerPrompt(suppressed = backStack.firstOrNull() is AccountChooserKey, onFollowed = reconnected)
 }
 
 private fun pageTransition(animations: Boolean): ContentTransform = if (animations) {

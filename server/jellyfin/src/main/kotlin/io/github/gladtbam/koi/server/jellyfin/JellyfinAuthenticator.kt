@@ -10,7 +10,6 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.server.common.ServerAt
 import io.github.gladtbam.koi.server.common.checkCandidates
 import io.github.gladtbam.koi.server.common.withDefaultPort
 import javax.inject.Inject
@@ -32,7 +31,6 @@ import org.jellyfin.sdk.api.client.extensions.authenticateUserByName
 import org.jellyfin.sdk.api.client.extensions.authenticateWithQuickConnect
 import org.jellyfin.sdk.api.client.extensions.authenticationApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
-import org.jellyfin.sdk.api.client.extensions.systemApi
 import org.jellyfin.sdk.discovery.RecommendedServerInfo
 import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
 import org.jellyfin.sdk.model.api.AuthenticationResult
@@ -46,6 +44,7 @@ import org.jellyfin.sdk.model.api.AuthenticationResult
 internal class JellyfinAuthenticator @Inject constructor(
     private val jellyfin: Jellyfin,
     private val approval: QuickConnectApproval,
+    private val whereabouts: JellyfinWhereabouts,
 ) : ServerAuthenticator {
 
     override fun discoverLocalServers(): Flow<DiscoveredServer> = jellyfin.discovery.discoverLocalServers()
@@ -71,23 +70,22 @@ internal class JellyfinAuthenticator @Inject constructor(
                     name = systemInfo.serverName?.takeIf { it.isNotBlank() } ?: best.address,
                     version = systemInfo.version.orEmpty(),
                     type = ServerType.JELLYFIN,
-                    baseUrl = best.address,
+                    baseUrl = settledAddress(best.address, systemInfo.id),
                 ),
             )
         }
     }
 
     override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = withContext(Dispatchers.IO) {
-        checkCandidates(server.id, withDefaultPort(address)) { candidate ->
-            callJellyfin(TAG) {
-                ServerResult.Success(
-                    ServerAt(
-                        jellyfin.createApi(baseUrl = candidate).systemApi.getPublicSystemInfo().content.id,
-                        candidate,
-                    ),
-                )
-            }
-        }
+        checkCandidates(server.id, withDefaultPort(address), whereabouts::ask)
+    }
+
+    /** 用户填的地址转到了别处（旧域名转到新域名）时以后直接用新的：登录请求不会跟着转过去。 */
+    private suspend fun settledAddress(address: String, serverId: String?): String {
+        val found = withTimeoutOrNull(WHEREABOUTS_TIMEOUT) { whereabouts.ask(address) } as? ServerResult.Success
+        val settled = found?.value?.takeIf { it.id == serverId }?.address ?: return address
+        // 从 https 转到 http 的不用：密码会明文发送
+        return if (address.startsWith("https://") && !settled.startsWith("https://")) address else settled
     }
 
     override suspend fun authenticateByName(
@@ -182,6 +180,7 @@ internal class JellyfinAuthenticator @Inject constructor(
         const val TAG = "JellyfinAuthenticator"
         val QUICK_CONNECT_POLL_INTERVAL = 5.seconds
         val LOGOUT_TIMEOUT = 5.seconds
+        val WHEREABOUTS_TIMEOUT = 5.seconds
     }
 }
 

@@ -33,15 +33,13 @@ import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
-import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
-import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
-import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -97,10 +95,7 @@ internal fun UpcomingContent(
                         text = stringResource(R.string.library_loading),
                         loading = true,
                     )
-                    is UpcomingUiState.Error -> StatusMessage(
-                        text = stringResource(uiState.error.loadErrorMessage()),
-                        primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),
-                    )
+                    is UpcomingUiState.Error -> LoadErrorMessage(uiState.error, onRetry)
                     is UpcomingUiState.Loaded -> if (uiState.days.isEmpty()) {
                         StatusMessage(text = stringResource(R.string.library_upcoming_empty))
                     } else {

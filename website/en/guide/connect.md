@@ -26,6 +26,12 @@ If you reach the same server at a local address at home and at an internet addre
 
 If you have several internet addresses, you can test their speed on this page. With two or more addresses, press **Test speed** to see the latency and speed of each. Select an address and press **Use first** to move it to the top. Or turn on **Use the fastest address**: Koi then tests the addresses in the background once a day, for about 2 seconds each, and uses the fastest one. A local address always comes first when it connects. Koi doesn't test during playback or casting.
 
+### When the server's address changes
+
+If your server has moved to a new domain and the old address redirects there, Koi shows both addresses. Choose **Use new address** to go on without signing in again. Until you confirm, Koi doesn't send your account's sign-in details to the new address. A redirect can be tampered with, so if you aren't sure the server has moved, choose **Not now**, and Koi asks again the next time you open it. All accounts on the same server change together.
+
+If the old address no longer works and doesn't redirect, add the new one in **Settings → Accounts → Server addresses**.
+
 ### Proxy
 
 If the server is on the internet, a direct connection is slow and you can't install proxy software on the TV box, you can set an HTTP or SOCKS5 proxy for this server in **Settings → Accounts → Proxy**. You can also paste a whole address such as `socks5://user:password@host:port`. Browsing, images and playback all go through the proxy. Other servers, update checks and casting are not affected. When you save, Koi connects to the server through the proxy once and tells you whether it works. When you add a server, you can also set a proxy on the sign-in page, below the field where you enter the address.

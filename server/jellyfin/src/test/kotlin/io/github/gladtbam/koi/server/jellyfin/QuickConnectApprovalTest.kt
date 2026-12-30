@@ -88,6 +88,7 @@ class QuickConnectApprovalTest {
             JellyfinAuthenticator(
                 FakeJellyfinApi { "$quickConnectEnabled" }.jellyfin,
                 approval,
+                JellyfinWhereabouts(OkHttpClient()),
             ).approveQuickConnect(session, "123456")
         }
         assertEquals(ServerResult.Failure(ServerError.QUICK_CONNECT_DISABLED), approve(quickConnectEnabled = false))

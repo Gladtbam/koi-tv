@@ -4,7 +4,9 @@ import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -94,5 +96,49 @@ class ServerConventionsTest {
                 ServerResult.Success(ServerAt("server-1", "https://nas"))
             }
         assertEquals(AddressCheck.Found("https://nas", redirected = true), moved)
+    }
+
+    @Test
+    fun `转到别的主机时不算找到，要先问用户`() = runBlocking {
+        suspend fun check(from: String, to: String) =
+            checkCandidates("server-1", listOf(from)) { ServerResult.Success(ServerAt("server-1", to)) }
+
+        assertEquals(AddressCheck.Moved("https://new.org/emby"), check("https://old.org/emby", "https://new.org/emby"))
+        assertEquals(AddressCheck.Moved("https://new.org"), check("http://old.org", "https://new.org"))
+        assertEquals(AddressCheck.Moved("http://new.org"), check("http://old.org", "http://new.org"))
+        // 只换了端口和路径的还是同一个主机
+        assertEquals(
+            AddressCheck.Found("https://NAS.org:8920/emby", redirected = true),
+            check("https://nas.org/emby", "https://NAS.org:8920/emby"),
+        )
+        // 转过去就不加密了，不建议用户改用
+        assertEquals(AddressCheck.NoAnswer, check("https://old.org", "http://new.org"))
+    }
+
+    @Test
+    fun `看出换了主机时不等默认端口的回应`() = runBlocking {
+        val check = withTimeoutOrNull(5_000) {
+            checkCandidates("server-1", withDefaultPort("https://old.org")) { address ->
+                if (address != "https://old.org") awaitCancellation()
+                ServerResult.Success(ServerAt("server-1", "https://new.org"))
+            }
+        }
+        assertEquals(AddressCheck.Moved("https://new.org"), check)
+    }
+
+    @Test
+    fun `检查时被转到 https，以后直接用转过去的地址`() {
+        val path = "/System/Info/Public"
+        assertEquals("http://nas/emby", redirectedBase("http://nas/emby", "http://nas/emby$path", path))
+        assertEquals(
+            "https://nas.example.com/emby",
+            redirectedBase("http://nas.example.com/emby", "https://nas.example.com/emby$path", path),
+        )
+        assertEquals(
+            "https://nas:8920/media/emby",
+            redirectedBase("http://nas/emby", "https://nas:8920/media/emby/system/info/public?x=1", path),
+        )
+        // 转到了登录网页之类
+        assertEquals("http://nas/emby", redirectedBase("http://nas/emby", "https://nas/login", path))
     }
 }

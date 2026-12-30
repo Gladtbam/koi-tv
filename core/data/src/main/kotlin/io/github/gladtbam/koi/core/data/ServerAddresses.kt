@@ -103,7 +103,19 @@ interface ServerAddresses {
 
     /** 上次选的时候几个地址都用不了的服务器的 ID。只有一个地址的服务器不在里面。 */
     val unusable: StateFlow<Set<String>>
+
+    /**
+     * 换到了别的主机上（多半是换了域名）、又没有别的地址可用的服务器，键是服务器 ID。登录后的请求不跟着重定向去别的主机，
+     * 不改用新地址就一直连不上；而重定向谁都能伪造，要用户看过新地址、同意了才能改，见 [follow]。
+     */
+    val moved: StateFlow<Map<String, MovedAddress>>
+
+    /** 用户同意后把 [moved] 的旧地址换成新的。先确认那里就是 [server]，不是或者连不上时什么也不改，返回 false。 */
+    suspend fun follow(server: ServerInfo, moved: MovedAddress): Boolean
 }
+
+/** 服务器把 [from] 转到了 [to]。 */
+data class MovedAddress(val from: String, val to: String)
 
 /** 会话里保存的服务器地址、MAC 地址，允不允许多连接加载、自动用最快的地址，以及各地址的网速。同一台服务器上的几个账号一起改。 */
 internal interface ServerAddressStore {
@@ -183,6 +195,9 @@ internal class DefaultServerAddresses(
     private val _unusable = MutableStateFlow(emptySet<String>())
     override val unusable: StateFlow<Set<String>> = _unusable
 
+    private val _moved = MutableStateFlow(emptyMap<String, MovedAddress>())
+    override val moved: StateFlow<Map<String, MovedAddress>> = _moved
+
     override fun isChecked(server: ServerInfo): Boolean =
         server.addresses.size < 2 || checked.value[server.id]?.address == server.baseUrl
 
@@ -217,7 +232,10 @@ internal class DefaultServerAddresses(
                 .collectLatest { (key) ->
                     if (key == null) return@collectLatest
                     wake(key)
-                    followMovedAddress(key)
+                    while (!settleOnlyAddress(key)) {
+                        delay(RETRY_INTERVAL)
+                        wake(key)
+                    }
                     while (true) {
                         // 电视刚唤醒时网络可能还没连上：一个都连不上就隔一会儿再试，用户按“重试”时地址已经选好了
                         while (!select(key)) {
@@ -240,14 +258,17 @@ internal class DefaultServerAddresses(
     }
 
     /**
-     * 只有一个地址的服务器不用选，但它可能把这个地址转到同一个主机的另一个端口上：令牌不跟着重定向走，
-     * 不改用转过去的地址就一直连不上。几个地址的在 [select] 里一起改。
+     * 只有一个地址的服务器不用选，但它可能把这个地址转到了别处：令牌不跟着重定向走，不改用转过去的地址就一直连不上。
+     * 还在同一个主机上（换了端口或协议）时直接改；换了主机的记在 [moved] 里，等用户同意。几个地址的在 [select] 里一起看。
+     *
+     * 服务器没有回应时返回 false，过一会儿再来看：可能要等它启动了才看得出换了地址。
      */
-    private suspend fun followMovedAddress(key: String) {
-        val server = sessions.sessions.first().firstOrNull { it.key == key }?.server ?: return
-        if (server.addresses.size >= 2 || checked.value[server.id]?.address == server.baseUrl) return
+    private suspend fun settleOnlyAddress(key: String): Boolean {
+        val server = sessions.sessions.first().firstOrNull { it.key == key }?.server ?: return true
+        if (server.addresses.size >= 2 || checked.value[server.id]?.address == server.baseUrl) return true
         val check = withTimeoutOrNull(PROBE_TIMEOUT) { authenticator.checkAddress(server, server.baseUrl) }
-        if (check !is AddressCheck.Found) return
+        noteMoved(server, mapOf(server.baseUrl to check))
+        if (check !is AddressCheck.Found) return check is AddressCheck.Moved
         // 只是补上默认端口才连上的不改：原来的端口可能只是暂时不通
         val address = if (check.redirected) check.address else server.baseUrl
         checked.update { it + (server.id to Checked(address, elapsedMillis())) }
@@ -255,6 +276,36 @@ internal class DefaultServerAddresses(
             log("服务器的地址换了端口或协议，改用新的")
             store.useAddress(server.id, server.baseUrl, address)
         }
+        return true
+    }
+
+    /** 按 [results] 更新 [moved]。有一个地址能用，或者没有哪个转到了别处时，就没有要问的。 */
+    private fun noteMoved(server: ServerInfo, results: Map<String, AddressCheck?>) {
+        val found = results.values.any { it is AddressCheck.Found }
+        val moved = server.allAddresses.firstNotNullOfOrNull { address ->
+            (results[address] as? AddressCheck.Moved)?.let { MovedAddress(from = address, to = it.address) }
+        }.takeUnless { found }
+        // 没有回应的说不清换没换：上次看到换了的，网络断一下还是要问
+        if (moved == null && !found && results.values.all { it == null || it == AddressCheck.NoAnswer }) return
+        if (moved != null && _moved.value[server.id] != moved) log("服务器转到了别的主机，要问用户改不改用新地址")
+        _moved.update { if (moved == null) it - server.id else it + (server.id to moved) }
+    }
+
+    override suspend fun follow(server: ServerInfo, moved: MovedAddress): Boolean {
+        certificates.forgetRejected(moved.to)
+        localNetwork.request(moved.to)
+        val check = withTimeoutOrNull(PROBE_TIMEOUT) {
+            routes.tryAddress(server.id, moved.to) { authenticator.checkAddress(server, moved.to) }
+        }
+        if (check !is AddressCheck.Found) return false
+        mutex.withLock {
+            failedAt.remove(server.id)
+            store.useAddress(server.id, moved.from, check.address)
+            checked.update { it + (server.id to Checked(check.address, elapsedMillis())) }
+            _unusable.update { it - server.id }
+            _moved.update { it - server.id }
+        }
+        return true
     }
 
     override suspend fun prepare(key: String, recheck: Boolean) {
@@ -287,6 +338,7 @@ internal class DefaultServerAddresses(
         // 原来只有一个地址时一直在用它，加上第二个后不用等核对完，免得连着的手机遥控断开一下
         if (server.addresses.size < 2) checked.update { it + (server.id to Checked(server.baseUrl, elapsedMillis())) }
         store.updateAddresses(server.id, transform)
+        _moved.update { it - server.id }
         val key = sessions.sessions.first().firstOrNull { it.server.id == server.id }?.key ?: return
         select(key, force = true)
     }
@@ -310,6 +362,7 @@ internal class DefaultServerAddresses(
         }
         val order = server.addressesToTry(store.addressSpeeds(server.id)?.bitsPerSecond)
         val results = checkAll(server, order)
+        noteMoved(server, results)
         val (stored, address) = order.firstNotNullOfOrNull { stored ->
             (results[stored] as? AddressCheck.Found)?.let { stored to it.address }
         } ?: run {

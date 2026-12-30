@@ -40,13 +40,12 @@ import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
-import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
-import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
@@ -244,10 +243,7 @@ internal fun LibraryScreenContent(
                     } else {
                         StatusMessage(text = stringResource(R.string.library_empty))
                     }
-                    is LibraryContent.Error -> StatusMessage(
-                        text = stringResource(content.error.loadErrorMessage()),
-                        primaryAction = StatusAction(stringResource(UiR.string.ui_retry), actions.onRetry),
-                    )
+                    is LibraryContent.Error -> LoadErrorMessage(content.error, actions.onRetry)
                     is LibraryContent.Items -> Box(modifier = Modifier.fillMaxSize()) {
                         ItemGrid(
                             content = content,

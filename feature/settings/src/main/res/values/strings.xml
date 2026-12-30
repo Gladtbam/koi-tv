@@ -632,6 +632,15 @@
     <string name="server_addresses_error_secure_connection">The HTTPS certificate of this address can\'t be verified.</string>
     <string name="server_addresses_error_unreachable">Can\'t connect to this address.</string>
     <string name="server_addresses_add_anyway_hint">Some addresses only work from certain networks. If it\'s correct, you can add it anyway.</string>
+    <string name="moved_server_title">Server address changed</string>
+    <string name="moved_server_body">The old address of \"%1$s\" now redirects to a new one. Koi can only connect if you switch to the new address.</string>
+    <string name="moved_server_old">Old address: %1$s</string>
+    <string name="moved_server_new">New address: %1$s</string>
+    <string name="moved_server_warning">If you aren\'t sure this server has moved, don\'t switch. Once you switch, this server\'s request headers and the sign-in details of its accounts will be sent to the new address.</string>
+    <string name="moved_server_keep">Not now</string>
+    <string name="moved_server_use">Use new address</string>
+    <string name="moved_server_connecting">Connecting to the new address…</string>
+    <string name="moved_server_failed">Can\'t connect to the new address. Try again later.</string>
     <string name="settings_server_wake_off">Wake \"%1$s\" from sleep when you open Koi</string>
     <string name="settings_server_wake_on">On. Koi wakes \"%1$s\" when it opens</string>
     <string name="server_wake_title">Wake server</string>

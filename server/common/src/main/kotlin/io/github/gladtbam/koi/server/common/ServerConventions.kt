@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.defaultServerPort
 import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** 服务器的时间单位是 100 纳秒（.NET 的 tick），一毫秒是 10000 个。 */
 const val TICKS_PER_MILLISECOND = 10_000L
@@ -94,7 +95,7 @@ suspend fun checkCandidates(
             when (val result = serverAt(address)) {
                 is ServerResult.Success ->
                     if (result.value.id == serverId) {
-                        AddressCheck.Found(result.value.address, redirected = result.value.address != address)
+                        result.value.reachedFrom(address)
                     } else {
                         AddressCheck.OtherServer
                     }
@@ -105,7 +106,7 @@ suspend fun checkCandidates(
     }
     val results = checks.map { check ->
         val result = check.await()
-        if (result is AddressCheck.Found) {
+        if (result is AddressCheck.Found || result is AddressCheck.Moved) {
             checks.forEach { it.cancel() }
             return@coroutineScope result
         }
@@ -114,7 +115,27 @@ suspend fun checkCandidates(
     if (AddressCheck.OtherServer in results) AddressCheck.OtherServer else AddressCheck.NoAnswer
 }
 
-/** 某个地址上的服务器。[address] 是以后该用的地址，被转到别处时和请求的不同。 */
+/** 某个地址上的服务器。[address] 是跟着重定向最后到的地址，没被转走时和请求的相同。 */
 class ServerAt(val id: String?, val address: String)
+
+/** 从 [requested] 找到了要找的服务器。只跟着换协议、端口和路径，换了主机的要先问用户。 */
+private fun ServerAt.reachedFrom(requested: String): AddressCheck = when {
+    address == requested -> AddressCheck.Found(address)
+    sameHost(address, requested) -> AddressCheck.Found(address, redirected = true)
+    // 改用以后令牌就要明文发送，不建议用户这么做
+    requested.startsWith("https:", ignoreCase = true) && !address.startsWith("https:", ignoreCase = true) ->
+        AddressCheck.NoAnswer
+    else -> AddressCheck.Moved(address)
+}
+
+internal fun sameHost(a: String, b: String): Boolean {
+    val host = a.toHttpUrlOrNull()?.host ?: return false
+    return host == b.toHttpUrlOrNull()?.host
+}
+
+/** 请求 [baseUrl] 加 [path] 最后到了 [finalUrl]：没被转走时就是 [baseUrl]，转走了就去掉末尾的 [path]；转到别的页面上时不管。 */
+fun redirectedBase(baseUrl: String, finalUrl: String, path: String): String = finalUrl.substringBefore('?').takeIf {
+    it.endsWith(path, ignoreCase = true)
+}?.dropLast(path.length)?.takeIf { it.isNotEmpty() } ?: baseUrl
 
 private val NOTHING_SENT = setOf(ServerError.UNREACHABLE, ServerError.SECURE_CONNECTION_FAILED)

@@ -621,6 +621,15 @@
     <string name="server_addresses_error_secure_connection">无法验证此地址的 HTTPS 证书。</string>
     <string name="server_addresses_error_unreachable">无法连接此地址。</string>
     <string name="server_addresses_add_anyway_hint">有些地址只能在特定的网络中访问，确认无误可以仍然添加。</string>
+    <string name="moved_server_title">服务器换了地址</string>
+    <string name="moved_server_body">服务器“%1$s”的旧地址已转到新地址，改用新地址后才能连接。</string>
+    <string name="moved_server_old">旧地址：%1$s</string>
+    <string name="moved_server_new">新地址：%1$s</string>
+    <string name="moved_server_warning">如果不确定服务器换过地址，请不要改用。改用后，这台服务器的请求头和各账号的登录信息会发送到新地址。</string>
+    <string name="moved_server_keep">暂不改用</string>
+    <string name="moved_server_use">改用新地址</string>
+    <string name="moved_server_connecting">正在连接新地址…</string>
+    <string name="moved_server_failed">无法连接新地址，请稍后重试。</string>
     <string name="settings_server_wake_off">打开 Koi 时自动唤醒休眠的“%1$s”</string>
     <string name="settings_server_wake_on">已开启，打开 Koi 时唤醒“%1$s”</string>
     <string name="server_wake_title">唤醒服务器</string>

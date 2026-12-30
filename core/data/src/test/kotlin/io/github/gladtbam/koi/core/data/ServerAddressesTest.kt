@@ -32,6 +32,7 @@ import org.junit.rules.TemporaryFolder
 
 private const val LAN = "http://192.168.1.10:8096"
 private const val WAN = "https://nas.example.com"
+private const val NEW = "https://tv.example.com"
 
 class ServerAddressesTest {
 
@@ -145,6 +146,83 @@ class ServerAddressesTest {
         runCurrent()
         assertEquals(setOf("https://192.168.1.10:8920"), repository.sessions.first().map { it.server.baseUrl }.toSet())
         assertEquals(emptyList<String>(), repository.activeSession.first()!!.server.addresses)
+    }
+
+    @Test
+    fun `换了域名时先问，同意后才改用新地址，同一台服务器的账号一起改`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaohong)
+            setActive(xiaoming)
+        }
+        val addresses = addresses(repository)
+        network.answers[LAN] = { AddressCheck.Moved(WAN) }
+        addresses.start(backgroundScope)
+        addresses.setForeground(true)
+        runCurrent()
+        val moved = MovedAddress(from = LAN, to = WAN)
+        assertEquals(mapOf("server-1" to moved), addresses.moved.value)
+        assertEquals(LAN, repository.current())
+
+        // 新地址连不上，或者上面是别的服务器：不改，还可以再试
+        network.answers[WAN] = { AddressCheck.OtherServer }
+        assertFalse(addresses.follow(server, moved))
+        assertEquals(LAN, repository.current())
+        assertEquals(mapOf("server-1" to moved), addresses.moved.value)
+
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
+        assertTrue(addresses.follow(server, moved))
+        assertEquals(setOf(WAN), repository.sessions.first().map { it.server.baseUrl }.toSet())
+        assertEquals(emptyMap<String, MovedAddress>(), addresses.moved.value)
+    }
+
+    @Test
+    fun `只有一个地址的服务器没有回应时隔一会儿再看，看出换了域名为止`() = runTest {
+        val repository = repository().apply { setActive(xiaoming) }
+        val addresses = addresses(repository)
+        addresses.start(backgroundScope)
+        addresses.setForeground(true)
+        delay(30_000)
+        assertEquals(emptyMap<String, MovedAddress>(), addresses.moved.value)
+        network.answers[LAN] = { AddressCheck.Moved(WAN) }
+        assertEquals(MovedAddress(LAN, WAN), addresses.moved.first { it.isNotEmpty() }["server-1"])
+
+        // 看出来以后不再一直问
+        val probes = network.probed.size
+        delay(60_000)
+        assertEquals(probes, network.probed.size)
+
+        // 手动改了地址就不用问了
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
+        addresses.update(server) { listOf(WAN) }
+        assertEquals(emptyMap<String, MovedAddress>(), addresses.moved.value)
+    }
+
+    @Test
+    fun `几个地址里有一个能用就不问换域名，都用不了才问`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        val addresses = addresses(repository)
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        network.answers[WAN] = { AddressCheck.Moved(NEW) }
+        addresses.prepare(xiaoming.key)
+        assertEquals(emptyMap<String, MovedAddress>(), addresses.moved.value)
+        assertEquals(LAN, repository.current())
+
+        network.answers[LAN] = { AddressCheck.NoAnswer }
+        addresses.prepare(xiaoming.key, recheck = true)
+        assertEquals(mapOf("server-1" to MovedAddress(WAN, NEW)), addresses.moved.value)
+        // 断网时说不清换没换，不收回
+        network.answers[WAN] = { AddressCheck.NoAnswer }
+        addresses.prepare(xiaoming.key, recheck = true)
+        assertEquals(setOf("server-1"), addresses.moved.value.keys)
+
+        network.answers[NEW] = { AddressCheck.Found(NEW) }
+        assertTrue(addresses.follow(server, MovedAddress(WAN, NEW)))
+        assertEquals(NEW, repository.current())
+        assertEquals(listOf(LAN, NEW), repository.activeSession.first()?.server?.addresses)
+        assertEquals(emptySet<String>(), addresses.unusable.value)
     }
 
     @Test
