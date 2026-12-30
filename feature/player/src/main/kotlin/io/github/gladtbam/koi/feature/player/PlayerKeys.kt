@@ -91,8 +91,8 @@ internal class PlayerKeys(
             overlays.controls && overlays.row != null -> overlays.row = null
             overlays.controls -> overlays.controls = false
             state.autoSkipped != null -> actions.skipping.undo()
-            overlays.skipPrompt != null -> overlays.skipPrompt = null
             state.jumpedFrom?.offered == true -> actions.jumps.goBack()
+            overlays.skipPrompt != null -> overlays.skipPrompt = null
             state.subtitleOffer != null -> actions.subtitleOffers.dismiss()
             overlays.exitArmed -> onExit()
             else -> overlays.exitArmed = true
@@ -113,17 +113,16 @@ internal class PlayerKeys(
         }
     }
 
-    /** 用鼠标或手指点了右下角的提示：没跳过的跳过，已经自动跳过的、跳远了的退回去。 */
-    fun onSkipPromptTap() = when (cornerPrompt(state(), overlays)) {
+    /** 用鼠标或手指点了右下角的 [prompt]：没跳过的跳过，已经自动跳过的、跳远了的退回去。 */
+    fun onPromptTap(prompt: CornerPrompt) = when (prompt) {
         CornerPrompt.AUTO_SKIPPED -> actions.skipping.undo()
         CornerPrompt.JUMP_BACK -> actions.jumps.goBack()
         CornerPrompt.SKIP, CornerPrompt.ALIGN_SUBTITLES -> acceptPrompt()
-        null -> Unit
     }
 
     /** 右下角有按确认键的提示：跳过片段，或者对齐字幕。 */
     private val showsPrompt: Boolean get() = overlays.skipPrompt != null ||
-        cornerPrompt(state(), overlays) == CornerPrompt.ALIGN_SUBTITLES
+        CornerPrompt.ALIGN_SUBTITLES in cornerPrompts(state(), overlays)
 
     /** 照右下角的提示做，两个都有时先跳过，画面上显示的也是它。 */
     private fun acceptPrompt() {

@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.feature.player
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -10,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -31,29 +34,33 @@ private const val SUBTITLE_OFFER_MS = 10_000L
 /** 回到跳转前位置的提示显示多久。 */
 private const val JUMP_BACK_MS = 6_000L
 
-/** 右下角的几种提示，同时只显示一种，排在前面的先显示。 */
+/** 右下角的几种提示。 */
 internal enum class CornerPrompt {
     /** 自动跳过了片段，按返回键撤销。 */
     AUTO_SKIPPED,
 
-    /** 播到了能跳过的片段，按确认键跳过。 */
-    SKIP,
-
     /** 刚跳得很远，按返回键回去。 */
     JUMP_BACK,
+
+    /** 播到了能跳过的片段，按确认键跳过。 */
+    SKIP,
 
     /** 外挂字幕对不上，按确认键对齐。 */
     ALIGN_SUBTITLES,
 }
 
-/** 右下角现在显示哪一种提示；没有或者被盖住时为 null。 */
-internal fun cornerPrompt(state: PlayerUiState.Ready, overlays: PlayerOverlays): CornerPrompt? = when {
-    overlays.covered || state.error != null -> null
-    state.autoSkipped != null -> CornerPrompt.AUTO_SKIPPED
-    overlays.skipPrompt != null -> CornerPrompt.SKIP
-    state.jumpedFrom?.offered == true -> CornerPrompt.JUMP_BACK
-    state.subtitleOffer != null -> CornerPrompt.ALIGN_SUBTITLES
-    else -> null
+/**
+ * 右下角现在显示哪几种提示，从上到下；被盖住时没有。一起显示的用的键都不同：跳到下一章常常正好是片头，
+ * 这时能跳过片头，也能回去。
+ */
+internal fun cornerPrompts(state: PlayerUiState.Ready, overlays: PlayerOverlays): List<CornerPrompt> {
+    if (overlays.covered || state.error != null) return emptyList()
+    if (state.autoSkipped != null) return listOf(CornerPrompt.AUTO_SKIPPED)
+    val prompts = listOfNotNull(
+        CornerPrompt.JUMP_BACK.takeIf { state.jumpedFrom?.offered == true },
+        CornerPrompt.SKIP.takeIf { overlays.skipPrompt != null },
+    )
+    return prompts.ifEmpty { listOfNotNull(CornerPrompt.ALIGN_SUBTITLES.takeIf { state.subtitleOffer != null }) }
 }
 
 /** 播到可以跳过的片段时在右下角提示，设置成自动跳过的直接跳。 */
@@ -98,51 +105,66 @@ internal fun TrackSkipSegments(
             overlays.skipPrompt = null
         }
     }
-    // 后面这两种看得见时才算时间：对齐字幕的提示一共只有几次，跳转后控制栏还会盖着一会儿
-    val prompt = cornerPrompt(state, overlays)
-    LaunchedEffect(prompt, state.subtitleOffer, state.jumpedFrom) {
-        when (prompt) {
-            CornerPrompt.JUMP_BACK -> {
-                delay(JUMP_BACK_MS)
-                actions.jumps.expire()
-            }
-            CornerPrompt.ALIGN_SUBTITLES -> {
-                delay(SUBTITLE_OFFER_MS)
-                actions.subtitleOffers.expire()
-            }
-            CornerPrompt.AUTO_SKIPPED, CornerPrompt.SKIP, null -> Unit
+    // 这两种看得见时才算时间：对齐字幕的提示一共只有几次，跳转后控制栏还会盖着一会儿
+    val prompts = cornerPrompts(state, overlays)
+    val offersJump = CornerPrompt.JUMP_BACK in prompts
+    LaunchedEffect(offersJump, state.jumpedFrom) {
+        if (!offersJump) return@LaunchedEffect
+        delay(JUMP_BACK_MS)
+        actions.jumps.expire()
+    }
+    val offersAlign = CornerPrompt.ALIGN_SUBTITLES in prompts
+    LaunchedEffect(offersAlign, state.subtitleOffer) {
+        if (!offersAlign) return@LaunchedEffect
+        delay(SUBTITLE_OFFER_MS)
+        actions.subtitleOffers.expire()
+    }
+}
+
+/** 右下角的提示，见 [CornerPrompt]。[onTap] 是用鼠标或手指点了其中一个：和按它写的那个键一样。 */
+@Composable
+internal fun BoxScope.SkipPrompts(
+    state: PlayerUiState.Ready,
+    overlays: PlayerOverlays,
+    onTap: (CornerPrompt) -> Unit,
+) {
+    val prompts = cornerPrompts(state, overlays)
+    if (prompts.isEmpty()) return
+    Column(
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        prompts.forEach { prompt ->
+            val (text, hint) = promptText(prompt, state, overlays) ?: return@forEach
+            SkipPrompt(text = text, hint = hint, modifier = Modifier.pointerTap { onTap(prompt) })
         }
     }
 }
 
-/** 右下角的提示，见 [CornerPrompt]。[onTap] 是用鼠标或手指点了它：和按提示里写的那个键一样。 */
+/** [prompt] 说的是什么事、按哪个键。 */
 @Composable
-internal fun BoxScope.SkipPrompts(state: PlayerUiState.Ready, overlays: PlayerOverlays, onTap: () -> Unit) {
-    val (text, hint) = when (cornerPrompt(state, overlays)) {
-        CornerPrompt.AUTO_SKIPPED -> state.autoSkipped?.let {
-            stringResource(it.type.skippedLabelRes()) to stringResource(R.string.player_skipped_hint)
-        }
-        CornerPrompt.SKIP -> overlays.skipPrompt?.let {
-            stringResource(it.type.skipLabelRes()) to stringResource(R.string.player_skip_hint)
-        }
-        CornerPrompt.JUMP_BACK -> state.jumpedFrom?.let {
-            stringResource(R.string.player_jump_back, positionText(it.positionMillis)) to
-                stringResource(R.string.player_jump_back_hint)
-        }
-        CornerPrompt.ALIGN_SUBTITLES -> state.subtitleOffer?.let {
-            val text = if (it.laterMillis > 0) R.string.player_subtitles_early else R.string.player_subtitles_late
-            stringResource(text, tenths(it.laterMillis)) to stringResource(R.string.player_subtitles_align_hint)
-        }
-        null -> null
-    } ?: return
-    SkipPrompt(
-        text = text,
-        hint = hint,
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical)
-            .pointerTap(onTap),
-    )
+private fun promptText(
+    prompt: CornerPrompt,
+    state: PlayerUiState.Ready,
+    overlays: PlayerOverlays,
+): Pair<String, String>? = when (prompt) {
+    CornerPrompt.AUTO_SKIPPED -> state.autoSkipped?.let {
+        stringResource(it.type.skippedLabelRes()) to stringResource(R.string.player_skipped_hint)
+    }
+    CornerPrompt.JUMP_BACK -> state.jumpedFrom?.let {
+        stringResource(R.string.player_jump_back, positionText(it.positionMillis)) to
+            stringResource(R.string.player_jump_back_hint)
+    }
+    CornerPrompt.SKIP -> overlays.skipPrompt?.let {
+        stringResource(it.type.skipLabelRes()) to stringResource(R.string.player_skip_hint)
+    }
+    CornerPrompt.ALIGN_SUBTITLES -> state.subtitleOffer?.let {
+        val text = if (it.laterMillis > 0) R.string.player_subtitles_early else R.string.player_subtitles_late
+        stringResource(text, tenths(it.laterMillis)) to stringResource(R.string.player_subtitles_align_hint)
+    }
 }
 
 /** 差多少秒，写到一位小数，不带正负号。 */

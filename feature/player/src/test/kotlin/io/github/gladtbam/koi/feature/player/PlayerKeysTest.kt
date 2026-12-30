@@ -242,10 +242,10 @@ class PlayerKeysTest {
         val opening = MediaSegment(SegmentType.INTRO, 0, 90_000)
         overlays.segment = opening
         overlays.skipPrompt = opening
-        keys.onSkipPromptTap()
+        keys.onPromptTap(CornerPrompt.SKIP)
         assertNull(overlays.skipPrompt)
         state = state.copy(autoSkipped = AutoSkipped(SegmentType.INTRO, "e1", 0))
-        keys.onSkipPromptTap()
+        keys.onPromptTap(CornerPrompt.AUTO_SKIPPED)
         assertEquals(listOf("skip", "undo"), actions.log)
     }
 
@@ -255,7 +255,7 @@ class PlayerKeysTest {
             jumpedFrom = JumpOrigin(600_000, offered = true),
             subtitleOffer = SubtitleOffer(SubtitleTiming(delayMillis = 1_000), laterMillis = 1_000),
         )
-        assertEquals(CornerPrompt.JUMP_BACK, cornerPrompt(state, overlays))
+        assertEquals(listOf(CornerPrompt.JUMP_BACK), cornerPrompts(state, overlays))
         // 对齐字幕的提示排在后面，这时看不见，确认键不归它
         press(OK)
         assertEquals(listOf("toggle"), actions.log)
@@ -263,26 +263,34 @@ class PlayerKeysTest {
         back()
         assertFalse(overlays.controls)
         back()
-        keys.onSkipPromptTap()
+        keys.onPromptTap(CornerPrompt.JUMP_BACK)
         assertEquals(listOf("toggle", "goBack", "goBack"), actions.log)
 
         // 收起以后，返回键照旧
         state = state.copy(jumpedFrom = JumpOrigin(600_000, offered = false), subtitleOffer = null)
-        assertNull(cornerPrompt(state, overlays))
+        assertEquals(emptyList<CornerPrompt>(), cornerPrompts(state, overlays))
         back()
         assertTrue(overlays.exitArmed)
     }
 
     @Test
-    fun `跳过提示先显示，按返回键先收起它`() {
+    fun `跳到了片头，两个提示一起显示：确认键跳过，返回键回去`() {
         state = state.copy(jumpedFrom = JumpOrigin(600_000, offered = true))
-        overlays.skipPrompt = MediaSegment(SegmentType.INTRO, 0, 90_000)
-        assertEquals(CornerPrompt.SKIP, cornerPrompt(state, overlays))
+        val opening = MediaSegment(SegmentType.INTRO, 0, 90_000)
+        overlays.segment = opening
+        overlays.skipPrompt = opening
+        assertEquals(listOf(CornerPrompt.JUMP_BACK, CornerPrompt.SKIP), cornerPrompts(state, overlays))
         back()
-        assertEquals(emptyList<String>(), actions.log)
-        assertEquals(CornerPrompt.JUMP_BACK, cornerPrompt(state, overlays))
+        press(OK)
+        assertEquals(listOf("goBack", "skip"), actions.log)
+
+        // 自动跳过的先说：它也是按返回键
+        state = state.copy(autoSkipped = AutoSkipped(SegmentType.INTRO, "e1", 0))
+        assertEquals(listOf(CornerPrompt.AUTO_SKIPPED), cornerPrompts(state, overlays))
+        back()
+        assertEquals("undo", actions.log.last())
         overlays.openControls()
-        assertNull(cornerPrompt(state, overlays))
+        assertEquals(emptyList<CornerPrompt>(), cornerPrompts(state, overlays))
     }
 
     @Test
@@ -505,7 +513,7 @@ class PlayerKeysTest {
         assertEquals(listOf("skip", "align"), actions.log)
         back()
         assertEquals(listOf("skip", "align", "dismiss"), actions.log)
-        keys.onSkipPromptTap()
+        keys.onPromptTap(CornerPrompt.ALIGN_SUBTITLES)
         assertEquals("align", actions.log.last())
         state = state.copy(subtitleOffer = null)
         press(OK)

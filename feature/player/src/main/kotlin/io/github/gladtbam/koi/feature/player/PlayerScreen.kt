@@ -350,7 +350,7 @@ private fun PlaybackContent(
                 SleepPrompt(seconds, Modifier.align(Alignment.Center))
             }
         }
-        SkipPrompts(state, overlays, onTap = keys::onSkipPromptTap)
+        SkipPrompts(state, overlays, onTap = keys::onPromptTap)
         state.error?.let { ErrorOverlay(it, onRetry = actions::retry, onExit = onExit) }
     }
 }
