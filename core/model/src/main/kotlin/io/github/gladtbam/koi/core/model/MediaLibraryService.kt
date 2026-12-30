@@ -1,12 +1,20 @@
 package io.github.gladtbam.koi.core.model
 
 /**
- * 读取媒体库内容。
+ * 读取媒体库内容，按用处分成几部分。
  *
  * 界面只依赖这个接口，Jellyfin 和 Emby 各自实现一份。
  * 令牌失效时返回 [ServerError.SESSION_EXPIRED]，调用方应当退出登录。
  */
-interface MediaLibraryService {
+interface MediaLibraryService :
+    HomeLibrary,
+    BrowseLibrary,
+    SeriesLibrary,
+    SearchLibrary,
+    ItemLibrary
+
+/** 首页、观看历史和屏保要的列表。 */
+interface HomeLibrary {
 
     /** 用户可以访问的媒体库，按服务器上设置的顺序。 */
     suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>>
@@ -26,20 +34,18 @@ interface MediaLibraryService {
     /** 所有媒体库里有背景大图的电影和剧集，随机顺序，最多 [limit] 项；屏保用。 */
     suspend fun randomBackdrops(session: Session, limit: Int, libraryId: String? = null): ServerResult<List<MediaItem>>
 
-    /** 收藏或取消收藏一个条目。条目不存在时返回 [ServerError.ITEM_NOT_FOUND]。 */
-    suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit>
+    /** 某个媒体库最近添加的内容，同一部剧的多集合并成一项。 */
+    suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>>
 
-    /**
-     * 把一个条目标记为看过或没看过，同时清掉播放进度。剧集和季会连带标记其中所有的集。
-     * 条目不存在时返回 [ServerError.ITEM_NOT_FOUND]。
-     */
-    suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit>
+    /** 所有媒体库里最近入库、还没看完的电影、单集和视频，最近的在前，最多 [limit] 项。只用来知道有哪些，不带图片。 */
+    suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>>
 
-    /**
-     * 把一个条目从“继续观看”里移除，不改看过的标记。再看它时会重新出现。
-     * Emby 只是不再列出，进度还在；Jellyfin 没有这个功能，只能清掉进度。
-     */
-    suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit>
+    /** 看过和看了一半的电影、单集和视频，最近看的在前，从第 [startIndex] 项起请求 [limit] 项。一页里可能不到 [limit] 项，见 [WatchHistoryPage]。 */
+    suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage>
+}
+
+/** 媒体库页：内容、筛选、分类、播出日历和合集。 */
+interface BrowseLibrary {
 
     /**
      * 媒体库页的内容：媒体库、合集或文件夹 [parentId] 里按 [kind] 列出、符合 [filter] 的条目，按 [sort] 排序，
@@ -78,17 +84,18 @@ interface MediaLibraryService {
     /** 剧集库 [libraryId] 里还没播出和刚播出的单集，按首播日期从早到晚，最多 [limit] 集。没有首播日期的不算。 */
     suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>>
 
-    /** 某个媒体库最近添加的内容，同一部剧的多集合并成一项。 */
-    suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>>
+    /** 所有媒体库里的合集，按名称排序，带卡片要用的图片。 */
+    suspend fun collections(session: Session): ServerResult<List<MediaItem>>
 
-    /** 所有媒体库里最近入库、还没看完的电影、单集和视频，最近的在前，最多 [limit] 项。只用来知道有哪些，不带图片。 */
-    suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>>
+    /**
+     * 合集 [collectionId] 里的条目 ID，按年份从早到晚（系列电影就是上映顺序）。只有 ID，用来建“条目在哪些合集里”的索引：
+     * 服务器只能按合集查内容，不能反过来按条目查合集。
+     */
+    suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>>
+}
 
-    /** 看过和看了一半的电影、单集和视频，最近看的在前，从第 [startIndex] 项起请求 [limit] 项。一页里可能不到 [limit] 项，见 [WatchHistoryPage]。 */
-    suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage>
-
-    /** 一个条目的完整信息。条目不存在时返回 [ServerError.ITEM_NOT_FOUND]。 */
-    suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail>
+/** 剧集的各季和各集。 */
+interface SeriesLibrary {
 
     /** 剧集的所有季，按季号排列，不含服务器标记为缺失的季。 */
     suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>>
@@ -116,6 +123,10 @@ interface MediaLibraryService {
      * 已经是第一集时为 null。
      */
     suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?>
+}
+
+/** 搜索、按 ID 读取和人物。 */
+interface SearchLibrary {
 
     /** 所有媒体库里名称和 [query] 匹配的 [category] 条目，最多 [limit] 项，按服务器给的顺序。 */
     suspend fun search(
@@ -145,15 +156,13 @@ interface MediaLibraryService {
      * 带卡片要用的图片和观看状态。
      */
     suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>>
+}
 
-    /** 所有媒体库里的合集，按名称排序，带卡片要用的图片。 */
-    suspend fun collections(session: Session): ServerResult<List<MediaItem>>
+/** 单个条目：详情，标记、删除和刷新资料。 */
+interface ItemLibrary {
 
-    /**
-     * 合集 [collectionId] 里的条目 ID，按年份从早到晚（系列电影就是上映顺序）。只有 ID，用来建“条目在哪些合集里”的索引：
-     * 服务器只能按合集查内容，不能反过来按条目查合集。
-     */
-    suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>>
+    /** 一个条目的完整信息。条目不存在时返回 [ServerError.ITEM_NOT_FOUND]。 */
+    suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail>
 
     /** 服务器按类型、演职人员等算出的和 [itemId] 相似的条目，最多 [limit] 项，带卡片要用的图片和观看状态。 */
     suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>>
@@ -166,6 +175,21 @@ interface MediaLibraryService {
 
     /** 分段影片 [itemId]（[ItemDetail.partCount] 大于 1）第一段以外的几段，按顺序。 */
     suspend fun additionalParts(session: Session, itemId: String): ServerResult<List<FilmPart>>
+
+    /** 收藏或取消收藏一个条目。条目不存在时返回 [ServerError.ITEM_NOT_FOUND]。 */
+    suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit>
+
+    /**
+     * 把一个条目标记为看过或没看过，同时清掉播放进度。剧集和季会连带标记其中所有的集。
+     * 条目不存在时返回 [ServerError.ITEM_NOT_FOUND]。
+     */
+    suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit>
+
+    /**
+     * 把一个条目从“继续观看”里移除，不改看过的标记。再看它时会重新出现。
+     * Emby 只是不再列出，进度还在；Jellyfin 没有这个功能，只能清掉进度。
+     */
+    suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit>
 
     /** 从服务器删除 [itemId]，连同它的文件，不能恢复。只有 [ItemDetail.canDelete] 的能删。 */
     suspend fun deleteItem(session: Session, itemId: String): ServerResult<Unit>

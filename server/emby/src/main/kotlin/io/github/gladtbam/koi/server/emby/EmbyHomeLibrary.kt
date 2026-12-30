@@ -1,0 +1,157 @@
+package io.github.gladtbam.koi.server.emby
+
+import io.github.gladtbam.koi.core.model.AddedItem
+import io.github.gladtbam.koi.core.model.HomeLibrary
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import io.github.gladtbam.koi.server.common.urlEncode
+
+/** 首页、观看历史和屏保要的列表。 */
+internal class EmbyHomeLibrary(http: EmbyHttp) :
+    EmbyLibraryPart(http),
+    HomeLibrary {
+
+    override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = call(session) {
+        val result = items(session, "/Users/${urlEncode(session.userId)}/Views")
+        ServerResult.Success(result.items.map { it.toMediaLibrary(session.server.baseUrl) }.distinctBy { it.id })
+    }
+
+    override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${urlEncode(session.userId)}/Items/Resume",
+            CARD_QUERY + mapOf("Limit" to limit, "MediaTypes" to "Video", "Recursive" to true),
+        )
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
+    }
+
+    override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
+        // 多取几项：看了一半的集已经在“继续观看”里，这里去掉后还要够数
+        val result =
+            items(session, "/Shows/NextUp", CARD_QUERY + mapOf("UserId" to session.userId, "Limit" to limit * 2))
+        ServerResult.Success(
+            result.items
+                .filter { (it.userData?.playbackPositionTicks ?: 0L) <= 0L }
+                .take(limit)
+                .toMediaItems(session.server.baseUrl),
+        )
+    }
+
+    override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${urlEncode(session.userId)}/Items",
+            CARD_QUERY + mapOf(
+                "Recursive" to true,
+                "IncludeItemTypes" to "Movie,Series,Episode,Video,MusicVideo,BoxSet",
+                "Filters" to "IsFavorite",
+                "SortBy" to "SortName",
+                "SortOrder" to "Ascending",
+                "Limit" to limit,
+                "EnableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
+    }
+
+    override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${urlEncode(session.userId)}/Suggestions",
+            // 不限类型时大多是单集
+            CARD_QUERY + mapOf("IncludeItemTypes" to "Movie,Series", "Limit" to limit),
+        )
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
+    }
+
+    override suspend fun randomBackdrops(
+        session: Session,
+        limit: Int,
+        libraryId: String?,
+    ): ServerResult<List<MediaItem>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${urlEncode(session.userId)}/Items",
+            mapOf(
+                "ParentId" to libraryId,
+                "Recursive" to true,
+                "IncludeItemTypes" to "Movie,Series",
+                "ImageTypes" to "Backdrop",
+                "SortBy" to "Random",
+                "Limit" to limit,
+                "EnableUserData" to false,
+                "EnableImageTypes" to "Backdrop,Logo",
+                "ImageTypeLimit" to 1,
+                "Fields" to CARD_FIELDS,
+                "EnableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(
+            result.items.toMediaItems(session.server.baseUrl).filter { it.backdrop != null },
+        )
+    }
+
+    override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> =
+        call(session) {
+            val result = items(
+                session,
+                "/Users/${urlEncode(session.userId)}/Items",
+                CARD_QUERY + mapOf(
+                    "Recursive" to true,
+                    "IncludeItemTypes" to "Movie,Episode,Video,MusicVideo",
+                    "SortBy" to "DatePlayed",
+                    "SortOrder" to "Descending",
+                    "StartIndex" to startIndex,
+                    "Limit" to limit,
+                    "Fields" to "$CARD_FIELDS,UserDataLastPlayedDate",
+                ),
+            )
+            val items =
+                result.items.map { it.toMediaItem(session.server.baseUrl) to instant(it.userData?.lastPlayedDate) }
+            ServerResult.Success(WatchHistoryPage.of(items, startIndex, limit))
+        }
+
+    override suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${urlEncode(session.userId)}/Items",
+            mapOf(
+                "Recursive" to true,
+                "IncludeItemTypes" to "Movie,Episode,Video",
+                "Filters" to "IsUnplayed",
+                "SortBy" to "DateCreated",
+                "SortOrder" to "Descending",
+                "Limit" to limit,
+                "Fields" to "DateCreated",
+                "EnableUserData" to true,
+                "EnableImages" to false,
+                "EnableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(
+            // 服务器按剧集资料补出来、没有文件的不算入库
+            result.items.filterNot { it.isVirtual }.mapNotNull { item ->
+                instant(item.dateCreated)?.let { AddedItem(item.toMediaItem(session.server.baseUrl), it) }
+            },
+        )
+    }
+
+    override suspend fun latestItems(
+        session: Session,
+        library: MediaLibrary,
+        limit: Int,
+    ): ServerResult<List<MediaItem>> = call(session) {
+        val body = http.get(
+            session.server.baseUrl,
+            "/Users/${urlEncode(session.userId)}/Items/Latest",
+            session.accessToken,
+            CARD_QUERY + mapOf("ParentId" to library.id, "Limit" to limit, "GroupItems" to true),
+        )
+        // 这个接口直接返回数组，不是 { Items: [...] }
+        val items = EmbyJson.decodeFromString<List<BaseItemDto>>(body)
+        ServerResult.Success(items.toMediaItems(session.server.baseUrl))
+    }
+}
