@@ -127,6 +127,7 @@ class EmbyMappersTest {
         val film =
             EmbyJson.decodeFromString<BaseItemDto>(json.replace("\"Id\"", "\"PartCount\":3,\"Id\"")).toItemDetail(base)
         assertEquals(3, film.partCount)
+        assertTrue(film.item.inParts)
         assertEquals(part.lastPlayed, film.lastPlayed)
         assertEquals(1, EmbyJson.decodeFromString<BaseItemDto>(json).toItemDetail(base).partCount)
     }

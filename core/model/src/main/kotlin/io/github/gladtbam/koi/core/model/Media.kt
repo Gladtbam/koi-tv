@@ -72,6 +72,8 @@ data class MediaItem(
     val lastEpisodeNumber: Int? = null,
     val productionYear: Int? = null,
     val runTimeMillis: Long? = null,
+    /** 影片分成几个文件（CD1、CD2），[runTimeMillis] 只是第一个的。 */
+    val inParts: Boolean = false,
     /** 观众评分，0 到 10。 */
     val communityRating: Float? = null,
     /** 剧集一共有多少集，只有列表视图会请求。 */
@@ -101,9 +103,9 @@ data class MediaItem(
     /** 这个文件里有哪几集，一般只有一集；没有集号时为 null。 */
     val episodeNumbers: IntRange? get() = episodeNumber?.let { it..(lastEpisodeNumber ?: it) }
 
-    /** 看了一部分的还剩多久；没开始看、服务器不知道片长时为 null。 */
+    /** 看了一部分的还剩多久；没开始看、不知道全片多长时为 null。 */
     val timeLeftMillis: Long?
-        get() = resumePositionMillis?.let { runTimeMillis?.minus(it) }?.takeIf { it > 0 }
+        get() = resumePositionMillis?.let { runTimeMillis?.minus(it) }?.takeIf { it > 0 && !inParts }
 }
 
 /** 用户可以访问的一个媒体库。 */

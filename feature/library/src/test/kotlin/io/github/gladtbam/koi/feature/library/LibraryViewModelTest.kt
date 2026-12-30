@@ -593,15 +593,16 @@ class LibraryViewModelTest {
 
     @Test
     fun `一行 7 张时按 7 的倍数读，往回读以后卡片还在原来那一列`() = runTest {
-        service.items = lettered()
+        // 前面要有不止一页，不然从头读起，总是对得齐
+        service.items = ('A'..'E').flatMap { letter -> (1..100).map { item("$letter$it", name = "$letter-$it") } }
         val viewModel = viewModel()
         viewModel.onColumns(7)
-        viewModel.jumpTo('C')
-        assertEquals(63, viewModel.items().startIndex)
+        viewModel.jumpTo('E')
+        assertEquals(378, viewModel.items().startIndex)
 
         viewModel.loadEarlier()
-        assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 0, 63), service.requests.last())
-        assertEquals(lettered().map { it.id }, viewModel.items().items.map { it.id })
+        assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 196, 182), service.requests.last())
+        assertEquals(service.items.drop(196).take(3).map { it.id }, viewModel.items().items.take(3).map { it.id })
     }
 
     @Test

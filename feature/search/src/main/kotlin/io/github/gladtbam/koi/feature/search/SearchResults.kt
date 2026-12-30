@@ -39,7 +39,7 @@ internal fun LazyListScope.searchResults(
     focusMemory: FocusMemory,
     history: List<String>,
     phoneUrls: List<String>,
-    onRetry: () -> Unit,
+    onRetry: (byUser: Boolean) -> Unit,
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
     onOtherItemClick: (account: String, item: MediaItem) -> Unit,
@@ -148,15 +148,15 @@ private fun StatusText(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ErrorMessage(error: ServerError, focusMemory: FocusMemory, onRetry: () -> Unit) {
-    RetryWhenReconnected(error, onRetry)
+private fun ErrorMessage(error: ServerError, focusMemory: FocusMemory, onRetry: (byUser: Boolean) -> Unit) {
+    RetryWhenReconnected(error) { onRetry(false) }
     Column(
         modifier = Modifier.padding(ResultsPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val text = error.loadErrorText()
         StatusText(text, Modifier.spokenNow(text))
-        Button(onClick = onRetry, modifier = Modifier.restorableFocus(focusMemory, key = RETRY_KEY)) {
+        Button(onClick = { onRetry(true) }, modifier = Modifier.restorableFocus(focusMemory, key = RETRY_KEY)) {
             Text(stringResource(UiR.string.ui_retry))
         }
     }

@@ -180,9 +180,9 @@ internal fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): Strin
     PlayerNotice.SCREENSHOT_REFUSED -> stringResource(R.string.player_screenshot_refused)
     PlayerNotice.SCREENSHOT_FAILED -> stringResource(R.string.player_screenshot_failed)
     PlayerNotice.SWITCH_FAILED -> stringResource(
-        when (state.switchError) {
-            ServerError.TRANSCODE_NOT_ALLOWED -> R.string.player_switch_failed_not_allowed
-            ServerError.UNREACHABLE -> R.string.player_switch_failed_unreachable
+        when {
+            state.switchError == ServerError.TRANSCODE_NOT_ALLOWED -> R.string.player_switch_failed_not_allowed
+            state.switchError?.isUnreachable == true -> R.string.player_switch_failed_unreachable
             else -> R.string.player_switch_failed
         },
     )

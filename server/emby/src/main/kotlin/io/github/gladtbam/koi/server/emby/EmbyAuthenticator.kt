@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.losesEncryption
 import io.github.gladtbam.koi.server.common.ServerAt
 import io.github.gladtbam.koi.server.common.broadcastAddresses
 import io.github.gladtbam.koi.server.common.checkCandidates
@@ -82,7 +83,8 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
         coroutineScope {
             val probes = candidates.map { base ->
                 async {
-                    withTimeoutOrNull(PROBE_TIMEOUT) { probe(base) } ?: ServerResult.Failure(ServerError.NO_RESPONSE)
+                    withTimeoutOrNull(PROBE_TIMEOUT) { probe(base).keepingEncryption(base) }
+                        ?: ServerResult.Failure(ServerError.NO_RESPONSE)
                 }
             }
             val errors = mutableListOf<ServerError>()
@@ -171,6 +173,14 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
         val LOGOUT_TIMEOUT = 5.seconds
     }
 }
+
+/** 连的是 https 的 [base]，却被转到了 http：不用，密码会明文发送。 */
+internal fun ServerResult<ServerInfo>.keepingEncryption(base: String): ServerResult<ServerInfo> =
+    if (this is ServerResult.Success && losesEncryption(base, value.baseUrl)) {
+        ServerResult.Failure(ServerError.UNREACHABLE)
+    } else {
+        this
+    }
 
 /** 最低支持的 Emby 版本。字体附件的接口 4.9 才有，4.8 上片子里的字体在服务器转码时用不上。 */
 private val MIN_VERSION = listOf(4, 8)

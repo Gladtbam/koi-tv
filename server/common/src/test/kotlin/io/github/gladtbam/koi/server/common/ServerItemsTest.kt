@@ -18,15 +18,25 @@ class ServerItemsTest {
         originalTitle: String? = null,
         lastNumber: Int? = null,
         rating: Float? = null,
+        partCount: Int? = null,
     ): MediaItem = mediaItem(
         id = "id", type = type, name = "译名", originalTitle = originalTitle, seriesId = "series", seriesName = null,
         seasonId = "season",
         indexNumber = 3, indexNumberEnd = lastNumber, parentIndexNumber = 2, productionYear = null, runTimeTicks = null,
+        partCount = partCount,
         communityRating = rating,
         recursiveItemCount = 24, overview = " ",
         playbackPositionTicks = positionTicks, playedPercentage = playedPercentage, played = null, favorite = null,
         unplayedItemCount = 5, screenshotPrimary = screenshotPrimary,
     ) { image -> ItemImage(image.name, blurHash = null).takeIf { image in images } }
+
+    @Test
+    fun `分成几个文件的影片`() {
+        assertEquals(
+            listOf(false, false, true),
+            listOf(null, 1, 2).map { item(MediaType.MOVIE, partCount = it).inParts },
+        )
+    }
 
     @Test
     fun `季号和集号按类型取`() {

@@ -85,10 +85,12 @@ internal fun CardMenuPanel(
             }
         },
         onDismiss = onDismiss,
-        description = if (item.type == MediaType.EPISODE) {
-            joinWithDot(listOfNotNull(episodeCode(item), item.name.ifBlank { null })).ifEmpty { null }
-        } else {
-            null
+        description = when (item.type) {
+            MediaType.EPISODE ->
+                joinWithDot(listOfNotNull(episodeCode(item), item.name.ifBlank { null })).ifEmpty { null }
+            // 标题写的是哪部剧
+            MediaType.SEASON -> item.name.takeIf { it.isNotBlank() && it != workTitle(item) }
+            else -> null
         },
         showSelection = false,
     )

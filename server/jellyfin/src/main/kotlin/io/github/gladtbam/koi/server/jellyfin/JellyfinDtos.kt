@@ -53,6 +53,8 @@ internal data class CardItemDto(
     @SerialName("DateCreated") val dateCreated: LocalDateTime? = null,
     @SerialName("LocationType") val locationType: LocationType? = null,
     @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
+    /** 影片分成几个文件时才有。 */
+    @SerialName("PartCount") val partCount: Int? = null,
     @SerialName("UserData") val userData: CardUserDataDto? = null,
     @SerialName("ImageTags") val imageTags: Map<ImageType, String>? = null,
     @SerialName("BackdropImageTags") val backdropImageTags: List<String>? = null,

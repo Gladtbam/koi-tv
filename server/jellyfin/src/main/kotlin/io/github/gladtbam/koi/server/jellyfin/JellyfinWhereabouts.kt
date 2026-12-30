@@ -6,7 +6,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.server.common.ServerAt
-import io.github.gladtbam.koi.server.common.await
+import io.github.gladtbam.koi.server.common.answer
 import io.github.gladtbam.koi.server.common.forServer
 import io.github.gladtbam.koi.server.common.httpStatusError
 import io.github.gladtbam.koi.server.common.redirectedBase
@@ -39,11 +39,11 @@ internal class JellyfinWhereabouts(private val http: OkHttpClient) {
         val url = (baseUrl.trimEnd('/') + PATH).toHttpUrlOrNull()
             ?: return@withContext ServerResult.Failure(ServerError.INVALID_ADDRESS)
         try {
-            http.newCall(Request.Builder().url(url).build()).await().use { response ->
+            http.newCall(Request.Builder().url(url).build()).answer { response ->
                 if (!response.isSuccessful) {
                     // 公开信息谁都能读：不是反向代理说服务器没有回应的话，就是这里没有 Jellyfin
                     val error = httpStatusError(response.code, ServerError.NOT_A_SERVER, ServerError.NOT_A_SERVER)
-                    return@use ServerResult.Failure(
+                    return@answer ServerResult.Failure(
                         if (error == ServerError.SERVER_DOWN) error else ServerError.NOT_A_SERVER,
                     )
                 }

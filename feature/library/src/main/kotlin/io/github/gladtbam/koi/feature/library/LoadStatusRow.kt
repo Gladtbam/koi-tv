@@ -18,9 +18,15 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 
 /** 网格和列表首尾的一行：正在读前一页或下一页，或者读失败时的重试按钮，它在 [focusMemory] 里的 key 是 [LOAD_RETRY_KEY]。 */
 @Composable
-internal fun LoadStatusRow(failed: Boolean, failedText: String, onRetry: () -> Unit, focusMemory: FocusMemory? = null) {
+internal fun LoadStatusRow(
+    failed: Boolean,
+    failedText: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusMemory: FocusMemory? = null,
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),

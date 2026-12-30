@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.losesEncryption
 import io.github.gladtbam.koi.server.common.checkCandidates
 import io.github.gladtbam.koi.server.common.withDefaultPort
 import javax.inject.Inject
@@ -57,7 +58,7 @@ internal class JellyfinAuthenticator @Inject constructor(
             // 无法解析的地址不会抛异常，只是得不到任何候选地址
             if (candidates.isEmpty()) return@callJellyfin ServerResult.Failure(ServerError.INVALID_ADDRESS)
             // SDK 会把地址补全成多个候选（http/https、默认端口）
-            val best = candidates.best()
+            val best = candidates.best() ?: afterRedirect(candidates)
                 ?: return@callJellyfin ServerResult.Failure(
                     candidates.flatMap { it.issues.toList().withoutImpliedIssues() }.toServerError(),
                 )
@@ -70,7 +71,7 @@ internal class JellyfinAuthenticator @Inject constructor(
                     name = systemInfo.serverName?.takeIf { it.isNotBlank() } ?: best.address,
                     version = systemInfo.version.orEmpty(),
                     type = ServerType.JELLYFIN,
-                    baseUrl = settledAddress(best.address, systemInfo.id),
+                    baseUrl = best.address,
                 ),
             )
         }
@@ -80,13 +81,16 @@ internal class JellyfinAuthenticator @Inject constructor(
         checkCandidates(server.id, withDefaultPort(address), whereabouts::ask)
     }
 
-    /** 用户填的地址转到了别处（旧域名转到新域名）时以后直接用新的：登录请求不会跟着转过去。 */
-    private suspend fun settledAddress(address: String, serverId: String?): String {
-        val found = withTimeoutOrNull(WHEREABOUTS_TIMEOUT) { whereabouts.ask(address) } as? ServerResult.Success
-        val settled = found?.value?.takeIf { it.id == serverId }?.address ?: return address
-        // 从 https 转到 http 的不用：密码会明文发送
-        return if (address.startsWith("https://") && !settled.startsWith("https://")) address else settled
-    }
+    /**
+     * SDK 试地址时不跟重定向，用户填的是转到新域名的旧域名时一个都用不了。
+     * 看看转到了哪里，再让它试那里，以后直接用新的。从 https 转到 http 的不用：密码会明文发送。
+     */
+    private suspend fun afterRedirect(candidates: Collection<RecommendedServerInfo>): RecommendedServerInfo? =
+        candidates.redirecting().firstNotNullOfOrNull { address ->
+            val found = withTimeoutOrNull(WHEREABOUTS_TIMEOUT) { whereabouts.ask(address) } as? ServerResult.Success
+            val reached = found?.value?.address ?: return@firstNotNullOfOrNull null
+            jellyfin.discovery.getRecommendedServers(reached).filterNot { losesEncryption(address, it.address) }.best()
+        }
 
     override suspend fun authenticateByName(
         server: ServerInfo,
@@ -193,6 +197,12 @@ internal fun Collection<RecommendedServerInfo>.best(): RecommendedServerInfo? = 
     .minWithOrNull(
         compareBy({ !it.address.startsWith("https://", ignoreCase = true) }, { it.score.ordinal }, { it.responseTime }),
     )
+
+/** 回答要转到别处的候选地址，先 https 的。 */
+internal fun Collection<RecommendedServerInfo>.redirecting(): List<String> = this
+    .filter { (it.systemInfo.exceptionOrNull() as? InvalidStatusException)?.status in 300..399 }
+    .map { it.address }
+    .sortedBy { !it.startsWith("https://", ignoreCase = true) }
 
 internal fun AuthenticationResult.toSession(server: ServerInfo): Session {
     val user = checkNotNull(user) { "登录结果里没有用户信息" }

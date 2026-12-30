@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.defaultServerPort
+import io.github.gladtbam.koi.core.model.losesEncryption
 import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -104,7 +105,7 @@ suspend fun checkCandidates(
                         AddressCheck.OtherServer
                     }
                 is ServerResult.Failure ->
-                    if (result.error.isNoAnswer) AddressCheck.NoAnswer else AddressCheck.OtherServer
+                    if (result.error.isNoAnswer(address)) AddressCheck.NoAnswer else AddressCheck.OtherServer
             }
         }
     }
@@ -125,10 +126,9 @@ class ServerAt(val id: String?, val address: String)
 /** 从 [requested] 找到了要找的服务器。只跟着换协议、端口和路径，换了主机的要先问用户。 */
 private fun ServerAt.reachedFrom(requested: String): AddressCheck = when {
     address == requested -> AddressCheck.Found(address)
+    // 改用以后令牌就要明文发送：同一个主机也不能悄悄改，换了主机的也不建议用户改
+    losesEncryption(requested, address) -> AddressCheck.NoAnswer
     sameHost(address, requested) -> AddressCheck.Found(address, redirected = true)
-    // 改用以后令牌就要明文发送，不建议用户这么做
-    requested.startsWith("https:", ignoreCase = true) && !address.startsWith("https:", ignoreCase = true) ->
-        AddressCheck.NoAnswer
     else -> AddressCheck.Moved(address)
 }
 
@@ -140,6 +140,21 @@ internal fun sameHost(a: String, b: String): Boolean {
 /** 请求 [baseUrl] 加 [path] 最后到了 [finalUrl]：没被转走时就是 [baseUrl]，转走了就去掉末尾的 [path]；转到别的页面上时不管。 */
 fun redirectedBase(baseUrl: String, finalUrl: String, path: String): String = finalUrl.substringBefore('?').takeIf {
     it.endsWith(path, ignoreCase = true)
-}?.dropLast(path.length)?.takeIf { it.isNotEmpty() } ?: baseUrl
+}?.dropLast(path.length)?.takeIf { it.isNotEmpty() }?.withoutLogin() ?: baseUrl
 
-private val ServerError.isNoAnswer: Boolean get() = isUnreachable || this == ServerError.SECURE_CONNECTION_FAILED
+/** 去掉地址里的用户名和密码：`https://nas.example.com@evil.example` 连的是 evil.example，给用户看时会认错。 */
+private fun String.withoutLogin(): String {
+    val url = toHttpUrlOrNull() ?: return this
+    if (url.username.isEmpty() && url.password.isEmpty()) return this
+    return url.newBuilder().username("").password("").build().toString().trimEnd('/')
+}
+
+/**
+ * 反向代理说服务器没开时，https 的 [address] 算没有回应：证书证明了是自己的反向代理。
+ * http 的不算：回应的可能是别的网络里碰巧用同一个地址的设备，当作没有回应的话还会接着用它，把令牌发过去。
+ */
+private fun ServerError.isNoAnswer(address: String): Boolean = when (this) {
+    ServerError.SERVER_DOWN -> address.startsWith("https:", ignoreCase = true)
+    ServerError.SECURE_CONNECTION_FAILED -> true
+    else -> isUnreachable
+}

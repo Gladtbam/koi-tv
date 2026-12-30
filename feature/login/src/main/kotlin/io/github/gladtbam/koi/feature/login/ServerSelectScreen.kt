@@ -52,6 +52,7 @@ import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.connectionText
+import io.github.gladtbam.koi.core.ui.focusLine
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
@@ -91,7 +92,8 @@ fun ServerSelectScreen(
         CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate)
     }
     uiState.newAddress?.let {
-        NewAddressDialog(it, found = true, onAdd = viewModel::addAddress, onDismiss = viewModel::rejectAddress)
+        val source = if (uiState.redirected) NewAddressSource.REDIRECT else NewAddressSource.LOCAL_NETWORK
+        NewAddressDialog(it, source, onAdd = viewModel::addAddress, onDismiss = viewModel::rejectAddress)
     }
 }
 
@@ -212,7 +214,7 @@ internal fun ServerSelectContent(
                     )
                     Row(
                         // 从地址框按下键先到“连接”，不会落到更宽的“用手机登录”上
-                        modifier = Modifier.focusRestorer(connectFocus).focusGroup(),
+                        modifier = Modifier.focusLine().focusRestorer(connectFocus).focusGroup(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
@@ -231,6 +233,7 @@ internal fun ServerSelectContent(
                     uiState.error?.let { ErrorText(it) }
                     // 多数人用不到，放在最下面，连不上的原因排在它们前面
                     FlowRow(
+                        modifier = Modifier.focusLine(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {

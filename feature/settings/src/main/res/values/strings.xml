@@ -627,6 +627,7 @@
     <string name="server_addresses_added">Added.</string>
     <string name="server_addresses_duplicate">This address is already in the list.</string>
     <string name="server_addresses_other_server">This address belongs to a different server.</string>
+    <string name="server_addresses_redirected">This address redirects to %1$s. If you aren\'t sure that\'s your server, don\'t add it. Once added, this server\'s request headers and the sign-in details of its accounts may be sent there.</string>
     <string name="server_addresses_error_invalid">This isn\'t a valid address.</string>
     <string name="server_addresses_error_not_a_server">There\'s no Jellyfin or Emby server at this address.</string>
     <string name="server_addresses_error_secure_connection">The HTTPS certificate of this address can\'t be verified.</string>

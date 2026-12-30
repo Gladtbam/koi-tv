@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.server.common
 import io.github.gladtbam.koi.core.model.ProxyType
 import io.github.gladtbam.koi.core.model.ServerProxy
 import io.github.gladtbam.koi.core.model.ServerRoutes
+import java.io.IOException
 import java.net.Proxy
 import okhttp3.Authenticator
 import okhttp3.Credentials
@@ -26,9 +27,13 @@ internal fun OkHttpClient.Builder.through(routes: ServerRoutes): OkHttpClient.Bu
 private class ServerProxySelection(private val routes: ServerRoutes) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val proxy = routes.proxyFor(chain.request().url.toUrl()) ?: return chain.proceed(chain.request())
-        return throughProxy {
+        val response = throughProxy {
             chain.withProxy(proxy.toJavaProxy()).withProxyAuthenticator(ProxyLogin(proxy)).proceed(chain.request())
         }
+        // 去 https 时代理不肯接通，OkHttp 自己就报错；去 http 时代理的回答和服务器的混在一起，要自己认出来
+        if (proxy.type != ProxyType.HTTP || response.request.isHttps || response.code !in PROXY_ERRORS) return response
+        response.close()
+        throw ProxyFailedException(IOException("Response code ${response.code} from the proxy"))
     }
 }
 
@@ -54,5 +59,8 @@ private object ProxyLoginGuard : Interceptor {
         return chain.proceed(request.newBuilder().removeHeader(PROXY_AUTHORIZATION).build())
     }
 }
+
+/** 要登录，或者说自己连不上服务器。503 不算：多半是服务器自己正在启动。 */
+private val PROXY_ERRORS = setOf(407, 502, 504)
 
 private const val PROXY_AUTHORIZATION = "Proxy-Authorization"

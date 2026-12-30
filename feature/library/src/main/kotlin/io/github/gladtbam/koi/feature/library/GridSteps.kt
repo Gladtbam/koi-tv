@@ -64,15 +64,21 @@ internal fun rememberGridSteps(grid: LazyGridState, content: LibraryContent.Item
     val target = steps.target
     if (target != null) {
         LaunchedEffect(target) {
-            val index = currentContent.gridIndexOf(target)
-            if (index >= 0) {
+            try {
+                val index = currentContent.gridIndexOf(target)
+                if (index < 0) return@LaunchedEffect
                 // 和焦点平时停的位置差不多，放上焦点以后不用再滚
-                val top = grid.layoutInfo.viewportSize.height * FOCUS_AT
-                grid.animateScrollToItem(index, -top.toInt())
+                val top = -(grid.layoutInfo.viewportSize.height * FOCUS_AT).toInt()
+                grid.animateScrollToItem(index, top)
+                // 滚的时候前面又读到了一页：滚到的是原来那个位置，现在上面是别的
+                val moved = currentContent.gridIndexOf(target)
+                if (moved >= 0 && moved != index) grid.scrollToItem(moved, top)
                 withFrameNanos { }
                 steps.requester.tryRequestFocus()
+            } finally {
+                // 滚到一半用鼠标拖了一下也会到这里；已经换了目标的不动
+                if (steps.target == target) steps.target = null
             }
-            steps.target = null
         }
     }
     return steps

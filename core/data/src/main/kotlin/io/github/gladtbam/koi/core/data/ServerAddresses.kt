@@ -12,12 +12,15 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.WakeOnLan
+import io.github.gladtbam.koi.core.model.isOnAnotherHost
+import io.github.gladtbam.koi.core.model.losesEncryption
 import java.net.URI
 import java.net.URISyntaxException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -34,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** 添加地址的结果。 */
@@ -45,6 +49,9 @@ sealed interface AddAddressResult {
 
     /** 连上了，但是另一台服务器。 */
     data object OtherServer : AddAddressResult
+
+    /** 是这台服务器，但被转到了别的主机上的 [address]。没有添加，用户看过以后可以添加它。 */
+    data class Redirected(val address: String) : AddAddressResult
 
     /**
      * [unverifiedAddress] 不为 null 时可以不检查就添加：在家里常常连不上自己的外网地址，在外面连不上家里的
@@ -299,11 +306,14 @@ internal class DefaultServerAddresses(
         }
         if (check !is AddressCheck.Found) return false
         mutex.withLock {
-            failedAt.remove(server.id)
-            store.useAddress(server.id, moved.from, check.address)
-            checked.update { it + (server.id to Checked(check.address, elapsedMillis())) }
-            _unusable.update { it - server.id }
-            _moved.update { it - server.id }
+            // 用户在这之前反悔就什么也不改，开始改了就改完
+            withContext(NonCancellable) {
+                failedAt.remove(server.id)
+                store.useAddress(server.id, moved.from, check.address)
+                checked.update { it + (server.id to Checked(check.address, elapsedMillis())) }
+                _unusable.update { it - server.id }
+                _moved.update { it - server.id }
+            }
         }
         return true
     }
@@ -319,6 +329,8 @@ internal class DefaultServerAddresses(
             is ServerResult.Success -> when {
                 result.value.id != server.id || result.value.type != server.type -> AddAddressResult.OtherServer
                 result.value.baseUrl in known(server) -> AddAddressResult.Duplicate
+                // 重定向谁都能伪造，添加后各账号的令牌可能会发过去，要用户看过才行
+                isOnAnotherHost(address, result.value.baseUrl) -> AddAddressResult.Redirected(result.value.baseUrl)
                 else -> {
                     update(server) { it + result.value.baseUrl }
                     AddAddressResult.Added
@@ -371,9 +383,10 @@ internal class DefaultServerAddresses(
             _unusable.update { it + server.id }
             checked.update { it - server.id }
             // 正在用的地址上是别的设备：先换成一个没有回应的，页面的请求就不会把令牌发给它。
-            // 几个地址上都有别的设备回应时（比如酒店网络的登录页）没有更好的可换
+            // 几个地址上都有别的设备回应时（比如酒店网络的登录页）没有更好的可换；不从 https 换成 http 的
             if (results[server.baseUrl] == AddressCheck.OtherServer) {
-                server.addresses.firstOrNull { results[it] == AddressCheck.NoAnswer }
+                server.addresses
+                    .firstOrNull { results[it] == AddressCheck.NoAnswer && !losesEncryption(server.baseUrl, it) }
                     ?.let { store.useAddress(server.id, it, it) }
             }
             return false

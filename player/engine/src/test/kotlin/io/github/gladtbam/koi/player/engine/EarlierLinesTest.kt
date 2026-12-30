@@ -37,8 +37,8 @@ class EarlierLinesTest {
         // 从更前面读起，自己会读到
         assertEquals(emptyList<Int>(), index.at(12, readFrom = 200))
         assertEquals(emptyList<Int>(), index.at(12, readFrom = 300, track = 5))
-        // 字幕往后挪了 9 秒，3 秒到 12 秒之间的都可能还在显示
-        assertEquals(listOf(9, 8, 1), index.at(12, readFrom = 300, from = 3))
+        // 字幕往后挪了 9 秒：先要 3 秒的那句，再要接下来的
+        assertEquals(listOf(1, 8, 9), index.at(12, readFrom = 300, from = 3))
     }
 
     @Test
@@ -53,6 +53,17 @@ class EarlierLinesTest {
     fun `同时有很多句时只要最晚开始的几句`() {
         val index = index(*Array(100) { line(it, 1_000, cluster = 100) })
         assertEquals(listOf(99, 98, 97, 96), index.at(200, readFrom = 300))
+    }
+
+    @Test
+    fun `字幕往后挪了很多时，不能只要最晚开始的`() {
+        val index = index(*Array(60) { line(it, 1, cluster = 100) })
+        assertEquals((30..38).toList(), index.at(50, readFrom = 300, from = 30))
+        // 图形字幕：30 秒的图 40 秒才清掉，挪了 5 秒，44 秒时还在显示
+        val pictures = index(line(10, null, 100), line(30, null, 100), line(40, null, 100), line(43, null, 100))
+        assertEquals(listOf(30, 40, 43), pictures.at(44, readFrom = 300, from = 39))
+        // 太久以前的，按字幕自己的时间算
+        assertEquals(listOf(30, 40, 43), pictures.at(60, readFrom = 300, from = 39))
     }
 
     private fun element(id: Int, content: ByteArray, sizeBytes: Int = 4): ByteArray {
@@ -137,6 +148,24 @@ class EarlierLinesTest {
     }
 
     @Test
+    fun `前一段内容的末尾碰巧像一句字幕时，接着找真的`() {
+        val (file, offset) = file(group(3, "你好"), sizeBytes = 8)
+        val start = 37 + 12 + offset.toInt()
+        val line = SubtitleLine(3, 9_800, null, 37, offset)
+        // 从真的那句前面 6 字节开始，写成同一条轨道的 SimpleBlock。一种标着几帧合在一起，一种短得装不下开头
+        val laced = byteArrayOf(0xA3.toByte(), 0x84.toByte(), 0x83.toByte(), 0, 0, 0x06)
+        val short = byteArrayOf(0xA3.toByte(), 0x82.toByte(), 0x83.toByte(), 0, 0, 0)
+        for (fake in listOf(laced, short)) {
+            val changed = file.copyOf().also { fake.copyInto(it, start - fake.size) }
+            assertArrayEquals(block(3, -200, "你好"), checkNotNull(LineFinder(Bytes(changed)).find(line)).block)
+        }
+        // BlockGroup 里没有 Block，不能看到它后面去
+        val empty = byteArrayOf(0xA0.toByte(), 0x83.toByte(), 0x9B.toByte(), 0x81.toByte(), 0x01)
+        val changed = file.copyOf().also { empty.copyInto(it, start - empty.size) }
+        assertArrayEquals(block(3, -200, "你好"), checkNotNull(LineFinder(Bytes(changed)).find(line)).block)
+    }
+
+    @Test
     fun `索引里的位置离谱时不去读`() {
         val reader = object : PieceReader {
             override fun read(position: Long, length: Int) = throw AssertionError("$position")
@@ -164,11 +193,11 @@ class EarlierLinesTest {
         lines.onIndex(index(SubtitleLine(3, 9_800, 5_000, 37, offset)))
 
         // 没选中这条字幕
-        lines.tracks = listOf(4)
-        lines.move(12_000_000)
+        lines.select(listOf(4), 12_000_000, nothingLoaded = true)
         assertEquals(0, waiting.size)
 
-        lines.tracks = listOf(3)
+        lines.select(listOf(3), 11_500_000, nothingLoaded = true)
+        waiting.clear()
         lines.move(12_000_000)
         waiting.removeAt(0).run()
         assertNull("还没从新的位置开始读", lines.take())
@@ -179,7 +208,7 @@ class EarlierLinesTest {
         // 又跳走了：原来的不用再读，读到了也不要
         lines.move(13_000_000)
         lines.move(14_000_000)
-        assertTrue(readers[1].cancelled)
+        assertTrue(readers[2].cancelled)
         waiting.removeAt(0).run()
         lines.onRestarted(14_000_000)
         assertNull(lines.take())
@@ -189,7 +218,104 @@ class EarlierLinesTest {
         // 这时没有字幕在显示，不发请求
         lines.move(20_000_000)
         assertEquals(0, waiting.size)
-        assertEquals(3, readers.size)
+        assertEquals(4, readers.size)
+    }
+
+    @Test
+    fun `续播时先按播放器的规则选轨，读出轨道后换成记住的那条，画面不重新读`() {
+        val (file, offset) = file(group(3, "你好"))
+        val waiting = mutableListOf<Runnable>()
+        val readers = mutableListOf<Bytes>()
+        val lines = EarlierLines(connect = { Bytes(file).also(readers::add) }, run = { waiting += it })
+        fun open() {
+            waiting.clear()
+            readers.clear()
+            lines.start("https://nas.example.com/video.mkv")
+            lines.onRestarted(0)
+            lines.onSeekMap(seekMap)
+            lines.onIndex(index(SubtitleLine(3, 9_800, 5_000, 37, offset), SubtitleLine(4, 9_800, 5_000, 37, offset)))
+            lines.select(listOf(4), 12_000_000, nothingLoaded = true)
+            lines.onRestarted(12_000_000)
+        }
+        fun readAll() = waiting.forEach(Runnable::run)
+
+        // 画面已经开始读，还什么都没读到
+        open()
+        lines.select(listOf(3), 12_000_000, nothingLoaded = true)
+        assertTrue(readers[0].cancelled)
+        readAll()
+        assertEquals(10_000L, lines.take()?.clusterTime)
+        assertNull(lines.take())
+
+        // 读到了一些
+        open()
+        lines.select(listOf(3), 12_000_000, nothingLoaded = false)
+        assertTrue(readers[0].cancelled)
+        readAll()
+        assertEquals(10_000L, lines.take()?.clusterTime)
+
+        // 加了第二条字幕，原来那条接着读；之后只换音轨，不再要一次
+        open()
+        lines.select(listOf(4, 3), 12_100_000, nothingLoaded = false)
+        lines.select(listOf(4, 3), 12_200_000, nothingLoaded = false)
+        assertEquals(listOf(false, false), readers.map { it.cancelled })
+        assertEquals(2, waiting.size)
+
+        // 已经交了一次，又要了一次：同一次读的不再交，重新读了才再交
+        open()
+        lines.select(listOf(3), 12_000_000, nothingLoaded = false)
+        readAll()
+        assertEquals(10_000L, lines.take()?.clusterTime)
+        waiting.clear()
+        lines.select(listOf(3), 12_000_000, nothingLoaded = true)
+        readAll()
+        assertNull(lines.take())
+        waiting.clear()
+        lines.select(listOf(3), 12_000_000, nothingLoaded = true)
+        readAll()
+        lines.onRestarted(12_000_000)
+        assertEquals(10_000L, lines.take()?.clusterTime)
+
+        // 放了一会儿才换的，那句已经结束了
+        open()
+        lines.select(listOf(3), 15_000_000, nothingLoaded = false)
+        assertEquals(1, waiting.size)
+    }
+
+    @Test
+    fun `两条字幕各按各的延迟`() {
+        val (file, offset) = file(group(3, "你好"))
+        val readers = mutableListOf<Bytes>()
+        val lines = EarlierLines(
+            connect = { Bytes(file).also(readers::add) },
+            delayUs = { track, _ -> if (track == 4) 30_000_000 else 0 },
+            run = {},
+        )
+        lines.start("https://nas.example.com/video.mkv")
+        lines.onSeekMap(seekMap)
+        // 1 秒结束的一句，延后 30 秒的那条还在显示
+        lines.onIndex(index(SubtitleLine(3, 500, 500, 37, offset), SubtitleLine(4, 500, 500, 37, offset)))
+        lines.select(listOf(3), 12_000_000, nothingLoaded = true)
+        assertEquals(0, readers.size)
+        lines.select(listOf(3, 4), 12_000_000, nothingLoaded = true)
+        assertEquals(1, readers.size)
+    }
+
+    @Test
+    fun `读的时候出了意外的错，不能让应用崩溃`() {
+        for (error in listOf(IOException(), IllegalStateException(), OutOfMemoryError())) {
+            val broken = object : PieceReader {
+                override fun read(position: Long, length: Int) = throw error
+                override fun cancel() = Unit
+            }
+            val lines = EarlierLines(connect = { broken }, run = Runnable::run)
+            lines.start("https://nas.example.com/video.mkv")
+            lines.onSeekMap(seekMap)
+            lines.onIndex(index(SubtitleLine(3, 9_800, 5_000, 37, 90)))
+            lines.select(listOf(3), 12_000_000, nothingLoaded = true)
+            lines.onRestarted(12_000_000)
+            assertNull(lines.take())
+        }
     }
 
     @Test
@@ -198,8 +324,7 @@ class EarlierLinesTest {
         lines.start("content://media/1")
         lines.onSeekMap(seekMap)
         lines.onIndex(index(line(8, 9, cluster = 100)))
-        lines.tracks = listOf(3)
-        lines.move(12_000_000)
+        lines.select(listOf(3), 12_000_000, nothingLoaded = true)
     }
 
     @Test

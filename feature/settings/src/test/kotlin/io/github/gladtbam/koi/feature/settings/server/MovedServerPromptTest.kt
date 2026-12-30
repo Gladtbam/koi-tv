@@ -67,6 +67,33 @@ class MovedServerPromptTest {
     }
 
     @Test
+    fun `正在连新地址时反悔，就不再连，下次从头问`() {
+        addresses.moved.value = mapOf(xiaoming.server.id to moved)
+        val question = checkNotNull(viewModel.question.value)
+        var done = false
+        viewModel.follow(question) { done = true }
+        viewModel.dismiss(question)
+        assertNull(viewModel.question.value)
+
+        // 这时才连上
+        answer.complete(true)
+        assertFalse(done)
+        assertEquals(setOf(xiaoming.server.id), addresses.moved.value.keys)
+        viewModel.askAgain()
+        assertEquals(MovedServer.Step.ASKING, step)
+    }
+
+    @Test
+    fun `连不上新地址以后又转到了别处，从头问起`() {
+        addresses.moved.value = mapOf(xiaoming.server.id to moved)
+        answer.complete(false)
+        viewModel.follow(checkNotNull(viewModel.question.value)) {}
+        assertEquals(MovedServer.Step.FAILED, step)
+        addresses.moved.value = mapOf(xiaoming.server.id to moved.copy(to = "https://third.example.com"))
+        assertEquals(MovedServer.Step.ASKING, step)
+    }
+
+    @Test
     fun `暂不改用的，下次打开 Koi 时再问`() {
         addresses.moved.value = mapOf(xiaoming.server.id to moved)
         viewModel.dismiss(checkNotNull(viewModel.question.value))

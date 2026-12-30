@@ -93,6 +93,15 @@ class EmbyConnectTest {
     }
 
     @Test
+    fun `从 https 转到 http 的地址不用，别的照旧`() {
+        val plain = checkServerInfo(emby, "http://nas:8096/emby")
+        assertEquals(ServerResult.Failure(ServerError.UNREACHABLE), plain.keepingEncryption("https://nas/emby"))
+        assertEquals(plain, plain.keepingEncryption("http://nas/emby"))
+        val secure = checkServerInfo(emby, "https://nas:8920/emby")
+        assertEquals(secure, secure.keepingEncryption("https://nas/emby"))
+    }
+
+    @Test
     fun `低于 4_8 的版本不支持`() {
         assertEquals(
             ServerResult.Failure(ServerError.UNSUPPORTED_VERSION),

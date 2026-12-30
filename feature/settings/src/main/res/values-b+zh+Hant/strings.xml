@@ -616,6 +616,7 @@
     <string name="server_addresses_added">已新增。</string>
     <string name="server_addresses_duplicate">清單中已有此位址。</string>
     <string name="server_addresses_other_server">此位址屬於另一台伺服器。</string>
+    <string name="server_addresses_redirected">此位址轉到了 %1$s。如果不確定那是你的伺服器，請不要新增。新增後，這台伺服器的請求標頭和各帳號的登入資訊可能會傳送到那裡。</string>
     <string name="server_addresses_error_invalid">位址格式不正確。</string>
     <string name="server_addresses_error_not_a_server">此位址上沒有 Jellyfin 或 Emby 伺服器。</string>
     <string name="server_addresses_error_secure_connection">無法驗證此位址的 HTTPS 憑證。</string>

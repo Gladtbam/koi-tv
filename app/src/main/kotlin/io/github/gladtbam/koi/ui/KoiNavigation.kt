@@ -369,7 +369,11 @@ internal fun KoiNavigation(root: NavKey, onReconnected: () -> Unit, promptsSuppr
         onReconnected()
     }
     CertificatePrompt(suppressed = backStack.firstOrNull() is AccountChooserKey, onTrusted = reconnected)
-    MovedServerPrompt(suppressed = backStack.firstOrNull() is AccountChooserKey, onFollowed = reconnected)
+    // 添加账号时也不问：这时要连的多半是另一台服务器，问起来会以为说的是它
+    MovedServerPrompt(
+        suppressed = backStack.any { it is AccountChooserKey || it is ServerSelectKey },
+        onFollowed = reconnected,
+    )
 }
 
 private fun pageTransition(animations: Boolean): ContentTransform = if (animations) {

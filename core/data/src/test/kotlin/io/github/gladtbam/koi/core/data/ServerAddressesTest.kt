@@ -18,7 +18,9 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -254,6 +256,18 @@ class ServerAddressesTest {
     }
 
     @Test
+    fun `几个地址都用不了时，不从 https 换成 http 的`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming.copy(server = server.copy(baseUrl = WAN)))
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        network.answers[WAN] = { AddressCheck.OtherServer }
+        network.answers[LAN] = { AddressCheck.NoAnswer }
+        addresses(repository).prepare(xiaoming.key)
+        assertEquals(WAN, repository.current())
+    }
+
+    @Test
     fun `同一个地址上是别的服务器时不用`() = runTest {
         val repository = repository().apply {
             setActive(xiaoming)
@@ -350,6 +364,35 @@ class ServerAddressesTest {
         network.connectResult = ServerResult.Success(server)
         assertEquals(AddAddressResult.Duplicate, addresses.add(server, LAN))
         assertEquals(emptyList<String>(), repository.activeSession.first()?.server?.addresses)
+    }
+
+    @Test
+    fun `填的地址转到了别的主机时不直接添加，把转到哪里交给用户看`() = runTest {
+        val repository = repository().apply { setActive(xiaoming) }
+        val addresses = addresses(repository)
+        network.connectResult = ServerResult.Success(server.copy(baseUrl = NEW))
+        assertEquals(AddAddressResult.Redirected(NEW), addresses.add(server, "nas.example.com"))
+        assertEquals(emptyList<String>(), repository.activeSession.first()?.server?.addresses)
+
+        // 只补上协议和端口，或者大小写不同的，还是填的那个
+        network.connectResult = ServerResult.Success(server.copy(baseUrl = "https://nas.example.com:8920"))
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        assertEquals(AddAddressResult.Added, addresses.add(server, "http://NAS.example.com"))
+    }
+
+    @Test
+    fun `正在连新地址时反悔，什么也不改`() = runTest {
+        val repository = repository().apply { setActive(xiaoming) }
+        val addresses = addresses(repository)
+        network.answers[WAN] = {
+            delay(1_000)
+            AddressCheck.Found(WAN)
+        }
+        val following = launch { addresses.follow(server, MovedAddress(from = LAN, to = WAN)) }
+        delay(500)
+        following.cancel()
+        advanceUntilIdle()
+        assertEquals(LAN, repository.current())
     }
 
     @Test

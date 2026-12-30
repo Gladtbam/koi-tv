@@ -32,6 +32,8 @@ If your server has moved to a new domain and the old address redirects there, Ko
 
 If the old address no longer works and doesn't redirect, add the new one in **Settings → Accounts → Server addresses**.
 
+If this server is already saved on the TV and the address you enter redirects to another host that the TV hasn't used, Koi first shows where it leads and saves it only after you confirm.
+
 ### Proxy
 
 If the server is on the internet, a direct connection is slow and you can't install proxy software on the TV box, you can set an HTTP or SOCKS5 proxy for this server in **Settings → Accounts → Proxy**. You can also paste a whole address such as `socks5://user:password@host:port`. Browsing, images and playback all go through the proxy. Other servers, update checks and casting are not affected. When you save, Koi connects to the server through the proxy once and tells you whether it works. When you add a server, you can also set a proxy on the sign-in page, below the field where you enter the address.

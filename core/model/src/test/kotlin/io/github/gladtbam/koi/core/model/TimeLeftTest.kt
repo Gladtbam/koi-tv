@@ -6,11 +6,12 @@ import org.junit.Test
 
 class TimeLeftTest {
 
-    private fun left(runTime: Long?, position: Long?) = MediaItem(
+    private fun left(runTime: Long?, position: Long?, inParts: Boolean = false) = MediaItem(
         id = "1",
         type = MediaType.EPISODE,
         name = "第一集",
         runTimeMillis = runTime,
+        inParts = inParts,
         resumePositionMillis = position,
     ).timeLeftMillis
 
@@ -23,4 +24,7 @@ class TimeLeftTest {
         assertNull(left(runTime = null, position = 15))
         assertNull(left(runTime = 40, position = 45))
     }
+
+    @Test
+    fun `分成几个文件的不知道后面还有多长`() = assertNull(left(runTime = 40, position = 15, inParts = true))
 }

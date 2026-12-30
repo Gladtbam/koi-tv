@@ -337,7 +337,10 @@ class KoiPlayerFactory(
             httpDataSource(serverUrl, httpHeaders, routes, READ_TIMEOUT_MS, refusesThisDevice = networkOnly)
         val earlierLines = EarlierLines(
             connect = { HttpPieceReader(lineSource, it) },
-            delayUs = { maxOf(subtitleDelays.primary.atUs(it), subtitleDelays.secondary.atUs(it)) },
+            delayUs = { track, positionUs ->
+                val isSecondary = trackSelector.isSecondary(track.toString())
+                (if (isSecondary) subtitleDelays.secondary else subtitleDelays.primary).atUs(positionUs)
+            },
         )
         val extractorsFactory = KoiMatroskaExtractor.extractorsFactory(
             assParserFactory,

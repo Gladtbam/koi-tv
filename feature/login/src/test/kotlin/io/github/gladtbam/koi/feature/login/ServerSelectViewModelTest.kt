@@ -209,6 +209,16 @@ class ServerSelectViewModelTest {
     }
 
     @Test
+    fun `输入的地址转到了别的主机上时也要问`() = runTest {
+        headers.newAddresses += testServer.baseUrl
+        val viewModel = ServerSelectViewModel(authenticator, certificates, headers, proxy, localNetwork)
+        viewModel.connect("http://old.example.com")
+        assertEquals(testServer, viewModel.uiState.value.newAddress)
+        assertTrue(viewModel.uiState.value.redirected)
+        assertNull(viewModel.uiState.value.connectedServer)
+    }
+
+    @Test
     fun `别的设备冒充同一台服务器时，两个地址都列出来`() = runTest {
         val fake = nas.copy(address = "http://192.168.1.66:8096")
         authenticator.discovered = flowOf(fake, nas, fake)

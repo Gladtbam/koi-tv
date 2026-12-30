@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.settings.server
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -44,6 +45,7 @@ import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.connectionText
+import io.github.gladtbam.koi.core.ui.focusLine
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -87,12 +89,13 @@ internal fun ServerAddressesContent(
     val addButton = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val input = rememberTextFieldState()
-    val canAddAnyway = (state.result as? AddAddressResult.Failed)?.unverifiedAddress != null
+    val canAddAnyway = state.result?.canAddAnyway != null
     LaunchedEffect(state.result) { if (state.result == AddAddressResult.Added) input.clearText() }
     val result = resultText(state.result)?.let { text ->
         listOfNotNull(
             text,
-            stringResource(R.string.server_addresses_add_anyway_hint).takeIf { canAddAnyway },
+            stringResource(R.string.server_addresses_add_anyway_hint)
+                .takeIf { canAddAnyway && state.result is AddAddressResult.Failed },
         ).joinToString("\n")
     }
 
@@ -143,12 +146,14 @@ internal fun ServerAddressesContent(
                 )
             }
             item(key = "test") {
-                Button(onClick = onTestSpeeds, modifier = Modifier.restorableFocus(focusMemory, key = "test")) {
-                    Text(
-                        stringResource(
-                            if (state.testing) R.string.connection_testing else R.string.server_addresses_test,
-                        ),
-                    )
+                Box(Modifier.focusLine()) {
+                    Button(onClick = onTestSpeeds, modifier = Modifier.restorableFocus(focusMemory, key = "test")) {
+                        Text(
+                            stringResource(
+                                if (state.testing) R.string.connection_testing else R.string.server_addresses_test,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -165,7 +170,7 @@ internal fun ServerAddressesContent(
         }
         item(key = "add") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.focusLine(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
                     Button(onClick = { onAdd(input.text.toString()) }, modifier = Modifier.focusRequester(addButton)) {
                         Text(
@@ -245,6 +250,7 @@ private fun resultText(result: AddAddressResult?): String? = when (result) {
     AddAddressResult.Added -> stringResource(R.string.server_addresses_added)
     AddAddressResult.Duplicate -> stringResource(R.string.server_addresses_duplicate)
     AddAddressResult.OtherServer -> stringResource(R.string.server_addresses_other_server)
+    is AddAddressResult.Redirected -> stringResource(R.string.server_addresses_redirected, result.address)
     is AddAddressResult.Failed -> result.error.connectionText(
         otherwise = when (result.error) {
             ServerError.INVALID_ADDRESS -> R.string.server_addresses_error_invalid

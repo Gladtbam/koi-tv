@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.isOnAnotherHost
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,8 +36,10 @@ data class ServerSelectUiState(
     val error: ServerError? = null,
     /** 电视验证不了服务器的证书，正在问用户信不信任。 */
     val untrusted: ServerCertificate? = null,
-    /** 选了局域网里找到的服务器，它报的是电视上已有的服务器，地址却没有用过，正在问要不要添加。 */
+    /** 连上的是电视上已有的服务器，地址却没有用过，也不是用户填的，正在问要不要添加。 */
     val newAddress: ServerInfo? = null,
+    /** [newAddress] 不是局域网里的设备报来的，是填的地址转到的。 */
+    val redirected: Boolean = false,
     /** 连接成功的服务器。界面跳转到登录页后调用 [ServerSelectViewModel.onConnectedHandled] 清掉。 */
     val connectedServer: ServerInfo? = null,
 )
@@ -123,7 +126,7 @@ class ServerSelectViewModel @Inject constructor(
         connectTo(server.address, found = true)
     }
 
-    /** [found]：地址是局域网里的设备报来的，不是用户填的，见 [LoginHeaders.isNewAddress]。 */
+    /** [found]：地址是局域网里的设备报来的，不是用户填的，见 [LoginHeaders.isNewAddress]。填的地址转到了别的主机时也要问。 */
     private fun connectTo(address: String, found: Boolean = false) {
         connectJob = viewModelScope.launch {
             _uiState.update { it.copy(connecting = true, error = null, untrusted = null, newAddress = null) }
@@ -134,8 +137,9 @@ class ServerSelectViewModel @Inject constructor(
                     val server = result.value
                     headers.connected(server)
                     _uiState.update {
-                        if (found && headers.isNewAddress(server)) {
-                            it.copy(connecting = false, newAddress = server)
+                        val redirected = !found && isOnAnotherHost(address, server.baseUrl)
+                        if ((found || redirected) && headers.isNewAddress(server)) {
+                            it.copy(connecting = false, newAddress = server, redirected = redirected)
                         } else {
                             it.copy(connecting = false, connectedServer = server)
                         }

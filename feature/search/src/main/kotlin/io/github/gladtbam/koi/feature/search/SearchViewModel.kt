@@ -83,7 +83,7 @@ class SearchViewModel @Inject constructor(
     val phoneQueries: SharedFlow<PhoneQuery> = phoneInput.queries
 
     private val typed = MutableStateFlow("")
-    private val submitted = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val submitted = MutableSharedFlow<Request>(extraBufferCapacity = 1)
 
     /** 看完或标记了某一项后在后台重新搜，见 [refresh]。 */
     private var refreshJob: Job? = null
@@ -94,14 +94,14 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch {
             merge(
                 typed.debounce { if (it.isEmpty()) 0L else DEBOUNCE_MILLIS }.map { Request(it, force = false) },
-                submitted.map { Request(it, force = true) },
+                submitted,
             )
                 // 已经搜过（或正在搜）这个词时，输入停下来不用再搜一次；按搜索键和重试总是重新搜
                 .filter { it.force || it.query != _uiState.value.query }
                 .collectLatest {
                     refreshJob?.cancel()
                     search(it.query)
-                    if (it.force && _uiState.value.hasResults) record(it.query)
+                    if (it.record && _uiState.value.hasResults) record(it.query)
                 }
         }
         viewModelScope.launch {
@@ -127,12 +127,12 @@ class SearchViewModel @Inject constructor(
     /** 按了键盘上的搜索键：不等输入停下来，马上搜 [text]。 */
     fun submit(text: String) {
         typed.value = text.trim()
-        submitted.tryEmit(typed.value)
+        submitted.tryEmit(Request(typed.value, force = true))
     }
 
-    /** 重新搜现在输入框里的词。 */
-    fun retry() {
-        submitted.tryEmit(typed.value)
+    /** 重新搜现在输入框里的词。[byUser] 为 false 时是重新连上后自己搜的，词可能只打了一半，不记进历史。 */
+    fun retry(byUser: Boolean = true) {
+        submitted.tryEmit(Request(typed.value, force = true, record = byUser))
     }
 
     /** 打开了一个搜索结果：说明要找的就是这个词。 */
@@ -212,7 +212,7 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    private data class Request(val query: String, val force: Boolean)
+    private data class Request(val query: String, val force: Boolean, val record: Boolean = force)
 
     internal companion object {
         /** 停止输入多久后开始搜。电视上打字慢，太短会每个字都搜一次。 */

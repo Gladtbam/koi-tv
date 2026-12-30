@@ -42,18 +42,21 @@ internal class LineBlock(
  * 和读画面同时进行，不拖慢开始播放：晚到就晚一点显示，读不到就和没有这个功能一样。
  * 只看选中的字幕轨，那时没有字幕在显示就不读，所以多数跳转不会多发请求。
  *
- * [start]、[move] 和 [tracks] 在播放线程上用，[onIndex]、[onSeekMap]、[onRestarted] 和 [take] 在加载线程上用。
+ * [start]、[move] 和 [select] 在播放线程上用，[onIndex]、[onSeekMap]、[onRestarted] 和 [take] 在加载线程上用。
  */
 internal class EarlierLines(
     private val connect: (url: String) -> PieceReader,
-    /** 播到这个位置时字幕往后挪了多久，微秒：挪了的话，更早的也还在显示。 */
-    private val delayUs: (positionUs: Long) -> Long = { 0 },
+    /** 播到这个位置时这条字幕往后挪了多久，微秒：挪了的话，还在显示更早的。 */
+    private val delayUs: (track: Int, positionUs: Long) -> Long = { _, _ -> 0 },
     private val run: (Runnable) -> Unit = { thread(name = "KoiEarlierLines", isDaemon = true, block = it::run) },
 ) {
-    /** 选中的字幕轨，轨道号。 */
-    var tracks: List<Int> = emptyList()
-
     private var url: String? = null
+
+    /** 选中的字幕轨，轨道号。 */
+    private var tracks: List<Int> = emptyList()
+
+    /** 画面是为了放这个位置，从它前面的关键帧开始读的。 */
+    private var loadUs = 0L
 
     @Volatile
     private var index: SubtitleLineIndex? = null
@@ -61,38 +64,75 @@ internal class EarlierLines(
     @Volatile
     private var seekMap: SeekMap? = null
 
+    /** 每条字幕轨一个，读完了也留着，到下次重新读画面为止。 */
     @Volatile
-    private var request: Request? = null
+    private var requests: List<Request> = emptyList()
 
     /** 加载线程已经从这个位置重新开始读。在这之前读来的交出去也没用，会和旧的内容一起清掉。 */
     @Volatile
     private var restartedAtUs = C.TIME_UNSET
 
+    /** 从那以后交出去的几句，用在文件里的位置认。只在加载线程上用。 */
+    private val taken = HashSet<Long>()
+
     /** 换了文件，不是从服务器读的不管；null 是不再读了。 */
     fun start(url: String?) {
-        stop()
+        cancel()
+        restartedAtUs = C.TIME_UNSET
         this.url = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
         index = null
         seekMap = null
         tracks = emptyList()
+        loadUs = 0
     }
 
     /** 缓冲里没有 [positionUs]，要从它前面的关键帧重新读。 */
     fun move(positionUs: Long) {
-        stop()
-        val url = url ?: return
-        val index = index ?: return
-        val readFrom = seekMap?.getSeekPoints(positionUs)?.first?.position ?: return
-        val fromUs = positionUs - delayUs(positionUs).coerceAtLeast(0)
-        val lines = tracks.flatMap { index.shownAt(it, fromUs, positionUs, readFrom) }
-        if (lines.isEmpty()) return
-        request = Request(positionUs, lines, connect(url)).also(run)
+        cancel()
+        restartedAtUs = C.TIME_UNSET
+        loadUs = positionUs
+        request(tracks, positionUs)
     }
 
-    private fun stop() {
-        restartedAtUs = C.TIME_UNSET
-        request?.cancel()
-        request = null
+    /**
+     * 播到 [positionUs] 时选中的字幕轨换成了 [tracks]，或者只换了音轨。
+     * [nothingLoaded]：从这个位置起什么都还没读到，可能是要重新读，也可能正在读。
+     */
+    fun select(tracks: List<Int>, positionUs: Long, nothingLoaded: Boolean) {
+        val added = tracks - this.tracks.toSet()
+        this.tracks = tracks
+        when {
+            nothingLoaded && positionUs != loadUs -> move(positionUs)
+            // 续播时总是这样：播放器先按自己的规则选轨，读出轨道后才换成记住的那条，这时画面已经在读了，不会重新读。
+            // 也可能真的又从这里读一遍，分不出来，所以都再要一次，交过的不会再交，见 [take]
+            nothingLoaded -> {
+                cancel()
+                request(tracks, positionUs)
+            }
+            else -> {
+                val (kept, gone) = requests.partition { it.track in tracks }
+                gone.forEach(Request::cancel)
+                requests = kept
+                request(added, positionUs)
+            }
+        }
+    }
+
+    /** 要 [positionUs] 时在显示、又在 [loadUs] 开始读的位置之前的。 */
+    private fun request(tracks: List<Int>, positionUs: Long) {
+        val url = url ?: return
+        val index = index ?: return
+        val readFrom = seekMap?.getSeekPoints(loadUs)?.first?.position ?: return
+        for (track in tracks) {
+            val fromUs = positionUs - delayUs(track, positionUs).coerceAtLeast(0)
+            val lines = index.shownAt(track, fromUs, positionUs, readFrom)
+            if (lines.isNotEmpty()) requests += Request(loadUs, track, lines, connect(url)).also(run)
+        }
+    }
+
+    private fun cancel() {
+        requests.forEach(Request::cancel)
+        requests = emptyList()
     }
 
     fun onIndex(index: SubtitleLineIndex) {
@@ -104,18 +144,30 @@ internal class EarlierLines(
     }
 
     fun onRestarted(positionUs: Long) {
+        taken.clear()
         restartedAtUs = positionUs
     }
 
     /** 取走读来的一句；没有了或者还没读到时为 null。 */
-    fun take(): LineBlock? = request?.takeIf { it.positionUs == restartedAtUs }?.ready?.poll()
+    fun take(): LineBlock? {
+        for (request in requests) {
+            if (request.loadUs != restartedAtUs) continue
+            while (true) {
+                val (line, block) = request.ready.poll() ?: break
+                // 同一句交两次的话，SRT 会叠着画两遍
+                if (taken.add(line.cluster + line.offset)) return block
+            }
+        }
+        return null
+    }
 
     private class Request(
-        val positionUs: Long,
+        val loadUs: Long,
+        val track: Int,
         private val lines: List<SubtitleLine>,
         private val reader: PieceReader,
     ) : Runnable {
-        val ready = ConcurrentLinkedQueue<LineBlock>()
+        val ready = ConcurrentLinkedQueue<Pair<SubtitleLine, LineBlock>>()
 
         @Volatile
         private var cancelled = false
@@ -128,14 +180,23 @@ internal class EarlierLines(
         override fun run() {
             for (line in lines) {
                 try {
-                    LineFinder(reader).find(line)?.let(ready::add)
+                    LineFinder(reader).find(line)?.let { ready += line to it }
                 } catch (e: IOException) {
-                    // 异常信息里可能有服务器地址，只记类型
-                    if (!cancelled) Log.i(TAG, "An earlier line was not read: ${e.javaClass.simpleName}")
-                    return
+                    return giveUp(e)
+                } catch (e: RuntimeException) {
+                    // 系统的网络库偶尔抛别的异常，不能让应用崩溃
+                    return giveUp(e)
+                } catch (e: OutOfMemoryError) {
+                    // 这里不是播放器的加载线程，没有人替它接住
+                    return giveUp(e)
                 }
                 if (cancelled) return
             }
+        }
+
+        private fun giveUp(e: Throwable) {
+            // 异常信息里可能有服务器地址，只记类型
+            if (!cancelled) Log.i(TAG, "An earlier line was not read: ${e.javaClass.simpleName}")
         }
     }
 
@@ -154,30 +215,35 @@ internal class LineFinder(private val reader: PieceReader) {
         // 索引写坏时什么数都可能有
         if (start !in 0..MAX_POSITION) return null
         val piece = reader.read(start, PIECE_BYTES)
-        for (skip in 0..MAX_CLUSTER_HEADER - MIN_CLUSTER_HEADER) {
-            val element = EbmlElements(piece, skip).next(allowTruncated = true) ?: continue
-            val simple = element.id == MatroskaIds.SIMPLE_BLOCK
-            if (!simple && element.id != MatroskaIds.BLOCK_GROUP) continue
-            if (element.size !in 1..MAX_LINE_BYTES) continue
-            if (trackIn(piece, element, simple) != line.track.toLong()) continue
-            val end = element.start + element.size.toInt()
-            val content = when {
-                end <= piece.size -> piece.copyOfRange(element.start, end)
-                else -> reader.read(start + element.start, element.size.toInt())
-            }
-            if (content.size < element.size) return null
-            return if (simple) block(line, content, null, simple = true) else fromGroup(line, content)
+        // 试错的那几种，读到的是上一段内容的末尾，偶尔也像一句字幕，所以下面查得严，不对就接着试
+        return (0..MAX_CLUSTER_HEADER - MIN_CLUSTER_HEADER).firstNotNullOfOrNull { lineAt(line, start, piece, it) }
+    }
+
+    /** [piece] 从文件的 [start] 开始，看其中第 [skip] 字节起是不是 [line]。 */
+    private fun lineAt(line: SubtitleLine, start: Long, piece: ByteArray, skip: Int): LineBlock? {
+        val element = EbmlElements(piece, skip).next(allowTruncated = true) ?: return null
+        val simple = element.id == MatroskaIds.SIMPLE_BLOCK
+        if (!simple && element.id != MatroskaIds.BLOCK_GROUP) return null
+        if (element.size !in 1..MAX_LINE_BYTES) return null
+        if (trackIn(piece, element, simple) != line.track.toLong()) return null
+        val end = element.start + element.size.toInt()
+        val content = when {
+            end <= piece.size -> piece.copyOfRange(element.start, end)
+            else -> reader.read(start + element.start, element.size.toInt())
         }
-        return null
+        if (content.size < element.size) return null
+        return if (simple) block(line, content, null, simple = true) else fromGroup(line, content)
     }
 
     private fun trackIn(piece: ByteArray, element: EbmlElements.Element, simple: Boolean): Long? {
         if (simple) return EbmlElements(piece, element.start).number()
+        val end = element.start + element.size
         val children = EbmlElements(piece, element.start)
-        while (true) {
+        while (children.position < end) {
             val child = children.next(allowTruncated = true) ?: return null
             if (child.id == MatroskaIds.BLOCK) return EbmlElements(piece, child.start).number()
         }
+        return null
     }
 
     private fun fromGroup(line: SubtitleLine, content: ByteArray): LineBlock? {
@@ -194,12 +260,14 @@ internal class LineFinder(private val reader: PieceReader) {
         return block?.let { block(line, it, duration, simple = false) }
     }
 
-    /** Block 开头是轨道号，后面两个字节是从 Cluster 算起的时间，有正负。 */
+    /** Block 开头是轨道号，后面两个字节是从 Cluster 算起的时间，有正负，再后面一个字节是标志。 */
     private fun block(line: SubtitleLine, bytes: ByteArray, duration: Long?, simple: Boolean): LineBlock? {
         val header = EbmlElements(bytes)
         header.number() ?: return null
         val at = header.position
         if (bytes.size < at + 3) return null
+        // 几帧合在一起的，字幕不会这样写
+        if (bytes[at + 2].toInt() and LACING != 0) return null
         val relative = (bytes[at].toInt() shl 8 or (bytes[at + 1].toInt() and 0xFF)).toShort()
         val clusterTime = line.time - relative
         return if (clusterTime < 0) null else LineBlock(clusterTime, simple, bytes, duration)
@@ -208,6 +276,7 @@ internal class LineFinder(private val reader: PieceReader) {
     private companion object {
         const val MIN_CLUSTER_HEADER = 5
         const val MAX_CLUSTER_HEADER = 12
+        const val LACING = 0x06
 
         /** 1 PB，没有这么大的文件。 */
         const val MAX_POSITION = 1L shl 50
@@ -277,16 +346,15 @@ internal class EarlierLinesPeriod(period: MediaPeriod, private val lines: Earlie
         positionUs: Long,
     ): Long {
         // MKV 里的轨道，格式 ID 就是轨道号
-        lines.tracks = selections.filterNotNull().filter { it.trackGroup.type == C.TRACK_TYPE_TEXT }
+        val tracks = selections.filterNotNull().filter { it.trackGroup.type == C.TRACK_TYPE_TEXT }
             .mapNotNull { it.selectedFormat.id?.toIntOrNull() }
         return period.selectTracks(selections, mayRetainStreamFlags, streams, streamResetFlags, positionUs)
-            .also(::onMoved)
+            .also { lines.select(tracks, it, nothingLoaded(it)) }
     }
 
-    override fun seekToUs(positionUs: Long): Long = period.seekToUs(positionUs).also(::onMoved)
+    // 内存里没有要去的位置时，前面读到的都清掉了；有的话，那一句也还在
+    override fun seekToUs(positionUs: Long): Long =
+        period.seekToUs(positionUs).also { if (nothingLoaded(it)) lines.move(it) }
 
-    private fun onMoved(actualUs: Long) {
-        // 内存里没有要去的位置时，前面读到的都清掉了；有的话，那一句也还在
-        if (period.bufferedPositionUs == actualUs) lines.move(actualUs)
-    }
+    private fun nothingLoaded(positionUs: Long) = period.bufferedPositionUs == positionUs
 }

@@ -10,7 +10,7 @@ import org.junit.Test
  */
 class FileSizeTest {
 
-    private val exceptions = mapOf("LibraryViewModel.kt" to 240)
+    private val exceptions = mapOf("LibraryViewModel.kt" to 224)
 
     @Test
     fun `文件不会越来越长`() {

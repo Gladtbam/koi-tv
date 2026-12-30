@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.ui
 
+import android.animation.ValueAnimator
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -23,9 +24,12 @@ import kotlin.math.abs
  * 系统在按住时每 50 毫秒重复一次按键，焦点一秒走 20 行，卡片来不及排好，画面一停一跳，焦点常在屏幕外面。
  * 这里等画面快跟上了才让焦点走下一步（[onKey]），滚动的速度也有上限（[paced]），画面匀速往前走。只按一下时不变。
  *
- * [now] 是单调递增的毫秒数。只在主线程上用。
+ * [now] 是单调递增的毫秒数；[animated] 为 false 是系统里关掉了动画。只在主线程上用。
  */
-class HeldScrolling(private val now: () -> Long = SystemClock::uptimeMillis) {
+class HeldScrolling(
+    private val animated: () -> Boolean = ValueAnimator::areAnimatorsEnabled,
+    private val now: () -> Long = SystemClock::uptimeMillis,
+) {
 
     /** 正按着方向键不放。 */
     var isHeld by mutableStateOf(false)
@@ -48,7 +52,11 @@ class HeldScrolling(private val now: () -> Long = SystemClock::uptimeMillis) {
 
     /** 收到一次按键。返回 true 时丢掉这一次，不让焦点动。 */
     fun onKey(keyCode: Int, down: Boolean, repeatCount: Int): Boolean {
-        if (keyCode !in DIRECTIONS) return false
+        if (keyCode !in DIRECTIONS) {
+            // 按了确认键：接着打开的面板是另一个窗口，在那里按住不经过这里，不能还限制着
+            if (down) limited = false
+            return false
+        }
         isHeld = down && repeatCount > 0
         if (!down) return false
         forward = keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
@@ -77,6 +85,7 @@ class HeldScrolling(private val now: () -> Long = SystemClock::uptimeMillis) {
     fun paced(spec: BringIntoViewSpec, density: Float, rowHeight: (() -> Int)? = null) = object : BringIntoViewSpec {
         // Compose 滚动的每一帧都重新问还差多远，按弹簧往那里拉：一直回答差同样远，速度就稳定在 [speed]
         override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+            if (!isHeld && now() - movedAt > SETTLED_MS) limited = false
             val speed = (size * ITEMS_PER_SECOND).coerceIn(MIN_SPEED.value * density, MAX_SPEED.value * density)
             val pull = 2 * speed / SPRING_FREQUENCY
             // 提前一次按键的时间放行，速度才不会掉下来
@@ -92,7 +101,8 @@ class HeldScrolling(private val now: () -> Long = SystemClock::uptimeMillis) {
             } else if (behind == containerSize) {
                 behind = null
             }
-            return if (limited) distance.coerceIn(-pull, pull) else distance
+            // 关掉动画后只滚一次就停，不会一帧一帧接着滚，限制了就到不了
+            return if (limited && animated()) distance.coerceIn(-pull, pull) else distance
         }
     }
 
@@ -130,6 +140,9 @@ class HeldScrolling(private val now: () -> Long = SystemClock::uptimeMillis) {
 
         /** 这么久没有报告，滚动就是停了：到了头，或者列表换了内容。 */
         const val STOPPED_MS = 60
+
+        /** 松开这么久以后，剩下的一段早就滚完了。 */
+        const val SETTLED_MS = 2_000
 
         /** 滚动一直跟不上时，最多等这么久。 */
         const val MAX_WAIT_MS = 400

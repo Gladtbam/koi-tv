@@ -9,7 +9,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
-import io.github.gladtbam.koi.server.common.await
+import io.github.gladtbam.koi.server.common.answer
 import io.github.gladtbam.koi.server.common.httpStatusError
 import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
 import io.github.gladtbam.koi.server.common.toConnectionError
@@ -19,15 +19,9 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
-import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -271,28 +265,6 @@ internal class EmbyHttp(
                 }
             }
         }
-    }
-}
-
-/** 等 OkHttp 的请求有了回应，用 [read] 读它；协程取消时，不管在等还是正在读内容都马上断开。 */
-private suspend fun <T> Call.answer(read: suspend (Response) -> T): T = coroutineScope {
-    val response = await()
-    val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
-        try {
-            awaitCancellation()
-        } finally {
-            // 已经读完的请求，取消它没有影响
-            this@answer.cancel()
-        }
-    }
-    try {
-        response.use { read(it) }
-    } catch (e: IOException) {
-        // 是上面断开的：照取消算。不然调用方以为连不上服务器，页面已经在读别的了还会显示出错
-        ensureActive()
-        throw e
-    } finally {
-        watcher.cancel()
     }
 }
 

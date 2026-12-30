@@ -99,9 +99,9 @@ class ServerAddressesViewModel @Inject constructor(
         result.update { (it as? AddAddressResult.Failed)?.copy(certificate = null) ?: it }
     }
 
-    /** 上次添加时连不上，用户仍要添加。 */
+    /** 上次添加时连不上，或者被转到了别处，用户仍要添加。 */
     fun addUnverified() {
-        val address = (result.value as? AddAddressResult.Failed)?.unverifiedAddress ?: return
+        val address = result.value?.canAddAnyway ?: return
         viewModelScope.launch {
             val server = server() ?: return@launch
             result.value = AddAddressResult.Added
@@ -160,3 +160,11 @@ internal fun List<String>.after(address: String, action: AddressAction): List<St
 }
 
 private fun List<String>.moved(from: Int, to: Int): List<String> = toMutableList().apply { add(to, removeAt(from)) }
+
+/** 没有添加、用户看过说明后还可以添加的地址。 */
+internal val AddAddressResult.canAddAnyway: String?
+    get() = when (this) {
+        is AddAddressResult.Failed -> unverifiedAddress
+        is AddAddressResult.Redirected -> address
+        else -> null
+    }

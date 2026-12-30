@@ -107,7 +107,7 @@ class BrokenFilesTest {
             val seekMap = output.seekMap
             if (seekMap != null && seekMap.isSeekable) {
                 val point = seekMap.getSeekPoints(SEEK_US).first
-                lines?.move(SEEK_US)
+                lines?.select(listOf(3, 4), SEEK_US, nothingLoaded = true)
                 extractor.seek(point.position, SEEK_US)
                 readAll(file, extractor, point.position)
             }
@@ -195,7 +195,8 @@ class BrokenFilesTest {
         // 索引写坏时，照着它去读字幕也不能崩溃
         val reader = object : PieceReader {
             override fun read(position: Long, length: Int): ByteArray {
-                require(position >= 0) { "负的位置" }
+                // 一般的异常会被接住，看不出来
+                if (position < 0) throw AssertionError("负的位置")
                 if (position >= file.size) throw IOException()
                 return file.copyOfRange(position.toInt(), minOf(position + length, file.size.toLong()).toInt())
             }
@@ -204,17 +205,9 @@ class BrokenFilesTest {
         }
         val lines = EarlierLines(
             connect = { reader },
-            // 平时在自己的线程上读，那里出了异常整个应用就崩溃
-            run = { reading ->
-                try {
-                    reading.run()
-                } catch (e: Exception) {
-                    throw AssertionError(e)
-                }
-            },
+            run = Runnable::run,
         )
         lines.start("http://nas.example.com/video.mkv")
-        lines.tracks = listOf(3, 4)
         val factory =
             KoiMatroskaExtractor.extractorsFactory(KoiAssSubtitleParserFactory(handler), handler, fonts, lines)
         return play(file, factory.createExtractors(Uri.EMPTY, emptyMap()), lines = lines)

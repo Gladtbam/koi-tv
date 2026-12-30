@@ -32,30 +32,32 @@ internal class SubtitleLineIndex(private val scaleNs: Long) {
     }
 
     /**
-     * 从 [fromUs] 到 [positionUs] 之间在显示、又在文件的 [readFrom] 之前的几句，晚开始的在前，最多 [MAX_SHOWN] 句：
-     * 特效字幕一下有几十上百句，一句句读要很久。
+     * 在文件的 [readFrom] 之前、自己读不到的几句：先是 [fromUs] 时在显示的，晚开始的在前，最多 [MAX_SHOWN] 句
+     * （特效字幕一下有几十上百句，一句句读要很久）；再是之后到 [positionUs] 开始的，字幕往后挪了才有，按先后，
+     * 最多 [MAX_NEXT] 句。
      *
-     * 没写显示多久的（图形字幕多半没写）只看最近的一句，太久以前的多半已经不显示了。
+     * 没写显示多久的（图形字幕多半没写）只看 [fromUs] 前最近的一句，太久以前的多半已经不显示了。
      */
     fun shownAt(track: Int, fromUs: Long, positionUs: Long, readFrom: Long): List<SubtitleLine> {
         val lines = tracks[track] ?: return emptyList()
         val shown = ArrayList<SubtitleLine>()
+        val next = ArrayList<SubtitleLine>()
         var latest: SubtitleLine? = null
         for (start in 0 until lines.count * FIELDS step FIELDS) {
             val time = lines.values[start]
             val timeUs = us(time)
             if (timeUs > positionUs || lines.values[start + 2] >= readFrom) continue
             val duration = lines.values[start + 1].takeIf { it != UNKNOWN }
-            if (duration != null && us(time + duration) <= fromUs) continue
             val line =
                 { SubtitleLine(track, time, duration, lines.values[start + 2], lines.values[start + 3]) }
-            if (duration != null) {
-                shown += line()
-            } else if (positionUs - timeUs <= MAX_UNKNOWN_US && (latest == null || time >= latest.time)) {
-                latest = line()
+            when {
+                timeUs > fromUs -> next += line()
+                duration != null -> if (us(time + duration) > fromUs) shown += line()
+                fromUs - timeUs <= MAX_UNKNOWN_US && (latest == null || time >= latest.time) -> latest = line()
             }
         }
-        return (shown + listOfNotNull(latest)).sortedByDescending { it.time }.take(MAX_SHOWN)
+        return (shown + listOfNotNull(latest)).sortedByDescending { it.time }.take(MAX_SHOWN) +
+            next.sortedBy { it.time }.take(MAX_NEXT)
     }
 
     private fun us(time: Long): Long = time * scaleNs / 1_000
@@ -67,6 +69,7 @@ internal class SubtitleLineIndex(private val scaleNs: Long) {
         /** 一句占 32 字节。 */
         private const val MAX_LINES = 60_000
         const val MAX_SHOWN = 4
+        const val MAX_NEXT = 8
         private const val MAX_UNKNOWN_US = 10_000_000L
     }
 }

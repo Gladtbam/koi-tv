@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import io.github.gladtbam.koi.core.model.KnownServerRoutes
 import io.github.gladtbam.koi.core.model.ProxyType
+import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerProxy
 import io.github.gladtbam.koi.core.model.ServerRoute
@@ -98,8 +99,20 @@ class ProxiedConnectionsTest {
 
         received.clear()
         proxy = http(port, "koi", "wrong")
-        assertEquals(407, get("$nas/Items"))
+        val failure = assertThrows(IOException::class.java) { get("$nas/Items") }
+        assertEquals(ServerError.PROXY_FAILED, failure.toConnectionError())
         assertEquals(2, received.size)
+    }
+
+    @Test
+    fun `代理说连不上服务器时怪代理，服务器自己正在启动时不怪`() {
+        nas = "http://nas.example.com:8096"
+        var status = 502
+        proxy = http(serve("代理") { status })
+        val failure = assertThrows(IOException::class.java) { get("$nas/Items") }
+        assertEquals(ServerError.PROXY_FAILED, failure.toConnectionError())
+        status = 503
+        assertEquals(503, get("$nas/Items"))
     }
 
     @Test

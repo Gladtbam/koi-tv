@@ -12,7 +12,8 @@ import org.junit.Test
 class HeldScrollingTest {
 
     private var time = 1_000L
-    private val held = HeldScrolling { time }
+    private var animated = true
+    private val held = HeldScrolling({ animated }) { time }
 
     /** 还差多远由测试说了算。 */
     private val spec = object : BringIntoViewSpec {
@@ -68,6 +69,30 @@ class HeldScrollingTest {
         assertEquals(limited, report(800f))
 
         press()
+        assertEquals(800f, report(800f))
+    }
+
+    @Test
+    fun `松开后按了确认键，或者过了一会儿，就不再限制`() {
+        fun hold() {
+            press()
+            repeat(500)
+            held.onKey(KeyEvent.KEYCODE_DPAD_DOWN, down = false, repeatCount = 0)
+            assertTrue(report(800f) < 800f)
+        }
+        hold()
+        held.onKey(KeyEvent.KEYCODE_DPAD_CENTER, down = true, repeatCount = 0)
+        assertEquals(800f, report(800f))
+        hold()
+        time += 2_001
+        assertEquals(800f, report(800f))
+    }
+
+    @Test
+    fun `系统关掉了动画时一次滚到位`() {
+        animated = false
+        press()
+        assertTrue(repeat(500))
         assertEquals(800f, report(800f))
     }
 

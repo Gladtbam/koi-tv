@@ -37,6 +37,7 @@ import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.feature.settings.R
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -76,29 +77,36 @@ class MovedServerPromptViewModel @Inject constructor(
 
     /** 用户没有改用的，下次打开 Koi 时再问。 */
     private val dismissed = MutableStateFlow(emptySet<MovedAddress>())
-    private val step = MutableStateFlow(MovedServer.Step.ASKING)
+
+    /** 正在改用哪个、到哪一步了。问别的地址时从头问起。 */
+    private val following = MutableStateFlow<Pair<MovedAddress, MovedServer.Step>?>(null)
+    private var followJob: Job? = null
 
     val question: StateFlow<MovedServer?> =
-        combine(sessions.activeSession, addresses.moved, dismissed, step) { session, moved, dismissed, step ->
+        combine(sessions.activeSession, addresses.moved, dismissed, following) { session, moved, dismissed, following ->
             val server = session?.server ?: return@combine null
-            moved[server.id]?.takeIf { it !in dismissed }?.let { MovedServer(server, it, step) }
+            val address = moved[server.id]?.takeIf { it !in dismissed } ?: return@combine null
+            val step = following?.takeIf { it.first == address }?.second ?: MovedServer.Step.ASKING
+            MovedServer(server, address, step)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun askAgain() {
         dismissed.value = emptySet()
     }
 
+    /** 不改用。已经在连新地址时停下来，什么也不改。 */
     fun dismiss(question: MovedServer) {
-        step.value = MovedServer.Step.ASKING
+        followJob?.cancel()
+        following.value = null
         dismissed.update { it + question.address }
     }
 
     fun follow(question: MovedServer, onFollowed: () -> Unit) {
-        if (step.value == MovedServer.Step.CONNECTING) return
-        step.value = MovedServer.Step.CONNECTING
-        viewModelScope.launch {
+        if (followJob?.isActive == true) return
+        following.value = question.address to MovedServer.Step.CONNECTING
+        followJob = viewModelScope.launch {
             val followed = addresses.follow(question.server, question.address)
-            step.value = if (followed) MovedServer.Step.ASKING else MovedServer.Step.FAILED
+            following.value = if (followed) null else question.address to MovedServer.Step.FAILED
             if (followed) onFollowed()
         }
     }
@@ -119,14 +127,14 @@ private fun MovedServerDialog(question: MovedServer, onFollow: () -> Unit, onDis
         maxWidth = 760.dp,
     ) { initialFocus ->
         Text(title, style = MaterialTheme.typography.titleLarge)
-        // 名称和地址都是对方报的，再长也不能把说明挤出屏幕
+        // 名称和地址都是对方报的，再长也不能把说明挤出屏幕。域名最长 253 个字符，要显示完整：看不到末尾会认错
         Text(body, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (line in listOf(old, new)) {
                 Text(
                     line,
                     style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
+                    maxLines = 5,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

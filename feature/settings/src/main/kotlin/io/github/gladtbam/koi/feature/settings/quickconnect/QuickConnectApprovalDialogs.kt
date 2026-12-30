@@ -144,9 +144,9 @@ private fun ApprovalPrompt(
 }
 
 @StringRes
-private fun failureText(error: ServerError): Int = when (error) {
-    ServerError.QUICK_CONNECT_DISABLED -> R.string.quick_connect_disabled
-    ServerError.UNREACHABLE -> R.string.quick_connect_unreachable
+private fun failureText(error: ServerError): Int = when {
+    error == ServerError.QUICK_CONNECT_DISABLED -> R.string.quick_connect_disabled
+    error.isUnreachable -> R.string.quick_connect_unreachable
     else -> R.string.quick_connect_refused
 }
 

@@ -91,6 +91,9 @@ internal fun ItemGrid(
     // 焦点所在卡片的位置：刷新后这张卡片不在了（比如“没看过”里刚看完的那部），焦点交给现在这个位置上的卡片
     var focusedIndex by remember(gridState) { mutableIntStateOf(0) }
     var gridHasFocus by remember { mutableStateOf(false) }
+    // 焦点在首尾的“重试”上，不在卡片上
+    var onStatusRow by remember { mutableStateOf(false) }
+    val statusRow = Modifier.onFocusChanged { onStatusRow = it.hasFocus }
     val scope = rememberCoroutineScope()
     val held = LocalHeldScrolling.current
     val lastFocusedRequester = remember { FocusRequester() }
@@ -182,7 +185,9 @@ internal fun ItemGrid(
                     }
                 }
                 .onPreviewKeyEvent { event ->
-                    if (steps.onKey(event, currentContent, focusedItemId)) return@onPreviewKeyEvent true
+                    if (steps.onKey(event, currentContent, focusedItemId.takeUnless { onStatusRow })) {
+                        return@onPreviewKeyEvent true
+                    }
                     // 跳到后面以后，前面的内容还在读：焦点停在第一行，不让它跑到上面的排序按钮去
                     if (event.key != Key.DirectionUp ||
                         event.type != KeyEventType.KeyDown
@@ -214,6 +219,7 @@ internal fun ItemGrid(
                         failed = content.loadEarlierFailed,
                         failedText = stringResource(R.string.library_load_earlier_failed),
                         onRetry = { retry(actions.onRetryLoadEarlier) },
+                        modifier = statusRow,
                     )
                 }
             }
@@ -274,6 +280,7 @@ internal fun ItemGrid(
                         failed = content.loadMoreFailed,
                         failedText = stringResource(R.string.library_load_more_failed),
                         onRetry = { retry(actions.onRetryLoadMore) },
+                        modifier = statusRow,
                     )
                 }
             }

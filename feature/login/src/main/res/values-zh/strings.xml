@@ -54,6 +54,7 @@
     <string name="login_new_address_add">添加并登录</string>
     <string name="login_new_address_reject">不添加</string>
     <string name="login_new_address_found">电视上已有服务器“%1$s”，但没有使用过局域网中找到的这个地址：</string>
+    <string name="login_new_address_redirected">电视上已有服务器“%1$s”，但没有使用过下面的地址，填写的地址转到了这里：</string>
     <string name="login_new_address_found_warning">如果不确定这是你的服务器，请不要添加。添加后，这台服务器的请求头和各账号的登录信息可能会发送到此地址。</string>
     <string name="login_new_address_found_add">添加并继续</string>
 

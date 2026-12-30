@@ -85,6 +85,7 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
     parentIndexNumber = parentIndexNumber,
     productionYear = productionYear,
     runTimeTicks = runTimeTicks,
+    partCount = partCount,
     communityRating = communityRating,
     recursiveItemCount = recursiveItemCount,
     overview = overview,

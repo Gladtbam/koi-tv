@@ -80,8 +80,8 @@ class ServerConventionsTest {
 
     @Test
     fun `几个候选地址里有要找的服务器就算找到，有别的回应时不当作连不上`() = runBlocking {
-        suspend fun check(vararg answers: ServerResult<String?>) =
-            checkCandidates("server-1", answers.indices.map { "http://nas:$it" }) { address ->
+        suspend fun check(vararg answers: ServerResult<String?>, scheme: String = "http") =
+            checkCandidates("server-1", answers.indices.map { "$scheme://nas:$it" }) { address ->
                 when (val answer = answers[address.substringAfterLast(':').toInt()]) {
                     is ServerResult.Success -> ServerResult.Success(ServerAt(answer.value, address))
                     is ServerResult.Failure -> answer
@@ -93,6 +93,10 @@ class ServerConventionsTest {
         assertEquals(AddressCheck.Found("http://nas:1"), check(page, ServerResult.Success("server-1")))
         assertEquals(AddressCheck.OtherServer, check(unreachable, ServerResult.Success("server-2")))
         assertEquals(AddressCheck.OtherServer, check(page, unreachable))
+        // 回 503 的可能是别的网络里的设备，不能当作没有回应、接着用这个地址；https 的有证书，是自己的反向代理
+        val down = ServerResult.Failure(ServerError.SERVER_DOWN)
+        assertEquals(AddressCheck.OtherServer, check(unreachable, down))
+        assertEquals(AddressCheck.NoAnswer, check(unreachable, down, scheme = "https"))
         assertEquals(
             AddressCheck.NoAnswer,
             check(unreachable, ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)),
@@ -118,8 +122,9 @@ class ServerConventionsTest {
             AddressCheck.Found("https://NAS.org:8920/emby", redirected = true),
             check("https://nas.org/emby", "https://NAS.org:8920/emby"),
         )
-        // 转过去就不加密了，不建议用户改用
+        // 转过去就不加密了：换了主机的不建议用户改用，同一个主机的也不能悄悄改
         assertEquals(AddressCheck.NoAnswer, check("https://old.org", "http://new.org"))
+        assertEquals(AddressCheck.NoAnswer, check("https://nas.org", "http://nas.org:8096"))
     }
 
     @Test
@@ -147,5 +152,14 @@ class ServerConventionsTest {
         )
         // 转到了登录网页之类
         assertEquals("http://nas/emby", redirectedBase("http://nas/emby", "https://nas/login", path))
+        // 前面写成别的域名，其实连的是 evil.example
+        assertEquals(
+            "https://evil.example/emby",
+            redirectedBase("http://nas/emby", "https://nas.example.com:443@evil.example/emby$path", path),
+        )
+        assertEquals(
+            "https://evil.example",
+            redirectedBase("http://nas", "https://nas.example.com@evil.example$path", path),
+        )
     }
 }

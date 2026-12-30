@@ -159,3 +159,11 @@ fun serverUrl(address: String, defaultScheme: String = "https"): URL? {
         null
     }
 }
+
+/** 用户填的是 [entered]，连上时却被转到了 [reached]，而且换了主机。只补上协议、端口和路径的不算。 */
+fun isOnAnotherHost(entered: String, reached: String): Boolean =
+    serverUrl(entered)?.host?.lowercase() != serverUrl(reached)?.host?.lowercase()
+
+/** 从 https 的 [from] 换到了不加密的 [to]。 */
+fun losesEncryption(from: String, to: String): Boolean =
+    from.startsWith("https:", ignoreCase = true) && !to.startsWith("https:", ignoreCase = true)

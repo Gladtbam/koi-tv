@@ -8,6 +8,7 @@ import androidx.media3.common.DataReader
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
@@ -79,7 +80,7 @@ class EarlierLinesDeviceTest {
 
     private var delayUs = 0L
 
-    private val lines = EarlierLines(connect = { reader(file) }, delayUs = { delayUs }, run = Runnable::run)
+    private val lines = EarlierLines(connect = { reader(file) }, delayUs = { _, _ -> delayUs }, run = Runnable::run)
 
     private fun reader(file: ByteArray) = object : PieceReader {
         override fun read(position: Long, length: Int) =
@@ -136,8 +137,7 @@ class EarlierLinesDeviceTest {
         read(extractor, 0) { output.seekMap != null }
         assertEquals(emptyList<Long>(), assTimes())
         output.times.clear()
-        lines.tracks = tracks
-        lines.move(millis * 1_000)
+        lines.select(tracks, millis * 1_000, nothingLoaded = true)
         val start = checkNotNull(output.seekMap).getSeekPoints(millis * 1_000).first
         extractor.seek(start.position, millis * 1_000)
         read(extractor, start.position)
@@ -179,9 +179,9 @@ class EarlierLinesDeviceTest {
     /**
      * 用真的播放器放：每秒一个关键帧，SRT（中文）0.5–6.5 秒有一句，PGS（日文）0–5 秒有一张图。
      * 像续播一样从 3.5 秒开始，返回那时显示的字幕。文件太小，先从头放再跳的话整个都在缓冲里。
-     * [fill] 为 false 时不补。
+     * [fill] 为 false 时不补。[first] 是播放器自己先选的，读出轨道后才换成 [language]。
      */
-    private fun cuesWhenResumed(language: String, fill: Boolean = true): List<Cue> {
+    private fun cuesWhenResumed(language: String, fill: Boolean = true, first: String = language): List<Cue> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val sample = File(context.cacheDir, "earlier-lines.mkv")
@@ -205,7 +205,15 @@ class EarlierLinesDeviceTest {
                 arrayOf<Renderer>(TextRenderer(text, Looper.getMainLooper()))
             }.build()
             player.trackSelectionParameters =
-                player.trackSelectionParameters.buildUpon().setPreferredTextLanguage(language).build()
+                player.trackSelectionParameters.buildUpon().setPreferredTextLanguage(first).build()
+            player.addListener(
+                object : Player.Listener {
+                    override fun onTracksChanged(tracks: Tracks) {
+                        player.trackSelectionParameters =
+                            player.trackSelectionParameters.buildUpon().setPreferredTextLanguage(language).build()
+                    }
+                },
+            )
             player.setMediaSource(
                 EarlierLinesSource(source, "http://nas.example.com/video.mkv".takeIf { fill }, lines),
                 3_500,
@@ -216,7 +224,11 @@ class EarlierLinesDeviceTest {
             fun until(what: String, condition: () -> Boolean) {
                 val deadline = SystemClock.uptimeMillis() + 10_000
                 while (!onPlayer(condition)) {
-                    if (SystemClock.uptimeMillis() > deadline) throw AssertionError("没等到$what：${player.playerError}")
+                    if (SystemClock.uptimeMillis() >
+                        deadline
+                    ) {
+                        throw AssertionError("没等到$what：${onPlayer { player.playerError }}")
+                    }
                     SystemClock.sleep(20)
                 }
             }
@@ -233,6 +245,9 @@ class EarlierLinesDeviceTest {
     fun 真的播放器里_续播时马上显示正在说的那句() {
         assertEquals(listOf("早开始的一句"), cuesWhenResumed("zh").map { it.text.toString() })
         assertEquals(listOf(8 to 8), cuesWhenResumed("ja").map { it.bitmap?.width to it.bitmap?.height })
+        // 应用里总是这样：先按播放器的规则选，读出轨道后换成记住的那条
+        assertEquals(listOf("早开始的一句"), cuesWhenResumed("zh", first = "ja").map { it.text.toString() })
+        assertEquals(listOf(8), cuesWhenResumed("ja", first = "zh").map { it.bitmap?.width })
         // 这部片子不补的话确实没有
         assertEquals(emptyList<Cue>(), cuesWhenResumed("zh", fill = false))
     }

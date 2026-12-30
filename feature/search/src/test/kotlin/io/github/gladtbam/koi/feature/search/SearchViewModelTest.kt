@@ -303,6 +303,23 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `重新连上后自己重搜的，不把打了一半的词记进历史`() = runTest {
+        SearchCategory.entries.forEach { service.failures[it] = ServerError.UNREACHABLE }
+        val viewModel = viewModel()
+        viewModel.onQueryChange("冰")
+        advanceTimeBy(DEBOUNCE_MILLIS + 1)
+        runCurrent()
+        assertEquals(SearchContent.Error(ServerError.UNREACHABLE), viewModel.uiState.value.content)
+
+        service.failures.clear()
+        service.results["冰" to SearchCategory.SERIES] = listOf(item("a"))
+        viewModel.retry(byUser = false)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.content is SearchContent.Results)
+        assertEquals(emptyList<String>(), viewModel.history.value)
+    }
+
+    @Test
     fun `看完或标记了某一项后在后台重新搜，出错时保留原来的结果`() = runTest {
         service.results["86" to SearchCategory.SERIES] = listOf(item("86", MediaType.SERIES))
         val viewModel = viewModel()

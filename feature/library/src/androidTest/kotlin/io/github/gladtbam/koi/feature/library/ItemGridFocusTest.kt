@@ -1,8 +1,12 @@
 package io.github.gladtbam.koi.feature.library
 
 import android.view.KeyEvent
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -14,6 +18,9 @@ import io.github.gladtbam.koi.core.ui.HeldScrolling
 import io.github.gladtbam.koi.core.ui.ProvideHeldScrolling
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.uitest.KoiScreen
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -29,18 +36,26 @@ class ItemGridFocusTest {
     private val requester = FocusRequester()
     private var focused = 0
 
+    /** 从第几部开始读的，前面的还没有读。 */
+    private var first by mutableIntStateOf(0)
+
     private val held = HeldScrolling { screen.compose.mainClock.currentTime }
 
     private fun show(cell: Dp) {
         screen.show { ProvideHeldScrolling(held) { Grid(cell) } }
         screen.compose.runOnIdle { requester.requestFocus() }
         screen.press(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertEquals(2, focused)
+        assertEquals(first + 2, focused)
     }
 
     @Composable
     private fun Grid(cell: Dp) = ItemGrid(
-        content = LibraryContent.Items((0 until 300).map(::item), totalCount = 300, nextIndex = 300),
+        content = LibraryContent.Items(
+            (first until 300).map(::item),
+            totalCount = 300,
+            startIndex = first,
+            nextIndex = 300,
+        ),
         landscape = false,
         layout = LibraryLayout.entries.first(),
         showRuntime = false,
@@ -121,6 +136,48 @@ class ItemGridFocusTest {
         assertEquals("连着往下", 2 + 12 * columns, focused)
         quickly(KeyEvent.KEYCODE_DPAD_UP, 12)
         assertEquals("连着往上", 2, focused)
+    }
+
+    @Test
+    fun 滚到下一行时前面又读到一页_焦点还是到那一行() {
+        first = 180
+        show(240.dp)
+        val columns = grid.layoutInfo.maxSpan
+        val clock = screen.compose.mainClock
+        clock.autoAdvance = false
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        repeat(2) { instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN) }
+        repeat(4) { clock.advanceTimeByFrame() }
+        assertTrue("还没开始滚", grid.isScrollInProgress)
+        screen.compose.runOnUiThread { first = 0 }
+        clock.autoAdvance = true
+        screen.compose.waitForIdle()
+        assertEquals(182 + 2 * columns, focused)
+        val shown = grid.layoutInfo.visibleItemsInfo.map { it.key }
+        assertTrue("$focused 不在屏幕上：$shown", "$focused" in shown)
+        // 焦点真的在它上面，接着按还会往下走
+        screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
+        assertEquals(182 + 3 * columns, focused)
+    }
+
+    @Test
+    fun 滚到一半用鼠标拖了一下_再按从焦点那里算() {
+        show(240.dp)
+        val columns = grid.layoutInfo.maxSpan
+        val clock = screen.compose.mainClock
+        clock.autoAdvance = false
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        repeat(2) { instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN) }
+        repeat(2) { clock.advanceTimeByFrame() }
+        assertTrue("还没开始滚", grid.isScrollInProgress)
+        val dragging = MainScope()
+        screen.compose.runOnUiThread { dragging.launch { grid.scroll(MutatePriority.UserInput) { scrollBy(-1f) } } }
+        clock.autoAdvance = true
+        screen.compose.waitForIdle()
+        val stopped = focused
+        screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
+        assertEquals(stopped + columns, focused)
+        dragging.cancel()
     }
 
     @Test
