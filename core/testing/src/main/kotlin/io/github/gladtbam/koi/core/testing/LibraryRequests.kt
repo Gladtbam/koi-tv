@@ -1,0 +1,141 @@
+package io.github.gladtbam.koi.core.testing
+
+import io.github.gladtbam.koi.core.model.BrowseFilter
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlayedFilter
+import io.github.gladtbam.koi.core.model.PremiereQuarter
+import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.SeriesStatus
+import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.runBlocking
+
+/**
+ * 把读取媒体库的每个接口都调用一遍，记下各自向服务器发了什么请求，和存着的文件比较：
+ * 改代码时不小心动了地址或参数，马上看得出来。[id] 把编号变成这种服务器的条目 ID。
+ */
+class LibraryRequests(private val session: Session, private val id: (Int) -> String) {
+
+    private val library = MediaLibrary(id = id(1), name = "电影", type = LibraryType.MOVIES, image = null)
+    private val everything = BrowseFilter(
+        played = PlayedFilter.UNPLAYED, favoritesOnly = true, genreIds = setOf(id(2), id(12)), year = 2019,
+        tags = setOf("百合"),
+        studioIds = setOf(id(3)), only4k = true,
+        officialRating = "PG-13", hasSubtitles = false,
+    )
+
+    private val calls: List<Pair<String, suspend MediaLibraryService.() -> Any?>> = buildList {
+        add("libraries" to { libraries(session) })
+        add("resumeItems" to { resumeItems(session, 12) })
+        add("nextUp" to { nextUp(session, 12) })
+        add("favorites" to { favorites(session, 24) })
+        add("suggestions" to { suggestions(session, 20) })
+        add("randomBackdrops" to { randomBackdrops(session, 20) })
+        add("randomBackdrops 一个媒体库" to { randomBackdrops(session, 20, id(1)) })
+        BrowseSort.entries.forEach { sort ->
+            add("browse 剧集 $sort" to { browse(session, id(1), BrowseKind.TV_SHOWS, sort, BrowseFilter(), 60, 60) })
+        }
+        add("browse 电影 全部筛选" to { browse(session, id(1), BrowseKind.MOVIES, BrowseSort.DATE_ADDED, everything, 0, 60) })
+        add(
+            "browse 剧集 连载中" to {
+                browse(
+                    session,
+                    id(1),
+                    BrowseKind.TV_SHOWS,
+                    BrowseSort.NAME,
+                    BrowseFilter(status = SeriesStatus.CONTINUING, hasSubtitles = true),
+                    0,
+                    60,
+                )
+            },
+        )
+        add(
+            "browse 剧集 首播季度" to {
+                browse(
+                    session,
+                    id(1),
+                    BrowseKind.TV_SHOWS,
+                    BrowseSort.NAME,
+                    BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER),
+                    0,
+                    60,
+                )
+            },
+        )
+        add(
+            "browse 列表视图" to {
+                browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(), 60, 60, details = true)
+            },
+        )
+        add("browse 所有作品" to { browse(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(), 0, 60) })
+        add("browse 文件夹" to { browse(session, id(1), BrowseKind.FOLDER, BrowseSort.NAME, BrowseFilter(), 0, 60) })
+        add("browseNames 电影 全部筛选" to { browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, everything) })
+        add(
+            "browseNames 所有作品" to {
+                browseNames(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter())
+            },
+        )
+        add("filterOptions" to { filterOptions(session, id(1), BrowseKind.TV_SHOWS) })
+        add("facetCounts" to { facetCounts(session, id(1), BrowseKind.TV_SHOWS) })
+        add("upcomingEpisodes" to { upcomingEpisodes(session, id(1), 100) })
+        add("watchHistory" to { watchHistory(session, 50, 50) })
+        add("recentlyAdded" to { recentlyAdded(session, 200) })
+        add("latestItems" to { latestItems(session, library, 16) })
+        add("itemDetail" to { itemDetail(session, id(4)) })
+        add("seasons" to { seasons(session, id(4)) })
+        add("episodes" to { episodes(session, id(4), id(5)) })
+        add("missingEpisodes" to { missingEpisodes(session, id(4)) })
+        add("nextEpisode" to { nextEpisode(session, id(4), id(6)) })
+        add("previousEpisode" to { previousEpisode(session, id(4), id(8)) })
+        add("seriesNextUp" to { seriesNextUp(session, id(4)) })
+        SearchCategory.entries.forEach { category ->
+            add("search $category" to { search(session, "小书痴 & 1", category, 20) })
+        }
+        add("searchPeople" to { searchPeople(session, "小书痴 & 1", 20) })
+        add("searchNames" to { searchNames(session) })
+        add("itemsByIds" to { itemsByIds(session, listOf(id(6), id(7))) })
+        add("person" to { person(session, id(9)) })
+        add("personItems" to { personItems(session, id(9), 100) })
+        add("collections" to { collections(session) })
+        add("collectionItemIds" to { collectionItemIds(session, id(10)) })
+        add("similarItems" to { similarItems(session, id(6), 16) })
+        add("extras" to { extras(session, id(6)) })
+        add("additionalParts" to { additionalParts(session, id(6)) })
+        add("setFavorite 收藏" to { setFavorite(session, id(6), true) })
+        add("setFavorite 取消" to { setFavorite(session, id(6), false) })
+        add("setPlayed 看过" to { setPlayed(session, id(6), true) })
+        add("setPlayed 没看过" to { setPlayed(session, id(6), false) })
+        add("removeFromResume" to { removeFromResume(session, id(6)) })
+        add("deletePaths" to { deletePaths(session, id(6)) })
+        add("deleteItem" to { deleteItem(session, id(6)) })
+        add("refreshLibraries" to { refreshLibraries(session) })
+        val series = MediaItem(id = id(6), type = MediaType.SERIES, name = "某部剧")
+        add("refreshMetadata 补全" to { refreshMetadata(session, series, replaceAll = false) })
+        add("refreshMetadata 全部替换" to { refreshMetadata(session, series, replaceAll = true) })
+    }
+
+    /** 每次调用的名字后面跟着它发的请求。[requests] 是测试用的服务器收到的，调用前清空。 */
+    fun record(service: MediaLibraryService, requests: MutableList<String>): String =
+        calls.joinToString("\n\n") { (name, call) ->
+            requests.clear()
+            runBlocking { service.call() }
+            // 同时发的几个先后不定
+            (listOf(name) + if (name in PARALLEL) requests.sorted() else requests.toList()).joinToString("\n")
+        }
+
+    /** [MediaLibraryService] 里还没有调用到的接口。 */
+    fun missing(): Set<String> {
+        val called = calls.map { (name, _) -> name.substringBefore(' ') }.toSet()
+        // 带默认参数的另外生成一个 xxx$default
+        return MediaLibraryService::class.java.methods.map { it.name.substringBefore('$') }.toSet() - called
+    }
+
+    private companion object {
+        val PARALLEL = setOf("filterOptions", "extras", "missingEpisodes")
+    }
+}

@@ -1,3 +1,6 @@
+libraries
+GET /UserViews includeHidden=false&userId=00000000-0000-0000-0000-000000000099
+
 resumeItems
 GET /UserItems/Resume enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&excludeActiveSessions=false&fields=OriginalTitle&imageTypeLimit=1&limit=12&mediaTypes=Video&userId=00000000-0000-0000-0000-000000000099
 
@@ -78,6 +81,9 @@ GET /Items collapseBoxSetItems=false&enableImages=false&enableTotalRecordCount=f
 latestItems
 GET /Items/Latest enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&groupItems=true&imageTypeLimit=1&limit=16&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
 
+itemDetail
+GET /Items/00000000-0000-0000-0000-000000000004 userId=00000000-0000-0000-0000-000000000099
+
 seasons
 GET /Shows/00000000-0000-0000-0000-000000000004/Seasons enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=Overview&imageTypeLimit=1&isMissing=false&userId=00000000-0000-0000-0000-000000000099
 
@@ -125,6 +131,9 @@ GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&
 itemsByIds
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&ids=00000000-0000-0000-0000-000000000006&ids=00000000-0000-0000-0000-000000000007&imageTypeLimit=1&userId=00000000-0000-0000-0000-000000000099
 
+person
+GET /Items/00000000-0000-0000-0000-000000000009 userId=00000000-0000-0000-0000-000000000099
+
 personItems
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&limit=100&personIds=00000000-0000-0000-0000-000000000009&recursive=true&sortBy=ProductionYear&sortBy=PremiereDate&sortBy=SortName&sortOrder=Descending&sortOrder=Descending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 
@@ -143,6 +152,23 @@ GET /Items/00000000-0000-0000-0000-000000000006/SpecialFeatures userId=00000000-
 
 additionalParts
 GET /Videos/00000000-0000-0000-0000-000000000006/AdditionalParts userId=00000000-0000-0000-0000-000000000099
+
+setFavorite 收藏
+POST /UserFavoriteItems/00000000-0000-0000-0000-000000000006 userId=00000000-0000-0000-0000-000000000099
+
+setFavorite 取消
+DELETE /UserFavoriteItems/00000000-0000-0000-0000-000000000006 userId=00000000-0000-0000-0000-000000000099
+
+setPlayed 看过
+POST /UserPlayedItems/00000000-0000-0000-0000-000000000006 userId=00000000-0000-0000-0000-000000000099
+
+setPlayed 没看过
+DELETE /UserPlayedItems/00000000-0000-0000-0000-000000000006 userId=00000000-0000-0000-0000-000000000099
+
+removeFromResume
+POST /UserItems/00000000-0000-0000-0000-000000000006/UserData userId=00000000-0000-0000-0000-000000000099
+
+deletePaths
 
 deleteItem
 DELETE /Items/00000000-0000-0000-0000-000000000006

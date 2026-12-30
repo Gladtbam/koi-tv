@@ -1,0 +1,184 @@
+libraries
+GET /emby/Users/99/Views
+
+resumeItems
+GET /emby/Users/99/Items/Resume EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&Limit=12&MediaTypes=Video&Recursive=true
+
+nextUp
+GET /emby/Shows/NextUp EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&Limit=24&UserId=99
+
+favorites
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle&Filters=IsFavorite&ImageTypeLimit=1&IncludeItemTypes=Movie,Series,Episode,Video,MusicVideo,BoxSet&Limit=24&Recursive=true&SortBy=SortName&SortOrder=Ascending
+
+suggestions
+GET /emby/Users/99/Suggestions EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Movie,Series&Limit=20
+
+randomBackdrops
+GET /emby/Users/99/Items EnableImageTypes=Backdrop,Logo&EnableTotalRecordCount=false&EnableUserData=false&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&ImageTypes=Backdrop&IncludeItemTypes=Movie,Series&Limit=20&Recursive=true&SortBy=Random
+
+randomBackdrops 一个媒体库
+GET /emby/Users/99/Items EnableImageTypes=Backdrop,Logo&EnableTotalRecordCount=false&EnableUserData=false&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&ImageTypes=Backdrop&IncludeItemTypes=Movie,Series&Limit=20&ParentId=1&Recursive=true&SortBy=Random
+
+browse 剧集 NAME
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=60
+
+browse 剧集 DATE_ADDED
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=DateLastContentAdded,SortName&SortOrder=Descending,Ascending&StartIndex=60
+
+browse 剧集 YEAR
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=ProductionYear,SortName&SortOrder=Descending,Ascending&StartIndex=60
+
+browse 剧集 RATING
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=CommunityRating,SortName&SortOrder=Descending,Ascending&StartIndex=60
+
+browse 剧集 LAST_PLAYED
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=SeriesDatePlayed,SortName&SortOrder=Descending,Ascending&StartIndex=60
+
+browse 剧集 RUNTIME
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=Runtime,SortName&SortOrder=Ascending,Ascending&StartIndex=60
+
+browse 电影 全部筛选
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&Filters=IsUnplayed,IsFavorite&GenreIds=2|12&HasSubtitles=false&ImageTypeLimit=1&IncludeItemTypes=Movie&Is4K=true&Limit=60&OfficialRatings=PG-13&ParentId=1&Recursive=true&SortBy=DateCreated,SortName&SortOrder=Descending,Ascending&StartIndex=0&StudioIds=3&Tags=百合&Years=2019
+
+browse 剧集 连载中
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&HasSubtitles=true&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SeriesStatus=Continuing&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+
+browse 剧集 首播季度
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&MaxPremiereDate=2025-03-21T23:59:59Z&MinPremiereDate=2024-12-22T00:00:00Z&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+
+browse 列表视图
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,Overview,CommunityRating,RecursiveItemCount&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=60
+
+browse 所有作品
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Movie,Series&Limit=60&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+
+browse 文件夹
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&Limit=60&ParentId=1&Recursive=false&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+
+browseNames 电影 全部筛选
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&Filters=IsUnplayed,IsFavorite&GenreIds=2|12&HasSubtitles=false&IncludeItemTypes=Movie&Is4K=true&OfficialRatings=PG-13&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StudioIds=3&Tags=百合&Years=2019
+
+browseNames 所有作品
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=SortName&SortOrder=Ascending
+
+filterOptions
+GET /emby/Genres EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/OfficialRatings EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/Studios EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/Tags EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/Years EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+
+facetCounts
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=Genres,Studios&IncludeItemTypes=Series&Limit=1000&ParentId=1&Recursive=true&SortBy=SortName&StartIndex=0
+
+upcomingEpisodes
+GET /emby/Shows/Upcoming EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,PremiereDate&ImageTypeLimit=1&Limit=100&ParentId=1&UserId=99
+
+watchHistory
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,UserDataLastPlayedDate&ImageTypeLimit=1&IncludeItemTypes=Movie,Episode,Video,MusicVideo&Limit=50&Recursive=true&SortBy=DatePlayed&SortOrder=Descending&StartIndex=50
+
+recentlyAdded
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=true&Fields=DateCreated&Filters=IsUnplayed&IncludeItemTypes=Movie,Episode,Video&Limit=200&Recursive=true&SortBy=DateCreated&SortOrder=Descending
+
+latestItems
+GET /emby/Users/99/Items/Latest EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&GroupItems=true&ImageTypeLimit=1&Limit=16&ParentId=1
+
+itemDetail
+GET /emby/Users/99/Items/4
+
+seasons
+GET /emby/Shows/4/Seasons EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,ChildCount,Overview&ImageTypeLimit=1&UserId=99
+
+episodes
+GET /emby/Shows/4/Episodes EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,Overview&ImageTypeLimit=1&SeasonId=5&UserId=99
+
+missingEpisodes
+GET /emby/Shows/Missing EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,Overview,PremiereDate&ImageTypeLimit=1&Limit=500&ParentId=4&UserId=99
+GET /emby/Shows/Upcoming EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,Overview,PremiereDate&ImageTypeLimit=1&Limit=500&ParentId=4&UserId=99
+
+nextEpisode
+GET /emby/Shows/4/Episodes EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&Limit=6&StartItemId=6&UserId=99
+
+previousEpisode
+GET /emby/Shows/4/Episodes EnableImages=false&EnableUserData=false&UserId=99
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle&Ids=7&ImageTypeLimit=1
+
+seriesNextUp
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Episode&Limit=1&ParentId=4&Recursive=true&SortBy=DatePlayed&SortOrder=Descending
+GET /emby/Shows/NextUp EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&Limit=1&SeriesId=4&UserId=99
+
+search MOVIES
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Movie&Limit=20&Recursive=true&SearchTerm=小书痴 & 1
+
+search SERIES
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=20&Recursive=true&SearchTerm=小书痴 & 1
+
+search EPISODES
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Episode&Limit=20&Recursive=true&SearchTerm=小书痴 & 1
+
+search VIDEOS
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Video,MusicVideo&Limit=20&Recursive=true&SearchTerm=小书痴 & 1
+
+search COLLECTIONS
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=BoxSet&Limit=20&Recursive=true&SearchTerm=小书痴 & 1
+
+searchPeople
+GET /emby/Persons EnableImageTypes=Primary&EnableUserData=false&ImageTypeLimit=1&Limit=20&SearchTerm=小书痴 & 1&UserId=99
+
+searchNames
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&IncludeItemTypes=Movie,Series,Video,MusicVideo,BoxSet&Recursive=true&SortBy=SortName
+
+itemsByIds
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle&Ids=6,7&ImageTypeLimit=1
+
+person
+GET /emby/Users/99/Items/9
+
+personItems
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=Movie,Series,Episode,Video,MusicVideo&Limit=100&PersonIds=9&Recursive=true&SortBy=ProductionYear,PremiereDate,SortName&SortOrder=Descending,Descending,Ascending
+
+collections
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=BoxSet&Recursive=true&SortBy=SortName&SortOrder=Ascending
+
+collectionItemIds
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&ParentId=10&SortBy=ProductionYear,PremiereDate,SortName&SortOrder=Ascending
+
+similarItems
+GET /emby/Items/6/Similar EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&Limit=16&UserId=99
+
+extras
+GET /emby/Users/99/Items/6/LocalTrailers
+GET /emby/Users/99/Items/6/SpecialFeatures
+
+additionalParts
+GET /emby/Videos/6/AdditionalParts Fields=UserDataLastPlayedDate&UserId=99
+
+setFavorite 收藏
+POST /emby/Users/99/FavoriteItems/6
+
+setFavorite 取消
+DELETE /emby/Users/99/FavoriteItems/6
+
+setPlayed 看过
+POST /emby/Users/99/PlayedItems/6
+
+setPlayed 没看过
+DELETE /emby/Users/99/PlayedItems/6
+
+removeFromResume
+POST /emby/Users/99/Items/6/HideFromResume Hide=true
+
+deletePaths
+GET /emby/Items/6/DeleteInfo
+
+deleteItem
+DELETE /emby/Items/6
+
+refreshLibraries
+POST /emby/Library/Refresh
+
+refreshMetadata 补全
+POST /emby/Items/6/Refresh ImageRefreshMode=FullRefresh&MetadataRefreshMode=FullRefresh&Recursive=true&ReplaceAllImages=false&ReplaceAllMetadata=false
+
+refreshMetadata 全部替换
+POST /emby/Items/6/Refresh ImageRefreshMode=FullRefresh&MetadataRefreshMode=FullRefresh&Recursive=true&ReplaceAllImages=false&ReplaceAllMetadata=true
