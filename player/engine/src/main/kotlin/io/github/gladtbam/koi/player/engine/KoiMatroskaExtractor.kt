@@ -10,6 +10,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleExtractor
@@ -33,6 +34,8 @@ import java.nio.ByteBuffer
  *
  * 附件字体由这里读出来交给 [fonts]（和父类的判断一样），不走父类：[PlaybackFonts] 要留下它们，换播放器时用。
  *
+ * 给了 [earlierLines] 时，把索引里列的字幕告诉它，再把它单独读来的几句和边播边读的一起交给播放器。
+ *
  * 给了 [nestedSeekHead] 时，跳转索引列在文件末尾第二个 SeekHead 里的文件也能跳转，外面要包一层 [NestedSeekHeadExtractor]。
  */
 internal class KoiMatroskaExtractor(
@@ -41,6 +44,7 @@ internal class KoiMatroskaExtractor(
     private val fonts: PlaybackFonts,
     private val externalSubtitle: Format? = null,
     private val nestedSeekHead: NestedSeekHead? = null,
+    private val earlierLines: EarlierLines? = null,
 ) : AssMatroskaExtractor(subtitleParserFactory, assHandler) {
 
     private var attachmentName: String? = null
@@ -49,6 +53,11 @@ internal class KoiMatroskaExtractor(
 
     /** 读 SeekHead 时文件的长度，不知道时是 [C.LENGTH_UNSET]。 */
     private var fileLength = C.LENGTH_UNSET.toLong()
+
+    private val cues = earlierLines?.let { SubtitleCueReader(it::onIndex) }
+
+    /** 正在读的 Cluster 的时间，还没读到时为 null。 */
+    private var clusterTime: Long? = null
 
     /** 要解压的轨道号。 */
     private val zlibTracks = HashSet<Int>()
@@ -67,6 +76,9 @@ internal class KoiMatroskaExtractor(
             clearAttachment()
             return
         }
+        cues?.start(id, contentPosition)
+        // 上一个 Block 读完了，下一个还没开始
+        if (id == MatroskaIds.BLOCK_GROUP) clusterTime?.let(::addEarlierLines)
         super.startMasterElement(id, contentPosition, contentSize)
         when (id) {
             ID_EBML -> wrapOutput()
@@ -81,6 +93,37 @@ internal class KoiMatroskaExtractor(
         }
     }
 
+    override fun getElementType(id: Int): Int =
+        if (id == MatroskaIds.CUE_DURATION) super.getElementType(MatroskaIds.CUE_TIME) else super.getElementType(id)
+
+    override fun seek(position: Long, timeUs: Long) {
+        super.seek(position, timeUs)
+        clusterTime = null
+        earlierLines?.onRestarted(timeUs)
+    }
+
+    /**
+     * 单独读来的几句，当作文件里正好写在这里交给 Media3，后面的解析、解压和计时都和平常一样。
+     * 只能在两个 Block 之间调用，[clusterTime] 是正在读的这个 Cluster 的时间，交完要换回来。
+     */
+    private fun addEarlierLines(clusterTime: Long) {
+        var line = earlierLines?.take() ?: return
+        while (true) {
+            super.integerElement(MatroskaIds.CLUSTER_TIME, line.clusterTime)
+            val input = DefaultExtractorInput(ByteArrayDataReader(line.block), 0, line.block.size.toLong())
+            if (line.simple) {
+                super.binaryElement(MatroskaIds.SIMPLE_BLOCK, line.block.size, input)
+            } else {
+                super.startMasterElement(MatroskaIds.BLOCK_GROUP, 0, 0)
+                super.binaryElement(MatroskaIds.BLOCK, line.block.size, input)
+                line.duration?.let { super.integerElement(MatroskaIds.BLOCK_DURATION, it) }
+                super.endMasterElement(MatroskaIds.BLOCK_GROUP)
+            }
+            line = earlierLines.take() ?: break
+        }
+        super.integerElement(MatroskaIds.CLUSTER_TIME, clusterTime)
+    }
+
     override fun integerElement(id: Int, value: Long) {
         if (id == ID_CONTENT_COMPRESSION_ALGORITHM) {
             if (value == ALGORITHM_ZLIB) {
@@ -91,6 +134,13 @@ internal class KoiMatroskaExtractor(
             currentTrackZlib = false
         }
         if (id == MatroskaIds.SEEK_POSITION) nestedSeekHead?.entryPosition(value)
+        cues?.integer(id, value)
+        // Media3 不认识，只给自己看
+        if (id == MatroskaIds.CUE_DURATION) return
+        if (id == MatroskaIds.CLUSTER_TIME) {
+            clusterTime = value
+            addEarlierLines(value)
+        }
         super.integerElement(id, value)
     }
 
@@ -120,9 +170,14 @@ internal class KoiMatroskaExtractor(
     }
 
     override fun endMasterElement(id: Int) {
+        cues?.end(id)
         if (id == ID_ATTACHED_FILE) {
             addAttachmentIfFont()
             return
+        }
+        if (id == ID_TRACK_ENTRY && cues != null) {
+            val track = getCurrentTrack(id)
+            if (track.codecId.orEmpty().startsWith("S_")) cues.tracks += track.number
         }
         if (id == ID_TRACK_ENTRY && currentTrackZlib) {
             val track = getCurrentTrack(id)
@@ -225,7 +280,7 @@ internal class KoiMatroskaExtractor(
             Log.i(TAG, "External subtitle ${declared.id} is Matroska")
             output = ExternalSubtitleOutput(output, SubtitleExtractor.TRACK_ID, declared)
         }
-        field.set(this, ZlibExtractorOutput(output, zlibTracks))
+        field.set(this, ZlibExtractorOutput(output, zlibTracks) { earlierLines?.onSeekMap(it) })
     }
 
     private fun unwrapOutput() {
@@ -236,9 +291,17 @@ internal class KoiMatroskaExtractor(
         field.set(this, output)
     }
 
-    /** 给要解压的轨道换上 [ZlibTrackOutput]。 */
-    private class ZlibExtractorOutput(val delegate: ExtractorOutput, private val zlibTracks: Set<Int>) :
-        ExtractorOutput by delegate {
+    /** 给要解压的轨道换上 [ZlibTrackOutput]，顺便记下 [onSeekMap]。 */
+    private class ZlibExtractorOutput(
+        val delegate: ExtractorOutput,
+        private val zlibTracks: Set<Int>,
+        private val onSeekMap: (SeekMap) -> Unit,
+    ) : ExtractorOutput by delegate {
+        override fun seekMap(seekMap: SeekMap) {
+            onSeekMap(seekMap)
+            delegate.seekMap(seekMap)
+        }
+
         override fun track(id: Int, type: Int): TrackOutput {
             val output = delegate.track(id, type)
             if (id !in zlibTracks) return output
@@ -265,6 +328,7 @@ internal class KoiMatroskaExtractor(
             subtitleParserFactory: SubtitleParser.Factory,
             assHandler: AssHandler,
             fonts: PlaybackFonts,
+            earlierLines: EarlierLines? = null,
         ): ExtractorsFactory {
             val defaults = DefaultExtractorsFactory()
             return ExtractorsFactory {
@@ -274,7 +338,13 @@ internal class KoiMatroskaExtractor(
                         if (extractors[index] is MatroskaExtractor) {
                             val nested = NestedSeekHead()
                             val matroska =
-                                KoiMatroskaExtractor(subtitleParserFactory, assHandler, fonts, nestedSeekHead = nested)
+                                KoiMatroskaExtractor(
+                                    subtitleParserFactory,
+                                    assHandler,
+                                    fonts,
+                                    nestedSeekHead = nested,
+                                    earlierLines = earlierLines,
+                                )
                             extractors[index] = NestedSeekHeadExtractor(matroska, nested, matroska::declareNoCues)
                         }
                     }

@@ -134,14 +134,27 @@ internal object MatroskaIds {
     const val SEEK_POSITION = 0x53AC
     const val CUES = 0x1C53BB6B
     const val CLUSTER = 0x1F43B675
+    const val TIMECODE_SCALE = 0x2AD7B1
+    const val CUE_POINT = 0xBB
+    const val CUE_TIME = 0xB3
+    const val CUE_TRACK_POSITIONS = 0xB7
+    const val CUE_TRACK = 0xF7
+    const val CUE_CLUSTER_POSITION = 0xF1
+    const val CUE_RELATIVE_POSITION = 0xF0
+    const val CUE_DURATION = 0xB2
+    const val CLUSTER_TIME = 0xE7
+    const val SIMPLE_BLOCK = 0xA3
+    const val BLOCK_GROUP = 0xA0
+    const val BLOCK = 0xA1
+    const val BLOCK_DURATION = 0x9B
 }
 
 /** 依次读 [data] 里从 [position] 到 [end] 的 EBML 元素。 */
-internal class EbmlElements(
-    private val data: ByteArray,
-    private var position: Int = 0,
-    private val end: Int = data.size,
-) {
+internal class EbmlElements(private val data: ByteArray, position: Int = 0, private val end: Int = data.size) {
+
+    /** 读到哪里了。 */
+    var position: Int = position
+        private set
 
     /** 内容从 [start] 开始，长 [size] 字节。 */
     class Element(val id: Int, val start: Int, val size: Long)
@@ -168,6 +181,9 @@ internal class EbmlElements(
         }
         return value
     }
+
+    /** 读一个变长整数，比如 Block 开头的轨道号；数据不够时返回 null。 */
+    fun number(): Long? = varint(maxBytes = 8, keepMarker = false)
 
     /** 变长整数：第一个字节开头有几个 0，后面就还有几个字节。 */
     private fun varint(maxBytes: Int, keepMarker: Boolean): Long? {

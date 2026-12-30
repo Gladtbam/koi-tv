@@ -1,0 +1,127 @@
+package io.github.gladtbam.koi.player.engine
+
+/**
+ * MKV 索引（Cues）里列的一句字幕：在第 [track] 条轨道，从 [time] 开始显示 [duration]，没写多久时为 null，
+ * 单位都是文件自己的刻度。内容在文件第 [cluster] 字节开始的那个 Cluster 里，从它的内容算起第 [offset] 字节。
+ */
+internal class SubtitleLine(val track: Int, val time: Long, val duration: Long?, val cluster: Long, val offset: Long)
+
+/**
+ * 索引里列的所有字幕。多的有几万句，所以放在数组里，不一句一个对象。
+ * 边读索引边 [add]，读完交出去以后不再变。一个刻度是 [scaleNs] 纳秒。
+ */
+internal class SubtitleLineIndex(private val scaleNs: Long) {
+    private class Lines {
+        var values = LongArray(FIELDS * 64)
+        var count = 0
+    }
+
+    private val tracks = HashMap<Int, Lines>()
+    private var total = 0
+
+    fun add(line: SubtitleLine) {
+        if (total == MAX_LINES) return
+        total++
+        val lines = tracks.getOrPut(line.track) { Lines() }
+        val start = lines.count++ * FIELDS
+        if (start == lines.values.size) lines.values = lines.values.copyOf(start * 2)
+        lines.values[start] = line.time
+        lines.values[start + 1] = line.duration ?: UNKNOWN
+        lines.values[start + 2] = line.cluster
+        lines.values[start + 3] = line.offset
+    }
+
+    /**
+     * 从 [fromUs] 到 [positionUs] 之间在显示、又在文件的 [readFrom] 之前的几句，晚开始的在前，最多 [MAX_SHOWN] 句：
+     * 特效字幕一下有几十上百句，一句句读要很久。
+     *
+     * 没写显示多久的（图形字幕多半没写）只看最近的一句，太久以前的多半已经不显示了。
+     */
+    fun shownAt(track: Int, fromUs: Long, positionUs: Long, readFrom: Long): List<SubtitleLine> {
+        val lines = tracks[track] ?: return emptyList()
+        val shown = ArrayList<SubtitleLine>()
+        var latest: SubtitleLine? = null
+        for (start in 0 until lines.count * FIELDS step FIELDS) {
+            val time = lines.values[start]
+            val timeUs = us(time)
+            if (timeUs > positionUs || lines.values[start + 2] >= readFrom) continue
+            val duration = lines.values[start + 1].takeIf { it != UNKNOWN }
+            if (duration != null && us(time + duration) <= fromUs) continue
+            val line =
+                { SubtitleLine(track, time, duration, lines.values[start + 2], lines.values[start + 3]) }
+            if (duration != null) {
+                shown += line()
+            } else if (positionUs - timeUs <= MAX_UNKNOWN_US && (latest == null || time >= latest.time)) {
+                latest = line()
+            }
+        }
+        return (shown + listOfNotNull(latest)).sortedByDescending { it.time }.take(MAX_SHOWN)
+    }
+
+    private fun us(time: Long): Long = time * scaleNs / 1_000
+
+    companion object {
+        private const val FIELDS = 4
+        private const val UNKNOWN = -1L
+
+        /** 一句占 32 字节。 */
+        private const val MAX_LINES = 60_000
+        const val MAX_SHOWN = 4
+        private const val MAX_UNKNOWN_US = 10_000_000L
+    }
+}
+
+/** 读索引时，从一个个元素里拼出 [SubtitleLineIndex]，读完交给 [onRead]。 */
+internal class SubtitleCueReader(private val onRead: (SubtitleLineIndex) -> Unit) {
+    /** 字幕轨的轨道号，别的轨道不记。 */
+    val tracks = HashSet<Int>()
+
+    private var segment = 0L
+    private var scaleNs = DEFAULT_SCALE_NS
+    private var index: SubtitleLineIndex? = null
+    private var time = UNSET
+    private val position = HashMap<Int, Long>()
+
+    fun start(id: Int, contentPosition: Long) {
+        when (id) {
+            MatroskaIds.SEGMENT -> segment = contentPosition
+            MatroskaIds.CUES -> index = SubtitleLineIndex(scaleNs)
+            MatroskaIds.CUE_POINT -> time = UNSET
+            MatroskaIds.CUE_TRACK_POSITIONS -> position.clear()
+        }
+    }
+
+    fun integer(id: Int, value: Long) {
+        when (id) {
+            MatroskaIds.TIMECODE_SCALE -> scaleNs = value
+            MatroskaIds.CUE_TIME -> time = value
+            MatroskaIds.CUE_TRACK, MatroskaIds.CUE_CLUSTER_POSITION, MatroskaIds.CUE_RELATIVE_POSITION,
+            MatroskaIds.CUE_DURATION,
+            -> position[id] = value
+        }
+    }
+
+    fun end(id: Int) {
+        when (id) {
+            MatroskaIds.CUE_TRACK_POSITIONS -> line()?.let { index?.add(it) }
+            MatroskaIds.CUES -> {
+                index?.let(onRead)
+                index = null
+            }
+        }
+    }
+
+    /** 没写在 Cluster 里哪个位置的，要从头找，太费事，不要。 */
+    private fun line(): SubtitleLine? {
+        val track = position[MatroskaIds.CUE_TRACK]?.toInt()?.takeIf { it in tracks } ?: return null
+        val cluster = position[MatroskaIds.CUE_CLUSTER_POSITION] ?: return null
+        val offset = position[MatroskaIds.CUE_RELATIVE_POSITION] ?: return null
+        if (time == UNSET) return null
+        return SubtitleLine(track, time, position[MatroskaIds.CUE_DURATION], segment + cluster, offset)
+    }
+
+    private companion object {
+        const val UNSET = -1L
+        const val DEFAULT_SCALE_NS = 1_000_000L
+    }
+}

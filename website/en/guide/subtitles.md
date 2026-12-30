@@ -26,6 +26,10 @@ Choose this in the subtitle panel and the TV shows a local network address. Scan
 
 Adjust it in the subtitle panel: Left for earlier, Right for later, OK to reset. It is remembered for each file.
 
+## Subtitles when playback starts in the middle
+
+When you resume or jump far ahead or back while a line of subtitles is on screen, Koi reads that line separately, so you don't have to wait for the next one. This works for ASS, SRT and image subtitles inside MKV files. The line is read at the same time as the picture, so playback doesn't start any later. In some files the index doesn't say where the subtitles are; there, subtitles still start with the next line.
+
 ## Align external subtitles
 
 If the video also has subtitles of its own, Koi compares the times of the two after a few minutes of playback. If the external subtitles are 0.4 seconds or more early or late, a hint in the lower right corner tells you by how much. Press OK to fix it, or Back to stop hints for this subtitle, also the next time you play it. There is no hint if you have adjusted the subtitle timing yourself. Only this external subtitle is adjusted, remembered for each file, and other subtitles don't change. There is no hint if the video has no subtitles of its own, if the two don't match each other, or if two subtitles are showing. You can turn this off in **Settings → Subtitles → Offer to align external subtitles**. It is on by default.

@@ -333,7 +333,18 @@ class KoiPlayerFactory(
         // MKV 里的 ASS 字幕和附件字体交给 libass，zlib 压缩的图形字幕先解压；外挂的 ASS 字幕也由 libass 解析，
         // 服务器返回的是 MKS 时连同里面的字体
         val cueTimeline = CueTimeline()
-        val extractorsFactory = KoiMatroskaExtractor.extractorsFactory(assParserFactory, assHandler, playbackFonts)
+        val lineSource =
+            httpDataSource(serverUrl, httpHeaders, routes, READ_TIMEOUT_MS, refusesThisDevice = networkOnly)
+        val earlierLines = EarlierLines(
+            connect = { HttpPieceReader(lineSource, it) },
+            delayUs = { maxOf(subtitleDelays.primary.atUs(it), subtitleDelays.secondary.atUs(it)) },
+        )
+        val extractorsFactory = KoiMatroskaExtractor.extractorsFactory(
+            assParserFactory,
+            assHandler,
+            playbackFonts,
+            earlierLines,
+        )
             .recordingCues(cueTimeline)
             .withDolbyVisionBaseLayer { decoderSupport.playsDolbyVision(context, it, displayHdr.supportsDolbyVision()) }
         val mediaSourceFactory = KoiMediaSourceFactory(
@@ -344,6 +355,7 @@ class KoiPlayerFactory(
             assHandler = assHandler,
             fonts = playbackFonts,
             cueTimeline = cueTimeline,
+            earlierLines = earlierLines,
             subtitleDelay = { id ->
                 if (trackSelector.isSecondary(id)) subtitleDelays.secondary else subtitleDelays.primary
             },

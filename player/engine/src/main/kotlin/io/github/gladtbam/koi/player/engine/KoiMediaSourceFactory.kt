@@ -47,6 +47,7 @@ internal class KoiMediaSourceFactory(
     private val assHandler: AssHandler,
     private val fonts: PlaybackFonts,
     private val cueTimeline: CueTimeline,
+    private val earlierLines: EarlierLines,
     /** 标记是这个的外挂字幕现在用哪个延迟。 */
     private val subtitleDelay: (subtitleId: String?) -> SubtitleDelay,
     private val beforeSubtitleLoad: () -> Unit = {},
@@ -79,12 +80,18 @@ internal class KoiMediaSourceFactory(
             .map { it to it.toFormat() }
         // 有不认识的字幕格式时整个交给 Media3（Koi 只给认识的格式，不会走到这里）
         if (subtitles.isEmpty() || !subtitles.all { (_, format) -> subtitleParserFactory.supportsFormat(format) }) {
-            return delegate.createMediaSource(mediaItem)
+            return videoSource(mediaItem)
         }
-        val video = delegate.createMediaSource(mediaItem.buildUpon().setSubtitleConfigurations(emptyList()).build())
+        val video = videoSource(mediaItem.buildUpon().setSubtitleConfigurations(emptyList()).build())
         val sources = subtitles.map { (subtitle, format) -> subtitleSource(subtitle, format) }
         return MergingMediaSource(false, false, SubtitleTolerantLoaders(), video, *sources.toTypedArray())
     }
+
+    private fun videoSource(mediaItem: MediaItem): MediaSource = EarlierLinesSource(
+        delegate.createMediaSource(mediaItem),
+        mediaItem.localConfiguration?.uri?.toString(),
+        earlierLines,
+    )
 
     private fun subtitleSource(subtitle: MediaItem.SubtitleConfiguration, format: Format): MediaSource {
         // 解析成 Media3 的字幕帧后交给播放器的格式，选中之前就要声明

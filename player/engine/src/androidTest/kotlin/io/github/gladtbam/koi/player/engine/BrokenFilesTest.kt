@@ -24,6 +24,7 @@ import io.github.peerless2012.ass.media.type.AssRenderType
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.EOFException
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -93,15 +94,21 @@ class BrokenFilesTest {
     }
 
     /** 和播放器一样读：挑出认得的解析器，读到底；中途要换位置就从那里重新打开。异常当作播放出错。 */
-    private fun play(file: ByteArray, extractors: Array<Extractor>, output: Output = Output()): Output {
+    private fun play(
+        file: ByteArray,
+        extractors: Array<Extractor>,
+        output: Output = Output(),
+        lines: EarlierLines? = null,
+    ): Output {
         try {
             val extractor = extractors.firstOrNull { it.sniff(input(file, 0)) } ?: return output
             extractor.init(output)
             readAll(file, extractor, 0)
             val seekMap = output.seekMap
             if (seekMap != null && seekMap.isSeekable) {
-                val point = seekMap.getSeekPoints(1_000_000).first
-                extractor.seek(point.position, point.timeUs)
+                val point = seekMap.getSeekPoints(SEEK_US).first
+                lines?.move(SEEK_US)
+                extractor.seek(point.position, SEEK_US)
                 readAll(file, extractor, point.position)
             }
             extractor.release()
@@ -185,8 +192,32 @@ class BrokenFilesTest {
     private fun playVideo(file: ByteArray): Output {
         val handler = libass.handler()
         val fonts = PlaybackFonts(handler.ass::addFont, maxKeptBytes = 1L shl 20)
-        val factory = KoiMatroskaExtractor.extractorsFactory(KoiAssSubtitleParserFactory(handler), handler, fonts)
-        return play(file, factory.createExtractors(Uri.EMPTY, emptyMap()))
+        // 索引写坏时，照着它去读字幕也不能崩溃
+        val reader = object : PieceReader {
+            override fun read(position: Long, length: Int): ByteArray {
+                require(position >= 0) { "负的位置" }
+                if (position >= file.size) throw IOException()
+                return file.copyOfRange(position.toInt(), minOf(position + length, file.size.toLong()).toInt())
+            }
+
+            override fun cancel() = Unit
+        }
+        val lines = EarlierLines(
+            connect = { reader },
+            // 平时在自己的线程上读，那里出了异常整个应用就崩溃
+            run = { reading ->
+                try {
+                    reading.run()
+                } catch (e: Exception) {
+                    throw AssertionError(e)
+                }
+            },
+        )
+        lines.start("http://nas.example.com/video.mkv")
+        lines.tracks = listOf(3, 4)
+        val factory =
+            KoiMatroskaExtractor.extractorsFactory(KoiAssSubtitleParserFactory(handler), handler, fonts, lines)
+        return play(file, factory.createExtractors(Uri.EMPTY, emptyMap()), lines = lines)
     }
 
     @Test(timeout = 180_000)
@@ -398,6 +429,9 @@ class BrokenFilesTest {
     }
 
     private companion object {
+        /** 这时第二个 Cluster 之前还有三句在显示。 */
+        const val SEEK_US = 1_200_000L
+
         /** 正常的文件最多跳两三次：去读索引，再回来。 */
         const val MAX_JUMPS = 50
 
