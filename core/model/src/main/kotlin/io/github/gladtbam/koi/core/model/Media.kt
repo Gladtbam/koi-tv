@@ -100,6 +100,10 @@ data class MediaItem(
 ) {
     /** 这个文件里有哪几集，一般只有一集；没有集号时为 null。 */
     val episodeNumbers: IntRange? get() = episodeNumber?.let { it..(lastEpisodeNumber ?: it) }
+
+    /** 看了一部分的还剩多久；没开始看、服务器不知道片长时为 null。 */
+    val timeLeftMillis: Long?
+        get() = resumePositionMillis?.let { runTimeMillis?.minus(it) }?.takeIf { it > 0 }
 }
 
 /** 用户可以访问的一个媒体库。 */

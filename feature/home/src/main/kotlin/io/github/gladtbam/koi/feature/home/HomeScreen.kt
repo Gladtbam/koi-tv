@@ -332,6 +332,7 @@ private fun HomeRows(
                                             onClick = { onItemClick(item) },
                                             modifier = cardModifier,
                                             isNew = isNew,
+                                            showTimeLeft = resuming,
                                             onLongClick = openMenu,
                                         )
                                 }

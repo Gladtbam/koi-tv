@@ -29,6 +29,7 @@
     <string name="ui_duration_hours_minutes">%1$d 小時 %2$d 分鐘</string>
     <string name="ui_duration_hours">%1$d 小時</string>
     <string name="ui_duration_minutes">%1$d 分鐘</string>
+    <string name="ui_time_left">還剩 %1$s</string>
 
     <!-- 音軌和字幕 -->
     <string name="ui_track_unknown_language">未知語言</string>

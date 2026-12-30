@@ -96,7 +96,10 @@ fun PosterCard(
     }
 }
 
-/** 横版卡片：继续观看、接下来、家庭视频。[fillWidth]、[isNew]、[onLongClick] 同 [PosterCard]。 */
+/**
+ * 横版卡片：继续观看、接下来、家庭视频。[fillWidth]、[isNew]、[onLongClick] 同 [PosterCard]。
+ * [showTimeLeft] 为 true 时，看了一部分的在右下角写还剩多久；服务器不知道片长时不写。
+ */
 @Composable
 fun ThumbCard(
     item: MediaItem,
@@ -104,21 +107,32 @@ fun ThumbCard(
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
     isNew: Boolean = false,
+    showTimeLeft: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val timeLeft = item.timeLeftMillis?.takeIf { showTimeLeft }
+        ?.let { stringResource(R.string.ui_time_left, durationText(it)) }
     CardWithCaption(
         width = ThumbWidth,
         height = ThumbHeight,
         fillWidth = fillWidth,
         title = workTitle(item),
         subtitle = item.cardSubtitle(includeEpisodeName = true),
-        state = if (isNew) stringResource(R.string.ui_spoken_new) else progressText(item),
+        state = if (isNew) stringResource(R.string.ui_spoken_new) else timeLeft ?: progressText(item),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
     ) {
         MediaImage(image = item.thumb, fallbackText = workTitle(item))
         if (isNew) NewBadge()
+        if (timeLeft != null) {
+            Badge(
+                text = timeLeft,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = 6.dp, vertical = 10.dp),
+                color = MaterialTheme.colorScheme.surface,
+                textColor = MaterialTheme.colorScheme.onSurface,
+            )
+        }
         item.progress?.let { WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
     }
 }
