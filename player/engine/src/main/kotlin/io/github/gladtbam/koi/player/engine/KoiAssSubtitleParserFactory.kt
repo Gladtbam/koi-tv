@@ -2,10 +2,13 @@ package io.github.gladtbam.koi.player.engine
 
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.Consumer
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.extractor.text.CuesWithTiming
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
 import io.github.peerless2012.ass.AssTrack
+import io.github.peerless2012.ass.AssVideoColorSpace
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.parser.AssFullSubtitleParser
 import io.github.peerless2012.ass.media.parser.AssNoOpSubtitleParser
@@ -27,6 +30,9 @@ internal class KoiAssSubtitleParserFactory(private val assHandler: AssHandler) :
 
     /** 按建轨道时的格式 ID 记下。 */
     private val tracks = ConcurrentHashMap<String, AssTrack>()
+
+    /** 每条 ASS 字幕的颜色按哪种标准配的，见 [SubtitleColors]。 */
+    private val colorSpaces = ConcurrentHashMap<AssTrack, AssVideoColorSpace>()
 
     /** 建轨道和 [select] 在不同的线程上，选中的那条刚好这时读到也要能显示。 */
     private val selectionLock = Any()
@@ -55,9 +61,11 @@ internal class KoiAssSubtitleParserFactory(private val assHandler: AssHandler) :
             }
         }
         return if (MimeTypes.VIDEO_MATROSKA.contentEquals(format.containerMimeType)) {
+            // 文件头单独存着，每句对白边读边来
+            format.initializationData.lastOrNull()?.let { colorSpaces[track] = SubtitleColors.subtitleSpace(it) }
             AssNoOpSubtitleParser()
         } else {
-            AssFullSubtitleParser(assHandler, track)
+            WholeFileParser(AssFullSubtitleParser(assHandler, track), track)
         }
     }
 
@@ -80,6 +88,27 @@ internal class KoiAssSubtitleParserFactory(private val assHandler: AssHandler) :
     fun track(formatId: String?): AssTrack? {
         val id = formatId?.substringAfter(':') ?: return null
         return tracks[id]
+    }
+
+    /** [track] 的颜色按哪种标准配的；还没读到时为 null。 */
+    fun colorSpace(track: AssTrack?): AssVideoColorSpace? = track?.let(colorSpaces::get)
+
+    /** 外挂的 ASS：整个文件交给 libass 之前先看文件头。 */
+    private inner class WholeFileParser(private val delegate: SubtitleParser, private val track: AssTrack) :
+        SubtitleParser by delegate {
+        override fun parse(
+            data: ByteArray,
+            offset: Int,
+            length: Int,
+            outputOptions: SubtitleParser.OutputOptions,
+            output: Consumer<CuesWithTiming>,
+        ) {
+            colorSpaces[track] = SubtitleColors.subtitleSpace(data, offset, length)
+            delegate.parse(data, offset, length, outputOptions, output)
+        }
+
+        // Java 接口的默认方法不会自动转给 delegate
+        override fun reset() = delegate.reset()
     }
 }
 

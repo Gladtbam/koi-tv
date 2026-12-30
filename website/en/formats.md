@@ -30,7 +30,7 @@ See [Sound](./guide/audio.md) for more.
 
 ## Subtitles
 
-- **ASS, SSA**: embedded, external and external MKS are all rendered by libass, using the fonts in MKV attachments, MKS files and the `[Fonts]` section of ASS files.
+- **ASS, SSA**: embedded, external and external MKS are all rendered by libass, using the fonts in MKV attachments, MKS files and the `[Fonts]` section of ASS files. On HD SDR video, subtitle colors are corrected by the `YCbCr Matrix` in the file header (BT.601 when it is missing), so they look the way the subtitle authors saw them; on HDR and SD video they are shown as they are.
 - **SRT, WebVTT**: embedded or external, with a style you can adjust in the settings.
 - **PGS**: embedded (including compressed) or external `.sup`.
 - **VobSub**: embedded only.

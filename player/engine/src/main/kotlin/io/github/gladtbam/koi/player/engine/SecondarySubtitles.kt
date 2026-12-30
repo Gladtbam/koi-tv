@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.peerless2012.ass.AssRender
 import io.github.peerless2012.ass.AssTrack
+import io.github.peerless2012.ass.AssVideoColorSpace
 import io.github.peerless2012.ass.media.AssHandler
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -163,6 +164,10 @@ internal class SecondarySubtitles(
 
     /** 第二条是 ASS 时它的 libass 轨道；外挂字幕选中后才读，读到之前也为 null。 */
     fun assTrack(): AssTrack? = assTracks.track(assFormatId)
+
+    /** 画 [track]（两条字幕中的哪条都行）时告诉 libass-android 的视频色彩空间，见 [SubtitleColors]。 */
+    fun videoColorSpace(track: AssTrack?): AssVideoColorSpace =
+        SubtitleColors.videoSpace(assHandler.videoColorSpace, assTracks.colorSpace(track))
 
     /**
      * 在预渲染线程上用第二个 libass 渲染器，第一次用时建好。已经 [release] 的话不执行，返回 null。

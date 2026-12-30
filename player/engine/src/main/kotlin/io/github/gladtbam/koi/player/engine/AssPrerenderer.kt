@@ -314,7 +314,7 @@ internal class AssPrerenderer(
         timeMs: Long,
     ): AssFrame? = assHandler.ass.lock.withLock {
         oversized.clear(track)
-        render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
+        render.renderFrame(timeMs, texType, secondary.videoColorSpace(track))
     }
 
     /**
