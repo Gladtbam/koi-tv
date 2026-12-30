@@ -1,11 +1,16 @@
 package io.github.gladtbam.koi
 
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.media.AudioManager
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.gladtbam.koi.core.data.AppLanguage
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
 import io.github.gladtbam.koi.core.data.PlaybackSettings
@@ -27,6 +32,7 @@ internal class KoiUnderTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private var scenario: ActivityScenario<MainActivity>? = null
+    private lateinit var settings: PlaybackSettingsRepository
     val viewer = Viewer()
     val server = theServer
 
@@ -36,7 +42,8 @@ internal class KoiUnderTest {
     }
 
     /** 应用里 [id] 的文字，和界面上的同一种语言。 */
-    fun string(@StringRes id: Int): String = AppLanguageSetting.localized(context).getString(id)
+    fun string(@StringRes id: Int, vararg arguments: Any): String =
+        AppLanguageSetting.localized(context).getString(id, *arguments)
 
     /** 打开 Koi，停在首页，设置都是默认的：前面的测试可能改过。第一次打开时先关掉说明、登录假服务器。 */
     fun open(language: AppLanguage = AppLanguage.SYSTEM, scale: UiScale = UiScale.STANDARD) {
@@ -44,14 +51,15 @@ internal class KoiUnderTest {
         server.reports.clear()
         server.reportedMillis.clear()
         server.reportedPaused.clear()
+        server.endedSessions.clear()
+        server.paused = null
         launch()
         AppLanguageSetting.set(context, language)
-        lateinit var settings: PlaybackSettingsRepository
         checkNotNull(scenario).onActivity {
             settings = it.settings
             it.uiScale.set(scale)
         }
-        runBlocking { settings.update { PlaybackSettings() } }
+        change { PlaybackSettings() }
         // 语言和界面大小要重新打开才换
         launch()
         val signedIn = { viewer.labels().any { FakeEmbyServer.FILM_NAME in it } }
@@ -69,6 +77,24 @@ internal class KoiUnderTest {
         if (!signedIn()) signIn()
         viewer.waitUntil("首页", signedIn)
     }
+
+    /** 改设置，要先 [open]；下次 [open] 时恢复默认。 */
+    fun change(transform: (PlaybackSettings) -> PlaybackSettings) = runBlocking { settings.update(transform) }
+
+    /**
+     * 正在播放时拔掉耳机。模拟器插不了耳机，系统的这条广播也不许应用自己发，所以直接交给播放页登记的那个接收器
+     * （SoundLossWatcher 的 receiver），从那以后和真的一样。
+     */
+    fun unplugHeadphones() = instrumentation.runOnMainSync {
+        val page = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+        val watcher = checkNotNull(page.read<Lazy<*>>("soundLoss\$delegate").value)
+        check(watcher.read<Boolean>("registered")) { "播放页没在听系统的广播" }
+        watcher.read<BroadcastReceiver>("receiver").onReceive(page, Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> Any.read(field: String): T =
+        javaClass.getDeclaredField(field).apply { isAccessible = true }.get(this) as T
 
     /** 从首页打开那部片，开始播放。 */
     fun playFilm() {
@@ -136,7 +162,9 @@ internal class KoiUnderTest {
     private companion object {
         /** 端口是固定的，几个测试共用一个。 */
         val theServer by lazy {
-            FakeEmbyServer(InstrumentationRegistry.getInstrumentation().context.assets.open("film.mkv").readBytes())
+            FakeEmbyServer { name ->
+                InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { it.readBytes() }
+            }
         }
     }
 }

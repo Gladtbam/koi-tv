@@ -28,7 +28,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew connectedDebugAndroidTest --no-parallel
 ```
 
-`app` 里另有整个应用一起测的（`WholeFlowTest`、`TextFitsTest`）：测试自己开一个假的 Emby 服务器，用遥控器按键登录、浏览、播放一段带 ASS 字幕的视频，看画面和字幕有没有出来；再把界面调到最大，用三种语言逐页检查文字有没有显示不全。装的是单独的一份（包名以 `.e2e` 结尾），跑完就卸载，不会动设备上平时用的 Koi。加了页面、面板，或者改了界面文字后跑一遍，约五分钟：
+`app` 里另有整个应用一起测的（`WholeFlowTest`、`PlayerFlowTest`、`CastFlowTest`、`TextFitsTest`）：测试自己开一个假的 Emby 服务器，用遥控器按键登录、浏览、播放一段带 ASS 字幕的视频，看画面和字幕有没有出来，换集、出错重试、换解码方式、换成服务器转码、断开耳机、手机投来视频时又怎样；再把界面调到最大，用三种语言逐页检查文字有没有显示不全。装的是单独的一份（包名以 `.e2e` 结尾），跑完就卸载，不会动设备上平时用的 Koi。加了页面、面板，或者改了界面文字后跑一遍，约五分钟：
 
 ```bash
 ./gradlew :app:connectedE2eAndroidTest

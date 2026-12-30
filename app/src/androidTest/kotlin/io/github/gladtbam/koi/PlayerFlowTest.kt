@@ -74,17 +74,50 @@ class PlayerFlowTest {
         koi.play(EPISODE_1)
         koi.waitForPicture()
 
-        switchDecoding(PlayerR.string.player_video_decoding_software, paused = false)
+        val panel = PlayerR.string.player_picture
+        switchSource(panel, koi.string(PlayerR.string.player_video_decoding_software), paused = false)
         viewer.press(KeyEvent.KEYCODE_MEDIA_PAUSE)
         // 按剧记住，最后要换回自动的
-        switchDecoding(PlayerR.string.player_video_decoding_auto, paused = true)
+        switchSource(panel, koi.string(PlayerR.string.player_video_decoding_auto), paused = true)
         leave(EPISODE_1)
     }
 
-    private fun switchDecoding(@StringRes decoding: Int, paused: Boolean) {
+    @Test
+    fun 换低画质由服务器转码_字幕照样有_换回原画时服务器知道转码不用了() {
+        koi.open()
+        koi.play(EPISODE_1)
+        koi.waitForPicture()
+        server.requests.clear()
+
+        val panel = PlayerR.string.player_quality
+        switchSource(panel, koi.string(UiR.string.ui_quality_limit, 720, "3"), paused = false)
+        assertTrue("GET ${FakeEmbyServer.TRANSCODE_PATH}" in server.requests)
+        assertFalse(FakeEmbyServer.TRANSCODE_SESSION in server.endedSessions)
+
+        switchSource(panel, koi.string(UiR.string.ui_quality_auto), paused = false)
+        assertTrue("${server.endedSessions}", FakeEmbyServer.TRANSCODE_SESSION in server.endedSessions)
+        leave(EPISODE_1)
+    }
+
+    @Test
+    fun 耳机断开时暂停并提示_按播放键接着播() {
+        koi.open()
+        koi.play(EPISODE_1)
+        koi.waitForPicture()
+
+        koi.unplugHeadphones()
+        viewer.waitFor(koi.string(PlayerR.string.player_headphones_disconnected))
+        viewer.waitUntil("报告暂停着") { server.paused == true }
+
+        viewer.press(KeyEvent.KEYCODE_MEDIA_PLAY)
+        viewer.waitUntil("报告接着播") { server.paused == false }
+        leave(EPISODE_1)
+    }
+
+    /** 在播放页的 [panel] 里选 [name]，要换一个播放器：从原来的位置接着播，[paused] 时还停着。 */
+    private fun switchSource(@StringRes panel: Int, name: String, paused: Boolean) {
         val before = server.reports.size
-        clickButton(PlayerR.string.player_picture)
-        val name = koi.string(decoding)
+        clickButton(panel)
         viewer.waitUntil("“$name”") { viewer.click(name) || false.also { viewer.scrollDown() } }
         viewer.waitUntil("换了播放器") { server.reports.size >= before + 2 }
         assertEquals(listOf("停止 $EPISODE_1", "开始 $EPISODE_1"), server.reports.drop(before))

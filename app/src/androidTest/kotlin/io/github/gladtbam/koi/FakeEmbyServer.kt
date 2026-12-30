@@ -6,7 +6,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
-import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
@@ -17,12 +16,14 @@ import kotlin.concurrent.thread
  * 测试用的假服务器：按 Emby 的接口回答，只有一个账号、一个电影库、一部片，还有一部两集的剧，不在任何一个库里。
  * 没写到的接口回答“什么也没有”。
  *
- * 片和剧集播的都是 [film]，assets 里的 film.mkv：60 秒纯绿色画面，内封一条整屏居中的洋红色 ASS 字幕，用 FFmpeg 生成。
+ * 片和剧集播的都是 [assets] 里的 film.mkv：60 秒纯绿色画面，内封一条整屏居中的洋红色 ASS 字幕，用 FFmpeg 生成。
+ * 要它转码时给的是 film.m3u8 和 film.ts（同样的画面，每秒 6 帧，文件小一些），字幕单独取，是 film.ass。
  */
-internal class FakeEmbyServer(private val film: ByteArray) {
+internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
 
-    // 安卓的 getLoopbackAddress 是 IPv6 的 ::1
-    private val socket = ServerSocket(PORT, BACKLOG, InetAddress.getByName("127.0.0.1"))
+    /** 手机投屏时用局域网里的地址来取片，所以不能只听 127.0.0.1。 */
+    private val socket = ServerSocket(PORT, BACKLOG)
+    private val film by lazy { assets("film.mkv") }
 
     /** 收到的请求，“方法 路径”，不带参数。 */
     val requests = CopyOnWriteArrayList<String>()
@@ -35,6 +36,13 @@ internal class FakeEmbyServer(private val film: ByteArray) {
 
     /** [reports] 里的每一次是不是暂停着。 */
     val reportedPaused = CopyOnWriteArrayList<Boolean>()
+
+    /** 报告停止的那几次播放的 PlaySessionId：真的服务器照着它停掉转码。 */
+    val endedSessions = CopyOnWriteArrayList<String>()
+
+    /** 播放器最近一次说自己是不是暂停着，包括播放中的进度报告；还没说过时为 null。 */
+    @Volatile
+    var paused: Boolean? = null
 
     /** 这些路径现在回答 404。 */
     val missing = CopyOnWriteArraySet<String>()
@@ -79,7 +87,12 @@ internal class FakeEmbyServer(private val film: ByteArray) {
         val output = connection.getOutputStream()
         when {
             path in missing -> output.send(404, "")
-            path.startsWith("/Videos/") && path.endsWith("/stream") -> output.sendFilm(headers["range"])
+            path.startsWith("/Videos/") && path.endsWith("/stream") ->
+                output.send(film, "video/x-matroska", headers["range"])
+            path == TRANSCODE_PATH -> output.send(assets("film.m3u8"), "application/vnd.apple.mpegurl", range = null)
+            path == "/videos/$EPISODE_1/film.ts" -> output.send(assets("film.ts"), "video/mp2t", headers["range"])
+            path == "/Videos/$EPISODE_1/$EPISODE_1/Subtitles/2/Stream.ass" ->
+                output.send(assets("film.ass"), "text/x-ssa", range = null)
             path == "/Users/AuthenticateByName" ->
                 if ("\"$PASSWORD\"" in body) output.send(200, SIGNED_IN) else output.send(401, "")
             path.startsWith("/Sessions/") -> {
@@ -89,9 +102,15 @@ internal class FakeEmbyServer(private val film: ByteArray) {
                     "/Sessions/Playing/Stopped" -> "停止 $item"
                     else -> null
                 }
+                val isPaused = "\"IsPaused\":true" in body
+                // 登记设备能力也在 /Sessions/ 下面
+                when (path) {
+                    "/Sessions/Playing", "/Sessions/Playing/Progress" -> paused = isPaused
+                    "/Sessions/Playing/Stopped" -> PLAY_SESSION.find(body)?.let { endedSessions += it.groupValues[1] }
+                }
                 if (report != null) {
                     reportedMillis += POSITION.find(body)?.run { groupValues[1].toLong() / TICKS_PER_MILLI } ?: 0
-                    reportedPaused += "\"IsPaused\":true" in body
+                    reportedPaused += isPaused
                     reports += report
                 }
                 output.send(204, "")
@@ -112,6 +131,8 @@ internal class FakeEmbyServer(private val film: ByteArray) {
         "/Users/$USER/Items/$EPISODE_2" -> episode(EPISODE_2, 2)
         "/Shows/$SERIES/Episodes" -> list(episode(EPISODE_1, 1), episode(EPISODE_2, 2))
         "/Items/$FILM/PlaybackInfo" -> """{"MediaSources":[${source(FILM)}],"PlaySessionId":"play-1"}"""
+        "/Items/$EPISODE_1/PlaybackInfo" ->
+            """{"MediaSources":[${source(EPISODE_1, transcoded = true)}],"PlaySessionId":"$TRANSCODE_SESSION"}"""
         else -> list()
     }
 
@@ -128,18 +149,18 @@ internal class FakeEmbyServer(private val film: ByteArray) {
         flush()
     }
 
-    private fun OutputStream.sendFilm(range: String?) {
+    private fun OutputStream.send(file: ByteArray, type: String, range: String?) {
         val start = range?.substringAfter("bytes=")?.substringBefore('-')?.toIntOrNull() ?: 0
-        val end = range?.substringAfter('-')?.toIntOrNull()?.coerceAtMost(film.lastIndex) ?: film.lastIndex
-        if (start > film.lastIndex) return send(416, "")
+        val end = range?.substringAfter('-')?.toIntOrNull()?.coerceAtMost(file.lastIndex) ?: file.lastIndex
+        if (start > file.lastIndex) return send(416, "")
         val status = if (range == null) "200 OK" else "206 Partial Content"
         write(
             (
-                "HTTP/1.1 $status\r\nContent-Type: video/x-matroska\r\nAccept-Ranges: bytes\r\n" +
-                    "Content-Length: ${end - start + 1}\r\nContent-Range: bytes $start-$end/${film.size}\r\n$CLOSE"
+                "HTTP/1.1 $status\r\nContent-Type: $type\r\nAccept-Ranges: bytes\r\n" +
+                    "Content-Length: ${end - start + 1}\r\nContent-Range: bytes $start-$end/${file.size}\r\n$CLOSE"
                 ).encodeToByteArray(),
         )
-        write(film, start, end - start + 1)
+        write(file, start, end - start + 1)
         flush()
     }
 
@@ -161,7 +182,7 @@ internal class FakeEmbyServer(private val film: ByteArray) {
 
     companion object {
         /** 固定的：登录过一次以后，账号里存着这个地址。 */
-        private const val PORT = 18_096
+        const val PORT = 18_096
         private const val DISCOVERY_PORT = 7359
         private const val BACKLOG = 50
         private const val CLOSE = "Connection: close\r\n\r\n"
@@ -178,17 +199,26 @@ internal class FakeEmbyServer(private val film: ByteArray) {
         const val EPISODE_2 = "episode-2"
         private const val SERIES = "series-1"
 
+        /** 转码时播放列表的路径，真的服务器在后面还带着一串参数。 */
+        const val TRANSCODE_PATH = "/videos/$EPISODE_1/master.m3u8"
+        const val TRANSCODE_SESSION = "transcode-1"
+
         private val POSITION = Regex(""""PositionTicks":(\d+)""")
+        private val PLAY_SESSION = Regex(""""PlaySessionId":"([^"]+)""")
         private const val TICKS_PER_MILLI = 10_000
         private val ITEM_ID = Regex(""""ItemId":"([^"]*)"""")
 
         /** 分辨率和码率比真的文件写得高，播放时才有更低的画质可选。 */
-        private fun source(id: String) = """{"Id":"$id","Type":"Default","Name":"film","Container":"mkv",
+        private fun source(id: String, transcoded: Boolean = false) = """{"Id":"$id","Type":"Default","Name":"film",
+            "Container":"mkv",${if (transcoded) TRANSCODED else ""}
             "Size":76120,"Bitrate":20000000,"DefaultAudioStreamIndex":1,"DefaultSubtitleStreamIndex":2,"MediaStreams":[
             {"Index":0,"Type":"Video","Codec":"h264","Profile":"Main","Width":1920,"Height":1080,"BitDepth":8,
             "RealFrameRate":24,"VideoRange":"SDR","IsDefault":true},
             {"Index":1,"Type":"Audio","Codec":"aac","Language":"eng","Channels":2,"IsDefault":true},
             {"Index":2,"Type":"Subtitle","Codec":"ass","Language":"chi","IsDefault":true}]}"""
+
+        private const val TRANSCODED = """"TranscodingUrl":
+            "$TRANSCODE_PATH?PlaySessionId=$TRANSCODE_SESSION&TranscodeReasons=ContainerBitrateExceedsLimit","""
 
         private val FILM_ITEM = """{"Id":"$FILM","Name":"$FILM_NAME","Type":"Movie","ProductionYear":2026,
             "RunTimeTicks":600000000,"Overview":"A film made for tests.","UserData":{},"MediaSources":[${source(FILM)}]}"""
