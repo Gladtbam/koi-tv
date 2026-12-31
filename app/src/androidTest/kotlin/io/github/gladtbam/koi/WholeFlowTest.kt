@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi
 
+import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.feature.detail.R as DetailR
 import io.github.gladtbam.koi.feature.login.R as LoginR
 import org.junit.Assert.assertFalse
@@ -25,6 +27,27 @@ class WholeFlowTest {
 
         viewer.leavePlayer(koi.string(DetailR.string.detail_play))
         viewer.waitUntil("停止播放的报告") { "停止 ${FakeEmbyServer.FILM}" in koi.server.reports }
+    }
+
+    @Test
+    fun 服务器说要重启时写明_恢复后自动重试() {
+        koi.server.pushes = true
+        try {
+            koi.open()
+            val viewer = koi.viewer
+            viewer.waitUntil("连上服务器的推送") { koi.server.isPushing }
+            koi.server.goDown("ServerRestarting")
+            viewer.moveTo(FakeEmbyServer.FILM_NAME, KeyEvent.KEYCODE_DPAD_DOWN)
+            viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
+            val restarting = koi.string(UiR.string.ui_error_server_restarting)
+            viewer.waitUntil("写着“$restarting”") { viewer.labels().any { restarting in it } }
+
+            // 不按重试，自己就好了
+            koi.server.comeBack()
+            viewer.waitForFocus(koi.string(DetailR.string.detail_play))
+        } finally {
+            koi.server.pushes = false
+        }
     }
 
     @Test

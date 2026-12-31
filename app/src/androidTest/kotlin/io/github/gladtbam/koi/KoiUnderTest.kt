@@ -49,6 +49,7 @@ internal class KoiUnderTest {
     fun open(language: AppLanguage = AppLanguage.SYSTEM, scale: UiScale = UiScale.STANDARD) {
         server.missing.clear()
         server.slowFiles = false
+        server.comeBack()
         launch()
         // 前面的测试没跑完时，它的播放页这时才关：等它报告停了再清空，不然会算到这次头上
         fun reported(what: String) = server.reports.count { it.startsWith(what) }

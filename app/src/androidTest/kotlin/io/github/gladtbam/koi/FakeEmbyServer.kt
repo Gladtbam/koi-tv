@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi
 
+import android.util.Base64
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -8,6 +9,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.ServerSocket
 import java.net.Socket
+import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.concurrent.thread
@@ -50,6 +52,15 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
     @Volatile
     var slowFiles = false
 
+    /** 接受推送消息用的 WebSocket，平时没有。 */
+    @Volatile
+    var pushes = false
+    private val pushing = CopyOnWriteArrayList<Socket>()
+    val isPushing: Boolean get() = pushing.isNotEmpty()
+
+    @Volatile
+    private var down = false
+
     /** 这些路径现在回答 404。 */
     val missing = CopyOnWriteArraySet<String>()
 
@@ -67,6 +78,22 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
             }
         }
         thread(isDaemon = true, name = "fake-server-discovery", block = ::answerDiscovery)
+    }
+
+    /** 像真的服务器那样停下：先发 [message] 给连着的客户端再断开，之后像反向代理那样回答 503，直到 [comeBack]。 */
+    fun goDown(message: String) {
+        down = true
+        for (connection in pushing) {
+            val text = """{"MessageType":"$message","Data":""}""".encodeToByteArray()
+            // 不分段的文字，短的长度只占一个字节
+            connection.getOutputStream().write(byteArrayOf(TEXT_FRAME, text.size.toByte()) + text)
+            connection.close()
+        }
+        pushing.clear()
+    }
+
+    fun comeBack() {
+        down = false
     }
 
     /** 局域网里找服务器时，报出 [OTHER_ADDRESS]：和登录时填的不是同一个地址。 */
@@ -92,6 +119,7 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
 
         val output = connection.getOutputStream()
         when {
+            down -> output.send(503, "")
             path in missing -> output.send(404, "")
             path.startsWith("/Videos/") && path.endsWith("/stream") ->
                 output.send(film, "video/x-matroska", headers["range"], mayBeSlow = true)
@@ -122,10 +150,30 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
                 }
                 output.send(204, "")
             }
-            // 没有推送消息用的 WebSocket
-            path.startsWith("/embywebsocket") -> output.send(404, "")
+            path.startsWith("/embywebsocket") -> {
+                val key = headers["sec-websocket-key"]
+                if (!pushes || key == null) return output.send(404, "")
+                output.write(
+                    (
+                        "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+                            "Sec-WebSocket-Accept: ${accept(key)}\r\n\r\n"
+                        ).encodeToByteArray(),
+                )
+                pushing += connection
+                try {
+                    // 客户端发来的不看，等它断开
+                    while (input.read() >= 0) Unit
+                } finally {
+                    pushing -= connection
+                }
+            }
             else -> output.send(200, json(path))
         }
+    }
+
+    private fun accept(key: String): String {
+        val digest = MessageDigest.getInstance("SHA-1").digest("$key$WEB_SOCKET_ID".encodeToByteArray())
+        return Base64.encodeToString(digest, Base64.NO_WRAP)
     }
 
     private fun json(path: String): String = when (path) {
@@ -203,6 +251,8 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
         private const val SPEED_TEST_SIZE = 4 * 1024 * 1024
         private const val SLOW_CHUNK = 64
         private const val SLOW_INTERVAL_MS = 250L
+        private const val TEXT_FRAME = 0x81.toByte()
+        private const val WEB_SOCKET_ID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         private const val CLOSE = "Connection: close\r\n\r\n"
 
         const val ADDRESS = "http://127.0.0.1:$PORT"

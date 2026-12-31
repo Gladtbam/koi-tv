@@ -58,6 +58,8 @@
     <!-- 读取失败 -->
     <string name="ui_loading">正在加载…</string>
     <string name="ui_retry">重试</string>
+    <string name="ui_error_server_restarting">服务器正在重启，请稍等。</string>
+    <string name="ui_error_server_stopped">服务器刚刚关闭，可能正在重启。请稍等，或确认服务器已经启动。</string>
     <string name="ui_error_unreachable">无法连接服务器。请检查网络，并确认服务器正在运行。</string>
     <string name="ui_error_offline">电视没有连接网络。请在系统设置中检查 Wi-Fi 或网线。</string>
     <string name="ui_error_host_not_found">找不到服务器的域名。请检查服务器地址，以及电视的网络和 DNS 设置。</string>

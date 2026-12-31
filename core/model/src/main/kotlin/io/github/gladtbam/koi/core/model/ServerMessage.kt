@@ -27,4 +27,16 @@ sealed interface ServerChange : ServerMessage {
         /** 变了的条目在哪些媒体库里；服务器没说时为空。 */
         val libraryIds: Set<String>,
     ) : ServerChange
+
+    /** 服务器正常停下之前发来的。突然断电、崩溃时没有。 */
+    data class GoingDown(val down: ServerDown) : ServerChange
+}
+
+/** 服务器说过自己要停下，还没恢复。 */
+enum class ServerDown {
+    /** 马上再启动。 */
+    RESTARTING,
+
+    /** 只说要关闭。用 Docker 重启、更新时也是这样，过一会儿可能就好。 */
+    STOPPED,
 }

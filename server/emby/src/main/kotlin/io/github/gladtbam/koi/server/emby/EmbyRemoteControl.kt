@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerChange
+import io.github.gladtbam.koi.core.model.ServerDown
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -15,6 +16,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.ActiveSessions
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
 import io.github.gladtbam.koi.server.common.InterfaceCommands
+import io.github.gladtbam.koi.server.common.ReconnectPace
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -62,20 +64,19 @@ internal sealed interface EmbySocketMessage {
 internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp) : RemoteControlService {
 
     override fun messages(session: Session): Flow<ServerMessage> = channelFlow {
-        var retryDelay = RETRY_MIN_MS
+        val pace = ReconnectPace(RETRY_MIN_MS)
         while (isActive) {
+            pace.onConnecting()
             val refused = declare(session)
             if (refused == ServerError.SESSION_EXPIRED) return@channelFlow
             // 根本没连上服务器，长连接也不用试
             if (refused != null && (refused.isUnreachable || refused == ServerError.SECURE_CONNECTION_FAILED)) {
-                delay(retryDelay)
-                retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
+                delay(pace.nextDelay())
                 continue
             }
             val declaring = if (refused == null) null else launch { declareLater(session) }
             val closed = CompletableDeferred<Int?>()
             var keepAlive: Job? = null
-            val startedAt = System.nanoTime()
             val socket = http.webSocket(
                 session.server.baseUrl,
                 "/embywebsocket",
@@ -92,7 +93,10 @@ internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp)
 
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         when (val message = parseEmbySocketMessage(text, session.userId)) {
-                            is EmbySocketMessage.Received -> trySend(message.message)
+                            is EmbySocketMessage.Received -> {
+                                if (message.message is ServerChange.GoingDown) pace.onGoingDown()
+                                trySend(message.message)
+                            }
                             is EmbySocketMessage.ForceKeepAlive -> {
                                 keepAlive?.cancel()
                                 val interval = (message.seconds * 1000 / 2).coerceAtLeast(KEEP_ALIVE_MIN_MS)
@@ -131,10 +135,7 @@ internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp)
                 keepAlive?.cancel()
                 socket.cancel()
             }
-            // 连上过一阵才算好了：代理不放行 WebSocket 时每次都马上断开
-            if (System.nanoTime() - startedAt >= STABLE_NANOS) retryDelay = RETRY_MIN_MS
-            delay(retryDelay)
-            retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
+            delay(pace.nextDelay())
         }
     }
 
@@ -207,7 +208,6 @@ internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp)
     private companion object {
         const val RETRY_MIN_MS = 5_000L
         const val RETRY_MAX_MS = 60_000L
-        const val STABLE_NANOS = 60_000_000_000L
         const val KEEP_ALIVE_MIN_MS = 5_000L
         const val PING_INTERVAL_SECONDS = 30L
         const val NORMAL_CLOSURE = 1000
@@ -228,6 +228,8 @@ internal fun parseEmbySocketMessage(text: String, userId: String): EmbySocketMes
         "GeneralCommand" -> (data as? JsonObject)?.toGeneralCommand(userId)?.let(EmbySocketMessage::Received)
         "UserDataChanged" -> EmbySocketMessage.Received(ServerChange.UserDataChanged)
         "LibraryChanged" -> (data as? JsonObject)?.toLibraryChanged()?.let(EmbySocketMessage::Received)
+        "ServerRestarting" -> EmbySocketMessage.Received(ServerChange.GoingDown(ServerDown.RESTARTING))
+        "ServerShuttingDown" -> EmbySocketMessage.Received(ServerChange.GoingDown(ServerDown.STOPPED))
         else -> null
     }
 }

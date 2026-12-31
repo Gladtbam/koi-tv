@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.serverUrl
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
+import io.github.gladtbam.koi.server.common.ReconnectPace
 import io.github.gladtbam.koi.server.common.forServerSocket
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -37,6 +38,8 @@ import org.jellyfin.sdk.model.api.ForceKeepAliveMessage
 import org.jellyfin.sdk.model.api.InboundKeepAliveMessage
 import org.jellyfin.sdk.model.api.OutboundKeepAliveMessage
 import org.jellyfin.sdk.model.api.OutboundWebSocketMessage
+import org.jellyfin.sdk.model.api.ServerRestartingMessage
+import org.jellyfin.sdk.model.api.ServerShuttingDownMessage
 
 internal sealed interface JellyfinSocketEvent {
     data object Connected : JellyfinSocketEvent
@@ -95,11 +98,11 @@ internal class JellyfinSocket @Inject constructor(
     }
 
     private fun connection(session: Session): Flow<JellyfinSocketEvent> = channelFlow {
-        var retryDelay = RETRY_MIN_MS
+        val pace = ReconnectPace(RETRY_MIN_MS)
         while (isActive) {
             val closed = CompletableDeferred<Int?>()
             var keepAlive: Job? = null
-            val startedAt = System.nanoTime()
+            pace.onConnecting()
             val request = Request.Builder()
                 .url(clients.client(session).createUrl(SOCKET_PATH))
                 // 和 HTTP 请求一样的登录请求头：服务器按它把这条连接算到 Koi 的会话上
@@ -133,8 +136,13 @@ internal class JellyfinSocket @Inject constructor(
                                 }
                             }
                             is OutboundKeepAliveMessage -> Unit
-                            // 队列不限长度，放得进去
-                            else -> trySend(JellyfinSocketEvent.Message(message))
+                            else -> {
+                                if (message is ServerRestartingMessage || message is ServerShuttingDownMessage) {
+                                    pace.onGoingDown()
+                                }
+                                // 队列不限长度，放得进去
+                                trySend(JellyfinSocketEvent.Message(message))
+                            }
                         }
                     }
 
@@ -158,10 +166,7 @@ internal class JellyfinSocket @Inject constructor(
                 keepAlive?.cancel()
                 socket.cancel()
             }
-            // 连上过一阵才算好了：代理不放行 WebSocket 时每次都马上断开
-            if (System.nanoTime() - startedAt >= STABLE_NANOS) retryDelay = RETRY_MIN_MS
-            delay(retryDelay)
-            retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
+            delay(pace.nextDelay())
         }
     }.buffer(Channel.UNLIMITED)
 
@@ -173,8 +178,6 @@ internal class JellyfinSocket @Inject constructor(
         const val PING_INTERVAL_SECONDS = 30L
         const val STOP_TIMEOUT_MS = 5_000L
         const val RETRY_MIN_MS = 2_000L
-        const val RETRY_MAX_MS = 60_000L
-        const val STABLE_NANOS = 60_000_000_000L
         const val KEEP_ALIVE_MIN_MS = 5_000L
         const val CLOSE_NORMAL = 1000
         val KEEP_ALIVE: String = ApiSerializer.encodeSocketMessage(InboundKeepAliveMessage())

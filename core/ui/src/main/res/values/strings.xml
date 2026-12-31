@@ -62,6 +62,8 @@
     <!-- Loading errors -->
     <string name="ui_loading">Loading…</string>
     <string name="ui_retry">Retry</string>
+    <string name="ui_error_server_restarting">The server is restarting. Please wait.</string>
+    <string name="ui_error_server_stopped">The server has shut down and may be restarting. Wait a moment, or check that it\'s running.</string>
     <string name="ui_error_unreachable">Can\'t reach the server. Check the network, or make sure the server is still running.</string>
     <string name="ui_error_offline">The TV isn\'t connected to a network. Check Wi-Fi or the network cable in the system settings.</string>
     <string name="ui_error_host_not_found">Can\'t find the server\'s domain name. Check the server address, and the TV\'s network and DNS settings.</string>

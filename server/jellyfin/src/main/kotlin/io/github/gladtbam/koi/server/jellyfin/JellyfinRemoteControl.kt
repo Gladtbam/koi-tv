@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerChange
+import io.github.gladtbam.koi.core.model.ServerDown
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -37,6 +38,8 @@ import org.jellyfin.sdk.model.api.PlayRequest
 import org.jellyfin.sdk.model.api.PlaystateCommand
 import org.jellyfin.sdk.model.api.PlaystateMessage
 import org.jellyfin.sdk.model.api.PlaystateRequest
+import org.jellyfin.sdk.model.api.ServerRestartingMessage
+import org.jellyfin.sdk.model.api.ServerShuttingDownMessage
 import org.jellyfin.sdk.model.api.UserDataChangedMessage
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
@@ -144,6 +147,8 @@ internal fun OutboundWebSocketMessage.toServerMessage(userId: String): ServerMes
     is GeneralCommandMessage -> data?.toServerMessage(userId)
     is UserDataChangedMessage -> ServerChange.UserDataChanged
     is LibraryChangedMessage -> data?.toServerChange()
+    is ServerRestartingMessage -> ServerChange.GoingDown(ServerDown.RESTARTING)
+    is ServerShuttingDownMessage -> ServerChange.GoingDown(ServerDown.STOPPED)
     else -> null
 }
 

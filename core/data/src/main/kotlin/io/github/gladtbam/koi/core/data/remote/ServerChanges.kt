@@ -125,6 +125,8 @@ class ServerChanges internal constructor(
                     collectionIndex.onLibraryChanged(session, change, libraries)
                     plan.update { it.add(elapsedMillis(), QUIET_MS, LIBRARY_GAP_MS) }
                 }
+                // 恢复后会重新连上
+                is ServerChange.GoingDown -> Unit
             }
         }
     }

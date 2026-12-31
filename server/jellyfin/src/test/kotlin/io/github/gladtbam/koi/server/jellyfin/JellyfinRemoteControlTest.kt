@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteButton
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.ServerChange
+import io.github.gladtbam.koi.core.model.ServerDown
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerTls
@@ -21,6 +22,7 @@ import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.runBlocking
+import org.jellyfin.sdk.api.client.util.ApiSerializer
 import org.jellyfin.sdk.model.api.GeneralCommand
 import org.jellyfin.sdk.model.api.GeneralCommandType
 import org.jellyfin.sdk.model.api.LibraryChangedMessage
@@ -109,6 +111,18 @@ class JellyfinRemoteControlTest {
             UserDataChangedMessage(data = null, messageId = a).toServerMessage(a.toString()),
         )
         assertNull(LibraryChangedMessage(data = null, messageId = a).toServerMessage(a.toString()))
+    }
+
+    @Test
+    fun `服务器停下之前说要重启还是关闭`() {
+        // 服务器发来的原样
+        fun received(type: String) = ApiSerializer
+            .decodeSocketMessage(
+                "{\"Data\":\"\",\"MessageId\":\"${a.toString().replace("-", "")}\",\"MessageType\":\"$type\"}",
+            )
+            .toServerMessage(b.toString())
+        assertEquals(ServerChange.GoingDown(ServerDown.RESTARTING), received("ServerRestarting"))
+        assertEquals(ServerChange.GoingDown(ServerDown.STOPPED), received("ServerShuttingDown"))
     }
 
     @Test

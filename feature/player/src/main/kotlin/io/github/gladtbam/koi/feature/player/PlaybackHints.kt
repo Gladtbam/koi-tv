@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -36,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.model.ServerDown
+import io.github.gladtbam.koi.core.ui.LocalServerDown
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
@@ -137,11 +140,18 @@ internal fun BufferingHint(
         val below = Modifier.belowCenter(SPINNER_CLEARANCE)
         val shown = progress
         if (reconnecting) {
-            PlayerHint(stringResource(R.string.player_reconnecting), below)
+            PlayerHint(stringResource(LocalServerDown.current.reconnectingText()), below)
         } else if (shown != null) {
             BufferingDetail(shown, stall, canLowerQuality, below)
         }
     }
+}
+
+@StringRes
+private fun ServerDown?.reconnectingText() = when (this) {
+    null -> R.string.player_reconnecting
+    ServerDown.RESTARTING -> R.string.player_reconnecting_restarting
+    ServerDown.STOPPED -> R.string.player_reconnecting_stopped
 }
 
 /** 上边在中心往下 [distance] 的地方：几行字也不会盖住中间的转圈。 */

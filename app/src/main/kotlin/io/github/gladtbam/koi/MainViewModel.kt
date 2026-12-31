@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.data.ServerWaker
 import io.github.gladtbam.koi.core.data.boot.NetworkAfterBoot
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkState
+import io.github.gladtbam.koi.core.data.remote.ServerDowntime
 import io.github.gladtbam.koi.core.data.sync.SettingsSync
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,6 +48,7 @@ class MainViewModel @Inject constructor(
     private val settingsSync: SettingsSync,
     private val networkAfterBoot: NetworkAfterBoot,
     val localNetwork: LocalNetworkAccess,
+    val downtime: ServerDowntime,
 ) : ViewModel() {
 
     private val _connecting = MutableStateFlow(false)

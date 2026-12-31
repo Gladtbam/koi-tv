@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteButton
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.ServerChange
+import io.github.gladtbam.koi.core.model.ServerDown
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
@@ -130,6 +131,15 @@ class EmbyRemoteControlTest {
             ServerChange.LibraryChanged(added = false, changedIds = setOf("102"), libraryIds = emptySet()),
             command("""{"MessageType":"LibraryChanged","Data":{"ItemsUpdated":["102"]}}"""),
         )
+    }
+
+    @Test
+    fun `服务器停下之前说要重启还是关闭`() {
+        assertEquals(
+            ServerChange.GoingDown(ServerDown.RESTARTING),
+            command("""{"MessageType":"ServerRestarting","Data":""}"""),
+        )
+        assertEquals(ServerChange.GoingDown(ServerDown.STOPPED), command("""{"MessageType":"ServerShuttingDown"}"""))
     }
 
     @Test

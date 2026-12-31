@@ -20,6 +20,12 @@ If your network speed varies and playback often stops to buffer, choose a larger
 
 Koi keeps a short stretch of what you have already watched in memory. When you go back ten seconds or so, it plays right away without buffering again. For videos with a very high bitrate, TV boxes with little memory keep less.
 
+## When the server restarts
+
+Before a server restarts or shuts down normally, it tells Koi. If Koi can't connect after that, the page or the playback hint says that the server is restarting instead of blaming the network. Once the server is back, a page that shows the message tries again by itself, and playback continues from the same position.
+
+When you restart or update the server with Docker, the server only says that it is shutting down, so the message says it "may be restarting". After a power cut or a crash there is no such notice, and Koi shows the usual message. The page still tries again by itself when the server is back.
+
 ## Buffer to storage
 
 The buffer in memory holds only a few dozen MB, which lasts just a few seconds in a 4K video with a high bitrate. With **Settings → Playback → Buffer to storage** on, Koi downloads the next few minutes of video to storage in advance, also while paused. If your network speed varies, you can pause for a while and watch once enough is stored. Going back or jumping to a part that is already downloaded doesn't need a wait either. It is off by default.

@@ -27,10 +27,10 @@ import io.github.gladtbam.koi.core.model.ServerError
 /** 一个按钮：文字和点击动作。 */
 data class StatusAction(val label: String, val onClick: () -> Unit)
 
-/** 用户每让服务器重新连得上（信任了证书、改用了新地址）一次加一，见 [RetryWhenReconnected]。 */
+/** 服务器每重新连得上（信任了证书、改用了新地址，或者服务器自己恢复了）一次加一，见 [RetryWhenReconnected]。 */
 val LocalReconnections = compositionLocalOf { 0 }
 
-/** 还停在连不上的提示 [error] 上时，用户在弹窗里信任了证书、改用了新地址就自动重试，不用再按一次。 */
+/** 还停在连不上的提示 [error] 上时，服务器重新连得上了就自动重试，不用再按一次，见 [LocalReconnections]。 */
 @Composable
 fun RetryWhenReconnected(error: ServerError, onRetry: () -> Unit) {
     if (!error.isUnreachable && error != ServerError.SECURE_CONNECTION_FAILED) return

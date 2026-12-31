@@ -20,6 +20,7 @@ import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.remote.ServerChanges
+import io.github.gladtbam.koi.core.data.remote.ServerDowntime
 import io.github.gladtbam.koi.core.data.sync.SettingsSync
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.model.ProxyLogins
@@ -61,6 +62,9 @@ class KoiApplication :
 
     @Inject
     lateinit var serverChanges: Lazy<ServerChanges>
+
+    @Inject
+    lateinit var serverDowntime: Lazy<ServerDowntime>
 
     @Inject
     lateinit var transcodePermission: Lazy<TranscodePermission>
@@ -132,6 +136,7 @@ class KoiApplication :
         fallbackFonts.get().start(applicationScope)
         // 在别的设备上看了什么、媒体库里多了什么时，页面自己刷新；在下面连服务器之前就开始听
         serverChanges.get().start(applicationScope)
+        serverDowntime.get().start(applicationScope)
         // 手机遥控：Koi 在前台时连着服务器
         RemoteControlLauncher(this, remoteControl.get()).start(applicationScope)
         // 一起看：Koi 在前台时接收组的消息

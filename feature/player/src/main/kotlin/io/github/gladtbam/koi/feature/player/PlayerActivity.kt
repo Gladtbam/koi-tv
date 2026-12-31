@@ -8,6 +8,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import io.github.gladtbam.koi.core.data.SeriesOriginalTitles
 import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkState
+import io.github.gladtbam.koi.core.data.remote.ServerDowntime
 import io.github.gladtbam.koi.core.designsystem.PointerRoot
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -30,6 +32,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.ui.InterfaceEffects
 import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
+import io.github.gladtbam.koi.core.ui.LocalServerDown
 import io.github.gladtbam.koi.core.ui.ProvideInterfaceEffects
 import io.github.gladtbam.koi.core.ui.ProvideShownTitles
 import io.github.gladtbam.koi.player.engine.DeviceTier
@@ -62,6 +65,9 @@ class PlayerActivity : ComponentActivity() {
 
     @Inject
     lateinit var settings: PlaybackSettingsRepository
+
+    @Inject
+    lateinit var downtime: ServerDowntime
 
     private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
     private val soundLoss by lazy {
@@ -110,14 +116,17 @@ class PlayerActivity : ComponentActivity() {
                     }
                     ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) {
                         ProvideInterfaceEffects(effects) {
-                            PlayerScreen(
-                                viewModel = viewModel,
-                                onExit = {
-                                    // 先结束再关：关掉前的一小会儿里手机投来的，由应用另开一页来播
-                                    viewModel.finishPlayback()
-                                    finish()
-                                },
-                            )
+                            val down by downtime.down.collectAsStateWithLifecycle()
+                            CompositionLocalProvider(LocalServerDown provides down) {
+                                PlayerScreen(
+                                    viewModel = viewModel,
+                                    onExit = {
+                                        // 先结束再关：关掉前的一小会儿里手机投来的，由应用另开一页来播
+                                        viewModel.finishPlayback()
+                                        finish()
+                                    },
+                                )
+                            }
                         }
                     }
                     // 用手机传字幕、看截图要用局域网

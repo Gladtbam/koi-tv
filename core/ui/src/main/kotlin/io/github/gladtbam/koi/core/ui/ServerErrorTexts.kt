@@ -3,14 +3,28 @@ package io.github.gladtbam.koi.core.ui
 import android.net.ConnectivityManager
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import io.github.gladtbam.koi.core.model.ServerDown
 import io.github.gladtbam.koi.core.model.ServerError
 
 /** 已登录后读取内容失败时的提示。令牌失效不在这里处理，会直接退回登录。 */
 @Composable
-fun ServerError.loadErrorText(): String = connectionText(loadErrorMessage())
+fun ServerError.loadErrorText(): String {
+    val down = LocalServerDown.current.takeIf { isUnreachable }
+    return if (down != null) stringResource(down.message()) else connectionText(loadErrorMessage())
+}
+
+/** 当前账号的服务器说过自己要重启或关闭、还没恢复时是哪一种。 */
+val LocalServerDown = compositionLocalOf<ServerDown?> { null }
+
+@StringRes
+private fun ServerDown.message(): Int = when (this) {
+    ServerDown.RESTARTING -> R.string.ui_error_server_restarting
+    ServerDown.STOPPED -> R.string.ui_error_server_stopped
+}
 
 /** 连不上服务器时写明原因，登录前后都能用；是别的失败、看不出原因时用 [otherwise]。 */
 @Composable

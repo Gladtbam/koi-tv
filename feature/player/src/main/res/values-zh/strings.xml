@@ -347,6 +347,8 @@
     <string name="player_error_unknown">播放出错。</string>
     <string name="player_error_code">错误代码：%1$s</string>
     <string name="player_reconnecting">网络已断开，正在重新连接…</string>
+    <string name="player_reconnecting_restarting">服务器正在重启，正在重新连接…</string>
+    <string name="player_reconnecting_stopped">服务器已关闭，正在重新连接…</string>
     <string name="player_buffering">缓冲 %1$d%% · %2$s</string>
     <string name="player_stall_server">服务器读取影片太慢，网速正常（%1$s）。</string>
     <string name="player_stall_transcoder">服务器转码跟不上播放，网速正常（%1$s）。</string>
