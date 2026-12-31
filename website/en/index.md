@@ -58,4 +58,6 @@ screenshot:
 <figure><img src="/screenshots/en/settings.jpg" alt="Settings" loading="lazy" width="1280" height="720"><figcaption>Settings</figcaption></figure>
 </div>
 
+Koi is developed with AI assistance.
+
 The films in the screenshots are open movies by the Blender Foundation, and the subtitles over the film were written for the screenshots. See [screenshot credits](/en/credits).

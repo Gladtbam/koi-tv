@@ -7,6 +7,8 @@
 *An Android TV player for Jellyfin and Emby that renders ASS subtitles frame-accurately, even on low-end devices. [Website and guide in English](https://gladtbam.github.io/koi-tv/en/).*
 
 > 项目仍在开发中，功能和界面可能还会调整。
+>
+> Koi 在开发中使用了 AI 辅助。*Koi is developed with AI assistance.*
 
 ![播放画面：ASS 特效字幕](website/public/screenshots/zh/effects.jpg)
 

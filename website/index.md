@@ -58,4 +58,6 @@ screenshot:
 <figure><img src="/screenshots/zh/settings.jpg" alt="设置" loading="lazy" width="1280" height="720"><figcaption>设置</figcaption></figure>
 </div>
 
+Koi 在开发中使用了 AI 辅助。
+
 截图里的影片是 Blender 基金会的开源电影，播放画面上的字幕是为截图写的，见[截图素材](/credits)。
