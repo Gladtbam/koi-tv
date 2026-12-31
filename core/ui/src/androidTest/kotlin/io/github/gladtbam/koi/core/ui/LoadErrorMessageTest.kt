@@ -48,4 +48,22 @@ class LoadErrorMessageTest {
         screen.compose.waitForIdle()
         assertEquals(listOf(ServerError.UNREACHABLE, ServerError.SECURE_CONNECTION_FAILED), retried)
     }
+
+    @Test
+    fun 用户在左侧导航上时先不重试_离开以后再试() {
+        var reconnections by mutableIntStateOf(0)
+        var inDrawer by mutableStateOf(true)
+        var retried = 0
+        screen.show {
+            CompositionLocalProvider(LocalReconnections provides reconnections) {
+                HoldReconnections(inDrawer) { LoadErrorMessage(ServerError.UNREACHABLE, { retried++ }) }
+            }
+        }
+        reconnections++
+        screen.compose.waitForIdle()
+        assertEquals(0, retried)
+        inDrawer = false
+        screen.compose.waitForIdle()
+        assertEquals(1, retried)
+    }
 }

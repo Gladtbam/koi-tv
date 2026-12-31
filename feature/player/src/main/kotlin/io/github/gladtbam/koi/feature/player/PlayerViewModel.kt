@@ -528,6 +528,7 @@ class PlayerViewModel @AssistedInject constructor(
         onEnded = ending::onEnded,
     )
 
+    private val stalls = StallWatch(stage, viewModelScope, plans::networkNow)
     private val current: CurrentPlayer = CurrentPlayer(
         stage, playerFactory, playPause, group, display, tracks, reporting, events,
         object : CurrentPlayer.Host {
@@ -538,8 +539,9 @@ class PlayerViewModel @AssistedInject constructor(
                 speedControl.applyTo(playback)
                 playback.player.volume = sleepCountdown.volume
                 playback.onSoftwareDecodeTooSlow = rescue::onSoftwareTooSlow
-                playback.onConnectionsRefused = {
+                playback.onConnectionsRefused = refused@{
                     playing.parallelLoading = false
+                    if (stalls.isMeasuring) return@refused
                     applicationScope.launch { parallelLoading.set(playing.session.server, enabled = false) }
                     notices.show(PlayerNotice.CONNECTIONS_REFUSED, NoticeBoard.LONG_NOTICE_MS)
                 }
@@ -658,7 +660,7 @@ class PlayerViewModel @AssistedInject constructor(
         viewModelScope.launch {
             playerFactory.soundOutput.collect { output -> stage.update { it.copy(soundOutput = output) } }
         }
-        StallWatch(stage, viewModelScope, plans::networkNow).start()
+        stalls.start()
         viewModelScope.launch { childLock.follow(stage.ui) { notices.show(PlayerNotice.CHILD_LOCK_OFF) } }
         // 播放结束到页面关掉之间还有一小会儿，这时手机、一起看的组发来的不再接：由应用另开一页来播，
         // 交给马上就没了的这一页，就等于丢了

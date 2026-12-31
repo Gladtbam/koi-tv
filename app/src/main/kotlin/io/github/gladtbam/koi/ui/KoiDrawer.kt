@@ -44,6 +44,7 @@ import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.ui.AccountAvatar
+import io.github.gladtbam.koi.core.ui.HoldReconnections
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.spokenAs
@@ -183,7 +184,7 @@ fun KoiDrawerScaffold(
                     .focusRestorer()
                     .focusGroup(),
             ) {
-                content()
+                HoldReconnections(hold = drawerState.currentValue == DrawerValue.Open, content)
                 // 导航展开时点页面，只收起导航
                 if (drawerState.currentValue == DrawerValue.Open) {
                     Box(modifier = Modifier.fillMaxSize().pointerTap { focusManager.moveFocus(FocusDirection.Right) })

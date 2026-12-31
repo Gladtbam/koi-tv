@@ -12,14 +12,14 @@ internal val MediaItem.isRegular: Boolean get() = seasonNumber != 0
 /** 一集在剧里的位置。[episodeId] 在服务器上找不到时（换了文件）按季号和集号找。 */
 data class EpisodePosition(val episodeId: String, val seasonNumber: Int?, val episodeNumber: Int?)
 
-/** 按季号从小到大，没有季号的在最后。服务器列的顺序可能不一样，也可能有同样季号的两季。 */
+/** 按季号从小到大，没有季号的在最后。服务器列的顺序可能不一样，也可能有同样季号的两季，见 [findRegularEpisode]。 */
 private val SeasonOrder = compareBy(nullsLast<Int>()) { season: MediaItem -> season.seasonNumber }
 
 /** 剧集 [seriesId] 的第一集正片，没有时为 null。 */
 internal suspend fun MediaLibraryService.firstRegularEpisode(
     session: Session,
     seriesId: String,
-): ServerResult<MediaItem?> = findRegularEpisode(session, seriesId, { true }) { it.firstOrNull() }
+): ServerResult<MediaItem?> = findRegularEpisode(session, seriesId, null, { true }) { it.firstOrNull() }
 
 /** [seriesId] 里 [position] 那一集之后的第一集正片，没有时为 null。后面就是正片时只问服务器一次。 */
 suspend fun MediaLibraryService.nextRegularEpisode(
@@ -44,7 +44,13 @@ suspend fun MediaLibraryService.previousRegularEpisode(
     val previous = previousEpisode(session, seriesId, position.episodeId)
     if (previous.isRegularOrBroken()) return previous
     val season = position.seasonNumber ?: return ServerResult.Success(null)
-    return findRegularEpisode(session, seriesId, { (it.seasonNumber ?: Int.MAX_VALUE) <= season }, backwards = true) {
+    return findRegularEpisode(
+        session,
+        seriesId,
+        position.episodeId,
+        { (it.seasonNumber ?: Int.MAX_VALUE) <= season },
+        true,
+    ) {
         val index = it.indexOfFirst { episode -> episode.id == position.episodeId }
         when {
             index >= 0 -> it.getOrNull(index - 1)
@@ -70,7 +76,9 @@ internal suspend fun MediaLibraryService.regularEpisodeAfter(
     orItself: Boolean,
 ): ServerResult<MediaItem?> {
     val season = position.seasonNumber ?: return ServerResult.Success(null)
-    return findRegularEpisode(session, seriesId, { (it.seasonNumber ?: Int.MAX_VALUE) >= season }) { episodes ->
+    return findRegularEpisode(session, seriesId, position.episodeId, {
+        (it.seasonNumber ?: Int.MAX_VALUE) >= season
+    }) { episodes ->
         val index = episodes.indexOfFirst { it.id == position.episodeId }
         when {
             index >= 0 -> episodes.getOrNull(if (orItself) index else index + 1)
@@ -94,27 +102,39 @@ private fun MediaItem.isBefore(season: Int, episode: Int?): Boolean {
     return episode != null && own.last < episode
 }
 
-/** 按季号一季一季找，[backwards] 时从大到小；[pick] 从一季的正片里挑，挑到为止。 */
+/**
+ * 按季号一季一季找，[backwards] 时从大到小；[pick] 从一季的正片里挑，挑到为止。
+ * 同样季号的有两季时，从 [episodeId] 所在的那一季找起：另一季里也有这个集号，按集号会找错。
+ */
 private suspend fun MediaLibraryService.findRegularEpisode(
     session: Session,
     seriesId: String,
+    episodeId: String?,
     wanted: (season: MediaItem) -> Boolean,
     backwards: Boolean = false,
     pick: (List<MediaItem>) -> MediaItem?,
 ): ServerResult<MediaItem?> {
     val seasons = when (val result = seasons(session, seriesId)) {
         is ServerResult.Success ->
-            result.value.filter { it.isRegular && wanted(it) }
-                .sortedWith(if (backwards) SeasonOrder.reversed() else SeasonOrder)
+            result.value.filter { it.isRegular && wanted(it) }.sortedWith(SeasonOrder)
+                .let { if (backwards) it.reversed() else it }
         is ServerResult.Failure -> return result
     }
-    for (season in seasons) {
-        when (val result = episodes(session, seriesId, season.id)) {
-            is ServerResult.Success -> pick(result.value.filter { it.isRegular })?.let {
-                return ServerResult.Success(it)
+    for (sameNumber in seasons.groupBy { it.seasonNumber }.values) {
+        val lists = sameNumber.map { season ->
+            when (val result = episodes(session, seriesId, season.id)) {
+                is ServerResult.Success -> result.value.filter { it.isRegular }
+                is ServerResult.Failure -> return result
             }
-            is ServerResult.Failure -> return result
         }
+        val own = lists.indexOfFirst { list -> list.any { it.id == episodeId } }
+        val found = if (own < 0) {
+            lists.firstNotNullOfOrNull(pick)
+        } else {
+            pick(lists[own]) ?: lists.drop(own + 1)
+                .firstNotNullOfOrNull { if (backwards) it.lastOrNull() else it.firstOrNull() }
+        }
+        found?.let { return ServerResult.Success(it) }
     }
     return ServerResult.Success(null)
 }

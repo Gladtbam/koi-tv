@@ -85,6 +85,7 @@ internal fun ItemGrid(
 ) {
     val currentContent by rememberUpdatedState(content)
     val currentActions by rememberUpdatedState(actions)
+    val currentJump by rememberUpdatedState(jumpFocus)
     // 网格状态按排序和筛选各一份，跟着它换：换了以后原来那张卡片不在这批内容里了
     val focusedItem = remember(gridState) { mutableStateOf<String?>(null) }
     var focusedItemId by focusedItem
@@ -164,7 +165,9 @@ internal fun ItemGrid(
                     // 焦点是因为卡片没了才离开网格的（移到别处时那张卡片还在）
                     val shown = currentContent
                     val gone = focusedItemId?.let { id -> shown.items.none { it.id == id } } == true
-                    if (lost && gone && shown.items.isNotEmpty()) {
+                    // 是跳到别处去换掉的，由上面的跳转去放焦点
+                    val jumping = currentJump?.let { shown.gridIndexOf(it.itemId) >= 0 } == true
+                    if (lost && gone && !jumping && shown.items.isNotEmpty()) {
                         val target = shown.items[focusedIndex.coerceIn(0, shown.items.lastIndex)]
                         focusedItemId = target.id
                         scope.launch {

@@ -7,9 +7,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +42,18 @@ fun RetryWhenReconnected(error: ServerError, onRetry: () -> Unit) {
     val reconnections = LocalReconnections.current
     val before = remember { reconnections }
     LaunchedEffect(reconnections) { if (reconnections != before) onRetry() }
+}
+
+/**
+ * [hold] 时先不告诉 [content] 又连得上了，过后再告诉：用户在左侧导航上时，停在出错提示上的页面一重试，
+ * 读到的内容会把焦点抢回去。
+ */
+@Composable
+fun HoldReconnections(hold: Boolean, content: @Composable () -> Unit) {
+    val now = LocalReconnections.current
+    var told by remember { mutableIntStateOf(now) }
+    if (!hold) SideEffect { told = now }
+    CompositionLocalProvider(LocalReconnections provides told, content = content)
 }
 
 /** 已登录后读取内容失败时的整页提示，第一个按钮是“重试”。 */

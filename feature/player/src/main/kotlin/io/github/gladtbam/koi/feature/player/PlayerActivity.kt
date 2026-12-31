@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.ui.InterfaceEffects
 import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
+import io.github.gladtbam.koi.core.ui.LocalReconnections
 import io.github.gladtbam.koi.core.ui.LocalServerDown
 import io.github.gladtbam.koi.core.ui.ProvideInterfaceEffects
 import io.github.gladtbam.koi.core.ui.ProvideShownTitles
@@ -117,7 +118,11 @@ class PlayerActivity : ComponentActivity() {
                     ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) {
                         ProvideInterfaceEffects(effects) {
                             val down by downtime.down.collectAsStateWithLifecycle()
-                            CompositionLocalProvider(LocalServerDown provides down) {
+                            val connections by downtime.connections.collectAsStateWithLifecycle()
+                            CompositionLocalProvider(
+                                LocalServerDown provides down,
+                                LocalReconnections provides connections,
+                            ) {
                                 PlayerScreen(
                                     viewModel = viewModel,
                                     onExit = {

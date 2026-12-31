@@ -187,6 +187,8 @@ internal fun LibraryScreenContent(
         val first = uiState.jumpIndex?.takeIf { items?.hasEarlier == true }?.first
         first?.takeIf { letter -> items?.items.orEmpty().none { it.id == uiState.jumpIndex.targets[letter]?.itemId } }
     }
+    // 已经在往那里跳了，还没读到：服务器很慢时再按返回键照常离开
+    var openingFirst by remember(items) { mutableStateOf(false) }
 
     fun closeFilter() {
         filterOpen = false
@@ -204,8 +206,11 @@ internal fun LibraryScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .focusMemoryContainer(focusMemory)
-                .backToTop(isFar = { items != null && (unreadFirst != null || gridState.isPageAway) }) {
+                .backToTop(
+                    isFar = { items != null && if (unreadFirst != null) !openingFirst else gridState.isPageAway },
+                ) {
                     if (unreadFirst != null) {
+                        openingFirst = true
                         actions.onJump(unreadFirst)
                     } else {
                         gridState.scrollToItem(0)

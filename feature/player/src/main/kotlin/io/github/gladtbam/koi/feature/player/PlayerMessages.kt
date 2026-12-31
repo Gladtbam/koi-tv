@@ -36,9 +36,11 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.ui.LocalServerDown
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RemoteKeyHelpCard
+import io.github.gladtbam.koi.core.ui.RetryWhenReconnected
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.TrackText
@@ -222,7 +224,10 @@ internal fun HintCard(modifier: Modifier = Modifier, content: @Composable () -> 
     ) { content() }
 }
 
-/** [networkMessage] 是网络出错时怎么说，投屏的视频和登录的服务器没有关系，说法不同。 */
+/**
+ * [networkMessage] 是网络出错时怎么说，投屏的视频和登录的服务器没有关系，说法不同。
+ * 连不上服务器时，恢复以后自动重试，见 [RetryWhenReconnected]。
+ */
 @Composable
 internal fun ErrorOverlay(
     error: PlayerError,
@@ -230,11 +235,19 @@ internal fun ErrorOverlay(
     onExit: () -> Unit,
     @StringRes networkMessage: Int = R.string.player_error_network,
 ) {
+    val disconnected = error is PlayerError.Playback && error.kind == PlaybackErrorKind.NETWORK
+    val loadError = (error as? PlayerError.Load)?.error ?: ServerError.UNREACHABLE.takeIf { disconnected }
+    loadError?.let { RetryWhenReconnected(it, onRetry) }
     val message = when (error) {
         is PlayerError.Load -> error.error.loadErrorText()
         PlayerError.NoMedia -> stringResource(R.string.player_error_no_media)
         is PlayerError.Playback -> listOfNotNull(
-            stringResource(if (error.kind == PlaybackErrorKind.NETWORK) networkMessage else error.kind.messageRes()),
+            when {
+                !disconnected -> stringResource(error.kind.messageRes())
+                // 服务器说过自己要重启，不说成网络有问题
+                LocalServerDown.current != null -> ServerError.UNREACHABLE.loadErrorText()
+                else -> stringResource(networkMessage)
+            },
             error.transcodeError?.afterPlaybackErrorText(error.kind),
             stringResource(R.string.player_error_code, error.codeName),
         ).joinToString("\n")

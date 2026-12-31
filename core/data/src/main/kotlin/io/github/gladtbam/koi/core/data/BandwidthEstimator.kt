@@ -74,8 +74,12 @@ class BandwidthEstimator internal constructor(
     /** 不管有没有量过，重新量一次。之后播放时也用这次的结果。 */
     suspend fun remeasure(session: Session): Bandwidth? = mutex.withLock { measureAndKeep(session) }
 
-    /** 现在就量一次，结果不留着：播放中卡住时用，影片还在下，量到的可能偏低。 */
-    suspend fun measureNow(session: Session): Bandwidth? = mutex.withLock { measure(session) }
+    /**
+     * 现在就量一次有多快，[parallel] 时是几个连接加起来的。播放中卡住时用：影片还在下，量到的可能偏低，所以结果不留着；
+     * 也不占着 [mutex]，免得换音轨时等 [recent]。
+     */
+    suspend fun measureNow(session: Session, parallel: Boolean): Long? =
+        if (parallel) measureTogether(session) else measureOnce(session)
 
     private suspend fun measureAndKeep(session: Session): Bandwidth? =
         measure(session)?.also { measurements[routeTo(session.server)] = Measurement(it, now()) }
@@ -99,11 +103,13 @@ class BandwidthEstimator internal constructor(
     private suspend fun measure(session: Session): Bandwidth? {
         val single = measureOnce(session) ?: return null
         if (!session.server.parallelLoading || single >= FAST_ENOUGH) return Bandwidth(single)
-        // 个别连接被服务器拒绝时，只算连上的
-        val together =
-            coroutineScope { List(PARALLEL_PROBES) { async { measureOnce(session) } }.awaitAll() }.filterNotNull().sum()
-        return Bandwidth(total = maxOf(single, together), single = single)
+        return Bandwidth(total = maxOf(single, measureTogether(session) ?: 0), single = single)
     }
+
+    /** 几个连接同时下，加起来有多快。个别连接被服务器拒绝时，只算连上的。 */
+    private suspend fun measureTogether(session: Session): Long? =
+        coroutineScope { List(PARALLEL_PROBES) { async { measureOnce(session) } }.awaitAll() }
+            .filterNotNull().takeIf { it.isNotEmpty() }?.sum()
 
     private suspend fun measureOnce(session: Session): Long? {
         val progress = try {

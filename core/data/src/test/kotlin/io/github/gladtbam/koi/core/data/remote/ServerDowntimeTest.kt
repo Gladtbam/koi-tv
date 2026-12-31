@@ -42,8 +42,11 @@ class ServerDowntimeTest {
         assertEquals(ServerDown.RESTARTING, downtime.down.value)
         assertEquals(1, downtime.connections.value)
         receive(ServerChange.Connected)
-        assertNull(downtime.down.value)
+        // 页面马上重试，读完之前说法不变
         assertEquals(2, downtime.connections.value)
+        assertEquals(ServerDown.RESTARTING, downtime.down.value)
+        advanceTimeBy(ServerDowntime.SETTLE_MS + 1)
+        assertNull(downtime.down.value)
     }
 
     @Test
@@ -57,7 +60,7 @@ class ServerDowntimeTest {
     }
 
     @Test
-    fun `换账号、离开 Koi 后不算数了，同一个账号换了地址还算`() = runTest {
+    fun `换账号、退出登录后不算数了，同一个账号换了地址还算`() = runTest {
         start()
         receive(ServerChange.GoingDown(ServerDown.RESTARTING))
         session.value = testSession.copy(server = testSession.server.copy(baseUrl = "http://10.0.0.2:8096"))

@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.ServerVideo
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.player.engine.BufferingState
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -20,17 +21,23 @@ class StallWatchTest {
             source = PlaybackSource("http://server/film", emptyMap(), emptyList())
         }
     private var receiving: Long? = 1L * MBPS
+    private var rebuffering = true
+
+    /** 用一个连接、同时用几个连接量到的。 */
     private var network: Long? = 90L * MBPS
-    private var measured = 0
+    private var together: Long? = null
+
+    /** 每次量网速用的是不是几个连接。 */
+    private val measured = mutableListOf<Boolean>()
 
     private fun TestScope.watch() = StallWatch(
         stage,
         backgroundScope,
-        receiving = { receiving },
-        measureNetwork = {
-            measured++
-            network
+        measureNetwork = { _, parallel ->
+            measured += parallel
+            if (parallel) together else network
         },
+        buffering = { receiving?.let { BufferingState(0, it / Byte.SIZE_BITS, 0, rebuffering) } },
         now = { currentTime },
     ).also {
         it.start()
@@ -61,7 +68,7 @@ class StallWatchTest {
         watch()
         buffer(StallWatch.WAIT_MS - 1_000)
         playFor(60_000)
-        assertEquals(0, measured)
+        assertEquals(0, measured.size)
         assertNull(stage.ready?.stall)
     }
 
@@ -72,7 +79,7 @@ class StallWatchTest {
             buffer(4_000)
             playFor(5_000)
         }
-        assertEquals(0, measured)
+        assertEquals(0, measured.size)
         buffer(StallWatch.OFTEN_WAIT_MS)
         assertEquals(StallCause.SERVER, stage.ready?.stall?.cause)
     }
@@ -84,7 +91,7 @@ class StallWatchTest {
             buffer(4_000)
             playFor(StallWatch.RECENT_MS)
         }
-        assertEquals(0, measured)
+        assertEquals(0, measured.size)
     }
 
     @Test
@@ -92,14 +99,95 @@ class StallWatchTest {
         watch()
         buffer(StallWatch.WAIT_MS)
         playFor(20_000)
+        // 恢复以后就不再显示，很快就好的那几次也不拿上次的原因来说
+        assertNull(stage.ready?.stall)
+        buffer(2_000)
+        assertNull(stage.ready?.stall)
+        playFor(20_000)
         buffer(StallWatch.WAIT_MS)
-        assertEquals(1, measured)
+        assertEquals(1, measured.size)
         assertEquals(StallCause.SERVER, stage.ready?.stall?.cause)
         playFor(StallWatch.VALID_MS)
         network = 2L * MBPS
         buffer(StallWatch.WAIT_MS)
-        assertEquals(2, measured)
+        assertEquals(2, measured.size)
         assertEquals(StallCause.NETWORK, stage.ready?.stall?.cause)
+    }
+
+    @Test
+    fun `跳转、暂停后继续不算卡住`() = runTest {
+        rebuffering = false
+        watch()
+        repeat(5) {
+            buffer(4_000)
+            playFor(5_000)
+        }
+        rebuffering = true
+        buffer(1_000)
+        repeat(4) {
+            stage.update { it.copy(wantsToPlay = false) }
+            runCurrent()
+            stage.update { it.copy(wantsToPlay = true) }
+            advanceTimeBy(StallWatch.OFTEN_WAIT_MS + 1_000)
+            runCurrent()
+        }
+        assertEquals(0, measured.size)
+    }
+
+    @Test
+    fun `没看出原因的也记住，不会每次卡住都去量`() = runTest {
+        receiving = 9L * MBPS
+        watch()
+        repeat(6) {
+            buffer(StallWatch.WAIT_MS)
+            playFor(5_000)
+        }
+        // 平均够快，用不着量
+        assertEquals(0, measured.size)
+        assertNull(stage.ready?.stall)
+        // 不知道要多快，网络又看不出富余
+        stage.playing = playing(episode("e1"), mediaVersion().copy(bitrate = null))
+        network = 10L * MBPS
+        playFor(StallWatch.VALID_MS)
+        repeat(6) {
+            buffer(StallWatch.WAIT_MS)
+            playFor(5_000)
+        }
+        assertEquals(1, measured.size)
+        assertNull(stage.ready?.stall)
+    }
+
+    @Test
+    fun `用几个连接读原文件时，一个连接看不出来再用几个一起量`() = runTest {
+        stage.playing =
+            playing(episode("e1"), mediaVersion().copy(bitrate = 20 * MBPS)).apply { parallelLoading = true }
+        network = 8L * MBPS
+        together = 24L * MBPS
+        watch()
+        buffer(StallWatch.WAIT_MS)
+        assertEquals(listOf(false, true), measured)
+        assertEquals(Stall(StallCause.SERVER, 20L * MBPS, 1L * MBPS, 24L * MBPS), stage.ready?.stall)
+        playFor(StallWatch.VALID_MS)
+        // 一个连接就够快了，不用再占着更多连接去量
+        network = 90L * MBPS
+        buffer(StallWatch.WAIT_MS)
+        assertEquals(listOf(false, true, false), measured)
+        // 服务器转出来的只用一个连接读，几个连接加起来再快也没有用
+        playFor(StallWatch.VALID_MS)
+        stage.source = stage.source?.copy(method = PlayMethod.TRANSCODE, serverVideo = ServerVideo.H264)
+        stage.update { it.copy(quality = StreamQuality.P720_3M) }
+        network = 1L * MBPS
+        buffer(StallWatch.WAIT_MS)
+        assertEquals(listOf(false, true, false, false), measured)
+        assertEquals(StallCause.NETWORK, stage.ready?.stall?.cause)
+    }
+
+    @Test
+    fun `画面原样复制时，慢的是读文件，不是转码`() = runTest {
+        stage.source = stage.source?.copy(method = PlayMethod.TRANSCODE, serverVideo = ServerVideo.COPIED)
+        watch()
+        buffer(StallWatch.WAIT_MS)
+        assertEquals(StallCause.SERVER, stage.ready?.stall?.cause)
     }
 
     @Test
@@ -107,11 +195,11 @@ class StallWatchTest {
         watch()
         stage.update { it.copy(wantsToPlay = false) }
         buffer(StallWatch.WAIT_MS)
-        assertEquals(0, measured)
+        assertEquals(0, measured.size)
         receiving = null
         stage.update { it.copy(wantsToPlay = true) }
         buffer(StallWatch.WAIT_MS)
-        assertEquals(0, measured)
+        assertEquals(0, measured.size)
     }
 
     @Test
@@ -140,6 +228,8 @@ class StallWatchTest {
         // 网络有富余，但是加起来也不够放
         assertEquals(StallCause.NETWORK, cause(needed = 40, actual = 5, network = 20))
         assertEquals(StallCause.SERVER, cause(needed = 8, actual = 0, network = 9))
+        // 影片下着的时候还量到这么快，线路是够的
+        assertEquals(StallCause.SERVER, cause(needed = 50, actual = 45, network = 50))
         assertEquals(StallCause.UNKNOWN, cause(needed = 8, actual = 1, network = null))
         // 平均够快，是这一段码率高
         assertNull(cause(needed = 8, actual = 8, network = 90))

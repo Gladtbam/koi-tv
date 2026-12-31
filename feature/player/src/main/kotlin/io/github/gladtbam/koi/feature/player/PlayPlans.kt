@@ -33,7 +33,7 @@ class PlayPlans internal constructor(
     private val recentBandwidth: RecentBandwidth,
     private val estimateBandwidth: suspend (Session) -> Bandwidth?,
     private val rememberDenied: suspend (Session) -> Unit,
-    private val measureNow: suspend (Session) -> Bandwidth? = { null },
+    private val measureNow: suspend (session: Session, parallel: Boolean) -> Long? = { _, _ -> null },
 ) {
     class Factory @Inject constructor(
         private val settings: ServerPlaybackSettings,
@@ -104,8 +104,8 @@ class PlayPlans internal constructor(
         applicationScope.launch { rememberDenied(session) }
     }
 
-    /** 播放中卡住时现在就量一次到服务器的网速，不当作以后选画质的依据。 */
-    suspend fun networkNow(session: Session): Long? = measureNow(session)?.total
+    /** 播放中卡住时现在就量一次到服务器的网速，[parallel] 时同时用几个连接。不当作以后选画质的依据。 */
+    suspend fun networkNow(session: Session, parallel: Boolean): Long? = measureNow(session, parallel)
 
     /** 到服务器的网速，条件见 [AutoQuality.shouldMeasure]。正在播放时（[whilePlaying]）只用量过的：再去量会和播放抢网速。 */
     suspend fun measureBandwidth(session: Session, whilePlaying: Boolean = false): Bandwidth? {

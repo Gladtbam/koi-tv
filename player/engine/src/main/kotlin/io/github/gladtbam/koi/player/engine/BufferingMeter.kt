@@ -4,8 +4,16 @@ import android.os.SystemClock
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultLoadControl
 
-/** 正在缓冲时的下载速度 [bytesPerSecond]、这次缓冲以来的平均速度 [averageBytesPerSecond] 和离开始播放还差多少 [percent]（0 到 99）。 */
-data class BufferingState(val bytesPerSecond: Long, val averageBytesPerSecond: Long, val percent: Int)
+/**
+ * 正在缓冲时的下载速度 [bytesPerSecond]、这次缓冲以来的平均速度 [averageBytesPerSecond] 和离开始播放还差多少 [percent]（0 到 99）。
+ * [rebuffering]：播着播着卡住的；刚开始播、跳转后的缓冲不是。
+ */
+data class BufferingState(
+    val bytesPerSecond: Long,
+    val averageBytesPerSecond: Long,
+    val percent: Int,
+    val rebuffering: Boolean,
+)
 
 /** 最近 [WINDOW_MS] 里从网络下载的速度。[add] 在读取线程上调用，其余在主线程上。 */
 internal class DownloadSpeed(private val now: () -> Long = SystemClock::elapsedRealtime) {
@@ -94,6 +102,7 @@ internal class BufferingMeter(private val player: Player, private val speed: Dow
             player.playbackParameters.speed,
             rebuffering,
         ),
+        rebuffering = rebuffering,
     )
 
     fun release() = player.removeListener(listener)

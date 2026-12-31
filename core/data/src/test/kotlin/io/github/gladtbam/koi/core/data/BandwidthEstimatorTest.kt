@@ -237,6 +237,18 @@ class BandwidthEstimatorTest {
     }
 
     @Test
+    fun `播放中卡住时量的不留着，几个连接加起来算`() = runTest {
+        val network = FakeNetwork(bitsPerSecond = 5_000_000)
+        val estimator = estimator(network)
+        assertAbout(5_000_000, estimator.measureNow(session(), parallel = false))
+        assertAbout(5_000_000L * BandwidthEstimator.PARALLEL_PROBES, estimator.measureNow(session(), parallel = true))
+        assertNull(estimator.recent(session()))
+        network.fail = true
+        assertNull(estimator.measureNow(session(), parallel = false))
+        assertNull(estimator.measureNow(session(), parallel = true))
+    }
+
+    @Test
     fun `一个连接就足够快时不再量几个连接的`() = runTest {
         val network = FakeNetwork(bitsPerSecond = 400_000_000)
         val session = session()
