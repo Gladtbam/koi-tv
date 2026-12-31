@@ -61,6 +61,10 @@
 
     <!-- Loading errors -->
     <string name="ui_loading">Loading…</string>
+    <string name="ui_connection_help">Can\'t connect? Scan with your phone for help</string>
+    <!-- Koi 网站的地址，二维码里用。最长 42 字节；已经装好的 Koi 会一直用，网站上不能去掉这两页 -->
+    <string name="ui_guide_url">https://gladtbam.github.io/koi-tv/en/</string>
+    <string name="ui_connection_help_url">https://gladtbam.github.io/koi-tv/en/help</string>
     <string name="ui_retry">Retry</string>
     <string name="ui_error_server_restarting">The server is restarting. Please wait.</string>
     <string name="ui_error_server_stopped">The server has shut down and may be restarting. Wait a moment, or check that it\'s running.</string>

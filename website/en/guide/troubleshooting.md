@@ -24,6 +24,8 @@ When Koi can't connect, it tells you what it found:
 
 If the server has moved to a new domain, see [When the server's address changes](./connect.md#when-the-server-s-address-changes). If its certificate can't be verified, see [Self-signed certificates](./connect.md#self-signed-certificates).
 
+Scan the QR code below the message with your phone to open this section. The code for the whole guide is under **Settings → About → User guide**.
+
 ## Playback info
 
 Press **Playback info** in the player controls during playback to see how video and audio are decoded, how subtitles are rendered, which fonts are missing and have been replaced, the network speed and more. With Jellyfin, you can upload the diagnostic report to the server log. Include this information when you report a playback problem.

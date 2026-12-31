@@ -24,6 +24,7 @@ import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.HeaderClock
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.positionText
@@ -56,6 +57,7 @@ internal fun HomeHeader(accountName: String, serverName: String, trailing: @Comp
             )
         }
         trailing()
+        HeaderClock()
     }
 }
 

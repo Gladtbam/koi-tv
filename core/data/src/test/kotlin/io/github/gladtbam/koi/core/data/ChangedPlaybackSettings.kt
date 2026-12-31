@@ -50,6 +50,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     animations = false,
     simpleInterface = true,
     strongFocus = true,
+    headerClock = false,
     backdropFollowsFocus = false,
     subtitlesInBlackBar = true,
     alignSubtitles = false,

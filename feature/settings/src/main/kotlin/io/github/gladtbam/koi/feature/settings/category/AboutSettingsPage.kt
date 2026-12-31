@@ -99,6 +99,7 @@ internal fun AboutSettingsPage(
             }
         }
         item { ResetSettingsRow(Modifier.settingRow(focusMemory, "resetSettings")) }
+        item { GuideRow(Modifier.settingRow(focusMemory, "guide")) }
         items(ABOUT_LINKS, key = { it.destination }) { link ->
             LinkSettingRow(
                 title = stringResource(link.title),

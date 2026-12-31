@@ -39,6 +39,7 @@ import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.HeaderClock
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loopsAround
@@ -101,7 +102,7 @@ internal fun LibraryHeader(
         // 从网格按上键回到这一排时，回到上次选的那个按钮
         Row(
             modifier = Modifier
-                .leaveRoomFor(TitleMinWidth)
+                .leaveRoomFor(TitleMinWidth + ClockRoom)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = HeaderFocusRoom)
                 .loopsAround()
@@ -191,11 +192,15 @@ internal fun LibraryHeader(
                 ) { Text(stringResource(R.string.library_filter_clear)) }
             }
         }
+        HeaderClock(modifier = Modifier.padding(horizontal = HeaderFocusRoom))
     }
 }
 
 /** 按钮多、字又大时，标题至少留这么宽，按钮放不下的左右滚动。 */
 private val TitleMinWidth = 160.dp
+
+/** 最右边的时间最多占这么宽，12 小时制时更长一些。 */
+private val ClockRoom = 104.dp
 
 /** 按钮获得焦点时会放大，两边留出空间，不会被裁掉。 */
 private val HeaderFocusRoom = 8.dp

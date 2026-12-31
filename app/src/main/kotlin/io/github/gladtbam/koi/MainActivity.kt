@@ -83,7 +83,13 @@ class MainActivity : ComponentActivity() {
         KoiThemeSetting.applyWindowBackground(this)
         val effects =
             settings.settings.map {
-                InterfaceEffects(it.animations, it.backdropFollowsFocus, it.simpleInterface, it.strongFocus)
+                InterfaceEffects(
+                    it.animations,
+                    it.backdropFollowsFocus,
+                    it.simpleInterface,
+                    it.strongFocus,
+                    it.headerClock,
+                )
             }
         setContent {
             val style = savedKoiThemeStyle()

@@ -51,7 +51,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -80,9 +79,7 @@ import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.NetworkImage
-import io.github.gladtbam.koi.core.ui.clockFormat
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
-import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loopItem
 import io.github.gladtbam.koi.core.ui.loopsAround
 import io.github.gladtbam.koi.core.ui.notSpoken
@@ -91,7 +88,6 @@ import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.unlessDisabled
-import java.util.Date
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 
@@ -119,8 +115,6 @@ private const val NUMBER_OFFSET = 0.04f
 
 /** 按钮排成一行放不下时（界面调大了）一起缩小的比例，见 [osdButtonScale]。 */
 private val LocalOsdButtonScale = compositionLocalOf { 1f }
-
-private const val CLOCK_TICK_MS = 1_000L
 
 /**
  * 控制栏：顶部是标题和时钟，底部是进度条、时间和按钮；上下两块从屏幕边缘向里渐隐，不再是两条整块的色带。
@@ -326,31 +320,6 @@ internal fun osdSecondaryColor(): Color = KoiTheme.colors.playerTextSecondary
 
 /** 控制栏上的文字加一层阴影，遮罩很淡时在亮画面上也看得清。 */
 internal fun osdStyle(style: TextStyle): TextStyle = style.copy(shadow = OnVideoTextShadow)
-
-/** 右上角的时钟和“结束于”。时间格式跟随系统的 12/24 小时设置。 */
-@Composable
-internal fun Clock(remainingMillis: Long?, speed: Float, sleepTimer: SleepTimer?) {
-    val context = LocalContext.current
-    val format = remember(context) { clockFormat(context) }
-    val now = rememberNow(CLOCK_TICK_MS)
-    Column(horizontalAlignment = Alignment.End) {
-        Text(text = format.format(Date(now)), style = osdStyle(MaterialTheme.typography.headlineMedium))
-        // 变速播放时在“结束于”前面写上速度，结束时间已经按速度算过；定了睡眠定时也写上
-        val speedLabel = if (speed != 1f) speedText(speed) else null
-        val sleepLabel = sleepTimer?.let { sleepTimerText(it, now) }
-        val endsAtLabel = remainingMillis?.let {
-            stringResource(R.string.player_ends_at, format.format(Date(OsdTime.endsAtMillis(now, it, speed))))
-        }
-        val labels = listOfNotNull(speedLabel, sleepLabel, endsAtLabel)
-        if (labels.isNotEmpty()) {
-            Text(
-                text = joinWithDot(labels),
-                style = osdStyle(MaterialTheme.typography.titleMedium),
-                color = osdSecondaryColor(),
-            )
-        }
-    }
-}
 
 /** 一直都有的按钮：后退、播放暂停、停止、前进，字幕、音轨、画面比例、速度、睡眠定时、跳到指定时间、播放信息、更多。 */
 private const val OSD_FIXED_BUTTONS = 12

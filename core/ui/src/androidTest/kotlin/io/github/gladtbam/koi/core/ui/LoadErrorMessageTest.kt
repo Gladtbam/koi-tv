@@ -8,7 +8,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.unit.dp
+import io.github.gladtbam.koi.core.model.ServerDown
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import org.junit.Assert.assertEquals
@@ -65,5 +68,26 @@ class LoadErrorMessageTest {
         inDrawer = false
         screen.compose.waitForIdle()
         assertEquals(1, retried)
+    }
+
+    @Test
+    fun 连不上时写着使用说明的地址_别的错误和服务器正在重启时不写() {
+        var error by mutableStateOf(ServerError.UNREACHABLE)
+        var down by mutableStateOf<ServerDown?>(null)
+        var address = ""
+        screen.show {
+            address = stringResource(R.string.ui_connection_help_url).substringAfter("://")
+            CompositionLocalProvider(LocalServerDown provides down) { LoadErrorMessage(error, {}) }
+        }
+        screen.node(address).assertIsDisplayed()
+
+        down = ServerDown.RESTARTING
+        screen.compose.waitForIdle()
+        screen.node(address).assertDoesNotExist()
+
+        down = null
+        error = ServerError.ITEM_NOT_FOUND
+        screen.compose.waitForIdle()
+        screen.node(address).assertDoesNotExist()
     }
 }

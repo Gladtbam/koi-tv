@@ -38,7 +38,7 @@ val LocalReconnections = compositionLocalOf { 0 }
 /** 还停在连不上的提示 [error] 上时，服务器重新连得上了就自动重试，不用再按一次，见 [LocalReconnections]。 */
 @Composable
 fun RetryWhenReconnected(error: ServerError, onRetry: () -> Unit) {
-    if (!error.isUnreachable && error != ServerError.SECURE_CONNECTION_FAILED) return
+    if (!error.isAboutConnection) return
     val reconnections = LocalReconnections.current
     val before = remember { reconnections }
     LaunchedEffect(reconnections) { if (reconnections != before) onRetry() }
@@ -72,6 +72,7 @@ fun LoadErrorMessage(
         primaryAction = StatusAction(stringResource(R.string.ui_retry), onRetry),
         secondaryAction = secondaryAction,
         takesFocus = takesFocus,
+        footer = { ConnectionHelp(error) },
     )
 }
 
@@ -88,6 +89,8 @@ fun StatusMessage(
     secondaryAction: StatusAction? = null,
     loading: Boolean = false,
     takesFocus: Boolean = true,
+    /** 按钮下面的内容，不能获得焦点。 */
+    footer: @Composable () -> Unit = {},
 ) {
     val primaryFocus = remember { FocusRequester() }
     val secondaryFocus = remember { FocusRequester() }
@@ -122,6 +125,7 @@ fun StatusMessage(
                     }
                 }
             }
+            footer()
         }
     }
 }

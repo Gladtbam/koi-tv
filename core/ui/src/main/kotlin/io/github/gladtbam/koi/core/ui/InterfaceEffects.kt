@@ -21,6 +21,8 @@ data class InterfaceEffects(
     val simple: Boolean = false,
     /** 选中的卡片用更醒目的边框，见 [cardFocusBorder]。 */
     val strongFocus: Boolean = false,
+    /** 首页和媒体库的右上角显示时间，见 [HeaderClock]。 */
+    val headerClock: Boolean = true,
 )
 
 val LocalInterfaceEffects = staticCompositionLocalOf { InterfaceEffects() }

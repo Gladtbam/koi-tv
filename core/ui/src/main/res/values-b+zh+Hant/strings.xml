@@ -57,6 +57,9 @@
 
     <!-- 讀取失敗 -->
     <string name="ui_loading">正在載入…</string>
+    <string name="ui_connection_help">用手機掃碼，查看連不上時怎麼辦</string>
+    <string name="ui_guide_url">https://gladtbam.github.io/koi-tv/</string>
+    <string name="ui_connection_help_url">https://gladtbam.github.io/koi-tv/help</string>
     <string name="ui_retry">重試</string>
     <string name="ui_error_server_restarting">伺服器正在重新啟動，請稍候。</string>
     <string name="ui_error_server_stopped">伺服器剛剛關閉，可能正在重新啟動。請稍候，或確認伺服器已經啟動。</string>

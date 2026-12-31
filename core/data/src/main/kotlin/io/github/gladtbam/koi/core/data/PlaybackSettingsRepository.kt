@@ -82,6 +82,8 @@ data class PlaybackSettings(
     val simpleInterface: Boolean = false,
     /** 选中的卡片用更粗、更显眼的边框。 */
     val strongFocus: Boolean = false,
+    /** 首页和媒体库的右上角显示时间。 */
+    val headerClock: Boolean = true,
     /** 首页、媒体库这些页面的背景图，跟着焦点所在的卡片换。 */
     val backdropFollowsFocus: Boolean = true,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */

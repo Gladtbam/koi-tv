@@ -104,6 +104,8 @@
     <string name="settings_title_display_original_detail">Items without an original title keep the localized one</string>
     <string name="settings_title_display_both">Both</string>
     <string name="settings_title_display_both_detail">The original title goes on the second line of the card; episode cards show only the localized one</string>
+    <string name="settings_header_clock">Show the time</string>
+    <string name="settings_header_clock_detail">At the top right of the home page and libraries</string>
     <string name="settings_strong_focus">Stronger focus highlight</string>
     <string name="settings_strong_focus_detail">The selected card gets a thicker border in the theme\'s accent color, easier to see from far away</string>
     <string name="settings_simple_interface">Simple interface</string>
@@ -713,6 +715,9 @@
     <string name="connection_smooth">Smooth</string>
     <string name="connection_may_stutter">May stutter</string>
     <string name="connection_too_slow">Too slow</string>
+    <string name="settings_guide">User guide</string>
+    <string name="settings_guide_detail">Scan with your phone to read it</string>
+    <string name="settings_guide_scan">Scan with your phone to open the user guide</string>
     <string name="settings_device">Device capabilities</string>
     <string name="settings_device_detail">Which video, HDR and audio formats this device can play</string>
     <string name="device_title">Device capabilities</string>

@@ -100,6 +100,15 @@ internal fun InterfaceSettingsPage(
         }
         item {
             SwitchSettingRow(
+                title = stringResource(R.string.settings_header_clock),
+                checked = state.playback.headerClock,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(headerClock = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "headerClock"),
+                detail = stringResource(R.string.settings_header_clock_detail),
+            )
+        }
+        item {
+            SwitchSettingRow(
                 title = stringResource(R.string.settings_strong_focus),
                 checked = state.playback.strongFocus,
                 onChange = { enabled -> viewModel.updatePlayback { it.copy(strongFocus = enabled) } },

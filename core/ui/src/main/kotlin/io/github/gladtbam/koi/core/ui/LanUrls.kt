@@ -36,14 +36,21 @@ fun LanUrls(
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         urls.forEach { url ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                QrCodeImage(url, size = if (urls.size == 1 && !compact) QrSize else SmallQrSize)
-                Text(text = url, style = style)
-            }
+            ScannableUrl(url, compact = compact || urls.size > 1) { Text(text = url, style = style) }
         }
+    }
+}
+
+/** [url] 的二维码，右边是 [text]，里面要写出地址：扫不了时可以自己输入，读屏也念它。 */
+@Composable
+fun ScannableUrl(url: String, modifier: Modifier = Modifier, compact: Boolean = false, text: @Composable () -> Unit) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        QrCodeImage(url, size = if (compact) SmallQrSize else QrSize)
+        text()
     }
 }
 

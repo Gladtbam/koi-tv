@@ -50,6 +50,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CertificateDialog
+import io.github.gladtbam.koi.core.ui.ConnectionHelp
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.connectionText
 import io.github.gladtbam.koi.core.ui.focusLine
@@ -191,6 +192,8 @@ internal fun ServerSelectContent(
                             Text(text = stringResource(R.string.login_discover_again))
                         }
                     }
+                    // 不能获得焦点，放在右边最下面的话超出屏幕时滚不到
+                    uiState.error?.let { ConnectionHelp(it) }
                 }
                 // 界面调大后放不下时能往下滚
                 Column(

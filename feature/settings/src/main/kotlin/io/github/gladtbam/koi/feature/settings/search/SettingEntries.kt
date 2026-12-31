@@ -115,6 +115,12 @@ private fun interfaceEntries(): List<SettingEntry> {
         SettingEntry(SettingsCategory.INTERFACE, "titleDisplay", R.string.settings_title_display),
         SettingEntry(
             SettingsCategory.INTERFACE,
+            "headerClock",
+            R.string.settings_header_clock,
+            R.string.settings_header_clock_detail,
+        ),
+        SettingEntry(
+            SettingsCategory.INTERFACE,
             "strongFocus",
             R.string.settings_strong_focus,
             R.string.settings_strong_focus_detail,
@@ -494,4 +500,5 @@ private fun aboutEntries() = listOf(
         { it.errorReports },
     ),
     SettingEntry(SettingsCategory.ABOUT, "resetSettings", R.string.settings_reset, R.string.settings_reset_detail),
+    SettingEntry(SettingsCategory.ABOUT, "guide", R.string.settings_guide, R.string.settings_guide_detail),
 ) + ABOUT_LINKS.map { SettingEntry(SettingsCategory.ABOUT, it.destination.name, it.title, it.detail) }
