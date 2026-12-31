@@ -30,6 +30,29 @@ class WholeFlowTest {
     }
 
     @Test
+    fun 在首页的卡片上按播放键直接播放_在详情页按住返回键回到首页() {
+        koi.open()
+        val viewer = koi.viewer
+        val film = FakeEmbyServer.FILM_NAME
+        koi.server.requests.clear()
+        viewer.moveTo(film, KeyEvent.KEYCODE_DPAD_DOWN)
+        viewer.press(KeyEvent.KEYCODE_MEDIA_PLAY)
+        koi.waitForPicture()
+        assertFalse(
+            "先打开了详情页",
+            "GET /Users/${FakeEmbyServer.USER}/Items/${FakeEmbyServer.FILM}/Similar" in koi.server.requests,
+        )
+        viewer.leavePlayer(film)
+
+        viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        viewer.waitForFocus(koi.string(DetailR.string.detail_play))
+        viewer.hold(KeyEvent.KEYCODE_BACK)
+        viewer.waitForFocus(film)
+        // 松开时没有再返回一次：再返回就要问要不要退出了
+        assertFalse(viewer.labels().any { koi.string(R.string.exit_title) in it })
+    }
+
+    @Test
     fun 服务器说要重启时写明_恢复后自动重试() {
         koi.server.pushes = true
         try {

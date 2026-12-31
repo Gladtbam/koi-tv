@@ -37,11 +37,15 @@ fun ProvideShownTitles(
     CompositionLocalProvider(LocalShownTitles provides value, content = content)
 }
 
-/** [content] 里是别的服务器上的内容：不能拿它们的 ID 去问当前的服务器，单集的剧名只显示译名。 */
+/** [content] 里是别的服务器上的内容：不能拿它们的 ID 去问当前的服务器，单集的剧名只显示译名。按播放键也不能直接播。 */
 @Composable
-fun OtherServerTitles(content: @Composable () -> Unit) {
+fun OtherServerItems(content: @Composable () -> Unit) {
     val current = LocalShownTitles.current
-    CompositionLocalProvider(LocalShownTitles provides ShownTitles(current.display), content = content)
+    CompositionLocalProvider(
+        LocalShownTitles provides ShownTitles(current.display),
+        LocalPlayItem provides null,
+        content = content,
+    )
 }
 
 /** 作品的名字：单集和季是所属的剧名，其他是自己的名字。 */

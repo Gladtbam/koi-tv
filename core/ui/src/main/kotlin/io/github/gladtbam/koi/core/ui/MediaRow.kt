@@ -44,7 +44,7 @@ fun MediaRow(
     ActionListItem(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier,
+        modifier = modifier.playsOnPlayKey(item),
         headlineContent = { Text(workTitle(item), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Column {

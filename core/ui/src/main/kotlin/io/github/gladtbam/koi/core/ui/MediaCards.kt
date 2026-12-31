@@ -86,7 +86,7 @@ fun PosterCard(
         ),
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier,
+        modifier = modifier.playsOnPlayKey(item),
     ) {
         MediaImage(image = item.poster, fallbackText = workTitle(item))
         if (isNew) NewBadge()
@@ -122,7 +122,7 @@ fun ThumbCard(
         state = if (isNew) stringResource(R.string.ui_spoken_new) else timeLeft ?: progressText(item),
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier,
+        modifier = modifier.playsOnPlayKey(item),
     ) {
         MediaImage(image = item.thumb, fallbackText = workTitle(item))
         if (isNew) NewBadge()
@@ -155,7 +155,7 @@ fun EpisodeCard(
         subtitle = joinWithDot(listOfNotNull(number, runtime)).ifEmpty { null },
         state = if (item.played) stringResource(R.string.ui_played) else progressText(item),
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.playsOnPlayKey(item),
         onLongClick = onLongClick,
     ) {
         MediaImage(image = item.thumb, fallbackText = item.name)
@@ -180,7 +180,7 @@ fun MissingEpisodeCard(item: MediaItem, airDate: String?, onClick: () -> Unit, m
         subtitle = joinWithDot(listOfNotNull(number, airDate)).ifEmpty { null },
         state = state,
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.onPlayKey(onClick),
         titleColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         MediaImage(image = item.thumb, fallbackText = item.name, modifier = Modifier.alpha(MISSING_IMAGE_ALPHA))

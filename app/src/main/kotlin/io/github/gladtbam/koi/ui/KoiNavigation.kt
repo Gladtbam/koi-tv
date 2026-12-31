@@ -224,6 +224,7 @@ internal fun KoiNavigation(root: NavKey, onReconnected: () -> Unit, promptsSuppr
         }
     }
     ExitPrompt(atRoot = backStack.size <= 1)
+    LongBackEffect(enabled = root is HomeKey && backStack.size > 1) { backStack.openTopLevel(null) }
     NavDisplay(
         backStack = backStack,
         // 卡顿时连按的几次返回会在同一帧里处理，这时页面还没更新，会多弹一次；第一页不能弹掉，NavDisplay 会崩溃
@@ -232,6 +233,11 @@ internal fun KoiNavigation(root: NavKey, onReconnected: () -> Unit, promptsSuppr
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
             remember { leavingPageHiddenFromScreenReader() },
+            rememberPlayKeyDecorator(
+                page = { backStack.lastOrNull() },
+                onPlay = ::play,
+                onOpenItem = { backStack.openMediaItem(it) },
+            ),
         ),
         transitionSpec = { pageTransition(effects.animations) },
         popTransitionSpec = { pageTransition(effects.animations) },

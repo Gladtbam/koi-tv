@@ -29,12 +29,19 @@ internal class Viewer {
         onMain { ViewRootForTest.onViewCreatedCallback = { roots += it } }
     }
 
-    fun press(vararg keyCodes: Int) = keyCodes.forEach { keyCode ->
+    fun press(vararg keyCodes: Int) = keyCodes.forEach { send(it, KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP) }
+
+    /** 按住 [keyCode]，收到两次重复才松开。 */
+    fun hold(keyCode: Int) =
+        send(keyCode, KeyEvent.ACTION_DOWN, KeyEvent.ACTION_DOWN, KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)
+
+    private fun send(keyCode: Int, vararg actions: Int) {
         val downTime = SystemClock.uptimeMillis()
-        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+        actions.forEachIndexed { index, action ->
+            val repeat = if (action == KeyEvent.ACTION_DOWN) index else 0
             val event = KeyEvent(
-                downTime, SystemClock.uptimeMillis(), action, keyCode, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
-                InputDevice.SOURCE_DPAD,
+                downTime, SystemClock.uptimeMillis(), action, keyCode, repeat, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                0, InputDevice.SOURCE_DPAD,
             )
             check(instrumentation.uiAutomation.injectInputEvent(event, true)) { "系统没有收下 $event" }
         }

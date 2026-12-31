@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.onPlayKey
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.seriesTitle
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -50,7 +51,20 @@ fun DetailScreen(
     val actionFailed by viewModel.actionFailed.collectAsStateWithLifecycle()
     val related by viewModel.related.collectAsStateWithLifecycle()
     val focusMemory = rememberFocusMemory()
-    Surface(modifier = modifier.fillMaxSize().announced(uiState.spokenTitle()).focusMemoryContainer(focusMemory)) {
+    Surface(
+        modifier = modifier
+            .fillMaxSize()
+            .announced(uiState.spokenTitle())
+            .focusMemoryContainer(focusMemory)
+            // 焦点不在别的作品上时，和按“播放”一样
+            .onPlayKey {
+                when (uiState) {
+                    is DetailUiState.Playable -> viewModel.playRequest(fromStart = false)
+                    is DetailUiState.Series -> viewModel.seriesPlayRequest()
+                    else -> null
+                }?.let(onPlay)
+            },
+    ) {
         when (val state = uiState) {
             DetailUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading), loading = true)
             is DetailUiState.Error -> LoadErrorMessage(state.error, viewModel::retry)

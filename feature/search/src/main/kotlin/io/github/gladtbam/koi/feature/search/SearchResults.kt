@@ -22,7 +22,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.LOADING_SPEECH_DELAY_MS
-import io.github.gladtbam.koi.core.ui.OtherServerTitles
+import io.github.gladtbam.koi.core.ui.OtherServerItems
 import io.github.gladtbam.koi.core.ui.PersonCard
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
@@ -79,7 +79,7 @@ internal fun LazyListScope.searchResults(
     if (uiState.content == SearchContent.Loading) return
     uiState.others.forEach { other ->
         items(other.rows, key = { "${other.account}/${it.category.name}" }) { row ->
-            OtherServerTitles {
+            OtherServerItems {
                 ResultRow(
                     row = row,
                     title = joinWithDot(listOf(row.category.title(), other.serverName)),

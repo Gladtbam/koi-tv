@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -32,6 +33,8 @@ import io.github.gladtbam.koi.core.ui.ProvideHeldScrolling
 import io.github.gladtbam.koi.core.ui.ProvideInterfaceEffects
 import io.github.gladtbam.koi.core.ui.ProvideShownTitles
 import io.github.gladtbam.koi.ui.KoiApp
+import io.github.gladtbam.koi.ui.LocalLongBack
+import io.github.gladtbam.koi.ui.LongBack
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -55,6 +58,7 @@ class MainActivity : ComponentActivity() {
     lateinit var settings: PlaybackSettingsRepository
 
     private val heldScrolling = HeldScrolling()
+    private val longBack = LongBack()
 
     // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {
@@ -87,7 +91,9 @@ class MainActivity : ComponentActivity() {
             KoiTheme(style = style) {
                 ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) {
                     ProvideInterfaceEffects(effects) {
-                        ProvideHeldScrolling(heldScrolling) { PointerRoot { KoiApp() } }
+                        ProvideHeldScrolling(heldScrolling) {
+                            CompositionLocalProvider(LocalLongBack provides longBack) { PointerRoot { KoiApp() } }
+                        }
                     }
                 }
                 RecreateOnScaleChange()
@@ -112,7 +118,9 @@ class MainActivity : ComponentActivity() {
     // Activity 的公开方法，androidx 只是在自己的类里标了限制
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val dropped = heldScrolling.onKey(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount)
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val dropped = heldScrolling.onKey(event.keyCode, down, event.repeatCount) ||
+            longBack.onKey(event.keyCode, down, event.repeatCount)
         return dropped || super.dispatchKeyEvent(event)
     }
 

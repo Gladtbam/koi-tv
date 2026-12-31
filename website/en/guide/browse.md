@@ -14,6 +14,10 @@ Hold OK on a card on the home page, in a library or in search results, or on an 
 - **Stop listing this show**: only on cards in **Next up**. For a series you gave up after a few episodes. The home page no longer lists its next episode. If you watch the series again later, also on a phone, it comes back by itself. This is remembered only on this TV and separately for each account
 - Remove from **Continue watching**. On Emby the title is only no longer listed, and its progress is kept. Jellyfin has no such feature, so the progress is cleared as well, and the menu says so
 
+## Play with the Play button
+
+If your remote has a Play button, press it on the card of a movie, episode or series to continue from where you stopped, without opening the details page. For a series or a season, the next episode to watch is played, or the first one if you haven't started. If Koi can't tell which episode that is, the details page opens. On a details page, the button does the same as **Play**. It doesn't work on search results from other servers.
+
 ## Looping rows
 
 At the right end of a row of posters, episodes, cast members or buttons, press Right again to go back to the first one. At the left end, press Left again to go to the last one. The player controls work the same way.
@@ -23,6 +27,10 @@ The home page, libraries and the search page have a side bar on the left, so Lef
 ## Back to the top
 
 When you have scrolled more than one screen down on the home page or in a library, Back first returns to the top. Press it again to leave. The same goes for a library where you jumped to a later letter. If you haven't scrolled far, Back leaves right away.
+
+## Hold Back to go to the home page
+
+After opening one page after another, such as from a movie to an actor to another movie, hold Back to go straight to the home page. If a panel is open, close it first. This doesn't apply during playback.
 
 ## Mark for new titles
 
