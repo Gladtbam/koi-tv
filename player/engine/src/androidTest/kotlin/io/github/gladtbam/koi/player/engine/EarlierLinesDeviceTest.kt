@@ -12,6 +12,8 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
@@ -29,6 +31,9 @@ import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
 import io.github.peerless2012.ass.media.type.AssRenderType
 import java.io.File
+import java.io.InterruptedIOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -187,11 +192,17 @@ class EarlierLinesDeviceTest {
         val sample = File(context.cacheDir, "earlier-lines.mkv")
         instrumentation.context.assets.open(sample.name).use { input -> sample.outputStream().use(input::copyTo) }
         val bytes = sample.readBytes()
-        val lines = EarlierLines(connect = { reader(bytes) })
+        // 文件很小，设备忙时可能选好字幕之前就读完了，补来的那句没有机会交出去；真的片子不会。
+        // 所以选好字幕（这时那句也读来了）才放行后面的画面和字幕
+        val chosen = CountDownLatch(1)
+        // 前 1 KB 要用来认格式，那里已经是第一个 Cluster；末尾的索引也要先读
+        val content = 1024L until bytes.indexOf(CUES_ID)
+        val gated = DataSource.Factory { GatedSource(DefaultDataSource(context, false), chosen, content) }
+        val lines = EarlierLines(connect = { reader(bytes) }, run = Runnable::run)
         val fonts = PlaybackFonts(handler.ass::addFont, maxKeptBytes = 1L shl 20)
         val extractors =
             KoiMatroskaExtractor.extractorsFactory(KoiAssSubtitleParserFactory(handler), handler, fonts, lines)
-        val source = ProgressiveMediaSource.Factory(DefaultDataSource.Factory(context), extractors)
+        val source = ProgressiveMediaSource.Factory(gated, extractors)
             .createMediaSource(MediaItem.fromUri(Uri.fromFile(sample)))
         lateinit var player: ExoPlayer
         fun <T> onPlayer(block: () -> T): T {
@@ -209,6 +220,8 @@ class EarlierLinesDeviceTest {
             player.addListener(
                 object : Player.Listener {
                     override fun onTracksChanged(tracks: Tracks) {
+                        val text = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
+                        if (text?.getTrackFormat(0)?.language == language) chosen.countDown()
                         player.trackSelectionParameters =
                             player.trackSelectionParameters.buildUpon().setPreferredTextLanguage(language).build()
                     }
@@ -252,7 +265,42 @@ class EarlierLinesDeviceTest {
         assertEquals(emptyList<Cue>(), cuesWhenResumed("zh", fill = false))
     }
 
+    /** 本地文件 [upstream]，[closed] 这一段要等 [gate] 打开才读得到。 */
+    private class GatedSource(
+        private val upstream: DataSource,
+        private val gate: CountDownLatch,
+        private val closed: LongRange,
+    ) : DataSource by upstream {
+        private var position = 0L
+
+        override fun open(dataSpec: DataSpec): Long {
+            position = dataSpec.position
+            return upstream.open(dataSpec)
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            var most = length.toLong()
+            if (position < closed.first) {
+                most = minOf(most, closed.first - position)
+            } else if (position in closed) {
+                try {
+                    gate.await(10, TimeUnit.SECONDS)
+                } catch (_: InterruptedException) {
+                    // 跳转时播放器这样让正在读的停下
+                    throw InterruptedIOException()
+                }
+            }
+            return upstream.read(buffer, offset, most.toInt()).also { if (it > 0) position += it }
+        }
+    }
+
+    /** [id] 最后一次出现的位置；文件开头的 SeekHead 里也写着它。 */
+    private fun ByteArray.indexOf(id: ByteArray): Long =
+        indices.last { start -> id.indices.all { getOrNull(start + it) == id[it] } }.toLong()
+
     private companion object {
+        val CUES_ID = byteArrayOf(0x1C, 0x53, 0xBB.toByte(), 0x6B)
+
         const val VIDEO = 1
         const val ASS = 3
         const val SRT = 4
