@@ -79,7 +79,7 @@ class ItemEndingTest {
             }
             override suspend fun expireSession() = Unit
         }
-        switcher = ItemSwitcher(PlaybackRequest("e1"), backgroundScope, library, upNext, host)
+        switcher = ItemSwitcher(PlaybackRequest("e1"), backgroundScope, upNext, host)
         sleep = SleepCountdown(backgroundScope, onChange = { _, _ -> }, setVolume = {}, onTimeUp = {})
         ending = ItemEnding(
             stage,

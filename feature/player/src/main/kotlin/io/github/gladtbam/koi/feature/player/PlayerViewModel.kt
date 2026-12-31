@@ -243,7 +243,6 @@ class PlayerViewModel @AssistedInject constructor(
     private val switcher: ItemSwitcher = ItemSwitcher(
         request,
         viewModelScope,
-        libraryService,
         upNext,
         object : ItemSwitcher.Host {
             override val filmParts get() = stage.filmParts

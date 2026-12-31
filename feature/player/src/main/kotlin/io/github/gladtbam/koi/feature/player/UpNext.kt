@@ -47,6 +47,8 @@ internal class UpNext(
     /** 同一合集里的下一部电影。 */
     private val nextMovie: suspend (Session, itemId: String) -> ServerResult<MediaItem?>,
 ) {
+    val episodes = EpisodeOrder(library, settings)
+
     /** 没有、还没找到或者没找成时为 null。 */
     private var item: NextItem? = null
 
@@ -81,7 +83,7 @@ internal class UpNext(
             failed = false
             job = scope.launch {
                 val result = when {
-                    seriesId != null -> library.nextEpisode(session, seriesId, currentId)
+                    seriesId != null -> episodes.next(session, seriesId, current)
                     settings.settings.first().autoPlayCollection -> nextMovie(session, currentId)
                     else -> return@launch
                 }

@@ -38,6 +38,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     remoteKeyBindings = mapOf(183 to "STOP"),
     remoteLongPressBindings = mapOf(23 to "NIGHT_MODE"),
     autoPlayNext = false,
+    skipSpecials = true,
     autoPlayCollection = true,
     suggestAfterPlay = false,
     showMissingEpisodes = true,

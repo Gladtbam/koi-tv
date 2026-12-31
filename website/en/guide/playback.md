@@ -56,6 +56,8 @@ If the server has no intro or credits data and the chapter names don't help eith
 
 When an episode ends, the next one starts right away with the same audio and subtitle choices. If you turn off **Settings → Playback → Auto-play next episode**, playback stops at the end of the episode.
 
+If the server knows where specials belong, it places them between regular episodes or at the end of a season, and Koi plays them in that order. Turn on **Settings → Playback → Skip specials between episodes**, and auto-play and the previous and next buttons only go to regular episodes. If you choose a special yourself, nothing is skipped, and the specials after it keep playing. It is off by default. It doesn't affect playback queues sent from your phone or watching together.
+
 Shortly before the end, Koi loads the details of the next episode and the start of its video, so the picture appears faster. Devices with little memory only load the details in advance. An episode that needs server transcoding isn't loaded in advance, and its subtitles are only requested when it starts.
 
 ## Auto-play next movie in collection

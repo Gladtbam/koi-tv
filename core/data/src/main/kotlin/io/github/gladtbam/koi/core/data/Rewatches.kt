@@ -164,14 +164,9 @@ class Rewatches internal constructor(
     /** 上一集看完了，或者那一集在服务器上找不到了：找到接下来的一集记下。后面没有了、整部剧都不在了时，重看结束。 */
     private suspend fun locate(session: Session, rewatch: Rewatch): ServerResult<MediaItem?> {
         val found = if (rewatch.finished) {
-            nextRegular(session, rewatch)
+            library.nextRegularEpisode(session, rewatch.seriesId, rewatch.position)
         } else {
-            library.regularEpisodeAfter(
-                session,
-                rewatch.seriesId,
-                rewatch,
-                orItself = true,
-            )
+            library.regularEpisodeAfter(session, rewatch.seriesId, rewatch.position, orItself = true)
         }
         val episode = when {
             found is ServerResult.Success -> found.value
@@ -191,15 +186,7 @@ class Rewatches internal constructor(
         return ServerResult.Success(episode)
     }
 
-    private suspend fun nextRegular(session: Session, rewatch: Rewatch): ServerResult<MediaItem?> {
-        val next = library.nextEpisode(session, rewatch.seriesId, rewatch.episodeId)
-        return when {
-            next is ServerResult.Success && next.value?.isRegular == true -> next
-            next is ServerResult.Failure && next.error != ServerError.ITEM_NOT_FOUND -> next
-            // 后面是特别篇，或者服务器说没有了：Emby 只往后看几集，中间缺得多时也会说没有，按季再找一遍
-            else -> library.regularEpisodeAfter(session, rewatch.seriesId, rewatch, orItself = false)
-        }
-    }
+    private val Rewatch.position get() = EpisodePosition(episodeId, seasonNumber, episodeNumber)
 
     private fun MediaItem.toRewatch(seriesId: String, finished: Boolean, watchedAtMillis: Long = nowMillis()) = Rewatch(
         seriesId = seriesId,

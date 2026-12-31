@@ -146,6 +146,8 @@
     <string name="settings_match_resolution_detail">例如在 4K 電視上播放 1080p 影片時輸出 1080p，由電視放大。切換時畫面可能會黑一兩秒</string>
     <string name="settings_auto_play_next">自動播放下一集</string>
     <string name="settings_auto_play_next_detail">一集播完後直接播放下一集；關閉後播完即離開播放</string>
+    <string name="settings_skip_specials">連播時跳過特別篇</string>
+    <string name="settings_skip_specials_detail">自動播放、按「上一集」或「下一集」時只到正片，特別篇仍可以自己選擇播放</string>
     <string name="settings_auto_play_collection">自動播放合集下一部</string>
     <string name="settings_auto_play_collection_detail">一部電影播完後，依上映順序接著播放同一合集裡的下一部</string>
     <string name="settings_suggest_after_play">播完後顯示接著看什麼</string>

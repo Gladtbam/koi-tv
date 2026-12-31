@@ -60,6 +60,15 @@ internal fun PlaybackSettingsPage(
         }
         item {
             SwitchSettingRow(
+                title = stringResource(R.string.settings_skip_specials),
+                detail = stringResource(R.string.settings_skip_specials_detail),
+                checked = uiState.playback.skipSpecials,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(skipSpecials = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "skipSpecials"),
+            )
+        }
+        item {
+            SwitchSettingRow(
                 title = stringResource(R.string.settings_auto_play_collection),
                 detail = stringResource(R.string.settings_auto_play_collection_detail),
                 checked = uiState.playback.autoPlayCollection,

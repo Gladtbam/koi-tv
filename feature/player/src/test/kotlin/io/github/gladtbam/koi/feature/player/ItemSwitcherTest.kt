@@ -68,7 +68,6 @@ class ItemSwitcherTest {
         switcher = ItemSwitcher(
             PlaybackRequest(itemId = ids.first(), queue = queue, recorded = recorded),
             backgroundScope,
-            library,
             upNext,
             host,
         )

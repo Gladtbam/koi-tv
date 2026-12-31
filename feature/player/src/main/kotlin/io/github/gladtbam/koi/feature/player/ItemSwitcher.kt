@@ -2,7 +2,6 @@ package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.model.FilmParts
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.QueuedItem
@@ -23,7 +22,6 @@ import kotlinx.coroutines.launch
 internal class ItemSwitcher(
     request: PlaybackRequest,
     private val scope: CoroutineScope,
-    private val library: MediaLibraryService,
     private val upNext: UpNext,
     private val host: Host,
 ) : ReportedQueue {
@@ -186,13 +184,7 @@ internal class ItemSwitcher(
         }
         if (waitingFor == Reason.PREVIOUS) return
         launch(Reason.PREVIOUS) {
-            when (
-                val result = library.previousEpisode(
-                    current.session,
-                    seriesId,
-                    current.item.part?.filmId ?: current.item.id,
-                )
-            ) {
+            when (val result = upNext.episodes.previous(current.session, seriesId, current.item)) {
                 is ServerResult.Success ->
                     result.value
                         ?.let { play(it.toRequest(), queue.visit(it.id, before = true)) }

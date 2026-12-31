@@ -68,6 +68,8 @@ data class PlaybackSettings(
     val remoteLongPressBindings: Map<Int, String> = emptyMap(),
     /** 剧集播完后马上播下一集；关掉时播完就退出播放。 */
     val autoPlayNext: Boolean = true,
+    /** 连播和按“上一集”“下一集”时只到正片，不放特别篇。自己选了特别篇来看时不跳。 */
+    val skipSpecials: Boolean = false,
     /** 电影播完后接着播同一个合集里的下一部。 */
     val autoPlayCollection: Boolean = false,
     /** 电影或一部剧的最后一集播完后，列出同一合集的其他作品和相似的影片，见 [AfterPlay]。 */

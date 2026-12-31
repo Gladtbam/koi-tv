@@ -193,6 +193,12 @@ private fun playbackEntries(): List<SettingEntry> {
         ),
         SettingEntry(
             SettingsCategory.PLAYBACK,
+            "skipSpecials",
+            R.string.settings_skip_specials,
+            R.string.settings_skip_specials_detail,
+        ),
+        SettingEntry(
+            SettingsCategory.PLAYBACK,
             "autoPlayCollection",
             R.string.settings_auto_play_collection,
             R.string.settings_auto_play_collection_detail,

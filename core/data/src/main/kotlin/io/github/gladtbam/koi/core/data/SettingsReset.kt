@@ -59,6 +59,7 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "autoFrameRate" to SettingsGroup.PLAYBACK,
     "matchResolution" to SettingsGroup.PLAYBACK,
     "autoPlayNext" to SettingsGroup.PLAYBACK,
+    "skipSpecials" to SettingsGroup.PLAYBACK,
     "autoPlayCollection" to SettingsGroup.PLAYBACK,
     "suggestAfterPlay" to SettingsGroup.PLAYBACK,
     "skipPreferences" to SettingsGroup.PLAYBACK,

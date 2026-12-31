@@ -70,6 +70,16 @@ internal class FakeLibrary : MediaLibraryService by unused() {
     var personItems: suspend (personId: String) -> ServerResult<List<MediaItem>> = { ServerResult.Success(emptyList()) }
     var previousEpisode: suspend (episodeId: String) -> ServerResult<MediaItem?> = { ServerResult.Success(null) }
 
+    /** 按季号列出的单集，[seasons] 和 [episodes] 用。 */
+    var episodesBySeason: Map<Int, List<MediaItem>> = emptyMap()
+
+    override suspend fun seasons(session: Session, seriesId: String) = ServerResult.Success(
+        episodesBySeason.keys.map { MediaItem("season$it", MediaType.SEASON, "第 $it 季", seasonNumber = it) },
+    )
+
+    override suspend fun episodes(session: Session, seriesId: String, seasonId: String) =
+        ServerResult.Success(episodesBySeason.getValue(seasonId.removePrefix("season").toInt()))
+
     override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> {
         detailRequests += itemId
         return details.getValue(itemId)

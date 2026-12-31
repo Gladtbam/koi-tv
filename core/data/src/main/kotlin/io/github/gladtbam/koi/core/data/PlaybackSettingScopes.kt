@@ -25,6 +25,7 @@ internal enum class SettingScope(val section: String?) {
         /** [PlaybackSettings] 的每一项都要在这里，漏了测试会失败。拿不准时归到 [DEVICE]。 */
         val OF_PLAYBACK_SETTINGS: Map<String, SettingScope> = mapOf(
             "autoPlayNext" to PLAYBACK,
+            "skipSpecials" to PLAYBACK,
             "autoPlayCollection" to PLAYBACK,
             "suggestAfterPlay" to PLAYBACK,
             "pauseInfo" to PLAYBACK,
