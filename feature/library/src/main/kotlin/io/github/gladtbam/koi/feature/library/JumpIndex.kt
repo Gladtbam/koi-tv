@@ -21,6 +21,9 @@ class JumpIndex internal constructor(
     val targets: Map<Char, JumpTarget>,
     private val letters: Map<String, Char>,
 ) {
+    /** 整个列表的第一项在哪个字母下。 */
+    val first: Char? = targets.minByOrNull { it.value.serverIndex }?.key
+
     /** 条目属于哪个字母；不在这份名单里时为 null。 */
     fun letterOf(itemId: String?): Char? = itemId?.let(letters::get)
 }

@@ -20,6 +20,10 @@ At the right end of a row of posters, episodes, cast members or buttons, press R
 
 The home page, libraries and the search page have a side bar on the left, so Left opens it there. If you hold the button, the row stops at the end. Release it and press again to go around.
 
+## Back to the top
+
+When you have scrolled more than one screen down on the home page or in a library, Back first returns to the top. Press it again to leave. The same goes for a library where you jumped to a later letter. If you haven't scrolled far, Back leaves right away.
+
 ## Mark for new titles
 
 In **Next up** and **Recently added** on the home page, movies and series added since you last opened Koi have **New** in the corner of the card. The mark disappears after you watch the title, or after three days. It is worked out separately for each account, and nothing is marked the first time you use Koi.

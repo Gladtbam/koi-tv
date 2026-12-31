@@ -45,7 +45,9 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.backToTop
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.isPageAway
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
@@ -179,6 +181,13 @@ internal fun LibraryScreenContent(
         }
     }
 
+    // 按字母跳到了后面，第一部还没读时，回到最上面要跳到它的字母
+    val items = content as? LibraryContent.Items
+    val unreadFirst = remember(items, uiState.jumpIndex) {
+        val first = uiState.jumpIndex?.takeIf { items?.hasEarlier == true }?.first
+        first?.takeIf { letter -> items?.items.orEmpty().none { it.id == uiState.jumpIndex.targets[letter]?.itemId } }
+    }
+
     fun closeFilter() {
         filterOpen = false
         // 筛完没有内容时，焦点交给“清除筛选”按钮；否则回到筛选按钮
@@ -191,7 +200,20 @@ internal fun LibraryScreenContent(
     }
 
     Surface(modifier = modifier.fillMaxSize().announced(title)) {
-        Box(modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .focusMemoryContainer(focusMemory)
+                .backToTop(isFar = { items != null && (unreadFirst != null || gridState.isPageAway) }) {
+                    if (unreadFirst != null) {
+                        actions.onJump(unreadFirst)
+                    } else {
+                        gridState.scrollToItem(0)
+                        withFrameNanos { }
+                        gridFocus.tryRequestFocus()
+                    }
+                },
+        ) {
             // 背景跟着焦点所在的条目换，焦点停稳了才换
             val focusedBackdrop = (content as? LibraryContent.Items)?.items
                 ?.firstOrNull { it.id == focusedItemId }?.backdrop

@@ -29,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,8 +64,10 @@ import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.backToTop
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.isPageAway
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
@@ -74,6 +78,7 @@ import io.github.gladtbam.koi.core.ui.seriesTitle
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenTime
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.workTitle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -192,6 +197,7 @@ private fun HomeRows(
     val focusMemory = rememberFocusMemory()
     val listState = rememberLazyListState()
     val anchor = rememberListAnchor(listState)
+    val firstRow = remember { FocusRequester() }
     // 之后内容刷新时不再恢复：焦点可能已经移到左侧导航上了。焦点所在的卡片没了时见下面的 refocusWhenGone
     RestoreFocusEffect(focusMemory, Unit, takesFocus = takesFocus) {
         // 记住的卡片已经不在了（比如取消了收藏），焦点要放到第一张卡片上：先回到顶部，它才排得出来
@@ -232,6 +238,10 @@ private fun HomeRows(
             // 从左侧导航回来时回到原来那一行（行里再回到原来那张卡片）
             modifier = Modifier
                 .focusMemoryContainer(focusMemory)
+                .backToTop(isFar = { listState.isPageAway }) {
+                    listState.scrollBackTo(0, 0)
+                    firstRow.tryRequestFocus()
+                }
                 .refocusWhenGone(
                     memory = focusMemory,
                     replacement = { focusedCard?.replacementIn(rows, elsewhere)?.let { (row, item) -> "$row/$item" } },
@@ -299,7 +309,11 @@ private fun HomeRows(
                             focusedCard?.takeIf { it.rowKey == rowKey }?.itemId
                         }
                         val title = row.title.text()
-                        CardRow(title = title, state = rowState) {
+                        CardRow(
+                            title = title,
+                            state = rowState,
+                            modifier = if (rowIndex == 0) Modifier.focusRequester(firstRow) else Modifier,
+                        ) {
                             itemsIndexed(row.items, key = { _, item -> item.id }) { itemIndex, item ->
                                 val cardModifier = Modifier
                                     .restorableFocus(

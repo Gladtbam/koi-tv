@@ -1,10 +1,12 @@
 package io.github.gladtbam.koi.feature.home
 
 import android.os.SystemClock
+import android.view.KeyEvent.KEYCODE_BACK
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -99,6 +101,25 @@ class HomeFocusTest {
         screen.assertFocused("甲0")
         screen.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_UP)
         screen.assertFocused("甲2")
+    }
+
+    @Test
+    fun 翻到下面按返回先回到第一行_再按才离开() {
+        rows = List(8) { HomeRow.Items("row$it", RowTitle.Favorites, CardStyle.POSTER, films("$it-")) }
+        var left = 0
+        screen.show {
+            BackHandler { left++ }
+            Content()
+        }
+        // 只往下翻了一行：照原来的，直接离开
+        screen.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_DOWN, KEYCODE_BACK)
+        assertEquals(1, left)
+        repeat(5) { screen.press(KEYCODE_DPAD_DOWN) }
+        screen.press(KEYCODE_BACK)
+        screen.assertFocused("0-1")
+        assertEquals(1, left)
+        screen.press(KEYCODE_BACK)
+        assertEquals(2, left)
     }
 
     @Test
