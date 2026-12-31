@@ -17,9 +17,11 @@ class SoundLossRulesTest {
 
     /** 还接着别的耳机、音箱。 */
     private var others = false
+    private var chosen: SoundOutput? = null
 
-    private fun TestScope.rules(output: SoundOutput = headphones) =
-        SoundLossRules(this, lost::add, hasPersonal = { others }) { currentTime }.apply { onOutput(output) }
+    private fun TestScope.rules(output: SoundOutput = headphones) = SoundLossRules(this, lost::add, hasPersonal = {
+        others
+    }, chosen = { chosen }) { currentTime }.apply { onOutput(output) }
 
     private fun TestScope.settle() = advanceTimeBy(SoundLossRules.SWITCH_GRACE_MS + 1)
 
@@ -63,14 +65,40 @@ class SoundLossRulesTest {
     }
 
     @Test
-    fun `选了从喇叭出声时，接着的耳机断开了不停`() = runTest {
-        val rules = rules(headphones)
-        rules.onOutput(SoundOutput(SoundOutputKind.SPEAKER))
-        advanceTimeBy(60_000)
+    fun `选了从喇叭或 HDMI 出声时，接着的耳机断开了不停`() = runTest {
+        listOf(SoundOutputKind.SPEAKER, SoundOutputKind.HDMI).forEach { kind ->
+            val rules = rules()
+            rules.onHdmi(plugged = true)
+            chosen = SoundOutput(kind).also(rules::onOutput)
+            advanceTimeBy(60_000)
+            rules.onBecomingNoisy()
+            rules.onRemoved(headphones)
+            advanceTimeBy(60_000)
+            assertEquals("$kind", emptyList<SoundLoss>(), lost)
+        }
+    }
+
+    @Test
+    fun `没选过、选的正是断开的耳机时照停，哪怕以为声音从喇叭出`() = runTest {
+        rules(SoundOutput(SoundOutputKind.SPEAKER)).run {
+            advanceTimeBy(60_000)
+            onBecomingNoisy()
+        }
+        chosen = headphones
+        rules().onBecomingNoisy()
+        assertEquals(listOf(SoundLoss.HEADPHONES, SoundLoss.HEADPHONES), lost)
+    }
+
+    @Test
+    fun `选了从 HDMI 出声，HDMI 断开了照停`() = runTest {
+        val hdmi = SoundOutput(SoundOutputKind.HDMI)
+        chosen = hdmi
+        val rules = rules(hdmi)
+        rules.onHdmi(plugged = true)
         rules.onBecomingNoisy()
-        rules.onRemoved(headphones)
-        advanceTimeBy(60_000)
-        assertEquals(emptyList<SoundLoss>(), lost)
+        rules.onHdmi(plugged = false)
+        advanceTimeBy(SoundLossRules.HDMI_GRACE_MS + 1)
+        assertEquals(listOf(SoundLoss.SCREEN), lost)
     }
 
     @Test

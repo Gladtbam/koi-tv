@@ -39,7 +39,7 @@ class CastActivity : ComponentActivity() {
 
     private val viewModel: CastViewModel by viewModels()
     private val soundLoss by lazy {
-        SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutputs.current) { viewModel.onSoundLost(it) }
+        SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutputs) { viewModel.onSoundLost(it) }
     }
 
     // 设置里选的界面语言和界面大小，在创建页面之前换上

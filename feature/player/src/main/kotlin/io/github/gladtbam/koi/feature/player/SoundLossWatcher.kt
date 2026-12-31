@@ -11,11 +11,11 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.SoundOutputKind
+import io.github.gladtbam.koi.player.engine.SoundOutputChoice
 import io.github.gladtbam.koi.player.engine.soundOutput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** 没人在听、在看了，该停下来。 */
@@ -38,10 +38,16 @@ enum class SoundLoss {
 internal class SoundLossWatcher(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val soundOutput: StateFlow<SoundOutput>,
+    private val outputs: SoundOutputChoice,
     onLost: (SoundLoss) -> Unit,
 ) {
-    private val rules = SoundLossRules(scope, onLost, hasPersonal = { connected().any { soundOutput(it).isPersonal } })
+    private val rules =
+        SoundLossRules(
+            scope,
+            onLost,
+            hasPersonal = { connected().any { soundOutput(it).isPersonal } },
+            chosen = { outputs.chosen.value },
+        )
     private val audioManager get() = context.getSystemService(AudioManager::class.java)
     private var registered = false
     private var watching: Job? = null
@@ -83,7 +89,7 @@ internal class SoundLossWatcher(
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             ?.takeIf { it.action == AudioManager.ACTION_HDMI_AUDIO_PLUG }
             ?.let(::onHdmi)
-        watching = scope.launch { soundOutput.collect(rules::onOutput) }
+        watching = scope.launch { outputs.current.collect(rules::onOutput) }
         audioManager.registerAudioDeviceCallback(devices, null)
     }
 
@@ -107,12 +113,14 @@ private val SoundOutput.isPersonal: Boolean
 /**
  * 系统说声音要换到喇叭时马上停。只知道耳机断开了时先等 [SWITCH_GRACE_MS]：从一个蓝牙耳机换到另一个时，系统先断开前一个
  * 再接上后一个；还接着别的耳机、音箱（[hasPersonal]）就不停，和系统的规则一样。
+ * 声音正从用户选的喇叭、HDMI（[chosen]）出来时，系统说的是没在用的耳机，不停。
  * HDMI 断开时先等 [HDMI_GRACE_MS]：换刷新率、功放切换输入时 HDMI 也会断一下再连上，那不是关电视。
  */
 internal class SoundLossRules(
     private val scope: CoroutineScope,
     private val onLost: (SoundLoss) -> Unit,
     private val hasPersonal: () -> Boolean,
+    private val chosen: () -> SoundOutput?,
     private val now: () -> Long = SystemClock::elapsedRealtime,
 ) {
     /** 声音正从哪里出来，在这之前从哪里，什么时候换的。 */
@@ -126,9 +134,8 @@ internal class SoundLossRules(
     private var leaving: Job? = null
 
     fun onBecomingNoisy() {
-        // 接着耳机，声音却是用户选了从喇叭出的：耳机断开对它没有影响
-        val settled = now() - outputChangedAt >= JUST_CHANGED_MS
-        if (output.kind == SoundOutputKind.SPEAKER && settled) return
+        // 选的是 HDMI、断开的也是它时，另有通知，见 [onHdmi]
+        if (output == chosen() && !output.isPersonal) return
         val fromHdmi = when (output.kind) {
             // 声音本来就从 HDMI 出，断开的就是它
             SoundOutputKind.HDMI -> true
