@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import io.github.gladtbam.koi.core.model.PlaybackRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -13,6 +14,13 @@ class ResumeRewindTest {
         assertEquals(0L, ResumeRewind.startPosition(0, seconds = 10))
         // 没开
         assertEquals(600_000L, ResumeRewind.startPosition(600_000, seconds = 0))
+    }
+
+    @Test
+    fun `指定了准确位置的不往回退`() {
+        val request = PlaybackRequest("e1", startPositionMillis = 600_000)
+        assertEquals(590_000L, ResumeRewind.startPosition(request, seconds = 10))
+        assertEquals(600_000L, ResumeRewind.startPosition(request.copy(exactPosition = true), seconds = 10))
     }
 
     @Test

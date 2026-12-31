@@ -22,20 +22,12 @@ internal class SubtitleFiles(
     private val remoteSubtitles: RemoteSubtitleFetcher,
     private val choices: TrackChoices,
     private val notices: NoticeBoard,
+    private val tracks: CurrentTracks,
     private val host: Host,
 ) {
     interface Host {
-        /** 现在播的音轨，正在换成别的时是新的那条。 */
-        fun currentAudio(): Int?
-
-        fun currentSubtitle(): Int?
-
-        fun currentSecondary(): Int?
-
-        /** 在现在的播放器上换成 [subtitle]，null 是关掉。 */
-        fun selectNow(subtitle: Int?)
-
-        fun closeSecondary()
+        /** 正在换成的音轨，没在换时为 null。 */
+        val pendingAudio: Int?
 
         /** 播放器里的轨道按 [PlayingItem.version] 重新对应。 */
         fun rematchTracks()
@@ -50,6 +42,9 @@ internal class SubtitleFiles(
         )
     }
 
+    /** 现在播的音轨，正在换成别的时是新的那条。 */
+    private val currentAudio: Int? get() = host.pendingAudio ?: tracks.audio
+
     /**
      * 服务器下载好了一条：换成多了新字幕的 [updated]，从当前位置换一个播放器接着播，字幕选 [track]，并按剧记下。
      * 序号可能变了：音轨和第二条字幕按特征在新的版本里重新找。
@@ -57,10 +52,10 @@ internal class SubtitleFiles(
     fun useDownloaded(updated: MediaVersion, track: SubtitleTrack) {
         val playing = stage.playing ?: return
         val old = playing.version
-        val audio = host.currentAudio()
+        val audio = currentAudio
         val newAudio = audio?.let { index -> old.audioTracks.firstOrNull { it.index == index } }
             ?.traits()?.closestIn(updated.audioTracks)?.index ?: audio
-        val newSecondary = host.currentSecondary()
+        val newSecondary = tracks.secondary
             ?.let { index -> old.subtitleTracks.firstOrNull { it.index == index } }
             ?.traits()?.closestIn(updated.subtitleTracks.filter { it.index != track.index })?.index
         playing.version = updated
@@ -93,9 +88,9 @@ internal class SubtitleFiles(
         if (!isShowing() || upload.item != SubtitleItem(playing.session.server.id, playing.id)) return
         val files = localSubtitles.load(upload.item)
         if (!isShowing()) return
-        val audio = host.currentAudio()
+        val audio = currentAudio
         // 同名的换成了新的一条，序号也换了
-        val secondary = host.currentSecondary()?.takeIf { index ->
+        val secondary = tracks.secondary?.takeIf { index ->
             !LocalSubtitles.isLocal(index) || files.files.any { it.trackIndex == index }
         }
         use(playing, files)
@@ -107,11 +102,11 @@ internal class SubtitleFiles(
         val playing = stage.playing ?: return
         val item = SubtitleItem(playing.session.server.id, playing.id)
         val index = subtitle.trackIndex
-        val usedAsPrimary = host.currentSubtitle() == index
-        val primary = if (usedAsPrimary) playing.automaticSubtitle else host.currentSubtitle()
+        val usedAsPrimary = tracks.subtitle == index
+        val primary = if (usedAsPrimary) playing.automaticSubtitle else tracks.subtitle
         // 主字幕换成了第二条那条、或者没有主字幕了，第二条也关掉
-        host.currentSecondary()?.let { if (it == index || primary == null || primary == it) host.closeSecondary() }
-        if (usedAsPrimary) host.selectNow(primary)
+        tracks.secondary?.let { if (it == index || primary == null || primary == it) tracks.closeSecondary() }
+        if (usedAsPrimary) tracks.showSubtitle(primary)
         use(playing, ItemSubtitles(playing.localSubtitles.files - subtitle, selectedId = null))
         // 播放器里还有这条轨道，按新的版本重新对应后就不列出来了
         host.rematchTracks()

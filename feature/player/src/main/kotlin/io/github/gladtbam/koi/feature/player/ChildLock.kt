@@ -2,16 +2,19 @@ package io.github.gladtbam.koi.feature.player
 
 import android.view.KeyEvent
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 /**
  * 童锁：开着时遥控器的按键都不起作用，包括返回键、媒体键和音量键，播放照常继续，放完一集接着放下一集。
  * 依次按 [UNLOCK_KEYS] 解锁，每按一个键都提示一次怎么解锁。
  *
  * 按键在 [PlayerActivity] 里先经过这里，再到播放页的控件：加载下一集时播放页上没有接按键的控件，也要挡得住、解得开。
- * 出错和播放结束时由 [PlayerViewModel] 关掉，不会困在错误页上。主页键和电源键归系统，应用拦不住，也不该拦。
+ * 出错和播放结束时自己解开（[follow]），不会困在错误页上。主页键和电源键归系统，应用拦不住，也不该拦。
  *
  * 只在主线程上使用。
  */
@@ -45,6 +48,14 @@ internal class ChildLock {
     fun unlock() {
         _active.value = false
         passed.clear()
+    }
+
+    /** 跟着播放页的情况 [ui]：出错了要能按“重试”“返回”，播放结束了锁也跟着没了。播放中解开时调用 [onUnlocked]，出错时错误页自己会说。 */
+    suspend fun follow(ui: StateFlow<PlayerUiState>, onUnlocked: () -> Unit) = coroutineScope {
+        launch { ui.collect { if (it.isStopped) unlock() } }
+        active.drop(1).collect { locked ->
+            if (!locked && (ui.value as? PlayerUiState.Ready)?.error == null) onUnlocked()
+        }
     }
 
     fun hint() {

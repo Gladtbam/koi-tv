@@ -81,5 +81,12 @@ internal class DisplaySwitching(
             )
             return target.takeIf { it.frameRate != null || it.width != null }
         }
+
+        /** 刚开始播放、屏幕还没换好时，播放信息里写的。 */
+        fun startingSwitch(target: DisplayTarget?, settings: PlaybackSettings): FrameRateSwitch = when {
+            target != null -> FrameRateSwitch.Pending
+            settings.autoFrameRate -> FrameRateSwitch.UnknownFrameRate
+            else -> FrameRateSwitch.Disabled
+        }
     }
 }

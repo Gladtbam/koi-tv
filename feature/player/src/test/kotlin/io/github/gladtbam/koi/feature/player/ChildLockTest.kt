@@ -1,6 +1,9 @@
 package io.github.gladtbam.koi.feature.player
 
 import android.view.KeyEvent
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,6 +46,26 @@ class ChildLockTest {
         down(KeyEvent.KEYCODE_DPAD_LEFT, repeat = 1)
         down(KeyEvent.KEYCODE_DPAD_LEFT, repeat = 2)
         assertEquals(8, lock.hints.value)
+    }
+
+    @Test
+    fun `播放中解锁时提示一声，出错和播放结束时直接解开，不提示`() = runTest {
+        val stage = stage()
+        var told = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { lock.follow(stage.ui) { told++ } }
+        lock.lock()
+        press(UP, UP, DOWN, DOWN, KeyEvent.KEYCODE_ENTER)
+        assertEquals(1, told)
+
+        lock.lock()
+        stage.update { it.copy(error = PlayerError.NoMedia) }
+        assertFalse(lock.active.value)
+        assertEquals(1, told)
+
+        stage.update { it.copy(error = null) }
+        lock.lock()
+        stage.ui.value = PlayerUiState.Finished
+        assertFalse(lock.active.value)
     }
 
     @Test

@@ -7,6 +7,32 @@ import io.github.gladtbam.koi.player.engine.TrackLayout
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TrackMatcher
 
+/** 正在播的是哪几条轨道，见 [SelectedTracks]。换播放方式、加字幕的部分只用到这些。 */
+internal interface CurrentTracks {
+    /** 服务器的轨道对应到现在的播放器里的哪条。 */
+    val match: TrackMatch
+
+    /** 现在播的音轨，音轨放不了时为 null。 */
+    val audio: Int?
+
+    /** 选的音轨，放不了时、还没读出文件里的轨道时也算。 */
+    val chosenAudio: Int?
+
+    /** 现在显示的字幕。 */
+    val subtitle: Int?
+
+    /** 同时显示的第二条字幕。 */
+    val secondary: Int?
+
+    /** 在现在的播放器上换音轨。想要的音轨不能播时交给播放器自己选，总比没有声音好。 */
+    fun applyAudio(index: Int?)
+
+    /** 不是用户选的，换成 [index]，不记下；null 是关掉。 */
+    fun showSubtitle(index: Int?)
+
+    fun closeSecondary()
+}
+
 /**
  * 正在播的音轨和字幕。界面上用服务器的序号，这里对应到播放器里的轨道。
  *
@@ -21,7 +47,7 @@ internal class SelectedTracks(
     private val canSwitchViaServer: () -> Boolean,
     /** 播放器选中的音轨或字幕变了，参数表示变的有没有字幕。 */
     private val onChanged: (subtitleChanged: Boolean) -> Unit,
-) {
+) : CurrentTracks {
     /** 现在的播放器；没有播放器时什么都不做。 */
     interface Engine {
         /** null 时交给播放器自己选。 */
@@ -41,21 +67,16 @@ internal class SelectedTracks(
     /** 想要的已经设到播放器上了，之后以播放器实际选中的为准。 */
     private var applied = false
 
-    /** 服务器的轨道对应到现在的播放器里的哪条。 */
-    var match = NO_TRACKS
+    override var match = NO_TRACKS
         private set
 
-    /** 现在播的音轨，音轨放不了时为 null。 */
-    val audio: Int? get() = if (applied) stage.ready?.selectedAudio else wanted.audio
+    override val audio: Int? get() = if (applied) stage.ready?.selectedAudio else wanted.audio
 
-    /** 现在显示的字幕。 */
-    val subtitle: Int? get() = if (applied) stage.ready?.selectedSubtitle else wanted.subtitle
+    override val subtitle: Int? get() = if (applied) stage.ready?.selectedSubtitle else wanted.subtitle
 
-    /** 同时显示的第二条字幕。 */
-    val secondary: Int? get() = if (applied) stage.ready?.selectedSecondarySubtitle else wanted.secondary
+    override val secondary: Int? get() = if (applied) stage.ready?.selectedSecondarySubtitle else wanted.secondary
 
-    /** 选的音轨，放不了时、还没读出文件里的轨道时也算。 */
-    val chosenAudio: Int? get() = if (applied) {
+    override val chosenAudio: Int? get() = if (applied) {
         stage.ready?.selectedAudio ?: wanted.audio
     } else {
         wanted.audio ?: stage.ready?.selectedAudio
@@ -135,19 +156,17 @@ internal class SelectedTracks(
         applySecondary(index)
     }
 
-    /** 不是用户选的，换成 [index]，不记下。 */
-    fun showSubtitle(index: Int?) {
+    override fun showSubtitle(index: Int?) {
         wanted = wanted.copy(subtitle = index)
         applySubtitle(index)
     }
 
-    fun closeSecondary() {
+    override fun closeSecondary() {
         wanted = wanted.copy(secondary = null)
         applySecondary(null)
     }
 
-    /** 想要的音轨不能播时交给播放器自己选，总比没有声音好。 */
-    fun applyAudio(index: Int?) = engine.selectAudio(index?.let { match.audio[it] }?.takeIf { it.supported })
+    override fun applyAudio(index: Int?) = engine.selectAudio(index?.let { match.audio[it] }?.takeIf { it.supported })
 
     /** 想要的字幕不能显示时关掉字幕，不让播放器换成别的语言。 */
     private fun applySubtitle(index: Int?) = engine.selectSubtitle(playable(index))

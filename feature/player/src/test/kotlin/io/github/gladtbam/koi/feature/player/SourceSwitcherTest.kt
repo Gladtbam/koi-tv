@@ -54,9 +54,9 @@ class SourceSwitcherTest {
     private lateinit var plans: PlayPlans
     private lateinit var notices: NoticeBoard
 
-    private val host = object : SourceSwitcher.Host {
-        var subtitle: Int? = 5
-        override var trackMatch = TrackMatch(
+    private val tracks = object : CurrentTracks {
+        override var subtitle: Int? = 5
+        override var match = TrackMatch(
             audio = mapOf(
                 1 to track(supported = true, selected = true),
                 2 to track(supported = true),
@@ -64,19 +64,20 @@ class SourceSwitcherTest {
             ),
             subtitles = emptyMap(),
         )
-
-        override fun currentAudio(): Int? = ready.selectedAudio
-
-        override fun chosenAudio(): Int? = ready.selectedAudio
-
-        override fun currentSubtitle(): Int? = subtitle
-
-        override fun currentSecondary(): Int? = null
+        override val audio get() = ready.selectedAudio
+        override val chosenAudio get() = ready.selectedAudio
+        override val secondary: Int? = null
 
         override fun applyAudio(index: Int?) {
             log += "直接换音轨 $index"
         }
 
+        override fun showSubtitle(index: Int?) = error("换播放方式时不换字幕")
+
+        override fun closeSecondary() = error("换播放方式时不关字幕")
+    }
+
+    private val host = object : SourceSwitcher.Host {
         override suspend fun replacePlayer(
             choice: SourceChoice.Ready,
             audioIndex: Int?,
@@ -112,7 +113,9 @@ class SourceSwitcherTest {
         val choices =
             TrackChoices(memory, LocalSubtitles(folder.newFolder(), io = EmptyCoroutineContext), backgroundScope)
         val sources = SourceChooser(device, server, EmptyCoroutineContext)
-        return SourceSwitcher(stage, backgroundScope, backgroundScope, memory, sources, plans, choices, notices, host)
+        return SourceSwitcher(
+            stage, backgroundScope, backgroundScope, memory, sources, plans, choices, notices, tracks, host,
+        )
     }
 
     private fun TestScope.expect(vararg events: String) {
@@ -150,7 +153,7 @@ class SourceSwitcherTest {
         expect()
         assertTrue(switcher.isSwitching)
         assertTrue(ready.isBuffering)
-        host.subtitle = 6
+        tracks.subtitle = 6
         gate.complete(Unit)
         expect("换成转码 音轨 1 字幕 6 画质 P720_3M")
         assertFalse(switcher.isSwitching)

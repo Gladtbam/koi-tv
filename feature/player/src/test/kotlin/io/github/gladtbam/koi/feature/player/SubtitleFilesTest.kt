@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
+import io.github.gladtbam.koi.player.engine.TrackMatch
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -35,24 +36,27 @@ class SubtitleFilesTest {
     private val playing: PlayingItem get() = stage.playing!!
     private val done = mutableListOf<String>()
 
-    private val host = object : SubtitleFiles.Host {
-        var subtitle: Int? = 3
-        var secondary: Int? = null
-        var fail: ((ServerError) -> Unit)? = null
+    private val tracks = object : CurrentTracks {
+        override val match = TrackMatch(emptyMap(), emptyMap())
+        override val audio = 1
+        override val chosenAudio = 1
+        override var subtitle: Int? = 3
+        override var secondary: Int? = null
 
-        override fun currentAudio(): Int? = 1
+        override fun applyAudio(index: Int?) = error("加字幕时不换音轨")
 
-        override fun currentSubtitle(): Int? = subtitle
-
-        override fun currentSecondary(): Int? = secondary
-
-        override fun selectNow(subtitle: Int?) {
-            done += "换成 $subtitle"
+        override fun showSubtitle(index: Int?) {
+            done += "换成 $index"
         }
 
         override fun closeSecondary() {
             done += "关第二条"
         }
+    }
+
+    private val host = object : SubtitleFiles.Host {
+        var fail: ((ServerError) -> Unit)? = null
+        override var pendingAudio: Int? = null
 
         override fun rematchTracks() {
             done += "重新对应"
@@ -84,6 +88,7 @@ class SubtitleFilesTest {
         ) { _, _ -> },
         TrackChoices(FakePlaybackMemoryRepository(), store, this),
         NoticeBoard(this) {},
+        tracks,
         host,
     )
 
@@ -102,6 +107,14 @@ class SubtitleFilesTest {
     }
 
     @Test
+    fun `正在换音轨时传来字幕，用新选的那条音轨`() = runTest {
+        val added = add("a.srt")
+        host.pendingAudio = 2
+        files().onUploaded(SubtitleUpload(item, listOf(added), emptyList()))
+        assertEquals(listOf("重放 2 ${added.trackIndex} null"), done)
+    }
+
+    @Test
     fun `传给别的集的只存着`() = runTest {
         val added = add("a.srt")
         files().onUploaded(SubtitleUpload(SubtitleItem(testSession.server.id, "e2"), listOf(added), emptyList()))
@@ -114,8 +127,8 @@ class SubtitleFilesTest {
     fun `删掉正在用的那条时换成自动选的，没有别的字幕时第二条也关掉`() = runTest {
         val added = add("a.srt")
         playing.useLocalSubtitles(store.load(item))
-        host.subtitle = added.trackIndex
-        host.secondary = 3
+        tracks.subtitle = added.trackIndex
+        tracks.secondary = 3
         files().delete(added)
         advanceUntilIdle()
         assertEquals(listOf("关第二条", "换成 null", "重新对应"), done)

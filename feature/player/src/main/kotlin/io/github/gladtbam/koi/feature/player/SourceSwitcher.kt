@@ -26,26 +26,11 @@ internal class SourceSwitcher(
     private val plans: PlayPlans,
     private val choices: TrackChoices,
     private val notices: NoticeBoard,
+    private val tracks: CurrentTracks,
     private val host: Host,
 ) : SourceActions {
     /** 播放页要提供的。 */
     interface Host {
-        /** 服务器的轨道对应到现在的播放器里的哪条。 */
-        val trackMatch: TrackMatch
-
-        /** 现在播的音轨，音轨放不了时为 null。 */
-        fun currentAudio(): Int?
-
-        /** 选的音轨，放不了时也算。 */
-        fun chosenAudio(): Int?
-
-        fun currentSubtitle(): Int?
-
-        fun currentSecondary(): Int?
-
-        /** 在现在的播放器上换音轨。 */
-        fun applyAudio(index: Int?)
-
         /**
          * 放掉现在的播放器，从它的位置按 [choice] 接着播，音轨用 [audioIndex]。
          * 真正要换的那一刻才取位置、[subtitle] 和 [secondary]。
@@ -86,7 +71,7 @@ internal class SourceSwitcher(
     val pendingAudio: Int? get() = request?.audioIndex?.takeIf { isSwitching }
 
     /** 选了的音轨，还没换好时也是它。 */
-    val chosenAudio: Int? get() = pendingAudio ?: host.chosenAudio()
+    val chosenAudio: Int? get() = pendingAudio ?: tracks.chosenAudio
 
     /** 还没换好的那一次（只换画质的不算）。这时又换了音轨、画质，要连同它一起重新换，不能把它丢了。 */
     private val pending: Request? get() = request?.takeIf { isSwitching && !it.onlyQuality }
@@ -102,8 +87,8 @@ internal class SourceSwitcher(
      */
     fun switch(
         audioIndex: Int?,
-        subtitle: () -> Int? = host::currentSubtitle,
-        secondary: () -> Int? = host::currentSecondary,
+        subtitle: () -> Int? = { tracks.subtitle },
+        secondary: () -> Int? = { tracks.secondary },
         onSuccess: () -> Unit = {},
         onFailure: (ServerError) -> Unit = ::showError,
     ) {
@@ -184,7 +169,7 @@ internal class SourceSwitcher(
                 autoQuality = plans.loweredForBandwidth,
                 audioOptions = audioOptions(
                     playing.version,
-                    host.trackMatch,
+                    tracks.match,
                     stage.isServerStream,
                     plans.canSwitchViaServer,
                 ),
@@ -219,17 +204,17 @@ internal class SourceSwitcher(
     fun selectAudio(index: Int) {
         val playing = stage.playing ?: return
         choices.audio(playing, index)
-        val playable = !stage.isServerStream && host.trackMatch.audio[index]?.supported == true
+        val playable = !stage.isServerStream && tracks.match.audio[index]?.supported == true
         when {
             // 正在换画质、换解码方式：连同新选的音轨一起重新换
             (isSwitching || qualityJob?.isActive == true) &&
                 !onlyAudio -> pending?.let { again(it, index) } ?: switch(index)
             playable -> {
                 cancel()
-                host.applyAudio(index)
+                tracks.applyAudio(index)
             }
             // 换别的音轨还没换好，又选回正在播的这条
-            index == selectedAudio(host.trackMatch) -> cancel()
+            index == selectedAudio(tracks.match) -> cancel()
             index.forServer() != null && !playing.serverRefused -> {
                 switch(index)
                 onlyAudio = true
@@ -262,7 +247,7 @@ internal class SourceSwitcher(
             playing.qualityBeforeSwitch = null
             return
         }
-        val audio = (if (pending != null) pending.audioIndex else host.chosenAudio()).forServer()
+        val audio = (if (pending != null) pending.audioIndex else tracks.chosenAudio).forServer()
         cancel()
         playing.qualityBeforeSwitch = before
         qualityJob = scope.launch {
@@ -293,9 +278,9 @@ internal class SourceSwitcher(
         notices.whenStarted = null
         stage.update { it.copy(videoDecoding = decoding) }
         switch(
-            if (pending != null) pending.audioIndex else host.currentAudio(),
-            pending?.subtitle ?: host::currentSubtitle,
-            pending?.secondary ?: host::currentSecondary,
+            if (pending != null) pending.audioIndex else tracks.audio,
+            pending?.subtitle ?: { tracks.subtitle },
+            pending?.secondary ?: { tracks.secondary },
             // 连着换了几次的，记最后选的那个
             onSuccess = {
                 applicationScope.launch {

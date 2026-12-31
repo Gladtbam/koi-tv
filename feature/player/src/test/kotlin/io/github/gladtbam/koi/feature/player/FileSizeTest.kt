@@ -11,9 +11,9 @@ import org.junit.Test
 class FileSizeTest {
 
     private val limits = mapOf(
-        "PlayerViewModel.kt" to 884,
-        "PlayerScreen.kt" to 453,
-        "PlayerControls.kt" to 570,
+        "PlayerViewModel.kt" to 803,
+        "PlayerScreen.kt" to 449,
+        "PlayerControls.kt" to 561,
     )
 
     @Test

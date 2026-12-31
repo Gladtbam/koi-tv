@@ -105,4 +105,13 @@ class DisplaySwitchingTest {
         assertNull(DisplaySwitching.targetFor(version, none, StreamQuality.AUTO))
         assertNull(DisplaySwitching.targetFor(mediaVersion(), both, StreamQuality.AUTO))
     }
+
+    @Test
+    fun `刚开始播放时，播放信息写明会不会切换`() {
+        val on = PlaybackSettings(autoFrameRate = true)
+        val off = PlaybackSettings(autoFrameRate = false)
+        assertEquals(FrameRateSwitch.Pending, DisplaySwitching.startingSwitch(film, off))
+        assertEquals(FrameRateSwitch.UnknownFrameRate, DisplaySwitching.startingSwitch(null, on))
+        assertEquals(FrameRateSwitch.Disabled, DisplaySwitching.startingSwitch(null, off))
+    }
 }

@@ -20,6 +20,7 @@ import io.github.gladtbam.koi.core.data.KeyBindings
 import io.github.gladtbam.koi.core.data.ParallelLoadingSetting
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
+import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PlayerKeyHelp
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
@@ -47,7 +48,6 @@ import io.github.gladtbam.koi.core.model.RepeatedSound
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.player.engine.KoiPlayback
@@ -61,7 +61,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -329,16 +328,9 @@ class PlayerViewModel @AssistedInject constructor(
         remoteSubtitles,
         choices,
         notices,
+        tracks,
         object : SubtitleFiles.Host {
-            override fun currentAudio() = sourceSwitcher.pendingAudio ?: tracks.audio
-
-            override fun currentSubtitle() = tracks.subtitle
-
-            override fun currentSecondary() = tracks.secondary
-
-            override fun selectNow(subtitle: Int?) = tracks.showSubtitle(subtitle)
-
-            override fun closeSecondary() = tracks.closeSecondary()
+            override val pendingAudio get() = sourceSwitcher.pendingAudio
 
             override fun rematchTracks() {
                 exoPlayer?.let { events.onTracksChanged(it.currentTracks) }
@@ -372,19 +364,8 @@ class PlayerViewModel @AssistedInject constructor(
         plans,
         choices,
         notices,
+        tracks,
         object : SourceSwitcher.Host {
-            override val trackMatch get() = tracks.match
-
-            override fun currentAudio() = tracks.audio
-
-            override fun chosenAudio() = tracks.chosenAudio
-
-            override fun currentSubtitle() = tracks.subtitle
-
-            override fun currentSecondary() = tracks.secondary
-
-            override fun applyAudio(index: Int?) = tracks.applyAudio(index)
-
             override suspend fun replacePlayer(
                 choice: SourceChoice.Ready,
                 audioIndex: Int?,
@@ -401,9 +382,6 @@ class PlayerViewModel @AssistedInject constructor(
             override suspend fun expireSession() = this@PlayerViewModel.expireSession()
         },
     )
-
-    /** 上次提示过的自动画质；接着播下一集时画质没变就不再提示。 */
-    private var noticedAutoQuality: StreamQuality? = null
 
     override val subtitles: SubtitleActions get() = subtitleControls
     private val subtitleControls = SubtitleControls(
@@ -609,7 +587,7 @@ class PlayerViewModel @AssistedInject constructor(
                 skips.onLoading()
             }
 
-            override suspend fun start(item: LoadedItem) = this@PlayerViewModel.start(item)
+            override suspend fun start(item: LoadedItem) = starter.start(item)
 
             override fun skipUnplayable() = switcher.skipUnplayable()
 
@@ -619,6 +597,41 @@ class PlayerViewModel @AssistedInject constructor(
             }
 
             override suspend fun expireSession(session: Session) = this@PlayerViewModel.expireSession(session)
+        },
+    )
+
+    private val starter = ItemStarter(
+        stage, itemPreparer, plans, choices, tracks, sourceChooser, current, playPause, display, live, night, extras,
+        openings, notices,
+        object : ItemStarter.Host {
+            override val queue get() = switcher.queue
+
+            override fun PlayerUiState.Ready.withLasting() = copy(
+                playbackSpeed = speedControl.chosen,
+                soundOutput = playerFactory.soundOutput.value,
+                sleepTimer = sleepCountdown.timer,
+            )
+
+            override fun onStarting(item: LoadedItem) {
+                // 从这时起手机传来的字幕加给这一集
+                subtitleUploads.target = SubtitleUploadServer.Target(
+                    SubtitleItem(item.session.server.id, item.detail.item.id),
+                    uploadTitle(item.detail.item),
+                )
+            }
+
+            override fun onPrepared(item: LoadedItem, settings: PlaybackSettings) =
+                mediaSession.show(item.detail.item, settings.seekSeconds, queue)
+
+            override fun onStarted(item: LoadedItem) {
+                switcher.onStarted(item.session, item.detail.item)
+                nextItemPreparer.watch(item.session)
+                reporting.keepReporting()
+            }
+
+            override fun onNoMedia() = loader.fail(PlayerError.NoMedia)
+
+            override suspend fun expireSession() = this@PlayerViewModel.expireSession()
         },
     )
 
@@ -649,16 +662,7 @@ class PlayerViewModel @AssistedInject constructor(
         viewModelScope.launch {
             playerFactory.soundOutput.collect { output -> stage.update { it.copy(soundOutput = output) } }
         }
-        viewModelScope.launch {
-            // 出错了要能按“重试”“返回”，播放结束了锁也跟着没了
-            stage.ui.collect { if (it.isStopped) childLock.unlock() }
-        }
-        viewModelScope.launch {
-            // 出错时不提示：错误页自己会说
-            childLock.active.drop(1).collect { locked ->
-                if (!locked && stage.ready?.error == null) notices.show(PlayerNotice.CHILD_LOCK_OFF)
-            }
-        }
+        viewModelScope.launch { childLock.follow(stage.ui) { notices.show(PlayerNotice.CHILD_LOCK_OFF) } }
         // 播放结束到页面关掉之间还有一小会儿，这时手机、一起看的组发来的不再接：由应用另开一页来播，
         // 交给马上就没了的这一页，就等于丢了
         val commands =
@@ -762,91 +766,6 @@ class PlayerViewModel @AssistedInject constructor(
         if (!sourceChooser.playsDirectly(plans.ahead(session, detail, version))) return null
         val source = playbackService.directPlaySource(session, detail.item.id, version)
         return playerFactory.preload(source.url, session.server.baseUrl, source.headers, version.bitrate)
-    }
-
-    private suspend fun start(item: LoadedItem) {
-        val session = item.session
-        val detail = item.detail
-        val request = item.request
-        // 从这时起手机传来的字幕加给这一集
-        subtitleUploads.target = SubtitleUploadServer.Target(
-            SubtitleItem(session.server.id, detail.item.id),
-            uploadTitle(detail.item),
-        )
-        val prepared = itemPreparer.prepare(session, detail, request, plans, choices, previous = playing)
-        if (prepared == null) {
-            loader.fail(PlayerError.NoMedia)
-            return
-        }
-        val playing = prepared.playing
-        val picked = prepared.tracks
-        val version = playing.version
-        val settings = prepared.settings
-        stage.playing = playing
-        current.prepare(settings, prepared.substituteRules)
-        tracks.want(picked.audio, picked.subtitle, picked.secondary)
-        if (picked.audioPicked) picked.audio?.let { choices.audio(playing, it) }
-        if (picked.subtitlePicked) choices.subtitle(playing, picked.subtitle)
-
-        if (plans.quality == null) plans.quality = settings.defaultQuality
-        live.follow(night.applied(settings))
-        playing.autoQuality = AutoQuality.choose(version, item.bandwidth, plans.canTranscodeVideo)
-        val choice = sourceChooser.start(playing, picked.audio, plans)
-        if (choice == null) {
-            expireSession()
-            return
-        }
-        current.use(choice)
-        openings.listen(playing, detail, settings)
-        extras.loadThumbnails(session, playing.id, version)
-        val displayTarget = DisplaySwitching.targetFor(version, settings, plans.currentQuality)
-        val switchDisplay = display.prepare(displayTarget)
-        mediaSession.show(detail.item, settings.seekSeconds, queue)
-        val startPosition = if (request.exactPosition) {
-            request.startPositionMillis
-        } else {
-            ResumeRewind.startPosition(request.startPositionMillis, settings.resumeRewindSeconds)
-        }
-        playPause.resumeRewindSeconds = settings.resumeRewindSeconds
-        val softwareDecoding = sourceChooser.softwareDecoding(version)
-        current.start(playing, startPosition, preloaded = item.video)
-        val ready = prepared.startingState(detail, request).copy(
-            wantsToPlay = playPause.wantsToPlay,
-            audioOptions = tracks.audioOptions(version),
-            subtitleOptions = subtitleOptions(version, tracks.match),
-            serverStream = choice.serverStream,
-            contentFrameRate = displayTarget?.frameRate,
-            trickplay = extras.trickplay,
-            queuedPrevious = queue.hasPrevious,
-            queuedNext = queue.hasNext,
-            playbackSpeed = speedControl.chosen,
-            pictureBrightnessPercent = live.pictureBrightnessPercent,
-            nightAdjusted = night.active,
-            softwareDecoding = softwareDecoding,
-            soundOutput = playerFactory.soundOutput.value,
-            sleepTimer = sleepCountdown.timer,
-            quality = plans.currentQuality,
-            qualityOptions = plans.qualityOptions(version),
-            bandwidth = item.bandwidth?.total,
-            frameRateSwitch = when {
-                displayTarget != null -> FrameRateSwitch.Pending
-                settings.autoFrameRate -> FrameRateSwitch.UnknownFrameRate
-                else -> FrameRateSwitch.Disabled
-            },
-        )
-        stage.show(ready.withAdjustments(live.adjustments))
-        if (switchDisplay) display.begin(displayTarget)
-        val lowered = playing.autoQuality
-        notices.whenStarted = when {
-            queue.hasSkipped -> PlayerNotice.QUEUE_ITEM_SKIPPED
-            lowered != null && lowered != noticedAutoQuality -> PlayerNotice.BANDWIDTH_LOWERED
-            else -> null
-        }
-        noticedAutoQuality = lowered
-        extras.load(session, detail)
-        switcher.onStarted(session, detail.item)
-        nextItemPreparer.watch(session)
-        reporting.keepReporting()
     }
 
     private fun onDisplaySettled(result: FrameRateSwitch?) {
