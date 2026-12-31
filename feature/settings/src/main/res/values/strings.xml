@@ -228,6 +228,8 @@
     <string name="settings_pcm_channels_reported">Channels reported by the device: %1$d</string>
     <string name="settings_pcm_channels_stereo">Stereo</string>
     <string name="settings_pcm_channels_stereo_detail">Doesn\'t affect passthrough or Dolby Digital output</string>
+    <string name="settings_full_depth_audio">Keep 24-bit audio</string>
+    <string name="settings_full_depth_audio_detail">Tracks with more than 16 bits, such as 24-bit FLAC, are output without being reduced to 16 bits. While night mode, dialogue boost, volume changes or another playback speed are in use, output is still 16-bit</string>
     <string name="settings_leading_silence">Silence before sound starts</string>
     <string name="settings_leading_silence_detail">For receivers and soundbars that miss the first moment of sound when playback starts or after seeking: sends silence first. Has no effect with DTS or TrueHD passthrough</string>
     <string name="settings_leading_silence_off">Off</string>

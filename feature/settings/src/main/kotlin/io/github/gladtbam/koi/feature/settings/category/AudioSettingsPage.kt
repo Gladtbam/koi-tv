@@ -117,6 +117,15 @@ internal fun AudioSettingsPage(
             )
         }
         item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_full_depth_audio),
+                detail = stringResource(R.string.settings_full_depth_audio_detail),
+                checked = uiState.playback.fullDepthAudio,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(fullDepthAudio = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "fullDepthAudio"),
+            )
+        }
+        item {
             ChoiceSettingRow(
                 title = stringResource(R.string.settings_leading_silence),
                 value = leadingSilenceText(uiState.playback.leadingSilence),

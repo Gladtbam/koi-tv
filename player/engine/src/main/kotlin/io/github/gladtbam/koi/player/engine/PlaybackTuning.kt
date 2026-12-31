@@ -24,6 +24,8 @@ data class PlaybackTuning(
     val passthrough: AudioPassthrough,
     /** 把不能直通的多声道音轨转成杜比数字输出，设备不支持时不起作用。 */
     val dolbyDigital: Boolean,
+    /** 高于 16 位的音轨按原来的精度输出，见 [FullDepthAudio]。 */
+    val fullDepthAudio: Boolean,
     /** 开始播放、跳转后先送多久静音，见 [LeadingSilenceAudioSink]。 */
     val leadingSilence: LeadingSilence,
 )

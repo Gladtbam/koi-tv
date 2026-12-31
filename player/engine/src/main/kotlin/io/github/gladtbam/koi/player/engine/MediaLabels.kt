@@ -57,7 +57,7 @@ internal object MediaLabels {
         C.ENCODING_PCM_16BIT -> "PCM 16-bit"
         C.ENCODING_PCM_24BIT -> "PCM 24-bit"
         C.ENCODING_PCM_32BIT -> "PCM 32-bit"
-        C.ENCODING_PCM_FLOAT -> "PCM float"
+        C.ENCODING_PCM_FLOAT -> "PCM 32-bit float"
         C.ENCODING_AC3 -> "AC-3"
         C.ENCODING_E_AC3 -> "E-AC-3"
         C.ENCODING_E_AC3_JOC -> "E-AC-3 JOC"

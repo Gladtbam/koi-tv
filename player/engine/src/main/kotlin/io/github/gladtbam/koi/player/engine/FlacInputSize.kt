@@ -12,30 +12,18 @@ import androidx.media3.extractor.FlacStreamMetadata
  * （虫师 S1E24 的 5.1 声道最大 52546 字节），塞不进去时 Media3 会跳过这一帧并重置解码器，接着播放就出错。
  */
 internal object FlacInputSize {
-
-    /** FLAC 数据开头的 "fLaC"，后面是 4 字节的块头，再后面是 STREAMINFO。 */
-    private val STREAM_MARKER = byteArrayOf(0x66, 0x4c, 0x61, 0x43)
-    private const val BLOCK_HEADER_SIZE = 4
-    private const val STREAM_INFO_SIZE = 34
-    private const val STREAM_INFO_BLOCK_TYPE = 0
-
     // 帧头最多 16 字节，每个子帧头最多 2 字节（8 个声道），帧尾 CRC 2 字节，留足余量
     private const val FRAME_OVERHEAD_BYTES = 64
 
     /** [format] 是 FLAC 且能从初始化数据里读出 STREAMINFO 时，返回一帧的最大字节数，否则返回 [Format.NO_VALUE]。 */
     fun of(format: Format): Int {
         if (format.sampleMimeType != MimeTypes.AUDIO_FLAC) return Format.NO_VALUE
-        val data = format.initializationData.firstOrNull() ?: return Format.NO_VALUE
-        return fromInitializationData(data)
+        return FlacStreamInfo.of(format)?.let(::largestFrame) ?: Format.NO_VALUE
     }
 
-    fun fromInitializationData(data: ByteArray): Int {
-        val streamInfoOffset = STREAM_MARKER.size + BLOCK_HEADER_SIZE
-        if (data.size < streamInfoOffset + STREAM_INFO_SIZE) return Format.NO_VALUE
-        if (!data.copyOfRange(0, STREAM_MARKER.size).contentEquals(STREAM_MARKER)) return Format.NO_VALUE
-        // 块头第一个字节的低 7 位是块类型，第一块必须是 STREAMINFO
-        if (data[STREAM_MARKER.size].toInt() and 0x7f != STREAM_INFO_BLOCK_TYPE) return Format.NO_VALUE
-        val info = FlacStreamMetadata(data, streamInfoOffset)
+    fun fromInitializationData(data: ByteArray): Int = FlacStreamInfo.read(data)?.let(::largestFrame) ?: Format.NO_VALUE
+
+    private fun largestFrame(info: FlacStreamMetadata): Int {
         if (info.maxFrameSize > 0) return info.maxFrameSize
         // 编码器没写最大帧大小时按最坏情况算：整帧不压缩原样存放，侧声道多 1 位
         if (info.maxBlockSizeSamples <= 0) return Format.NO_VALUE

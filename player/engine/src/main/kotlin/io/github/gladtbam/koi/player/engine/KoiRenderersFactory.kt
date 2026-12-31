@@ -30,6 +30,7 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  * 3. Koi 的 FFmpeg 只编了常见的几种解码器（见 player/ffmpeg 的 build-ffmpeg.sh），其余格式才用设备自带的解码器。
  *
  * 1 和 3 是 [KoiMediaCodecAudioRenderer] 的两个实例，FFmpeg 排在中间（编成 AC-3 的那个在前）。
+ * 高于 16 位的音轨在 [fullDepth] 让时按原来的精度输出：PCM 的和用 FFmpeg 解码的各多一个渲染器排在前面，用另一个 AudioSink。
  * 选轨时同一条音轨有几个渲染器都能处理的话，用排在前面的。
  *
  * [passthroughAllowed] 返回 false 的压缩音频不直通，改用 FFmpeg 解码：在设置里关掉了，或者在变速播放（见 [KoiPlayback.playbackSpeed]）。
@@ -48,6 +49,8 @@ internal class KoiRenderersFactory(
     private val secondaryOutput: TextOutput,
     private val passthroughAllowed: (mimeType: String?) -> Boolean = { true },
     private val effects: AudioEffects,
+    /** 用户关掉了时为 null。 */
+    private val fullDepth: FullDepthAudio?,
     private val dolbyDigital: DolbyDigitalOutput,
     private val audioDelay: AudioDelay,
     private val leadingSilenceMillis: Int,
@@ -111,12 +114,23 @@ internal class KoiRenderersFactory(
             .setAudioProcessors(effects.pcm.processors.toTypedArray())
             .setAudioOutputProvider(soundOutputs.watching(AudioTrackAudioOutputProvider.Builder(context).build()))
             .build()
-        val silenced = if (leadingSilenceMillis > 0) {
-            LeadingSilenceAudioSink(output, leadingSilenceMillis) { it.read(context) }
-        } else {
-            output
-        }
-        return DelayedAudioSink(silenced, audioDelay)
+        return DelayedAudioSink(output.withLeadingSilence(context), audioDelay)
+    }
+
+    private fun AudioSink.withLeadingSilence(context: Context): AudioSink = if (leadingSilenceMillis > 0) {
+        LeadingSilenceAudioSink(this, leadingSilenceMillis) { it.read(context) }
+    } else {
+        this
+    }
+
+    /** 高于 16 位的声音用的，见 [FullDepthAudioSink]。这种输出 Media3 不让经过 16 位的处理。 */
+    private fun fullDepthSink(context: Context, fullDepth: FullDepthAudio): AudioSink {
+        val output = DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(true)
+            .setAudioOutputProvider(soundOutputs.watching(AudioTrackAudioOutputProvider.Builder(context).build()))
+            .build()
+        val listening = FullDepthAudioSink(output.withLeadingSilence(context), fullDepth) { effects.episodeSound }
+        return DelayedAudioSink(listening, audioDelay)
     }
 
     override fun buildAudioRenderers(
@@ -131,7 +145,7 @@ internal class KoiRenderersFactory(
     ) {
         // 不调用父类：父类只会加 Media3 的 MediaCodecAudioRenderer，再按类名反射加载扩展。
         // 这里换成 Koi 的子类，FFmpeg 由下面直接加，混淆后也不会丢。
-        // 这些渲染器共用同一个 AudioSink：同一时间只有一个音频渲染器在工作
+        // 除了 [fullDepth] 用的，这些渲染器共用同一个 AudioSink：同一时间只有一个音频渲染器在工作
         fun mediaCodecRenderer(directOnly: Boolean, sink: AudioSink = audioSink) = KoiMediaCodecAudioRenderer(
             context,
             getCodecAdapterFactory(),
@@ -156,8 +170,18 @@ internal class KoiRenderersFactory(
         }
         // 片子里就是多声道 PCM 的不用解码，也要编成 AC-3：排在最前面，不然下面那个会直接把 PCM 接走
         encodingSink?.let { out += mediaCodecRenderer(directOnly = true, sink = it) }
+        val fullDepthSink = fullDepth?.let { fullDepthSink(context, it) }
+        // 直通的压缩音频不归它
+        fullDepthSink?.let { sink ->
+            out += PickyAudioRenderer(mediaCodecRenderer(directOnly = true, sink = sink)) {
+                it.sampleMimeType == MimeTypes.AUDIO_RAW && fullDepth.allows(it)
+            }
+        }
         out += mediaCodecRenderer(directOnly = true)
         encodingSink?.let { out += FfmpegAudioRenderer(eventHandler, eventListener, it) }
+        fullDepthSink?.let { sink ->
+            out += PickyAudioRenderer(FfmpegAudioRenderer(eventHandler, eventListener, sink), fullDepth::allows)
+        }
         out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink)
         out += mediaCodecRenderer(directOnly = false)
     }

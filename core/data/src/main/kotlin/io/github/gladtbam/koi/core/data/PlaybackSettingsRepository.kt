@@ -115,6 +115,8 @@ data class PlaybackSettings(
     val dolbyDigitalOutput: Boolean = false,
     /** 解码后的声音最多输出几个声道，直通和编成 AC-3 的不受影响。 */
     val pcmChannels: PcmChannels = PcmChannels.AUTO,
+    /** 高于 16 位的音轨（24 位的 FLAC、TrueHD 等）不降成 16 位输出。音效、变速要按 16 位处理，用着时不起作用。 */
+    val fullDepthAudio: Boolean = true,
     /** 开始播放、跳转后先送多久静音再出声。 */
     val leadingSilence: LeadingSilence = LeadingSilence.OFF,
     /** 从前不分输出设备时调的音画同步，没单独调过的设备还用它，见 [audioDelays]。现在只读不写。 */

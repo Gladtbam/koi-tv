@@ -80,6 +80,7 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "audioPassthrough" to SettingsGroup.AUDIO,
     "dolbyDigitalOutput" to SettingsGroup.AUDIO,
     "pcmChannels" to SettingsGroup.AUDIO,
+    "fullDepthAudio" to SettingsGroup.AUDIO,
     "leadingSilence" to SettingsGroup.AUDIO,
     "dialogueBoost" to SettingsGroup.AUDIO,
     "volumeLeveling" to SettingsGroup.AUDIO,

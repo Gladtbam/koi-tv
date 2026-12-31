@@ -34,11 +34,18 @@ fun maxPcmChannels(context: Context, chosen: AudioDeviceInfo? = null): Int {
 }
 
 /** 接着的几个设备 [devices]（各自能输出几个声道，不知道时为 null）里，出声的多半是哪个：接了蓝牙、USB 或耳机时声音会去那里。 */
-internal fun maxPcmChannels(devices: List<Pair<SoundOutputKind, Int?>>): Int {
-    val active = ACTIVE_FIRST.firstNotNullOfOrNull { kinds ->
-        devices.filter { it.first in kinds }.ifEmpty { null }
-    } ?: devices
-    return maxOf(STEREO, active.mapNotNull { it.second }.maxOrNull() ?: STEREO)
+internal fun maxPcmChannels(devices: List<Pair<SoundOutputKind, Int?>>): Int =
+    maxOf(STEREO, likelyActive(devices).mapNotNull { it.second }.maxOrNull() ?: STEREO)
+
+private fun <T> likelyActive(devices: List<Pair<SoundOutputKind, T>>): List<Pair<SoundOutputKind, T>> =
+    ACTIVE_FIRST.firstNotNullOfOrNull { kinds -> devices.filter { it.first in kinds }.ifEmpty { null } } ?: devices
+
+/** 出声的设备收不收高于 16 位的 PCM，[chosen] 同 [maxPcmChannels]。要问系统的音频服务，不要在主线程调用。 */
+internal fun takesFullDepth(context: Context, chosen: AudioDeviceInfo?): Boolean {
+    if (chosen != null) return takesMoreThan16Bits(chosen.encodings)
+    val audio = context.getSystemService(AudioManager::class.java) ?: return false
+    val devices = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { soundOutput(it).kind to it.encodings }
+    return likelyActive(devices).any { takesMoreThan16Bits(it.second) }
 }
 
 private fun AudioDeviceInfo.pcmChannels(): Int? {

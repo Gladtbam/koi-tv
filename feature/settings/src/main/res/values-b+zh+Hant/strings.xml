@@ -223,6 +223,8 @@
     <string name="settings_pcm_channels_reported">裝置回報的聲道數：%1$d</string>
     <string name="settings_pcm_channels_stereo">立體聲</string>
     <string name="settings_pcm_channels_stereo_detail">不影響直通和轉為杜比數位的音訊</string>
+    <string name="settings_full_depth_audio">保留 24 位元精度</string>
+    <string name="settings_full_depth_audio_detail">24 位元的 FLAC 等音軌不降成 16 位元輸出。開啟了夜間模式、對白增強，調整了音量，或正在變速播放時，仍以 16 位元輸出</string>
     <string name="settings_leading_silence">開頭先送靜音</string>
     <string name="settings_leading_silence_detail">開始播放或快轉倒轉後，擴大機或聲霸聽不到開頭的聲音時，先送一段靜音再出聲。直通 DTS、TrueHD 時不起作用</string>
     <string name="settings_leading_silence_off">關閉</string>

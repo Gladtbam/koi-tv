@@ -32,32 +32,37 @@ internal class AudioEffects(
     val dolbyDigital = Chain()
     private val chains = listOf(pcm, dolbyDigital)
 
+    /** 从不改动声音变成会改动，或者反过来，见 [alters]。在主线程上调用。 */
+    var onAlteringChanged: () -> Unit = {}
+
     var stereoSide: StereoSide = StereoSide.BOTH
-        set(value) {
+        set(value) = altering {
             field = value
             chains.forEach { it.stereoSide.side = value }
         }
 
     var dialogueBoost: DialogueBoost = DialogueBoost.OFF
-        set(value) {
+        set(value) = altering {
             field = value
             chains.forEach { it.dialogueBoost.level = value }
         }
 
     var nightMode: Boolean = false
-        set(value) {
+        set(value) = altering {
             field = value
             chains.forEach { it.nightMode.enabled = value }
         }
 
     var volumeBoostDb: Int = 0
-        set(value) {
+        set(value) = altering {
             field = value
             chains.forEach { it.volumeBoost.boostDb = value }
         }
 
     /** 见 [VolumeLeveler]。 */
-    var volumeLeveling: Boolean by leveler::enabled
+    var volumeLeveling: Boolean
+        get() = leveler.enabled
+        set(value) = altering { leveler.enabled = value }
 
     /** 以前量到的响度，开始播放之前设。 */
     var knownLoudness: Loudness? by leveler::known
@@ -67,6 +72,16 @@ internal class AudioEffects(
 
     /** 为了统一音量调了几分贝，没有起作用时为 null。 */
     val leveledDb: Float? get() = leveler.adjustDb
+
+    /** 现在的设置会不会改动 [channels] 个声道的声音。把声道混少不算。 */
+    fun alters(channels: Int): Boolean = nightMode || volumeLeveling || volumeBoostDb != 0 ||
+        if (channels > 2) dialogueBoost != DialogueBoost.OFF else stereoSide != StereoSide.BOTH
+
+    private inline fun altering(change: () -> Unit) {
+        val before = alters(STEREO) to alters(SURROUND)
+        change()
+        if (alters(STEREO) to alters(SURROUND) != before) onAlteringChanged()
+    }
 
     /** 换了音轨：重新量。 */
     fun relevel() = leveler.startOver()
@@ -88,5 +103,10 @@ internal class AudioEffects(
                 maxChannels?.let(::DownmixAudioProcessor),
                 volumeBoost,
             )
+    }
+
+    private companion object {
+        const val STEREO = 2
+        const val SURROUND = 6
     }
 }

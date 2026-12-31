@@ -25,6 +25,7 @@ class SpeakerOutputTest {
             channels,
             passthrough,
             dolbyDigital,
+            fullDepthAudio = true,
             LeadingSilence.OFF,
         ),
         reported,

@@ -57,6 +57,15 @@ Some receivers and soundbars only support Dolby Digital (AC-3), so 5.1 and 7.1 t
 
 Some devices report more channels than they can really output, so you miss dialogue or surround sound. In that case, choose fewer in **Settings → Audio → PCM output channels**, and Koi mixes the extra channels in. It doesn't affect passthrough or audio converted to Dolby Digital.
 
+## Keep 24-bit audio
+
+24-bit FLAC, TrueHD and similar tracks are output at their original precision instead of being reduced to 16 bits. This is on by default. When “Output” in the playback info says PCM 32-bit float, it is in use; that format holds 24-bit sound without loss.
+
+- Output is still 16-bit while night mode, dialogue boost, volume leveling, volume boost, hearing only one channel or another playback speed is in use. It switches back by itself afterwards, with a short pause in the sound.
+- Output is also 16-bit when “PCM output channels” is set to fewer channels than the track has, or when the device reports that it only supports 16 bits.
+- The system and the device decide how many bits finally reach the receiver or headphones.
+- If you hear noise or nothing at all, turn off “Settings → Audio → Keep 24-bit audio”.
+
 ## When the first moment of sound is missing
 
 Some receivers and soundbars need a moment to react when playback starts or after you seek, so there is no sound for the first half second to two seconds. In **Settings → Audio → Silence before sound starts**, choose 0.5 seconds, 1 second or 2 seconds. Koi then sends that much silence before the sound, and the picture waits too, so you don't miss the start. It is off by default. It works for decoded audio and for Dolby Digital and Dolby Digital Plus passthrough, but not for DTS and TrueHD passthrough. When you watch together, no silence is sent, so that you don't fall behind the others.

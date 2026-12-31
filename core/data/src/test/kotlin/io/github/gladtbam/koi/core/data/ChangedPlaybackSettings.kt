@@ -60,6 +60,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     audioPassthrough = AudioPassthrough(ac3 = false),
     dolbyDigitalOutput = true,
     pcmChannels = PcmChannels.STEREO,
+    fullDepthAudio = false,
     leadingSilence = LeadingSilence.ONE_SECOND,
     audioDelayMillis = 150,
     audioDelayByOutput = mapOf("ARC" to -50L),

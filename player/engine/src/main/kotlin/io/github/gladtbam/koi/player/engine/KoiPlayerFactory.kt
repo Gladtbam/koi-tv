@@ -39,6 +39,7 @@ import io.github.peerless2012.ass.media.kt.withAssSupport
 import io.github.peerless2012.ass.media.type.AssRenderType
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -69,6 +70,9 @@ class KoiPlayerFactory(
     private val toneMapping = ToneMappingSupport()
     private val displayHdr = DisplayHdr(context)
     private val outputs = SoundOutputs(context)
+
+    /** 见 [FullDepthAudio]。 */
+    private val fullDepthRefused = AtomicBoolean()
 
     /** 声音从哪个设备出来，所有播放器共用。音画同步按正在用的那个取值。 */
     val soundOutputs: SoundOutputChoice get() = outputs
@@ -277,6 +281,15 @@ class KoiPlayerFactory(
         val audioEffects = AudioEffects(tuning.pcmChannels.maxChannels, outputChannels = {
             maxPcmChannels(context, outputs.chosenDevice)
         })
+        // 打开、关掉音效时可能要换一条输出
+        audioEffects.onAlteringChanged = trackSelector::reselect
+        val fullDepth = FullDepthAudio(
+            audioEffects,
+            maxChannels = tuning.pcmChannels.maxChannels,
+            normalSpeed = speedControl::passthroughAllowed,
+            deviceTakesIt = { takesFullDepth(context, outputs.chosenDevice) },
+            refused = fullDepthRefused,
+        ).takeIf { tuning.fullDepthAudio }
         val dolbyDigitalOutput = DolbyDigitalOutput(enabled = tuning.dolbyDigital)
         val audioDelay = AudioDelay(outputs.current)
         val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)
@@ -290,6 +303,7 @@ class KoiPlayerFactory(
             secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
             passthroughAllowed = { speedControl.passthroughAllowed && tuning.passthrough.allowsMimeType(it) },
             effects = audioEffects,
+            fullDepth = fullDepth,
             dolbyDigital = dolbyDigitalOutput,
             audioDelay = audioDelay,
             leadingSilenceMillis = tuning.leadingSilence.millis,

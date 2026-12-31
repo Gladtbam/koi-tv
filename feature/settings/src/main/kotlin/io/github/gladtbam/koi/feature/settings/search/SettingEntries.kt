@@ -356,6 +356,13 @@ private fun audioEntries() = listOf(
     ),
     SettingEntry(
         SettingsCategory.AUDIO,
+        "fullDepthAudio",
+        R.string.settings_full_depth_audio,
+        R.string.settings_full_depth_audio_detail,
+        words = "24-bit FLAC TrueHD",
+    ),
+    SettingEntry(
+        SettingsCategory.AUDIO,
         "leadingSilence",
         R.string.settings_leading_silence,
         R.string.settings_leading_silence_detail,
