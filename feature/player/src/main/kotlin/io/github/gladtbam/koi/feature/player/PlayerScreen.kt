@@ -43,17 +43,13 @@ import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.designsystem.onPointerActivity
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
-import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
-import io.github.gladtbam.koi.core.ui.seriesTitle
+import io.github.gladtbam.koi.core.ui.rememberTitleLogo
 import io.github.gladtbam.koi.core.ui.spokenAs
-import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
-import io.github.gladtbam.koi.core.ui.workTitle
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -250,11 +246,9 @@ private fun PlaybackContent(
     BackHandler { if (!childLock.onBack()) keys.onBack() }
 
     val item = state.item
-    val spokenTitle = if (item.type == MediaType.EPISODE) {
-        spokenList(seriesTitle(item), episodeCode(item), item.name)
-    } else {
-        workTitle(item)
-    }
+    val spokenTitle = spokenTitle(item)
+    // 控制栏每次打开都是新的，放在这里才不用每次等它加载
+    val logo = rememberTitleLogo(item.logo, PlayerLogoHeight)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -271,12 +265,13 @@ private fun PlaybackContent(
             .onPointerActivity { interactions++ }
             .pointerTap(keys::onTap),
     ) {
-        if (overlays.pauseInfo) PauseInfoOverlay(state)
+        if (overlays.pauseInfo) PauseInfoOverlay(state, logo)
         PlayingClockOverlay(state.playingClock, hidden = overlays.takesFocus || overlays.keyHelp || state.error != null)
         if (overlays.keyHelp) KeyHelpOverlay(RemoteKeyBindings.help(keyBindings), seekSeconds)
         if (overlays.controls && overlays.panel == null) {
             PlayerControls(
                 state = state,
+                logo = logo,
                 player = player,
                 scrubber = scrubber,
                 storedMillis = { playback.storedMillis },

@@ -97,6 +97,7 @@ private fun CardItemDto.cardImage(baseUrl: String, image: CardImage): ItemImage?
     CardImage.THUMB -> image(baseUrl, id, ImageType.THUMB, imageTags?.get(ImageType.THUMB))
     CardImage.BACKDROP -> image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
     CardImage.LOGO -> image(baseUrl, id, ImageType.LOGO, imageTags?.get(ImageType.LOGO))
+    CardImage.PARENT_LOGO -> image(baseUrl, parentLogoItemId, ImageType.LOGO, parentLogoImageTag)
     CardImage.SERIES_PRIMARY -> image(baseUrl, seriesId, ImageType.PRIMARY, seriesPrimaryImageTag)
     CardImage.PARENT_THUMB -> image(baseUrl, parentThumbItemId, ImageType.THUMB, parentThumbImageTag)
     CardImage.PARENT_BACKDROP -> image(

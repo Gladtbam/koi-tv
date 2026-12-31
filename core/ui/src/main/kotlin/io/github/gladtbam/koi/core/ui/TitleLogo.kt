@@ -4,6 +4,7 @@ import androidx.annotation.ColorInt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,10 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -33,45 +37,55 @@ import kotlinx.coroutines.withContext
 
 /** 代替片名的标志图，见 [rememberTitleLogo]。[image] 在加载完之前为 null。 */
 @Stable
-class TitleLogo internal constructor(internal val image: ImageBitmap?)
+class TitleLogo internal constructor(internal val image: ImageBitmap?, internal val height: Dp)
 
 /**
  * 加载作品的标志图（[io.github.gladtbam.koi.core.model.MediaItem.logo]）。返回 null 时用文字显示片名：
  * 没有标志图、加载失败，或者在页面的底色上看不清：深色主题里全黑的看不清（服务器上大约每十几张有一张），
  * 浅色主题里全白的看不清。
  *
- * 标志图上的字常常是原文或英文，用了标志图时，片名也要用小字写在旁边。
+ * 标志图上的字常常是原文或英文，用了标志图时，片名也要用小字写在旁边。[height] 是显示的高度。
  */
 @Composable
-fun rememberTitleLogo(image: ItemImage?): TitleLogo? {
+fun rememberTitleLogo(image: ItemImage?, height: Dp = PageLogoHeight): TitleLogo? {
     val context = LocalPlatformContext.current
     val density = LocalDensity.current
     val onLight = KoiTheme.style.isLight
-    var logo by remember(image) { mutableStateOf(image?.let { TitleLogo(null) }) }
+    var logo by remember(image) { mutableStateOf(image?.let { TitleLogo(null, height) }) }
     LaunchedEffect(image, onLight) {
         if (image == null) return@LaunchedEffect
-        val (width, height) = with(density) { MaxWidth.roundToPx() to Height.roundToPx() }
-        logo = loadLogo(context, image, width, height, onLight)?.let(::TitleLogo)
+        val (maxWidth, maxHeight) = with(density) { MaxWidth.roundToPx() to height.roundToPx() }
+        logo = loadLogo(context, image, maxWidth, maxHeight, onLight)?.let { TitleLogo(it, height) }
     }
     return logo
 }
 
-/** 标志图，高度固定，加载完时下面的内容不会跳动；图比这个位置小时按 [alignment] 靠边。 */
+/**
+ * 标志图，高度固定，加载完时下面的内容不会跳动；图比这个位置小时按 [alignment] 靠边。
+ * [onVideo] 是直接叠在画面上，和文字一样加一层阴影，亮的画面上也看得清。
+ */
 @Composable
-fun TitleLogoImage(logo: TitleLogo, alignment: Alignment, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.height(Height).widthIn(max = MaxWidth)) {
+fun TitleLogoImage(logo: TitleLogo, alignment: Alignment, modifier: Modifier = Modifier, onVideo: Boolean = false) {
+    val size = Modifier.height(logo.height).widthIn(max = MaxWidth)
+    Box(modifier = modifier.then(size)) {
         logo.image?.let {
-            Image(
-                bitmap = it,
-                // 片名在旁边有文字
-                contentDescription = null,
-                modifier = Modifier.height(Height).widthIn(max = MaxWidth),
-                alignment = alignment,
-                contentScale = ContentScale.Fit,
-            )
+            if (onVideo) LogoPicture(it, alignment, size.offset(1.dp, 2.dp), Shadow)
+            LogoPicture(it, alignment, size)
         }
     }
 }
+
+@Composable
+private fun LogoPicture(image: ImageBitmap, alignment: Alignment, modifier: Modifier, tint: ColorFilter? = null) =
+    Image(
+        bitmap = image,
+        // 片名在旁边有文字
+        contentDescription = null,
+        modifier = modifier,
+        alignment = alignment,
+        contentScale = ContentScale.Fit,
+        colorFilter = tint,
+    )
 
 private suspend fun loadLogo(
     context: PlatformContext,
@@ -124,8 +138,10 @@ private fun brightness(@ColorInt color: Int): Float {
     return (0.2126f * red + 0.7152f * green + 0.0722f * blue) / 255f
 }
 
-private val Height = 80.dp
+private val PageLogoHeight = 80.dp
 private val MaxWidth = 360.dp
+
+private val Shadow = ColorFilter.tint(Color.Black.copy(alpha = 0.6f))
 
 private const val SAMPLES_PER_ROW = 80
 private const val MIN_ASPECT = 0.8f

@@ -11,6 +11,7 @@ enum class CardImage {
     THUMB,
     BACKDROP,
     LOGO,
+    PARENT_LOGO,
 
     /** 所属剧集的海报。 */
     SERIES_PRIMARY,
@@ -95,7 +96,11 @@ fun mediaItem(
             ?: image(CardImage.PARENT_THUMB)
             ?: image(CardImage.PARENT_BACKDROP),
         backdrop = backdropOf(image),
-        logo = if (type == MediaType.MOVIE || type == MediaType.SERIES) image(CardImage.LOGO) else null,
+        logo = when (type) {
+            MediaType.MOVIE, MediaType.SERIES -> image(CardImage.LOGO)
+            MediaType.EPISODE -> image(CardImage.PARENT_LOGO)
+            else -> null
+        },
     )
 }
 

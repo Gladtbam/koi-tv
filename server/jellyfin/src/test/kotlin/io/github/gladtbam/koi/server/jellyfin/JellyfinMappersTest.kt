@@ -114,7 +114,7 @@ class JellyfinMappersTest {
     }
 
     @Test
-    fun `电影和剧集带标志图，单集不带`() {
+    fun `电影和剧集带自己的标志图，单集带剧集的`() {
         fun item(type: BaseItemKind) =
             BaseItemDto(id = episodeId, type = type, name = "某部作品", imageTags = mapOf(ImageType.LOGO to "l")).toCard()
                 .toMediaItem(baseUrl)
@@ -128,6 +128,13 @@ class JellyfinMappersTest {
             item(BaseItemKind.SERIES).logo?.url,
         )
         assertNull(item(BaseItemKind.EPISODE).logo)
+        val episode = BaseItemDto(
+            id = episodeId,
+            type = BaseItemKind.EPISODE,
+            parentLogoItemId = seriesId,
+            parentLogoImageTag = "s",
+        ).toCard().toMediaItem(baseUrl)
+        assertEquals("http://192.168.1.10:8096/Items/$seriesId/Images/Logo?tag=s&quality=90", episode.logo?.url)
     }
 
     @Test

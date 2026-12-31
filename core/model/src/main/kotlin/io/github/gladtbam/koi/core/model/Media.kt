@@ -95,7 +95,7 @@ data class MediaItem(
     val thumb: ItemImage? = null,
     /** 大幅背景图，16:9；单集和季没有自己的时用剧集的。首页和媒体库里焦点停在它上面时铺在背景上。 */
     val backdrop: ItemImage? = null,
-    /** 片名的标志图，背景透明，长宽比不定；只有电影和剧集有，列表请求不带。 */
+    /** 片名的标志图，背景透明，长宽比不定；电影和剧集有，单集是所属剧集的。列表请求不带。 */
     val logo: ItemImage? = null,
     /** 正在播的是分段影片时，这是第几段；浏览时没有。 */
     val part: PartNumber? = null,

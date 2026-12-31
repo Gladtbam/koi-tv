@@ -84,7 +84,8 @@ internal fun InfoSection(
             }
         }
         val title = if (item.type == MediaType.EPISODE) item.name else workTitle(item)
-        val logo = rememberTitleLogo(item.logo)
+        // 单集的标志图是剧集的，这里的大字是这一集的名字
+        val logo = rememberTitleLogo(item.logo.takeIf { item.type != MediaType.EPISODE })
         if (logo != null) {
             TitleLogoImage(logo, Alignment.BottomStart)
         } else {

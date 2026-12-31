@@ -17,6 +17,8 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.ui.TitleLogo
+import io.github.gladtbam.koi.core.ui.TitleLogoImage
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.workTitle
@@ -33,7 +35,7 @@ internal val PlayerUiState.Ready.isPaused: Boolean
  * 文字放在左侧中间，让开底部的字幕。
  */
 @Composable
-internal fun PauseInfoOverlay(state: PlayerUiState.Ready, modifier: Modifier = Modifier) {
+internal fun PauseInfoOverlay(state: PlayerUiState.Ready, logo: TitleLogo?, modifier: Modifier = Modifier) {
     val item = state.item
     val isEpisode = item.type == MediaType.EPISODE
     Column(
@@ -49,24 +51,29 @@ internal fun PauseInfoOverlay(state: PlayerUiState.Ready, modifier: Modifier = M
             style = MaterialTheme.typography.labelLarge,
             color = KoiTheme.colors.playerTextSecondary,
         )
-        Text(
-            text = workTitle(item),
-            style = MaterialTheme.typography.displaySmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = TextMaxWidth).padding(top = 8.dp),
-        )
+        if (logo != null) {
+            TitleLogoImage(logo, Alignment.CenterStart, Modifier.padding(vertical = 8.dp))
+        } else {
+            Text(
+                text = workTitle(item),
+                style = MaterialTheme.typography.displaySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = TextMaxWidth).padding(top = 8.dp),
+            )
+        }
         val about = if (isEpisode) {
             listOfNotNull(episodeCode(item), item.name)
         } else {
             listOfNotNull(item.productionYear?.toString())
         }
-        val subtitle = joinWithDot(about + listOfNotNull(filmPartText(item)))
+        val name = listOfNotNull(workTitle(item).takeIf { logo != null })
+        val subtitle = joinWithDot(name + about + listOfNotNull(filmPartText(item)))
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
+                maxLines = if (logo != null) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = TextMaxWidth).padding(top = 4.dp),
             )

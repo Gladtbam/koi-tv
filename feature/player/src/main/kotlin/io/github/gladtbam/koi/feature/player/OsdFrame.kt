@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -34,6 +35,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.designsystem.theme.OnVideoTextShadow
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaSegment
@@ -113,6 +115,13 @@ internal fun OsdFrame(
         )
     }
 }
+
+/** 控制栏上叠在画面上的次要文字。普通的灰字在亮画面上看不清，用浅一些的灰加阴影。 */
+@Composable
+internal fun osdSecondaryColor(): Color = KoiTheme.colors.playerTextSecondary
+
+/** 控制栏上的文字加一层阴影，遮罩很淡时在亮画面上也看得清。 */
+internal fun osdStyle(style: TextStyle): TextStyle = style.copy(shadow = OnVideoTextShadow)
 
 /** 控制栏左上角的一行字，放不下时省略。 */
 @Composable

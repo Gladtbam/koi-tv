@@ -12,8 +12,8 @@ class FileSizeTest {
 
     private val limits = mapOf(
         "PlayerViewModel.kt" to 803,
-        "PlayerScreen.kt" to 449,
-        "PlayerControls.kt" to 530,
+        "PlayerScreen.kt" to 444,
+        "PlayerControls.kt" to 523,
     )
 
     @Test

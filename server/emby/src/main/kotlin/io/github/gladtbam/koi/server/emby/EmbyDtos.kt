@@ -157,6 +157,8 @@ internal data class BaseItemDto(
     val backdropImageTags: List<String>? = null,
     val parentBackdropItemId: String? = null,
     val parentBackdropImageTags: List<String>? = null,
+    val parentLogoItemId: String? = null,
+    val parentLogoImageTag: String? = null,
     val parentThumbItemId: String? = null,
     val parentThumbImageTag: String? = null,
     val seriesPrimaryImageTag: String? = null,

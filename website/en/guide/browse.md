@@ -102,7 +102,7 @@ If you are signed in to several servers, Koi searches all of them. Results from 
 
 In **Settings → Interface → Titles** you choose whether cards and details pages show the localized title (default), the original title or both. Titles without an original title still show the localized one. When both are shown, the original title is on the second line of the card, and episode cards show only the localized title. Sorting and the letter index still use the names on the server, and search finds both localized and original titles. All accounts share this setting.
 
-If the server has a logo for a movie or series, its details page and the screen saver show it instead of the title in large text, with the title in small text below. If there is no logo, or its colors are too close to the background of the theme to be readable, the title is shown as text.
+If the server has a logo for a movie or series, its details page, the screen saver, and the control bar and pause screen during playback show it instead of the title in large text, with the title in small text below. Episodes use the logo of their series. If there is no logo, or its colors are too close to the background of the theme to be readable, the title is shown as text.
 
 When you stay on a card, a title that doesn't fit below it scrolls once. It doesn't scroll when [animations](./appearance.md#animations-and-background-pictures) are off.
 

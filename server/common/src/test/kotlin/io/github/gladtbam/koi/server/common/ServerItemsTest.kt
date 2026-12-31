@@ -124,9 +124,12 @@ class ServerItemsTest {
     }
 
     @Test
-    fun `只有电影和剧集用标志图`() {
-        assertEquals("LOGO", item(MediaType.SERIES, setOf(CardImage.LOGO)).logo?.url)
+    fun `电影和剧集用自己的标志图，单集用剧集的`() {
+        val both = setOf(CardImage.LOGO, CardImage.PARENT_LOGO)
+        assertEquals("LOGO", item(MediaType.SERIES, both).logo?.url)
+        assertEquals("PARENT_LOGO", item(MediaType.EPISODE, both).logo?.url)
         assertNull(item(MediaType.EPISODE, setOf(CardImage.LOGO)).logo)
+        assertNull(item(MediaType.SEASON, both).logo)
     }
 
     @Test

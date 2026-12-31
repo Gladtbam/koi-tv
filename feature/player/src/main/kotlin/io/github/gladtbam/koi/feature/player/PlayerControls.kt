@@ -54,7 +54,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -69,7 +68,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.designsystem.theme.OnVideoTextShadow
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.Chapter
@@ -79,6 +77,7 @@ import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.NetworkImage
+import io.github.gladtbam.koi.core.ui.TitleLogo
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.loopItem
 import io.github.gladtbam.koi.core.ui.loopsAround
@@ -126,6 +125,7 @@ private val LocalOsdButtonScale = compositionLocalOf { 1f }
 @Composable
 internal fun PlayerControls(
     state: PlayerUiState.Ready,
+    logo: TitleLogo?,
     player: Player,
     scrubber: Scrubber,
     seekBarFocus: FocusRequester,
@@ -191,7 +191,7 @@ internal fun PlayerControls(
         content = {
             OsdFrame(
                 clock = { Clock(progress.remainingMillis, speed = state.playbackSpeed, sleepTimer = state.sleepTimer) },
-                title = { PlayerTitles(state) },
+                title = { PlayerTitles(state, logo) },
                 bottom = {
                     OsdSeekBar(
                         player = player,
@@ -313,13 +313,6 @@ internal fun edgeFade(scrim: Color, edgeAtTop: Boolean): Array<Pair<Float, Color
     val ordered = if (edgeAtTop) stops.map { (at, alpha) -> 1f - at to alpha }.reversed() else stops
     return ordered.map { (at, alpha) -> at to scrim.copy(alpha = alpha) }.toTypedArray()
 }
-
-/** 控制栏上叠在画面上的次要文字。普通的灰字在亮画面上看不清，用浅一些的灰加阴影。 */
-@Composable
-internal fun osdSecondaryColor(): Color = KoiTheme.colors.playerTextSecondary
-
-/** 控制栏上的文字加一层阴影，遮罩很淡时在亮画面上也看得清。 */
-internal fun osdStyle(style: TextStyle): TextStyle = style.copy(shadow = OnVideoTextShadow)
 
 /** 一直都有的按钮：后退、播放暂停、停止、前进，字幕、音轨、画面比例、速度、睡眠定时、跳到指定时间、播放信息、更多。 */
 private const val OSD_FIXED_BUTTONS = 12
