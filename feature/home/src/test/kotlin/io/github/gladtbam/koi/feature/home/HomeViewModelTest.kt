@@ -457,7 +457,7 @@ class HomeViewModelTest {
 
         val viewModel = viewModel()
         assertEquals(HomeContent.Loading, viewModel.uiState.value.content)
-        advanceTimeBy(HomeViewModel.CUSTOM_WAIT_MS + 1)
+        advanceTimeBy(HomeRowsLoader.CUSTOM_WAIT_MS + 1)
         assertEquals(setOf("resume", "custom-box"), viewModel.rows().map { it.key }.toSet())
         gate.complete(Unit)
         runCurrent()
@@ -468,7 +468,7 @@ class HomeViewModelTest {
         service.browseGates["big"] = again
         service.resume = ServerResult.Success(listOf(item("r2", MediaType.EPISODE)))
         playbackEvents.onUserDataChanged("r1")
-        advanceTimeBy(HomeViewModel.CUSTOM_WAIT_MS + 1)
+        advanceTimeBy(HomeRowsLoader.CUSTOM_WAIT_MS + 1)
         fun first() = viewModel.rows().filterIsInstance<HomeRow.Items>().single { it.key == "resume" }.items.first().id
         assertEquals("r1", first())
         again.complete(Unit)
@@ -491,7 +491,7 @@ class HomeViewModelTest {
         service.suggestionsGate = slow
 
         val viewModel = viewModel()
-        advanceTimeBy(HomeViewModel.CUSTOM_WAIT_MS + 1)
+        advanceTimeBy(HomeRowsLoader.CUSTOM_WAIT_MS + 1)
         assertEquals(setOf("resume"), viewModel.rows().map { it.key }.toSet())
         slow.complete(Unit)
         runCurrent()

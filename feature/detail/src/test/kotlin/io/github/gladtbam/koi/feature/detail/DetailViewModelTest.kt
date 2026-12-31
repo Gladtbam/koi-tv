@@ -922,6 +922,31 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun `不知道属于哪部剧的一季显示错误`() = runTest {
+        service.details["s2"] = ServerResult.Success(detail(season("s2", 2).copy(seriesId = null)))
+        assertEquals(DetailUiState.Error(ServerError.UNKNOWN), viewModel("s2").uiState.value)
+    }
+
+    @Test
+    fun `令牌失效而没存上时不提示，马上要回到登录页了`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie))
+        val viewModel = viewModel("movie")
+        service.userDataResult = ServerResult.Failure(ServerError.SESSION_EXPIRED)
+        viewModel.toggleFavorite()
+        assertFalse(viewModel.actionFailed.value)
+    }
+
+    @Test
+    fun `剧集在后台刷新时令牌失效也删掉本地会话`() = runTest {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1)))
+        viewModel("series")
+        service.seasons = ServerResult.Failure(ServerError.SESSION_EXPIRED)
+        playbackEvents.onUserDataChanged("series")
+        assertNull(sessions.active)
+    }
+
+    @Test
     fun `读取单集时令牌失效也删掉本地会话`() = runTest {
         service.details["series"] = ServerResult.Success(detail(series))
         service.seasons = ServerResult.Success(listOf(season("s1", 1)))

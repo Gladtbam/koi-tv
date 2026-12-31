@@ -10,7 +10,7 @@ import org.junit.Test
  */
 class FileSizeTest {
 
-    private val exceptions = mapOf("HomeScreen.kt" to 560, "HomeViewModel.kt" to 407)
+    private val exceptions = mapOf("HomeScreen.kt" to 300, "HomeRowsLoader.kt" to 280)
 
     @Test
     fun `文件不会越来越长`() {

@@ -1,88 +1,52 @@
 package io.github.gladtbam.koi.feature.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.icons.KoiIcon
-import io.github.gladtbam.koi.core.icons.KoiIcons
-import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlayingElsewhere
-import io.github.gladtbam.koi.core.ui.ActionListItem
-import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
-import io.github.gladtbam.koi.core.ui.MoreCard
-import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
-import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.backToTop
-import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.isPageAway
-import io.github.gladtbam.koi.core.ui.joinWithDot
-import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
-import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
-import io.github.gladtbam.koi.core.ui.seriesTitle
-import io.github.gladtbam.koi.core.ui.spokenAs
-import io.github.gladtbam.koi.core.ui.spokenList
-import io.github.gladtbam.koi.core.ui.spokenTime
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
-import io.github.gladtbam.koi.core.ui.workTitle
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun HomeScreen(
@@ -221,19 +185,16 @@ private fun HomeRows(
         listState.scrollBackTo(index, anchor.entryOffset)
     }
 
-    // 背景跟着焦点所在的卡片换；焦点停稳了才换，快速划过时不加载中间那些图
-    var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
-
-    var focusedCard by remember { mutableStateOf<FocusedCard?>(null) }
+    val focus = remember { HomeFocus() }
     // 内容在后台刷新时，正在看的那一行、那一张都不动
     KeepFocusedInPlace(
         listState,
         keys = remember(rows) {
             listOf(HEADER_KEY) + rows.map { it.key }
         },
-    ) { focusedCard?.rowKey }
+    ) { focus.card?.rowKey }
     Box(modifier = Modifier.fillMaxSize()) {
-        FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
+        FollowingBackdrop(focus.backdrop, dim = BACKDROP_DIM)
         LazyColumn(
             // 从左侧导航回来时回到原来那一行（行里再回到原来那张卡片）
             modifier = Modifier
@@ -244,7 +205,7 @@ private fun HomeRows(
                 }
                 .refocusWhenGone(
                     memory = focusMemory,
-                    replacement = { focusedCard?.replacementIn(rows, elsewhere)?.let { (row, item) -> "$row/$item" } },
+                    replacement = { focus.card?.replacementIn(rows, elsewhere)?.let { (row, item) -> "$row/$item" } },
                     // 整行没了时，顶上来的那一行可能在屏幕外面
                     scrollTo = { key ->
                         val index = rows.indexOfFirst { key.startsWith("${it.key}/") } + 1
@@ -263,24 +224,7 @@ private fun HomeRows(
         ) {
             item(key = HEADER_KEY) {
                 HomeHeader(accountName = uiState.accountName, serverName = uiState.serverName) {
-                    for (one in elsewhere) {
-                        key(one.playing.sessionId) {
-                            ElsewhereCard(
-                                shown = one,
-                                onClick = { onTakeOver(one.playing) },
-                                modifier = Modifier
-                                    .width(if (elsewhere.size > 1) ElsewhereCardNarrow else ElsewhereCardWide)
-                                    .restorableFocus(memory = focusMemory, key = "$HEADER_KEY/${one.playing.sessionId}")
-                                    .onFocusChanged {
-                                        if (it.isFocused) {
-                                            focusedBackdrop = one.item.backdrop
-                                            // 那台设备停了、卡片没了时，焦点放到第一行
-                                            focusedCard = FocusedCard(HEADER_KEY, 0, one.playing.sessionId, 0)
-                                        }
-                                    },
-                            )
-                        }
-                    }
+                    ElsewhereCards(elsewhere, focusMemory, focus, onTakeOver)
                 }
             }
             // 海报行和横版行的卡片不一样，滚动时各复用各的
@@ -293,228 +237,25 @@ private fun HomeRows(
                     row,
                 ->
                 when (row) {
-                    is HomeRow.Items -> {
-                        // 卡片的回调只引用这几项，不引用整行：行里有一部变了时，其他卡片不用跟着重组
-                        val rowKey = row.key
-                        val resuming = row.title == RowTitle.ContinueWatching
-                        val following = resuming || row.title == RowTitle.NextUp
-                        val marksNew = row.marksNew
-                        val rowState = rememberLazyListState()
-                        KeepFocusedInPlace(
-                            rowState,
-                            keys = remember(row) {
-                                row.items.map { it.id } + listOfNotNull(row.more?.let { MORE_KEY })
-                            },
-                        ) {
-                            focusedCard?.takeIf { it.rowKey == rowKey }?.itemId
-                        }
-                        val title = row.title.text()
-                        CardRow(
-                            title = title,
-                            state = rowState,
-                            modifier = if (rowIndex == 0) Modifier.focusRequester(firstRow) else Modifier,
-                        ) {
-                            itemsIndexed(row.items, key = { _, item -> item.id }) { itemIndex, item ->
-                                val cardModifier = Modifier
-                                    .restorableFocus(
-                                        memory = focusMemory,
-                                        key = "$rowKey/${item.id}",
-                                        isDefault = rowIndex == 0 && itemIndex == 0,
-                                    )
-                                    .onFocusChanged {
-                                        if (it.isFocused) {
-                                            focusedBackdrop = item.backdrop
-                                            focusedCard = FocusedCard(rowKey, rowIndex, item.id, itemIndex)
-                                        }
-                                    }
-                                // 合成一行时里面也有“接下来”的，没有进度，不能移出“继续观看”
-                                val started = item.resumePositionMillis != null
-                                val openMenu = { onItemMenu(item, resuming && started, following && !started) }
-                                val isNew = marksNew && item.id in uiState.newItems
-                                when (row.style) {
-                                    CardStyle.POSTER ->
-                                        PosterCard(
-                                            item,
-                                            onClick = { onItemClick(item) },
-                                            modifier = cardModifier,
-                                            isNew = isNew,
-                                            onLongClick = openMenu,
-                                        )
-                                    CardStyle.THUMB ->
-                                        ThumbCard(
-                                            item,
-                                            onClick = { onItemClick(item) },
-                                            modifier = cardModifier,
-                                            isNew = isNew,
-                                            showTimeLeft = resuming,
-                                            onLongClick = openMenu,
-                                        )
-                                }
-                            }
-                            row.more?.let { more ->
-                                item(key = MORE_KEY) {
-                                    MoreCard(
-                                        text = stringResource(R.string.home_row_more),
-                                        landscape = row.style == CardStyle.THUMB,
-                                        onClick = { onOpenRow(more.copy(name = title)) },
-                                        modifier = Modifier
-                                            .restorableFocus(memory = focusMemory, key = "$rowKey/$MORE_KEY")
-                                            .onFocusChanged {
-                                                if (it.isFocused) {
-                                                    focusedCard = FocusedCard(
-                                                        rowKey,
-                                                        rowIndex,
-                                                        MORE_KEY,
-                                                        row.items.size,
-                                                    )
-                                                }
-                                            },
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    is HomeRow.Items -> HomeCardRow(
+                        row = row,
+                        rowIndex = rowIndex,
+                        newItems = uiState.newItems,
+                        focusMemory = focusMemory,
+                        focus = focus,
+                        onItemClick = onItemClick,
+                        onItemMenu = onItemMenu,
+                        onOpenRow = onOpenRow,
+                        modifier = if (rowIndex == 0) Modifier.focusRequester(firstRow) else Modifier,
+                    )
                 }
             }
         }
     }
 }
 
-internal const val HEADER_KEY = "header"
-
-/** 一行最后“查看全部”那张卡片的 key，不会和条目 ID 重复。 */
-internal const val MORE_KEY = "more"
-
-/** 焦点所在的卡片：在哪一行、第几张。“查看全部”那张的 [itemId] 是 [MORE_KEY]。 */
-internal data class FocusedCard(val rowKey: String, val rowIndex: Int, val itemId: String, val itemIndex: Int) {
-
-    /**
-     * 内容换成 [rows]、右上角换成 [elsewhere] 后焦点该放到哪张卡片（行的 key 和条目 ID）；原来那张还在时返回 null，不用动。
-     */
-    fun replacementIn(rows: List<HomeRow>, elsewhere: List<ElsewhereItem> = emptyList()): Pair<String, String>? {
-        if (rowKey == HEADER_KEY && elsewhere.any { it.playing.sessionId == itemId }) return null
-        val lists = rows.filterIsInstance<HomeRow.Items>()
-        val same = lists.firstOrNull { it.key == rowKey }
-        if (same != null) {
-            if (same.items.any { it.id == itemId } || (itemId == MORE_KEY && same.more != null)) return null
-            return rowKey to same.items[itemIndex.coerceIn(same.items.indices)].id
-        }
-        // 整行没了，放到顶上来的那一行的第一张
-        val next = lists.getOrNull(rowIndex.coerceIn(0, lists.lastIndex.coerceAtLeast(0))) ?: return null
-        return next.key to next.items.first().id
-    }
-}
-
 /** 首页背景图再压暗的程度：上面有一排排卡片标题，要看得清。 */
 private const val BACKDROP_DIM = 0.45f
-
-/** 离开首页时列表最上面那一项的 key 和偏移，[entryKey] 是这次进入页面时读到的值。 */
-private class ListAnchor(val entryKey: String?, val entryOffset: Int)
-
-/**
- * 按 key 记住列表的位置。LazyListState 离开页面时只按序号保存位置：
- * 离开期间上面多了几行（比如播放后多出“继续观看”），回来就会停在别的行上，
- * 记住的卡片不在屏幕上，焦点也恢复不了。
- */
-@Composable
-private fun rememberListAnchor(listState: LazyListState): ListAnchor {
-    var key by rememberSaveable { mutableStateOf<String?>(null) }
-    var offset by rememberSaveable { mutableIntStateOf(0) }
-    // 先读出进入时的值，之后滚动会更新保存的值
-    val anchor = remember { ListAnchor(key, offset) }
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            val index = listState.firstVisibleItemIndex
-            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.key to
-                listState.firstVisibleItemScrollOffset
-        }.collect { (visibleKey, visibleOffset) ->
-            if (visibleKey is String) {
-                key = visibleKey
-                offset = visibleOffset
-            }
-        }
-    }
-    return anchor
-}
-
-/** 滚回 [index] 那一项，等它排好版再返回；[index] 小于 0 或已经在那里时不动。 */
-private suspend fun LazyListState.scrollBackTo(index: Int, offset: Int) {
-    if (index < 0 || (firstVisibleItemIndex == index && firstVisibleItemScrollOffset == offset)) return
-    scrollToItem(index, offset)
-    withTimeoutOrNull(LAYOUT_WAIT_MS) {
-        snapshotFlow { layoutInfo.visibleItemsInfo.any { it.index == index } }.first { it }
-    }
-}
-
-/** 滚动后最多等这么久让列表排好版。 */
-private const val LAYOUT_WAIT_MS = 500L
-
-@Composable
-internal fun HomeHeader(accountName: String, serverName: String, trailing: @Composable () -> Unit = {}) {
-    // 换账号、退出登录在设置页
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-            .padding(top = KoiDimens.SafeAreaVertical),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                text = stringResource(R.string.home_user_at_server, accountName, serverName),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        trailing()
-    }
-}
-
-/** 正在别的设备上看的一部，按一下在这台电视上接着看。 */
-@Composable
-private fun ElsewhereCard(shown: ElsewhereItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val item = shown.item
-    val title = joinWithDot(listOfNotNull(seriesTitle(item) ?: workTitle(item), episodeCode(item)))
-    val position = shown.playing.positionMillis
-    val here = stringResource(R.string.home_elsewhere_continue)
-    val spoken =
-        spokenList(title, stringResource(R.string.home_elsewhere, shown.playing.deviceName, spokenTime(position)), here)
-    ActionListItem(
-        onClick = onClick,
-        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
-            Text(
-                // 放不下时截掉的是最后的“在电视上接着看”
-                text = joinWithDot(listOf(shown.playing.deviceName, positionText(position), here)),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        leadingContent = { KoiIcon(KoiIcons.PlayArrow, contentDescription = null, filled = true) },
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-            .spokenAs(spoken),
-    )
-}
-
-private val ElsewhereCardWide = 360.dp
-
-/** 两张并排时。 */
-private val ElsewhereCardNarrow = 290.dp
-
-@Composable
-private fun RowTitle.text(): String = when (this) {
-    RowTitle.ContinueWatching -> stringResource(R.string.home_row_continue_watching)
-    RowTitle.NextUp -> stringResource(R.string.home_row_next_up)
-    RowTitle.Favorites -> stringResource(R.string.home_row_favorites)
-    RowTitle.Suggestions -> stringResource(R.string.home_row_suggestions)
-    is RowTitle.Latest -> stringResource(R.string.home_row_latest, libraryName)
-    is RowTitle.Custom -> name
-}
 
 private fun logoutLabel(loggingOut: Boolean): Int = if (loggingOut) R.string.home_logging_out else R.string.home_logout
 
