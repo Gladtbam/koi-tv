@@ -104,12 +104,25 @@ jobs:
           retention-days: 1
 
   # 触摸、焦点、损坏文件的测试，还有连着假服务器把整个应用走一遍的测试，都要在真的安卓系统上跑：
-  # 开一个 Android 12 的电视模拟器，跑各模块的 androidTest。
+  # 开一个 Android 12 的电视模拟器，跑 androidTest。各模块的和整个应用的分成两个任务，各开一个模拟器同时跑。
   # 模拟器偶尔会出问题，所以签名和更新测试版都不等它；失败时先看报告，像是模拟器的问题就单独重跑这一个任务
   device-tests:
-    name: 模拟器测试
+    name: 模拟器测试（${{ matrix.part.name }}）
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          # 用的时间短，正式版能不能打开也由它看
+          - name: 各模块
+            id: modules
+            build: assembleDebugAndroidTest
+            test: connectedDebugAndroidTest
+          - name: 整个应用
+            id: app
+            build: ":app:assembleE2e :app:assembleE2eAndroidTest"
+            test: ":app:connectedE2eAndroidTest"
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     env:
       # 和平时开发用的模拟器是同一个系统；这个版本的电视镜像在 x86 上只有 32 位的
       SYSTEM_IMAGE: system-images;android-31;android-tv;x86
@@ -122,11 +135,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       # 编译完再开模拟器，免得两个一起抢 CPU 和内存
       - name: 编译测试安装包
-        run: >-
-          ./gradlew assembleDebugAndroidTest :app:assembleE2e :app:assembleE2eAndroidTest
-          -Pkoi.testAbi=x86 --console=plain
+        run: ./gradlew ${{ matrix.part.build }} -Pkoi.testAbi=x86 --console=plain
       # 单独一步：错误报告的地址只给它，也给了测试安装包的话，下面跑测试时没有这个地址，又要重新编译
       - name: 编译正式版
+        if: matrix.part.id == 'modules'
         run: ./gradlew :app:assembleRelease -Pkoi.testAbi=x86 --console=plain
         env:
           # 谁也不收的地址：下面打开正式版时要把错误报告也打开，不能发到真的服务器上
@@ -142,18 +154,17 @@ jobs:
         run: scripts/start-test-emulator.sh "$SYSTEM_IMAGE"
       # 设备测试跑的都是没有压缩的版本，正式版压缩后能不能打开要单独看
       - name: 打开正式版
+        if: matrix.part.id == 'modules'
         run: scripts/smoke-test-release.sh app/build/outputs/apk/release/app-release-unsigned.apk --error-reports
       # 几个模块不能同时跑：它们共用一个屏幕，会互相抢焦点。正式版打不开时这些也照样跑
       - name: 运行设备测试
         if: "!cancelled() && steps.emulator.outcome == 'success'"
-        run: >-
-          ./gradlew connectedDebugAndroidTest :app:connectedE2eAndroidTest
-          -Pkoi.testAbi=x86 --no-parallel --continue --console=plain
+        run: ./gradlew ${{ matrix.part.test }} -Pkoi.testAbi=x86 --no-parallel --continue --console=plain
       - name: 留存测试报告
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: device-test-reports
+          name: device-test-reports-${{ matrix.part.id }}
           path: |
             */build/reports/androidTests/
             */*/build/reports/androidTests/

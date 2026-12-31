@@ -22,7 +22,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew testDebugUnitTest lintDebug
 ```
 
-触摸、鼠标和焦点的界面测试，还有损坏的视频和字幕文件的测试（`player:engine`），都在 `src/androidTest` 里，要在模拟器或电视上跑。CI 的“模拟器测试”任务会开一台 Android 12 的电视模拟器跑一遍（`scripts/start-test-emulator.sh`），还会打开一次压缩过的正式版，看它能不能显示第一页（`scripts/smoke-test-release.sh`），签名和更新测试版不等它；失败时先看上传的报告，像是模拟器出问题就单独重跑这个任务。改了这些地方，提交前自己也连上一台跑：
+触摸、鼠标和焦点的界面测试，还有损坏的视频和字幕文件的测试（`player:engine`），都在 `src/androidTest` 里，要在模拟器或电视上跑。CI 的“模拟器测试（各模块）”任务会开一台 Android 12 的电视模拟器跑一遍（`scripts/start-test-emulator.sh`），还会打开一次压缩过的正式版，看它能不能显示第一页（`scripts/smoke-test-release.sh`）。“模拟器测试（整个应用）”任务同时在另一台模拟器上跑下面整个应用的测试。签名和更新测试版不等它们；失败时先看上传的报告，像是模拟器出问题就单独重跑那一个任务。改了这些地方，提交前自己也连上一台跑：
 
 ```bash
 ./gradlew connectedDebugAndroidTest --no-parallel
