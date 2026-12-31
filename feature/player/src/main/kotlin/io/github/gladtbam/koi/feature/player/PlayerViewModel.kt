@@ -488,7 +488,7 @@ class PlayerViewModel @AssistedInject constructor(
         syncPlay = syncPlay,
         scope = viewModelScope,
         player = { exoPlayer },
-        load = { ending.onGroupMoved(it) },
+        load = { request, toNext -> ending.onGroupMoved(request, toNext) },
         finish = ::finishPlayback,
         isScreenBlank = { display.holding },
     )

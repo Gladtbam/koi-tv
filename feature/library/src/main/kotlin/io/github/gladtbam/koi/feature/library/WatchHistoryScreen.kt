@@ -44,6 +44,7 @@ import io.github.gladtbam.koi.core.ui.clockFormat
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.playsOnPlayKey
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -243,7 +244,7 @@ private fun HistoryRow(
         trailing = time,
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier,
+        modifier = modifier.playsOnPlayKey(item),
     )
 }
 

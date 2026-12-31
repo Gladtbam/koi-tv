@@ -9,6 +9,7 @@ Night mode, volume leveling, dialogue boost, volume boost and hearing only one c
 When several output devices are connected (for example, a box connected to a TV and to Bluetooth headphones), the audio panel has a **Sound output** row. Press Left or Right to choose where the sound goes, and OK to go back to automatic. Koi keeps using that device for other episodes and movies until you exit. If the device disconnects, the system decides, and when it connects again Koi goes back to it.
 
 - With only one device connected, the row isn't shown.
+- Whether Dolby and DTS can go straight to a receiver depends on the device you choose. If they can't, Koi decodes them first.
 - The system on some TVs and boxes ignores the choice, or lists speakers that don't exist. If there is no sound, press OK to go back to automatic.
 
 ## Audio sync
@@ -63,6 +64,7 @@ Some devices report more channels than they can really output, so you miss dialo
 
 - Output is still 16-bit while night mode, dialogue boost, volume leveling, volume boost, hearing only one channel or another playback speed is in use. It switches back by itself afterwards, with a short pause in the sound.
 - Output is also 16-bit when “PCM output channels” is set to fewer channels than the track has, or when the device reports that it only supports 16 bits.
+- 5.1 and 7.1 tracks use this only when the system can output each channel separately at this depth (Android 10 and up). Otherwise they stay at 16 bits, so they aren't mixed down to stereo.
 - The system and the device decide how many bits finally reach the receiver or headphones.
 - If you hear noise or nothing at all, turn off “Settings → Audio → Keep 24-bit audio”.
 

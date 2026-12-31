@@ -1,4 +1,4 @@
-package io.github.gladtbam.koi.ui
+package io.github.gladtbam.koi.core.ui
 
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
@@ -40,6 +40,27 @@ class LongBackTest {
         assertFalse(down())
         assertFalse(down(1))
         assertFalse(up())
+    }
+
+    @Test
+    fun `页面里开着面板时按住不回首页，松开时关掉面板`() {
+        back.action = { times++ }
+        back.suspended++
+        assertFalse(down())
+        assertFalse(down(1))
+        assertFalse(up())
+        back.suspended--
+        down()
+        down(1)
+        assertEquals(1, times)
+    }
+
+    @Test
+    fun `按下时不是这里收到的，后面重复的按键不算`() {
+        back.action = { times++ }
+        assertFalse(down(3))
+        assertFalse(up())
+        assertEquals(0, times)
     }
 
     @Test

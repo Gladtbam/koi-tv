@@ -223,7 +223,7 @@ private fun HomeRows(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = HEADER_KEY) {
-                HomeHeader(accountName = uiState.accountName, serverName = uiState.serverName) {
+                HomeHeader(uiState.accountName, uiState.serverName, showsClock = elsewhere.size < 2) {
                     ElsewhereCards(elsewhere, focusMemory, focus, onTakeOver)
                 }
             }

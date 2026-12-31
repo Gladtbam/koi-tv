@@ -2,12 +2,17 @@ package io.github.gladtbam.koi.server.common
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.github.gladtbam.koi.core.model.ProxyLogins
+import io.github.gladtbam.koi.core.model.ProxyType
 import io.github.gladtbam.koi.core.model.ServerHeader
+import io.github.gladtbam.koi.core.model.ServerProxy
 import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.openServerConnection
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.net.Authenticator
+import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -192,6 +197,92 @@ class KoiConnectionsTest {
     }
 
     @Test
+    fun `真的连不上、答得不对时也用系统的，过半分钟再试`() {
+        val broken = serve {
+            queries += "broken"
+            it.reply(503)
+        }
+        val portal = serve { it.reply(200, "<html>请先登录</html>") }
+        for (address in listOf(
+            "http://127.0.0.1:1/dns-query",
+            "http://127.0.0.1:$broken/dns-query",
+            "http://127.0.0.1:$portal/dns-query",
+            "https://dns.example.com:99999/dns-query",
+        )) {
+            val dns = KoiDns({ address }, system = { listOf(InetAddress.getLoopbackAddress()) })
+            assertEquals(address, listOf(InetAddress.getLoopbackAddress()), dns.lookup("a.example.com"))
+            dns.lookup("b.example.com")
+        }
+        assertEquals("刚失败过，第二个域名不再问它", 2, queries.size)
+    }
+
+    @Test
+    fun `刚失败过，系统也查不到的域名接着问加密 DNS`() {
+        var down = true
+        val fake = Dns { host ->
+            if (down) throw ConnectException()
+            listOf(InetAddress.getByAddress(host, byteArrayOf(10, 0, 0, 1)))
+        }
+        val dns = KoiDns({ "a" }, system = { throw UnknownHostException(it) }, connect = { fake }, nowMillis = { 0 })
+        assertThrows(UnknownHostException::class.java) { dns.lookup("a.com") }
+        down = false
+        assertEquals("10.0.0.1", dns.lookup("a.com").single().hostAddress)
+    }
+
+    @Test
+    fun `IP 地址和加密 DNS 自己的域名不问它`() {
+        val system = mutableListOf<String>()
+        val dns = KoiDns(
+            { "https://dns.example.com/dns-query" },
+            system = {
+                system += it
+                listOf(InetAddress.getLoopbackAddress())
+            },
+            connect = { throw AssertionError("不该问") },
+        )
+        val hosts = listOf("192.168.1.10", "2001:db8::1", "dns.example.com")
+        hosts.forEach(dns::lookup)
+        assertEquals(hosts, system)
+    }
+
+    @Test
+    fun `走代理的不用加密 DNS，代理的登录照常`() {
+        val address = dnsServer()
+        val port = serve {
+            if (it.requestHeaders.getFirst("Proxy-Authorization") == null) {
+                it.responseHeaders.add("Proxy-Authenticate", "Basic realm=\"proxy\"")
+                it.reply(407)
+            } else {
+                it.reply(200, "经过代理 ${it.requestURI}")
+            }
+        }
+        val proxy = ServerProxy(ProxyType.HTTP, "localhost", port, "user", "password")
+        val connections = KoiConnections(tls) { address }
+        val routes = object : ServerRoutes {
+            override val proxies = listOf(proxy)
+
+            override fun headersFor(server: URL, current: URL) = emptyList<ServerHeader>()
+
+            override fun proxyFor(server: URL) = proxy
+
+            override fun lookup(host: String) = connections.lookup(host)
+
+            override fun open(url: URL, proxy: Proxy?) = connections.open(url, proxy)
+        }
+        val url = url(80, "/x")
+        Authenticator.setDefault(ProxyLogins { routes })
+        try {
+            val result = openServerConnection(url, emptyMap(), routes) {}
+            assertEquals("经过代理 $url", result.connection.text())
+        } finally {
+            Authenticator.setDefault(null)
+        }
+        val client = OkHttpClient.Builder().forServer(tls, routes).build()
+        client.newCall(Request.Builder().url(url).build()).execute().use { assertEquals(200, it.code) }
+        assertEquals(emptyList<String>(), queries.toList())
+    }
+
+    @Test
     fun `换了地址，以前查到的不再用`() {
         var address = "a"
         val dns =
@@ -232,6 +323,12 @@ class KoiConnectionsTest {
         val busy = direct("http://127.0.0.1:$port/busy")
         assertEquals(503, busy.responseCode)
         assertThrows(IOException::class.java) { busy.inputStream }
+    }
+
+    @Test
+    fun `端口写错时当作连不上，不会崩溃`() {
+        assertThrows(IOException::class.java) { direct("http://127.0.0.1:99999/").responseCode }
+        runBlocking { assertFalse(DnsOverHttpsCheck.works("https://dns.example.com:99999/dns-query")) }
     }
 
     @Test

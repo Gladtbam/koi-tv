@@ -89,6 +89,8 @@ sealed interface PlayerUiState {
         val trickplay: TrickplayInfo? = null,
         /** 这一季的每一集，控制栏下方“本季剧集”那一排用；不是剧集或者还没读到时为空。 */
         val seasonEpisodes: List<MediaItem> = emptyList(),
+        /** 读过 [seasonEpisodes] 了，包括没读到。 */
+        val seasonKnown: Boolean = false,
         /** 手机发来的播放队列里，前面、后面还有没有。 */
         val queuedPrevious: Boolean = false,
         val queuedNext: Boolean = false,

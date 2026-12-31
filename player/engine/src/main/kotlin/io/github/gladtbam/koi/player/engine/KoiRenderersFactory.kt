@@ -114,7 +114,8 @@ internal class KoiRenderersFactory(
             .setAudioProcessors(effects.pcm.processors.toTypedArray())
             .setAudioOutputProvider(soundOutputs.watching(AudioTrackAudioOutputProvider.Builder(context).build()))
             .build()
-        return DelayedAudioSink(output.withLeadingSilence(context), audioDelay)
+        val chosen = ChosenOutputSink(output.withLeadingSilence(context), soundOutputs::refusePassthrough)
+        return DelayedAudioSink(chosen, audioDelay)
     }
 
     private fun AudioSink.withLeadingSilence(context: Context): AudioSink = if (leadingSilenceMillis > 0) {

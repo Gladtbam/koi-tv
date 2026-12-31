@@ -5,10 +5,10 @@ import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.audio.AudioSink
+import io.github.gladtbam.koi.core.model.SoundOutput
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -19,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FullDepthAudioSinkTest {
-    private val refused = AtomicBoolean()
+    private val refusals = OutputRefusals { SoundOutput.UNKNOWN }
     private val sent = mutableListOf<ByteBuffer>()
 
     /** 前几次不收。 */
@@ -48,7 +48,7 @@ class FullDepthAudioSinkTest {
 
     private fun sink(episode: EpisodeSound?) = FullDepthAudioSink(
         target,
-        FullDepthAudio(AudioEffects(), null, { true }, { true }, refused),
+        FullDepthAudio(AudioEffects(), null, { true }, { true }, refusals),
     ) { episode }
 
     private fun format(encoding: Int) = Format.Builder()
@@ -139,7 +139,7 @@ class FullDepthAudioSinkTest {
         }
         assertTrue(thrown.isRecoverable)
         assertSame(cause, thrown.cause)
-        assertTrue(refused.get())
+        assertTrue(refusals.isRefused)
     }
 
     @Test
@@ -150,7 +150,7 @@ class FullDepthAudioSinkTest {
         assertThrows(AudioSink.WriteException::class.java) {
             sink.handleBuffer(ByteBuffer.allocateDirect(8), OFFSET_US, 1)
         }
-        assertFalse(refused.get())
+        assertFalse(refusals.isRefused)
     }
 
     private companion object {

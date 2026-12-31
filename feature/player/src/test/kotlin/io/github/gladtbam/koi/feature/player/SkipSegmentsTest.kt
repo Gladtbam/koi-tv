@@ -176,8 +176,17 @@ class SkipSegmentsTest {
     @Test
     fun `打开后每季第一集的片头只提示，其余照设置`() {
         val on = SkipPreferences(intro = SkipMode.AUTO, outro = SkipMode.AUTO, askInFirstEpisode = true)
-        fun mode(preferences: SkipPreferences, item: MediaItem, season: List<MediaItem> = emptyList()) =
-            PlayerUiState.Ready(item = item, skipSettings = preferences, seasonEpisodes = season).skipPreferences.intro
+        fun mode(
+            preferences: SkipPreferences,
+            item: MediaItem,
+            season: List<MediaItem> = emptyList(),
+            known: Boolean = season.isNotEmpty(),
+        ) = PlayerUiState.Ready(
+            item = item,
+            skipSettings = preferences,
+            seasonEpisodes = season,
+            seasonKnown = known,
+        ).skipPreferences.intro
         fun episode(id: String, season: Int, number: Int) =
             episode(id).copy(seasonNumber = season, episodeNumber = number)
 
@@ -195,5 +204,9 @@ class SkipSegmentsTest {
         val season = listOf(episode("s", 0, 3), episode("c", 2, 13), episode("d", 2, 14))
         assertEquals(SkipMode.ASK, mode(on, season[1], season))
         assertEquals(SkipMode.AUTO, mode(on, season[2], season))
+        // 本季剧集还没读时不知道是不是第一集，先只提示；没读到、服务器没说是哪一季的照设置
+        assertEquals(SkipMode.ASK, mode(on, season[2].copy(seasonId = "s2")))
+        assertEquals(SkipMode.AUTO, mode(on, season[2].copy(seasonId = "s2"), known = true))
+        assertEquals(SkipMode.AUTO, mode(on, season[2]))
     }
 }

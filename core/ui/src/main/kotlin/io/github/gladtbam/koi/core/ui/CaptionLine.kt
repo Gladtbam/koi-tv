@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.ui
 
+import android.animation.ValueAnimator
 import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.runtime.Composable
@@ -56,7 +57,7 @@ internal fun rememberCaptionScroll(): CaptionScroll {
 }
 
 /**
- * 卡片下面的一行字，放不下时结尾是省略号。[scroll] 开始后慢慢滚一遍，完了变回原来的样子；关掉了动画效果时不滚动。
+ * 卡片下面的一行字，放不下时结尾是省略号。[scroll] 开始后慢慢滚一遍，完了变回原来的样子；在 Koi 或者系统里关掉了动画时不滚动。
  */
 @Composable
 internal fun CaptionLine(
@@ -66,7 +67,8 @@ internal fun CaptionLine(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val running = scroll.running && LocalInterfaceEffects.current.animations
+    val running =
+        scroll.running && LocalInterfaceEffects.current.animations && ValueAnimator.areAnimatorsEnabled()
     var finished by remember(text, running) { mutableStateOf(false) }
     // 滚动时文字按不换行、不省略的全长排版
     var fullWidth by remember(text, running) { mutableIntStateOf(0) }

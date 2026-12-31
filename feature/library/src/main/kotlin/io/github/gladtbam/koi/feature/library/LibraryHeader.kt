@@ -40,6 +40,7 @@ import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.HeaderClock
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loopsAround
@@ -102,7 +103,7 @@ internal fun LibraryHeader(
         // 从网格按上键回到这一排时，回到上次选的那个按钮
         Row(
             modifier = Modifier
-                .leaveRoomFor(TitleMinWidth + ClockRoom)
+                .leaveRoomFor(TitleMinWidth + if (LocalInterfaceEffects.current.headerClock) ClockRoom else 0.dp)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = HeaderFocusRoom)
                 .loopsAround()

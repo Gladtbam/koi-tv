@@ -44,13 +44,18 @@ internal fun rememberPlayKeyDecorator(
     val open by rememberUpdatedState(onOpenItem)
     return remember(viewModel, scope, window) {
         var asking: Job? = null
+        var asked: MediaItem? = null
         val playItem = { item: MediaItem ->
-            asking?.cancel()
-            asking = scope.launch {
-                val before = currentPage()
-                val request = viewModel.request(item)
-                if (!window.isWindowFocused || currentPage() != before) return@launch
-                if (request == null) open(item) else play(request)
+            // 服务器慢的时候又按一下同一部，不从头再问
+            if (asking?.isActive != true || asked?.id != item.id) {
+                asking?.cancel()
+                asked = item
+                asking = scope.launch {
+                    val before = currentPage()
+                    val request = viewModel.request(item)
+                    if (!window.isWindowFocused || currentPage() != before) return@launch
+                    if (request == null) open(item) else play(request)
+                }
             }
         }
         NavEntryDecorator { entry ->

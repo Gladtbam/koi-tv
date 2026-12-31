@@ -52,6 +52,9 @@ class GroupFollowerTest {
     }
 
     private val requests = mutableListOf<String>()
+
+    /** 换成了哪一项，是不是往后换了一项。 */
+    private val loaded = mutableListOf<Pair<String, Boolean>>()
     private val events = MutableSharedFlow<SyncPlayEvent>()
 
     private val service = object : SyncPlayService by unused() {
@@ -115,7 +118,7 @@ class GroupFollowerTest {
             syncPlay,
             backgroundScope,
             player = { player },
-            load = {},
+            load = { request, toNext -> loaded += request.itemId to toNext },
             finish = { finished = true },
             elapsedRealtime = { 0L },
         )
@@ -184,5 +187,22 @@ class GroupFollowerTest {
         player!!.state = Player.STATE_READY
         advanceTimeBy(GroupSync.NEXT_TIMEOUT_MS + 1)
         assertFalse(finished)
+    }
+
+    @Test
+    fun `分得清组是往后换了一项，还是往回换、另外选了一集`() = runTest {
+        val follower = following()
+        follower.attach()
+        runCurrent()
+        val items = listOf(SyncPlayQueueItem("a", "1"), SyncPlayQueueItem("b", "2"))
+        suspend fun move(reason: SyncPlayQueueReason, index: Int, seconds: Long) {
+            val at = Instant.now().plusSeconds(seconds)
+            events.emit(SyncPlayEvent.QueueChanged(SyncPlayQueue(reason, at, items, index, 0)))
+            runCurrent()
+        }
+        move(SyncPlayQueueReason.NEXT_ITEM, 1, 1)
+        move(SyncPlayQueueReason.PREVIOUS_ITEM, 0, 2)
+        move(SyncPlayQueueReason.SET_CURRENT_ITEM, 1, 3)
+        assertEquals(listOf("b" to true, "a" to false, "b" to false), loaded)
     }
 }

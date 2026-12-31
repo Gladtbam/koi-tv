@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalWindowInfo
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
@@ -29,12 +30,13 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.ui.HeldScrolling
 import io.github.gladtbam.koi.core.ui.InterfaceEffects
+import io.github.gladtbam.koi.core.ui.LocalLongBack
+import io.github.gladtbam.koi.core.ui.LongBack
 import io.github.gladtbam.koi.core.ui.ProvideHeldScrolling
 import io.github.gladtbam.koi.core.ui.ProvideInterfaceEffects
 import io.github.gladtbam.koi.core.ui.ProvideShownTitles
+import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.ui.KoiApp
-import io.github.gladtbam.koi.ui.LocalLongBack
-import io.github.gladtbam.koi.ui.LongBack
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -57,8 +59,14 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var settings: PlaybackSettingsRepository
 
+    @Inject
+    lateinit var playerFactory: Lazy<KoiPlayerFactory>
+
     private val heldScrolling = HeldScrolling()
     private val longBack = LongBack()
+
+    /** 又从桌面打开时多出来的一个，见 [onCreate]。 */
+    private var extra = false
 
     // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {
@@ -71,6 +79,7 @@ class MainActivity : ComponentActivity() {
         // Koi 已经开着，又从桌面打开：打开的方式和上次不同时（开机自动打开的、更新后在系统界面上打开的），
         // 系统不回到原来的页面，而是在上面再开一个
         if (savedInstanceState == null && !isTaskRoot && intent.action == Intent.ACTION_MAIN) {
+            extra = true
             finish()
             return
         }
@@ -105,6 +114,12 @@ class MainActivity : ComponentActivity() {
                 RecreateOnScaleChange()
             }
         }
+    }
+
+    // 播放时选的输出设备用到退出 Koi 为止：系统会留着进程，下次打开不能还是它
+    override fun onDestroy() {
+        if (isFinishing && !extra) playerFactory.get().soundOutputs.choose(null)
+        super.onDestroy()
     }
 
     /** Koi 被系统结束后，靠它知道离开了多久。 */

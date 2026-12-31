@@ -26,6 +26,13 @@ fun interface ServerRoutes : Connections {
     val proxies: List<ServerProxy> get() = emptyList()
 }
 
+/** 连的不是用户的服务器：不带请求头、不走代理，域名照 [connections] 解析。 */
+class PlainRoutes(private val connections: Connections) :
+    ServerRoutes,
+    Connections by connections {
+    override fun headersFor(server: URL, current: URL): List<ServerHeader> = emptyList()
+}
+
 /** 一台服务器：它的所有地址，发给它的请求头和连接它用的代理。都没填的服务器也算一条，免得把同一个主机上另一台服务器的带给它。 */
 class ServerRoute(private val addresses: List<URL>, val headers: List<ServerHeader>, val proxy: ServerProxy? = null) {
 

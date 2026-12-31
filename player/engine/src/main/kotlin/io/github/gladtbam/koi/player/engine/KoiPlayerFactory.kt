@@ -25,6 +25,7 @@ import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlainRoutes
 import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
@@ -39,7 +40,6 @@ import io.github.peerless2012.ass.media.kt.withAssSupport
 import io.github.peerless2012.ass.media.type.AssRenderType
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -70,9 +70,6 @@ class KoiPlayerFactory(
     private val toneMapping = ToneMappingSupport()
     private val displayHdr = DisplayHdr(context)
     private val outputs = SoundOutputs(context)
-
-    /** 见 [FullDepthAudio]。 */
-    private val fullDepthRefused = AtomicBoolean()
 
     /** 声音从哪个设备出来，所有播放器共用。音画同步按正在用的那个取值。 */
     val soundOutputs: SoundOutputChoice get() = outputs
@@ -287,8 +284,8 @@ class KoiPlayerFactory(
             audioEffects,
             maxChannels = tuning.pcmChannels.maxChannels,
             normalSpeed = speedControl::passthroughAllowed,
-            deviceTakesIt = { takesFullDepth(context, outputs.chosenDevice) },
-            refused = fullDepthRefused,
+            deviceTakesIt = { takesFullDepth(context, outputs.chosenDevice, outputs.forcedDevice != null, it) },
+            refusals = outputs.fullDepthRefusals,
         ).takeIf { tuning.fullDepthAudio }
         val dolbyDigitalOutput = DolbyDigitalOutput(enabled = tuning.dolbyDigital)
         val audioDelay = AudioDelay(outputs.current)
@@ -301,7 +298,10 @@ class KoiPlayerFactory(
             logVideoStats = isDebuggable,
             subtitleDelays = subtitleDelays,
             secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
-            passthroughAllowed = { speedControl.passthroughAllowed && tuning.passthrough.allowsMimeType(it) },
+            passthroughAllowed = {
+                speedControl.passthroughAllowed && tuning.passthrough.allowsMimeType(it) &&
+                    outputs.allowsPassthrough(it)
+            },
             effects = audioEffects,
             fullDepth = fullDepth,
             dolbyDigital = dolbyDigitalOutput,
@@ -324,7 +324,7 @@ class KoiPlayerFactory(
         val downloadSpeed = DownloadSpeed()
         val networkRecovery = NetworkRecovery(onDownloaded = downloadSpeed::add)
         // 别的设备给的地址不带用户给服务器填的请求头、不走代理，哪怕正好指着那台服务器
-        val routes = if (networkOnly) ServerRoutes { _, _ -> emptyList() } else serverRoutes
+        val routes = if (networkOnly) PlainRoutes(serverRoutes) else serverRoutes
         val videoSource = httpDataSource(serverUrl, httpHeaders, routes, READ_TIMEOUT_MS, networkRecovery, networkOnly)
         val memoryClass = context.getSystemService(ActivityManager::class.java).memoryClass
         val bufferBytes = deviceTier.totalBufferMegabytes(tuning.bufferSize, memoryClass) * MIB

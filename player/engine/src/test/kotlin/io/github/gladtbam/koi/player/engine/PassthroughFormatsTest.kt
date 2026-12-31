@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.player.engine
 
+import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.PassthroughFormat
@@ -48,5 +49,18 @@ class PassthroughFormatsTest {
             assertEquals(PassthroughFormat.entries - format, PassthroughFormat.entries.filter(off::allows))
             assertEquals(AudioPassthrough(mode = PassthroughMode.CUSTOM), off.withSelected(format, true))
         }
+    }
+
+    @Test
+    fun `选的设备只直通它报告的格式，没报告的当作都行`() {
+        val receiver = intArrayOf(C.ENCODING_PCM_16BIT, C.ENCODING_AC3, C.ENCODING_DTS)
+        assertEquals(
+            // DTS-HD 可以只送里面的 DTS；没列出来的格式不归这里管
+            listOf(MimeTypes.AUDIO_AC3, MimeTypes.AUDIO_DTS, MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_AC4),
+            compressed.filter { passesThrough(it, receiver) },
+        )
+        assertFalse("喇叭", passesThrough(MimeTypes.AUDIO_AC3, intArrayOf(C.ENCODING_PCM_16BIT)))
+        assertTrue(compressed.all { passesThrough(it, intArrayOf()) })
+        assertTrue(passesThrough(MimeTypes.AUDIO_RAW, intArrayOf(C.ENCODING_PCM_16BIT)))
     }
 }

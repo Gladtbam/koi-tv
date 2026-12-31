@@ -55,7 +55,7 @@ internal class FullDepthAudioSink(
             super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         } catch (e: AudioSink.InitializationException) {
             fullDepth.onRefused()
-            throw AudioSink.InitializationException(e.message.orEmpty(), e.audioTrackState, e.format, true, e)
+            throw e.recoverable()
         }
         if (taken) heard = null
         return taken

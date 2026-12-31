@@ -83,9 +83,11 @@ internal class ItemExtras(
         val seasonId = item.seasonId
         if (item.type != MediaType.EPISODE || seriesId == null || seasonId == null) return
         seasonJob = scope.launch {
-            val episodes =
-                (library.episodes(session, seriesId, seasonId) as? ServerResult.Success)?.value ?: return@launch
-            stage.update { if (it.item.id == item.id) it.copy(seasonEpisodes = episodes) else it }
+            val episodes = (library.episodes(session, seriesId, seasonId) as? ServerResult.Success)?.value
+            stage.update {
+                if (it.item.id != item.id) return@update it
+                it.copy(seasonEpisodes = episodes ?: it.seasonEpisodes, seasonKnown = true)
+            }
         }
     }
 }

@@ -7,6 +7,7 @@ import java.io.IOException
 import java.net.Proxy
 import okhttp3.Authenticator
 import okhttp3.Credentials
+import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -28,7 +29,11 @@ private class ServerProxySelection(private val routes: ServerRoutes) : Intercept
     override fun intercept(chain: Interceptor.Chain): Response {
         val proxy = routes.proxyFor(chain.request().url.toUrl()) ?: return chain.proceed(chain.request())
         val response = throughProxy {
-            chain.withProxy(proxy.toJavaProxy()).withProxyAuthenticator(ProxyLogin(proxy)).proceed(chain.request())
+            // 要解析的只有代理自己的域名，由系统解析，和 KoiConnections 一样
+            chain.withProxy(proxy.toJavaProxy())
+                .withProxyAuthenticator(ProxyLogin(proxy))
+                .withDns(Dns.SYSTEM)
+                .proceed(chain.request())
         }
         // 去 https 时代理不肯接通，OkHttp 自己就报错；去 http 时代理的回答和服务器的混在一起，要自己认出来
         if (proxy.type != ProxyType.HTTP || response.request.isHttps || response.code !in PROXY_ERRORS) return response

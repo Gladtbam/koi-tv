@@ -87,8 +87,8 @@ internal class GroupFollower(
     private val syncPlay: SyncPlay,
     private val scope: CoroutineScope,
     private val player: () -> Player?,
-    /** 换成播组的另一项：不播放，加载好了等组的指令。 */
-    private val load: (PlaybackRequest) -> Unit,
+    /** 换成播组的另一项：不播放，加载好了等组的指令。toNext 是往后换了一项，不是往回换、另外选了一集。 */
+    private val load: (PlaybackRequest, toNext: Boolean) -> Unit,
     /** 组让大家停止播放，或者播完了却换不到下一项。 */
     private val finish: () -> Unit,
     /** 屏幕正在换显示模式，黑着：这时还不算准备好，不然组一开始，这台电视上看不到开头。换好后要再调一次 [onReady]。 */
@@ -267,6 +267,7 @@ internal class GroupFollower(
                         startPositionMillis = event.startPositionMillis,
                         exactPosition = true,
                     ),
+                    event.toNext,
                 )
             }
             is GroupPlayerEvent.Command -> apply(event.command)

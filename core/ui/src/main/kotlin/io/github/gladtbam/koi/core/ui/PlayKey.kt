@@ -21,9 +21,9 @@ fun Modifier.onPlayKey(onPlay: () -> Unit): Modifier = onKeyEvent { event ->
     true
 }
 
-/** [item] 的卡片：能播放的按播放键直接播放，合集、文件夹这些不处理。 */
+/** [item] 的卡片或者列表里的一行：能播放的按播放键直接播放，合集、文件夹这些不处理。 */
 @Composable
-internal fun Modifier.playsOnPlayKey(item: MediaItem): Modifier {
+fun Modifier.playsOnPlayKey(item: MediaItem): Modifier {
     val play = LocalPlayItem.current ?: return this
     return when (item.type) {
         MediaType.MOVIE, MediaType.SERIES, MediaType.SEASON, MediaType.EPISODE, MediaType.VIDEO ->

@@ -63,15 +63,15 @@ internal class ItemEnding(
         return true
     }
 
-    /** 一起看的组换成了 [request]。别人的下一集指令可能比这边播完早到，睡眠定时选了“本集结束”时不跟过去。 */
-    fun onGroupMoved(request: PlaybackRequest) {
+    /** 一起看的组换成了 [request]，[toNext] 是往后换了一项：睡眠定时选了再播几集时只数这种。别人的下一集指令可能比这边播完早到，睡眠定时选了“本集结束”时不跟过去。 */
+    fun onGroupMoved(request: PlaybackRequest, toNext: Boolean) {
         val player = player()
         if (sleep.endsWithEpisode && player != null && request.itemId != stage.playing?.id &&
             SleepTimers.isEpisodeOver(player.currentPosition, player.duration)
         ) {
             stopForSleep()
         } else {
-            if (request.itemId != stage.playing?.id) sleep.movedOn(1)
+            if (toNext && request.itemId != stage.playing?.id) sleep.movedOn(1)
             switcher.play(request)
         }
     }

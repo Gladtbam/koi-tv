@@ -54,20 +54,50 @@ internal class SoundOutputs(private val context: Context) : SoundOutputChoice {
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     /** [connected] 里的各是系统的哪个设备。在播放线程上也读。 */
+
     @Volatile
     private var devices = emptyMap<SoundOutput, AudioDeviceInfo>()
     private var listening = false
     private val followers = mutableSetOf<() -> Unit>()
+    private val forcing = OutputForcing()
+
+    /** 按原来的精度输出开不了的，见 [FullDepthAudio]。 */
+    val fullDepthRefusals = OutputRefusals { _chosen.value.takeIf { chosenDevice != null } ?: _current.value }
+
+    /** 选的这个设备上直通开不了，见 [ChosenOutputSink]。 */
+    private val passthroughRefusals = OutputRefusals { _chosen.value ?: SoundOutput.UNKNOWN }
 
     /** 用户选的设备；没选、没接着时为 null，由系统决定。 */
     val chosenDevice: AudioDeviceInfo? get() = _chosen.value?.let(devices::get)
 
+    /** 要告诉系统用的设备，见 [OutputForcing]；为 null 时由系统决定。 */
+    val forcedDevice: AudioDeviceInfo? get() = chosenDevice?.takeIf { forcing.forced }
+
     override fun choose(output: SoundOutput?) {
+        if (output == _chosen.value) return
         _chosen.value = output
+        forcing.onChosen(output, _current.value)
+        passthroughRefusals.clear()
         followers.forEach { it() }
     }
 
-    /** [chosenDevice] 可能变了时调用 [onChange]，直到 [unfollow]。 */
+    /**
+     * 告诉了系统用哪个设备时，[mimeType] 能不能在它上面直通。Media3 在电视上问到的是系统默认的那个设备，
+     * 按它直通的话，声音会断一下再改成解码，或者放不出来。
+     */
+    fun allowsPassthrough(mimeType: String?): Boolean {
+        val device = forcedDevice ?: return true
+        return !passthroughRefusals.isRefused && passesThrough(mimeType, device.encodings)
+    }
+
+    /** 直通开不了。没有告诉系统用哪个设备时不归这里管，返回 false。 */
+    fun refusePassthrough(): Boolean {
+        if (forcedDevice == null || passthroughRefusals.isRefused) return false
+        passthroughRefusals.add()
+        return true
+    }
+
+    /** [forcedDevice] 可能变了时调用 [onChange]，直到 [unfollow]。 */
     fun follow(onChange: () -> Unit) {
         listen()
         followers += onChange
@@ -93,9 +123,24 @@ internal class SoundOutputs(private val context: Context) : SoundOutputChoice {
 
     private fun onDevicesChanged(audio: AudioManager) {
         val all = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
+        val known = devices.keys
         devices = selectable(all, AudioDeviceInfo::getType, ::soundOutput)
         _connected.value = devices.keys.toList()
+        // 第一次来的是本来就接着的，不算变了
+        if (known.isNotEmpty() && known != devices.keys) {
+            // 系统默认的可能就是选的那个了（蓝牙断开了），以前开不了的也可能开得了了：都重新来。声音要是去了别处，马上会通知
+            forcing.release()
+            passthroughRefusals.clear()
+            fullDepthRefusals.clear()
+        }
         followers.forEach { it() }
+        // 系统没有换到选的设备上时不会通知，过一会儿看看
+        mainHandler.removeCallbacks(checkForcing)
+        mainHandler.postDelayed(checkForcing, SETTLE_MS)
+    }
+
+    private val checkForcing = Runnable {
+        if (forcing.onChanged(_chosen.value, _current.value, chosenDevice != null)) followers.forEach { it() }
     }
 
     /** [provider] 每开一个 AudioTrack 都盯着它换设备。 */
@@ -116,6 +161,37 @@ internal class SoundOutputs(private val context: Context) : SoundOutputChoice {
     private fun onRoutingChanged(routing: AudioRouting) = BackgroundExecutor.get().execute {
         // 停下来或者释放了的问不到，保持原来的
         routing.routedDevice?.let { _current.value = soundOutput(it) }
+        mainHandler.post(checkForcing)
+    }
+}
+
+/** 接上、断开设备后，系统这么久才换好。 */
+private const val SETTLE_MS = 1_000L
+
+/**
+ * 要不要告诉系统从用户选的设备出声。声音本来就从它出来时不用：Android 13 以前，告诉系统会让正在直通的输出重开一次，
+ * 之后可能不再直通。声音去了别处（连上了蓝牙音箱）才告诉，告诉过以后接着用，免得每换一集都先从别处响一下，
+ * 接上或断开了设备再重新看。
+ */
+internal class OutputForcing {
+    @Volatile
+    var forced = false
+        private set
+
+    fun onChosen(chosen: SoundOutput?, current: SoundOutput) {
+        forced = chosen != null && chosen != current
+    }
+
+    /** 接上或断开了设备：系统默认的可能变了，先由系统决定。 */
+    fun release() {
+        forced = false
+    }
+
+    /** 声音从 [current] 出来。要改成告诉系统时返回 true。 */
+    fun onChanged(chosen: SoundOutput?, current: SoundOutput, connected: Boolean): Boolean {
+        if (forced || chosen == null || !connected || chosen == current) return false
+        forced = true
+        return true
     }
 }
 
@@ -140,7 +216,7 @@ private val FOR_CALLS = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInf
 internal class SoundOutputFollower(private val outputs: SoundOutputs, private val use: (AudioDeviceInfo?) -> Unit) {
     private var used: AudioDeviceInfo? = null
     private val update = {
-        val device = outputs.chosenDevice
+        val device = outputs.forcedDevice
         // 断开再接上的是新的设备，编号不同
         if (device?.id != used?.id) {
             used = device

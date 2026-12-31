@@ -8,9 +8,14 @@ import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.SkipPreferences
 
-/** 这一集里各种片段怎么跳过。 */
+/** 这一集里各种片段怎么跳过。还不知道是不是第一集时先当作是：跳过了就看不到了。 */
 internal val PlayerUiState.Ready.skipPreferences: SkipPreferences
-    get() = skipSettings.forEpisode(isFirstOfSeason(item, seasonEpisodes))
+    get() = skipSettings.forEpisode(isFirstOfSeason(item, seasonEpisodes) || mayBeFirst)
+
+/** 不是第 1 集，本季剧集又还没读（见 [ItemExtras]）：各季集号连着排的，这一集可能就是第一集。 */
+private val PlayerUiState.Ready.mayBeFirst: Boolean
+    get() = !seasonKnown && item.type == MediaType.EPISODE && item.seasonNumber != 0 &&
+        item.seriesId != null && item.seasonId != null
 
 /** [item] 是不是一季的第一集：第 1 集，或者 [seasonEpisodes] 里这一季最前面的（各季集号连着排，或者缺了前几集）。 */
 internal fun isFirstOfSeason(item: MediaItem, seasonEpisodes: List<MediaItem>): Boolean {

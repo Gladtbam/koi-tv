@@ -900,6 +900,9 @@ class DetailViewModelTest {
         assertEquals("第一季", state.shownOverview(episode, season = null))
         // 只有一季时没有季可选，它的简介哪里都不显示
         assertEquals("整部剧", state.copy(seasons = listOf(first)).shownOverview(episode, season = null))
+        // 整部剧没有写时一直显示选中的这一季的，焦点移到简介上才不会变空
+        val noOverview = state.copy(detail = state.detail.copy(overview = null))
+        assertEquals("第一季", noOverview.shownOverview(episode = null, season = null))
     }
 
     @Test

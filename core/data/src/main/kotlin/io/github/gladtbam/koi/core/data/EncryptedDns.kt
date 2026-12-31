@@ -51,7 +51,7 @@ fun normalizeDnsAddress(text: String): String? {
     return try {
         val uri = URI(if ("://" in trimmed) trimmed else "https://$trimmed")
         val valid = uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrEmpty() &&
-            uri.userInfo == null && uri.fragment == null
+            uri.userInfo == null && uri.fragment == null && (uri.port == -1 || uri.port in 1..65535) && '%' !in uri.host
         if (!valid) return null
         val port = if (uri.port >= 0) ":${uri.port}" else ""
         val path = uri.rawPath.orEmpty().ifEmpty { "/" }.let { if (it == "/") "/dns-query" else it }

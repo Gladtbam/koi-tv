@@ -144,9 +144,19 @@ class ItemEndingTest {
         // 一起看的组换到别的才算，从头放同一集不算
         sleep.set(SleepTimerOption.ONE_MORE)
         stage.playing = playing(episode("e2"))
-        ending.onGroupMoved(PlaybackRequest("e2"))
+        ending.onGroupMoved(PlaybackRequest("e2"), toNext = true)
         assertFalse(sleep.endsWithEpisode)
-        ending.onGroupMoved(PlaybackRequest("e3"))
+        ending.onGroupMoved(PlaybackRequest("e3"), toNext = true)
+        assertTrue(sleep.endsWithEpisode)
+    }
+
+    @Test
+    fun `一起看时往回换、另外选一集，不算又放了一集`() = runTest {
+        val ending = ending()
+        sleep.set(SleepTimerOption.ONE_MORE)
+        ending.onGroupMoved(PlaybackRequest("e0"), toNext = false)
+        assertFalse(sleep.endsWithEpisode)
+        ending.onGroupMoved(PlaybackRequest("e2"), toNext = true)
         assertTrue(sleep.endsWithEpisode)
     }
 
@@ -212,19 +222,19 @@ class ItemEndingTest {
     @Test
     fun `组换了一项就跟过去；本集结束就停的，这一集快放完时不跟过去`() = runTest {
         val ending = ending()
-        ending.onGroupMoved(PlaybackRequest("g2"))
+        ending.onGroupMoved(PlaybackRequest("g2"), toNext = true)
         expect("换成 g2")
 
         sleep.set(SleepTimerOption.END_OF_EPISODE)
         // 才放到一半，是别人换了集
         player.position = 50_000
-        ending.onGroupMoved(PlaybackRequest("g3"))
+        ending.onGroupMoved(PlaybackRequest("g3"), toNext = true)
         expect("换成 g3")
         // 组从头放同一集
         player.position = 95_000
-        ending.onGroupMoved(PlaybackRequest("e1"))
+        ending.onGroupMoved(PlaybackRequest("e1"), toNext = true)
         expect("换成 e1")
-        ending.onGroupMoved(PlaybackRequest("g3"))
+        ending.onGroupMoved(PlaybackRequest("g3"), toNext = true)
         expect("离开组", "退出")
     }
 

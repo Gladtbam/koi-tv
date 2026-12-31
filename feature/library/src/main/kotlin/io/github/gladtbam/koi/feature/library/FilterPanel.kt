@@ -39,6 +39,7 @@ import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
+import io.github.gladtbam.koi.core.ui.SuspendLongBack
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 private val FilterPanelWidth = 400.dp
@@ -72,6 +73,7 @@ internal fun FilterPanel(
     val all = stringResource(R.string.library_filter_all)
     // Android 16 起返回键可能不当作按键发来，只走这里；当作按键时由下面接住
     BackHandler(onBack = onClose)
+    SuspendLongBack()
 
     LazyColumn(
         modifier = modifier

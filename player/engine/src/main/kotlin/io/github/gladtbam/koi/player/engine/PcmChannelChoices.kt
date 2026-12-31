@@ -2,13 +2,17 @@ package io.github.gladtbam.koi.player.engine
 
 import android.content.Context
 import android.media.AudioDeviceInfo
+import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioProfile
+import android.media.AudioTrack
 import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.SoundOutputKind
 
@@ -40,8 +44,34 @@ internal fun maxPcmChannels(devices: List<Pair<SoundOutputKind, Int?>>): Int =
 private fun <T> likelyActive(devices: List<Pair<SoundOutputKind, T>>): List<Pair<SoundOutputKind, T>> =
     ACTIVE_FIRST.firstNotNullOfOrNull { kinds -> devices.filter { it.first in kinds }.ifEmpty { null } } ?: devices
 
-/** 出声的设备收不收高于 16 位的 PCM，[chosen] 同 [maxPcmChannels]。要问系统的音频服务，不要在主线程调用。 */
-internal fun takesFullDepth(context: Context, chosen: AudioDeviceInfo?): Boolean {
+/**
+ * 出声的设备能不能按原来的精度输出 [format]，[chosen] 同 [maxPcmChannels]。要问系统的音频服务，不要在主线程调用。
+ *
+ * 多声道的还要系统说能直接输出：不能时系统不报错，把声音交给混音器，多半混成立体声，不如 16 位的 5.1。
+ * 系统说的是它默认的那个设备，声音另外指定了设备（[forced]）时问不到，当作不能。
+ */
+internal fun takesFullDepth(context: Context, chosen: AudioDeviceInfo?, forced: Boolean, format: Format): Boolean =
+    takesFullDepth(context, chosen) && (format.channelCount <= STEREO || (!forced && takesFloatDirectly(format)))
+
+/** Android 10 才能问，之前的当作不能。 */
+@OptIn(UnstableApi::class)
+private fun takesFloatDirectly(format: Format): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+    val mask = Util.getAudioTrackChannelConfig(format.channelCount)
+    if (mask == AudioFormat.CHANNEL_INVALID || format.sampleRate <= 0) return false
+    val output = try {
+        AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+            .setChannelMask(mask)
+            .setSampleRate(format.sampleRate)
+            .build()
+    } catch (_: IllegalArgumentException) {
+        return false
+    }
+    return AudioTrack.isDirectPlaybackSupported(output, AudioAttributes.DEFAULT.getPlatformAudioAttributes())
+}
+
+private fun takesFullDepth(context: Context, chosen: AudioDeviceInfo?): Boolean {
     if (chosen != null) return takesMoreThan16Bits(chosen.encodings)
     val audio = context.getSystemService(AudioManager::class.java) ?: return false
     val devices = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { soundOutput(it).kind to it.encodings }

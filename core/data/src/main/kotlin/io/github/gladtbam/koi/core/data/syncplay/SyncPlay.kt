@@ -68,7 +68,9 @@ sealed interface SyncPlayNotice {
 
 /** 交给播放页的事：换成播放列表里的一项，或者在某个时间播放、暂停、跳转、停止。 */
 sealed interface GroupPlayerEvent {
-    data class Load(val item: SyncPlayQueueItem, val startPositionMillis: Long) : GroupPlayerEvent
+    /** [toNext] 是往后换了一项，不是往回换、另外选了一集。 */
+    data class Load(val item: SyncPlayQueueItem, val startPositionMillis: Long, val toNext: Boolean = false) :
+        GroupPlayerEvent
 
     data class Command(val command: SyncPlayCommand) : GroupPlayerEvent
 }
@@ -283,7 +285,8 @@ class SyncPlay internal constructor(
         }
         if (!reload) return
         if (attachedPlayers.value > 0) {
-            toPlayer.tryEmit(GroupPlayerEvent.Load(current, queue.startPositionMillis))
+            val toNext = queue.reason == SyncPlayQueueReason.NEXT_ITEM
+            toPlayer.tryEmit(GroupPlayerEvent.Load(current, queue.startPositionMillis, toNext))
         } else {
             _playRequests.tryEmit(
                 PlaybackRequest(

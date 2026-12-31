@@ -34,15 +34,21 @@ internal class OkHttpConnection(url: URL, private val client: OkHttpClient) : Ht
     private fun response(): Response = synchronized(lock) {
         response?.let { return it }
         failure?.let { throw it }
-        val request = Request.Builder().url(url)
-        for ((name, values) in requestProperties) values.forEach { request.addHeader(name, it) }
+        val request = try {
+            Request.Builder().url(url).apply {
+                for ((name, values) in requestProperties) values.forEach { addHeader(name, it) }
+            }.build()
+        } catch (e: IllegalArgumentException) {
+            // 比如端口超出范围，系统的在这里也是 IOException
+            throw IOException(e)
+        }
         connected = true
         val call = client.newBuilder()
             .connectTimeout(connectTimeout.toLong(), TimeUnit.MILLISECONDS)
             .readTimeout(readTimeout.toLong(), TimeUnit.MILLISECONDS)
             .followRedirects(instanceFollowRedirects)
             .build()
-            .newCall(request.build())
+            .newCall(request)
         this.call = call
         if (disconnected) call.cancel()
         try {

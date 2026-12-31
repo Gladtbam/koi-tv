@@ -9,7 +9,8 @@ import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RendererCapabilities
-import java.util.concurrent.atomic.AtomicBoolean
+import io.github.gladtbam.koi.core.model.SoundOutput
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 高于 16 位的音轨（24 位的 FLAC、TrueHD 等）什么时候按原来的精度输出。
@@ -25,20 +26,36 @@ internal class FullDepthAudio(
     /** 用户限制的声道数；要把多出来的声道混掉时由 Koi 混。 */
     private val maxChannels: Int?,
     private val normalSpeed: () -> Boolean,
-    /** 设备收不收高于 16 位的。要问系统，放在最后问。 */
-    private val deviceTakesIt: () -> Boolean,
-    /** 系统开不了这种输出，以后都不用。所有播放器共用。 */
-    private val refused: AtomicBoolean,
+    /** 设备收不收高于 16 位的这种音轨。要问系统，放在最后问。 */
+    private val deviceTakesIt: (Format) -> Boolean,
+    /** 系统开不了这种输出的设备，以后都不用。所有播放器共用。 */
+    private val refusals: OutputRefusals,
 ) {
     /** 在播放线程上调用。 */
-    fun allows(format: Format): Boolean = !refused.get() &&
+    fun allows(format: Format): Boolean = !refusals.isRefused &&
         isDeeperThan16Bits(format) &&
         normalSpeed() &&
         !effects.alters(format.channelCount) &&
         format.channelCount <= (maxChannels ?: Int.MAX_VALUE) &&
-        deviceTakesIt()
+        deviceTakesIt(format)
 
-    fun onRefused() = refused.set(true)
+    fun onRefused() = refusals.add()
+}
+
+/**
+ * 在哪些输出设备上开不了某种输出，下次在它上面就不再试；换到别的设备时照常。[output] 是现在用的设备。
+ * 播放线程上问和记，换设备在别的线程上。
+ */
+internal class OutputRefusals(private val output: () -> SoundOutput) {
+    private val refused = ConcurrentHashMap.newKeySet<SoundOutput>()
+
+    val isRefused: Boolean get() = output() in refused
+
+    fun add() {
+        refused += output()
+    }
+
+    fun clear() = refused.clear()
 }
 
 /** 音轨的采样是不是高于 16 位。 */

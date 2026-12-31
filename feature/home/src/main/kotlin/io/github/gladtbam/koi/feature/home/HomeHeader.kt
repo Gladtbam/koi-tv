@@ -36,7 +36,13 @@ import io.github.gladtbam.koi.core.ui.spokenTime
 import io.github.gladtbam.koi.core.ui.workTitle
 
 @Composable
-internal fun HomeHeader(accountName: String, serverName: String, trailing: @Composable () -> Unit = {}) {
+internal fun HomeHeader(
+    accountName: String,
+    serverName: String,
+    /** 右上角的东西多、标题放不下时不显示。 */
+    showsClock: Boolean = true,
+    trailing: @Composable () -> Unit = {},
+) {
     // 换账号、退出登录在设置页
     Row(
         modifier = Modifier
@@ -47,7 +53,12 @@ internal fun HomeHeader(accountName: String, serverName: String, trailing: @Comp
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = stringResource(R.string.home_title),
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 text = stringResource(R.string.home_user_at_server, accountName, serverName),
                 style = MaterialTheme.typography.bodyMedium,
@@ -57,7 +68,7 @@ internal fun HomeHeader(accountName: String, serverName: String, trailing: @Comp
             )
         }
         trailing()
-        HeaderClock()
+        if (showsClock) HeaderClock()
     }
 }
 

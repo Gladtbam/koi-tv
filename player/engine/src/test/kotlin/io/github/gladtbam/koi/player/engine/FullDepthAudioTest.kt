@@ -4,8 +4,9 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.SoundOutput
+import io.github.gladtbam.koi.core.model.SoundOutputKind
 import io.github.gladtbam.koi.core.model.StereoSide
-import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,10 +17,11 @@ class FullDepthAudioTest {
     private var speed = true
     private var deviceTakesIt = true
     private var asked = 0
-    private val refused = AtomicBoolean()
+    private var output = SoundOutput(SoundOutputKind.HDMI)
+    private val refusals = OutputRefusals { output }
 
     private fun audio(maxChannels: Int? = null) =
-        FullDepthAudio(effects, maxChannels, { speed }, { deviceTakesIt.also { asked++ } }, refused)
+        FullDepthAudio(effects, maxChannels, { speed }, { deviceTakesIt.also { asked++ } }, refusals)
 
     private fun raw(encoding: Int, channels: Int = 2) = Format.Builder()
         .setSampleMimeType(MimeTypes.AUDIO_RAW)

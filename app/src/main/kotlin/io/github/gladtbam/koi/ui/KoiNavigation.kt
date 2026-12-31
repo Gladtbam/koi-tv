@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.ui
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
@@ -42,6 +43,7 @@ import io.github.gladtbam.koi.core.model.RemotePage
 import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.LocalSideBarOnLeft
+import io.github.gladtbam.koi.core.ui.LongBackEffect
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.feature.detail.AfterPlayScreen
 import io.github.gladtbam.koi.feature.detail.DetailScreen
@@ -136,7 +138,9 @@ internal fun KoiNavigation(root: NavKey, onReconnected: () -> Unit, promptsSuppr
             Toast.makeText(context, recordedInGroup, Toast.LENGTH_LONG).show()
             return
         }
-        if (!syncPlayViewModel.playInGroup(request)) context.startActivity(PlayerActivity.intent(context, request))
+        if (syncPlayViewModel.playInGroup(request)) return
+        // 很快地按两下时只打开一个播放页
+        context.startActivity(PlayerActivity.intent(context, request).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
     val syncPlayLabel = when {
         syncPlayAccess == SyncPlayAccess.NONE -> null

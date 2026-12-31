@@ -7,7 +7,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import java.util.Date
@@ -20,24 +26,34 @@ private const val MINUTE_MS = 60_000L
 fun HeaderClock(modifier: Modifier = Modifier) {
     if (!LocalInterfaceEffects.current.headerClock) return
     val context = LocalContext.current
-    val format = remember(context) { clockFormat(context) }
+    val now = rememberNow(MINUTE_MS)
     Text(
-        text = format.format(Date(rememberNow(MINUTE_MS))),
+        // 开机后系统才对好时区、改了 12 或 24 小时制，下一分钟就按新的写
+        text = remember(context, now) { clockFormat(context).format(Date(now)) },
         modifier = modifier,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // 首页右上角的背景图没有压暗，文字外面加一圈底色，图再亮也看得清
+        style = MaterialTheme.typography.titleLarge.copy(
+            shadow = Shadow(
+                MaterialTheme.colorScheme.background,
+                blurRadius = with(LocalDensity.current) { 6.dp.toPx() },
+            ),
+        ),
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
     )
 }
 
-/** 现在的时间（毫秒时间戳），每到 [tickMillis] 的整数倍更新一次。 */
+/** 现在的时间（毫秒时间戳），每到 [tickMillis] 的整数倍更新一次。待机时停下来，回来马上换成现在的。 */
 @Composable
 fun rememberNow(tickMillis: Long): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(tickMillis) {
-        while (true) {
-            delay(tickMillis - now % tickMillis)
-            now = System.currentTimeMillis()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, tickMillis) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(tickMillis - now % tickMillis)
+            }
         }
     }
     return now

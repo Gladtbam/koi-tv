@@ -35,6 +35,9 @@ class EncryptedDnsTest {
             "dns example",
             "https://a:b@dns.example.com/dns-query",
             "https://dns.example.com/#a",
+            "dns.example.com:84430",
+            "dns.example.com:0",
+            "https://[fe80::1%25eth0]/dns-query",
         )) {
             assertNull(text, normalizeDnsAddress(text))
         }
