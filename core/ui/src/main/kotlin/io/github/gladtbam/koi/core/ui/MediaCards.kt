@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -247,6 +248,7 @@ private fun CardWithCaption(
     spoken: String = spokenList(title, subtitle, state),
     image: @Composable BoxScope.() -> Unit,
 ) {
+    val captionScroll = rememberCaptionScroll()
     Column(
         modifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(width),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -265,6 +267,7 @@ private fun CardWithCaption(
                     )
                 }
                 )
+                .onFocusChanged { captionScroll.onFocus(it.isFocused) }
                 .spokenAs(spoken),
             shape = CardDefaults.shape(CardShape),
             colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -273,22 +276,19 @@ private fun CardWithCaption(
         ) {
             Box(modifier = Modifier.fillMaxSize().notSpoken(), content = image)
         }
-        Text(
+        CaptionLine(
             text = title,
+            scroll = captionScroll,
             style = MaterialTheme.typography.bodyMedium,
             color = titleColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.belowCardBorder().notSpoken(),
+            modifier = Modifier.belowCardBorder(),
         )
         if (subtitle != null) {
-            Text(
+            CaptionLine(
                 text = subtitle,
-                modifier = Modifier.notSpoken(),
+                scroll = captionScroll,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

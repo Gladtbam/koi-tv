@@ -57,6 +57,7 @@
     <string name="detail_audio">Audio</string>
     <string name="detail_subtitles">Subtitles</string>
     <string name="detail_subtitles_off">Subtitles off</string>
+    <string name="detail_overview_open">Read the full text</string>
     <string name="detail_file_info">File details</string>
     <string name="detail_file">File</string>
     <string name="detail_video">Video</string>

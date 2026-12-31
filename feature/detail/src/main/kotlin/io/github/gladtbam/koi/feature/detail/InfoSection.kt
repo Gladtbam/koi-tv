@@ -57,6 +57,10 @@ internal fun InfoSection(
     overview: String? = detail.overview,
     /** 为 true 时简介固定占 [OVERVIEW_LINES] 行，换成别的简介时下面的内容不会跳动。 */
     reserveOverviewLines: Boolean = false,
+    /** 按下简介后看到的完整内容。 */
+    overviewParts: List<OverviewPart> = listOfNotNull(detail.overview?.let { OverviewPart(null, it) }),
+    /** 简介能获得焦点时用，见 [Overview]。 */
+    overviewModifier: Modifier = Modifier,
     /** 收藏或标记看过没存上，在按钮下面短暂提示。 */
     actionFailed: Boolean = false,
     buttons: @Composable () -> Unit,
@@ -110,12 +114,13 @@ internal fun InfoSection(
             }
         }
         if (overview != null || reserveOverviewLines) {
-            Text(
+            Overview(
                 text = overview.orEmpty(),
-                style = MaterialTheme.typography.bodyMedium,
+                title = title,
+                parts = overviewParts,
+                modifier = overviewModifier,
                 minLines = if (reserveOverviewLines) OVERVIEW_LINES else 1,
                 maxLines = OVERVIEW_LINES,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         // 不加的话，从下面的列表按上键会落到离得最近的按钮（常常是“前往剧集”），而不是“播放”。

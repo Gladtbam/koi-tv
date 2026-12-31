@@ -2,29 +2,23 @@ package io.github.gladtbam.koi.feature.detail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.MediaNumbers
-import io.github.gladtbam.koi.core.ui.ScrollingPanel
-import io.github.gladtbam.koi.core.ui.SidePanelDialog
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.dynamicRangeLabel
@@ -50,32 +44,17 @@ internal fun FileInfoRow(version: MediaVersion, modifier: Modifier = Modifier) {
 
 @Composable
 private fun FileInfoPanel(version: MediaVersion, onDismiss: () -> Unit) {
-    SidePanelDialog(title = stringResource(R.string.detail_file_info), onDismiss = onDismiss) {
-        Column(modifier = Modifier.fillMaxSize().padding(top = KoiDimens.SafeAreaVertical, start = 8.dp, end = 8.dp)) {
-            Text(
-                text = stringResource(R.string.detail_file_info),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 24.dp, top = 8.dp),
-            )
-            ScrollingPanel(modifier = Modifier.weight(1f), background = Color.Transparent) {
-                Column(
-                    modifier = Modifier.padding(bottom = KoiDimens.SafeAreaVertical),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    InfoBlock(
-                        stringResource(R.string.detail_file),
-                        listOf(TrackText(version.name, fileSummary(version).ifEmpty { null })),
-                    )
-                    version.video?.let { InfoBlock(stringResource(R.string.detail_video), listOf(videoText(it))) }
-                    InfoBlock(stringResource(R.string.detail_audio), version.audioTracks.map { audioTrackText(it) })
-                    InfoBlock(
-                        stringResource(R.string.detail_subtitles),
-                        version.subtitleTracks.map { subtitleTrackText(it) },
-                    )
-                }
-            }
-        }
+    ReadingPanel(stringResource(R.string.detail_file_info), onDismiss) {
+        InfoBlock(
+            stringResource(R.string.detail_file),
+            listOf(TrackText(version.name, fileSummary(version).ifEmpty { null })),
+        )
+        version.video?.let { InfoBlock(stringResource(R.string.detail_video), listOf(videoText(it))) }
+        InfoBlock(stringResource(R.string.detail_audio), version.audioTracks.map { audioTrackText(it) })
+        InfoBlock(
+            stringResource(R.string.detail_subtitles),
+            version.subtitleTracks.map { subtitleTrackText(it) },
+        )
     }
 }
 

@@ -902,6 +902,27 @@ class DetailViewModelTest {
         assertEquals("整部剧", state.copy(seasons = listOf(first)).shownOverview(episode, season = null))
     }
 
+    @Test
+    fun `完整的简介里除了整部剧的，还有选中的这一季自己的`() {
+        val first = season("s1", 1).copy(overview = "第一季")
+        val second = season("s2", 2).copy(overview = "整部剧")
+        val state = DetailUiState.Series(
+            detail = detail(series).copy(overview = "整部剧"),
+            seasons = listOf(first, second),
+            selectedSeasonId = "s1",
+            episodes = EpisodeList.Loading,
+            playTarget = null,
+        )
+
+        assertEquals(listOf(OverviewPart(null, "整部剧"), OverviewPart(first.name, "第一季")), state.overviewParts())
+        // 服务器常把整部剧的简介原样填给某一季，不写两遍
+        assertEquals(listOf(OverviewPart(null, "整部剧")), state.copy(selectedSeasonId = "s2").overviewParts())
+        assertEquals(
+            emptyList<OverviewPart>(),
+            state.copy(detail = detail(series), seasons = emptyList()).overviewParts(),
+        )
+    }
+
     // ---- 失败 ----
 
     @Test

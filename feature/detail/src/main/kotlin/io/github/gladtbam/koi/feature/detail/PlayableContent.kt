@@ -79,6 +79,7 @@ internal fun PlayableContent(
                     mediaBadges = mediaBadges(state),
                     buttonsEntry = if (version != null) playFocus else FocusRequester.Default,
                     actionFailed = actionFailed,
+                    overviewModifier = Modifier.restorableFocus(focusMemory, "overview"),
                     modifier = Modifier.scrollToTopOnFocus(listState),
                 ) {
                     if (version != null) {

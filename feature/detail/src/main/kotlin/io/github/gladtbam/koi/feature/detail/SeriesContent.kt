@@ -89,6 +89,8 @@ internal fun SeriesContent(
                     overview = state.shownOverview(focusedEpisode, focusedSeason),
                     // 简介在剧集、季和单集之间换来换去，占的行数固定，下面的单集那一排不会上下跳
                     reserveOverviewLines = hasEpisodes || state.shownSeasons.size > 1,
+                    overviewParts = state.overviewParts(),
+                    overviewModifier = Modifier.restorableFocus(focusMemory, "overview"),
                     modifier = Modifier.scrollToTopOnFocus(listState),
                 ) {
                     if (target != null) {

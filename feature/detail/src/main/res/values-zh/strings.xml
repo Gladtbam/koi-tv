@@ -53,6 +53,7 @@
     <string name="detail_audio">音轨</string>
     <string name="detail_subtitles">字幕</string>
     <string name="detail_subtitles_off">关闭字幕</string>
+    <string name="detail_overview_open">查看全文</string>
     <string name="detail_file_info">文件信息</string>
     <string name="detail_file">文件</string>
     <string name="detail_video">视频</string>

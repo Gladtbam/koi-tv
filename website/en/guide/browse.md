@@ -96,6 +96,8 @@ In **Settings → Interface → Titles** you choose whether cards and details pa
 
 If the server has a logo for a movie or series, its details page and the screen saver show it instead of the title in large text, with the title in small text below. If there is no logo, or its colors are too close to the background of the theme to be readable, the title is shown as text.
 
+When you stay on a card, a title that doesn't fit below it scrolls once. It doesn't scroll when [animations](./appearance.md#animations-and-background-pictures) are off.
+
 ## File details
 
 The details pages of movies and episodes show the selected audio track and subtitles. If the title only contains the name of a release group or an audio format, the language comes first, such as "Simplified Chinese · VCB-Studio".
@@ -109,6 +111,10 @@ Below the year and rating, a series page shows how many episodes you haven't wat
 ## Overview of each season
 
 When you move to a season, the overview above changes to the one for that season. When you move to an episode, it shows the one for that episode. If the server has no overview for the season, the one for the whole series is shown.
+
+## Read the full overview
+
+A details page shows up to 4 lines of the overview. When there is more, move up to it and press OK: the full text opens on the right, and the up and down buttons scroll it. On a series page, it has the overview of the whole series, then the one for the selected season. Biographies on people's pages work the same way.
 
 ## Seasons with many episodes
 

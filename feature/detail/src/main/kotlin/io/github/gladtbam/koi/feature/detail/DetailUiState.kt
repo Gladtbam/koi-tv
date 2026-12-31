@@ -47,6 +47,15 @@ sealed interface DetailUiState {
         /** 还剩多少没看；都看完了、在重看时为 null。 */
         val left: EpisodesLeft? = if (rewatch == null) episodesLeft(seasons, selectedSeasonId, episodes) else null
 
+        /** 按下简介后看到的：整部剧的，加上选中的这一季自己的。 */
+        internal fun overviewParts(): List<OverviewPart> {
+            val season = shownSeasons.firstOrNull { it.id == selectedSeasonId }
+            return listOfNotNull(
+                detail.overview?.let { OverviewPart(null, it) },
+                season?.overview?.takeIf { it != detail.overview }?.let { OverviewPart(season.name, it) },
+            )
+        }
+
         /**
          * 上面显示谁的简介：焦点在某一集 [episode] 上时是这一集的，没写的用它那一季的；在某一季 [season] 上时是这一季的；
          * 都没有时是整部剧的。

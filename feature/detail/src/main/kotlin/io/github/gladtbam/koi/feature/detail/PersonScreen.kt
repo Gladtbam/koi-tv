@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,7 +74,8 @@ fun PersonScreen(
             PersonUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading), loading = true)
             is PersonUiState.Error -> LoadErrorMessage(state.error, viewModel::retry)
             is PersonUiState.Loaded -> {
-                RestoreFocusEffect(focusMemory, state.person.id)
+                // 没有作品时焦点在生平上，排完版知道放不下了它才能获得焦点
+                RestoreFocusEffect(focusMemory, state.person.id, beforeRestore = { withFrameNanos { } })
                 PersonContent(state, focusMemory, onOpenItem)
             }
         }
@@ -95,7 +97,10 @@ private fun PersonContent(state: PersonUiState.Loaded, focusMemory: FocusMemory,
     Box(modifier = Modifier.fillMaxSize()) {
         FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
         DetailList(listState) {
-            item(key = "header") { PersonHeader(state.person) }
+            item(key = "header") {
+                // 没有作品时页面上只有生平能获得焦点
+                PersonHeader(state.person, focusMemory, listState, isDefault = rows.isEmpty())
+            }
             if (rows.isEmpty()) {
                 item(key = "empty") {
                     Text(
@@ -151,7 +156,12 @@ private fun LazyListScope.worksRow(
 }
 
 @Composable
-private fun PersonHeader(person: PersonDetail) {
+private fun PersonHeader(
+    person: PersonDetail,
+    focusMemory: FocusMemory,
+    listState: LazyListState,
+    isDefault: Boolean,
+) {
     Row(
         modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -194,11 +204,14 @@ private fun PersonHeader(person: PersonDetail) {
                 )
             }
             person.overview?.let {
-                Text(
+                Overview(
                     text = it,
-                    style = MaterialTheme.typography.bodyMedium,
+                    title = person.name,
+                    parts = listOf(OverviewPart(null, it)),
                     maxLines = OVERVIEW_LINES,
-                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .restorableFocus(focusMemory, "overview", isDefault)
+                        .scrollToTopOnFocus(listState),
                 )
             }
         }
