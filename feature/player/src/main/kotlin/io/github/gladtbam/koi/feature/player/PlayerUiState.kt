@@ -62,6 +62,8 @@ sealed interface PlayerUiState {
         val selectedSecondarySubtitle: Int? = null,
         /** 播放中出错；可以从出错的位置重试。 */
         override val error: PlayerError? = null,
+        /** 缓冲得太久时找到的原因，见 [StallWatch]；没卡住过、说不准时为 null。 */
+        val stall: Stall? = null,
         /** 播的是服务器转出来的流；直接播放原文件时为 null。 */
         val serverStream: ServerStreamInfo? = null,
         /** 服务器给的片源帧率；不知道时为 null。 */
@@ -158,6 +160,9 @@ sealed interface PlayerUiState {
         val remoteSubtitles: RemoteSubtitleSearch? = null,
     ) : PlayerUiState,
         PlaybackStatus {
+        /** 还有比现在低的画质可以换。 */
+        val canLowerQuality: Boolean get() = transcodeAllowed && qualityOptions.any { it > quality }
+
         fun withAdjustments(adjustments: PlaybackAdjustments) = copy(
             volumeLeveling = adjustments.volumeLeveling,
             nightMode = adjustments.nightMode,

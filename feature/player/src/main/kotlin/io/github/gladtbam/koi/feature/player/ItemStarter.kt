@@ -22,11 +22,10 @@ internal class ItemStarter(
     private val extras: ItemExtras,
     private val openings: OpeningFinder,
     private val notices: NoticeBoard,
+    private val switcher: ItemSwitcher,
     private val host: Host,
 ) {
     interface Host {
-        val queue: PlayQueue
-
         /** 换集也不变的：速度、睡眠定时，还有声音从哪里出来。 */
         fun PlayerUiState.Ready.withLasting(): PlayerUiState.Ready
 
@@ -88,8 +87,8 @@ internal class ItemStarter(
             serverStream = choice.serverStream,
             contentFrameRate = displayTarget?.frameRate,
             trickplay = extras.trickplay,
-            queuedPrevious = host.queue.hasPrevious,
-            queuedNext = host.queue.hasNext,
+            queuedPrevious = switcher.queue.hasPrevious,
+            queuedNext = switcher.queue.hasNext,
             pictureBrightnessPercent = live.pictureBrightnessPercent,
             nightAdjusted = night.active,
             softwareDecoding = softwareDecoding,
@@ -100,8 +99,9 @@ internal class ItemStarter(
         )
         stage.show(with(host) { ready.withLasting() }.withAdjustments(live.adjustments))
         if (switchDisplay) display.begin(displayTarget)
-        notices.whenStarted = startNotices.next(host.queue.hasSkipped, playing.autoQuality)
+        notices.whenStarted = startNotices.next(switcher.queue.hasSkipped, playing.autoQuality)
         extras.load(session, detail)
+        switcher.onStarted(session, detail.item)
         host.onStarted(item)
     }
 

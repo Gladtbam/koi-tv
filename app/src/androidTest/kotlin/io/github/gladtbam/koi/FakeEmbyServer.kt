@@ -46,6 +46,10 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
     @Volatile
     var paused: Boolean? = null
 
+    /** 影片每秒只给 256 字节，别的照常：像媒体放在很慢的硬盘或者网盘上。 */
+    @Volatile
+    var slowFiles = false
+
     /** 这些路径现在回答 404。 */
     val missing = CopyOnWriteArraySet<String>()
 
@@ -90,7 +94,8 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
         when {
             path in missing -> output.send(404, "")
             path.startsWith("/Videos/") && path.endsWith("/stream") ->
-                output.send(film, "video/x-matroska", headers["range"])
+                output.send(film, "video/x-matroska", headers["range"], mayBeSlow = true)
+            path == "/Playback/BitrateTest" -> output.send(ByteArray(SPEED_TEST_SIZE), "application/octet-stream", null)
             path == TRANSCODE_PATH -> output.send(assets("film.m3u8"), "application/vnd.apple.mpegurl", range = null)
             path == "/videos/$EPISODE_1/film.ts" -> output.send(assets("film.ts"), "video/mp2t", headers["range"])
             path == "/Videos/$EPISODE_1/$EPISODE_1/Subtitles/2/Stream.ass" ->
@@ -151,7 +156,7 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
         flush()
     }
 
-    private fun OutputStream.send(file: ByteArray, type: String, range: String?) {
+    private fun OutputStream.send(file: ByteArray, type: String, range: String?, mayBeSlow: Boolean = false) {
         val start = range?.substringAfter("bytes=")?.substringBefore('-')?.toIntOrNull() ?: 0
         val end = range?.substringAfter('-')?.toIntOrNull()?.coerceAtMost(file.lastIndex) ?: file.lastIndex
         if (start > file.lastIndex) return send(416, "")
@@ -162,8 +167,16 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
                     "Content-Length: ${end - start + 1}\r\nContent-Range: bytes $start-$end/${file.size}\r\n$CLOSE"
                 ).encodeToByteArray(),
         )
-        write(file, start, end - start + 1)
-        flush()
+        var from = start
+        while (from <= end) {
+            // 不再慢了的话，剩下的一下子给完
+            val slow = mayBeSlow && slowFiles
+            val count = if (slow) minOf(SLOW_CHUNK, end - from + 1) else end - from + 1
+            write(file, from, count)
+            flush()
+            from += count
+            if (slow) Thread.sleep(SLOW_INTERVAL_MS)
+        }
     }
 
     private fun InputStream.line(): String = buildString {
@@ -187,6 +200,9 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
         const val PORT = 18_096
         private const val DISCOVERY_PORT = 7359
         private const val BACKLOG = 50
+        private const val SPEED_TEST_SIZE = 4 * 1024 * 1024
+        private const val SLOW_CHUNK = 64
+        private const val SLOW_INTERVAL_MS = 250L
         private const val CLOSE = "Connection: close\r\n\r\n"
 
         const val ADDRESS = "http://127.0.0.1:$PORT"

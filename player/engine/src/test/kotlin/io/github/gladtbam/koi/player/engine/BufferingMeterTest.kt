@@ -38,6 +38,17 @@ class BufferingMeterTest {
     }
 
     @Test
+    fun `平均速度从这次开始缓冲算起`() {
+        speed.add(50_000_000)
+        time += 5_000
+        speed.restart()
+        speed.add(100_000)
+        assertEquals(400_000L, speed.average())
+        time += 20_000
+        assertEquals(5_000L, speed.average())
+    }
+
+    @Test
     fun `播着卡住后要攒得更多`() {
         val start = BufferingMeter.percent(bufferedMillis = 500, speed = 1f, rebuffering = false)
         val again = BufferingMeter.percent(bufferedMillis = 500, speed = 1f, rebuffering = true)

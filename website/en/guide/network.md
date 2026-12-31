@@ -8,6 +8,14 @@ If the server can't be reached when you stop playing, your position is first sto
 
 When playback stops to buffer for more than 1 second, the middle of the screen shows the progress and the network speed, for example "Buffering 60% · 3.2 MB/s". If the speed stays at 0, the server or the network is most likely down.
 
+If it is still stuck after 10 seconds, or stops three times within two minutes, Koi measures the network once with the server's speed test and shows the reason below:
+
+- **The network is too slow**: the connection to the server is slower than the film's bitrate.
+- **The server is reading the file too slowly**: the network is fast enough, but the server delivers the file slowly, for example because its disk is busy or the media is on cloud storage. A lower quality doesn't help; look for the cause on the server.
+- **The server can't transcode fast enough**: the network is fast enough, but the server can't keep up. A lower quality can help.
+
+It also shows how fast the film needs to load and how fast it actually does. This speed test only downloads random data and never reads extra parts of the film.
+
 If your network speed varies and playback often stops to buffer, choose a larger value in **Settings → Playback → Buffer size**. The available sizes depend on the device's memory, and each one shows how much memory it uses.
 
 Koi keeps a short stretch of what you have already watched in memory. When you go back ten seconds or so, it plays right away without buffering again. For videos with a very high bitrate, TV boxes with little memory keep less.

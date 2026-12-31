@@ -602,10 +602,8 @@ class PlayerViewModel @AssistedInject constructor(
 
     private val starter = ItemStarter(
         stage, itemPreparer, plans, choices, tracks, sourceChooser, current, playPause, display, live, night, extras,
-        openings, notices,
+        openings, notices, switcher,
         object : ItemStarter.Host {
-            override val queue get() = switcher.queue
-
             override fun PlayerUiState.Ready.withLasting() = copy(
                 playbackSpeed = speedControl.chosen,
                 soundOutput = playerFactory.soundOutput.value,
@@ -624,7 +622,6 @@ class PlayerViewModel @AssistedInject constructor(
                 mediaSession.show(item.detail.item, settings.seekSeconds, queue)
 
             override fun onStarted(item: LoadedItem) {
-                switcher.onStarted(item.session, item.detail.item)
                 nextItemPreparer.watch(item.session)
                 reporting.keepReporting()
             }
@@ -662,6 +659,7 @@ class PlayerViewModel @AssistedInject constructor(
         viewModelScope.launch {
             playerFactory.soundOutput.collect { output -> stage.update { it.copy(soundOutput = output) } }
         }
+        StallWatch(stage, viewModelScope, plans::networkNow).start()
         viewModelScope.launch { childLock.follow(stage.ui) { notices.show(PlayerNotice.CHILD_LOCK_OFF) } }
         // 播放结束到页面关掉之间还有一小会儿，这时手机、一起看的组发来的不再接：由应用另开一页来播，
         // 交给马上就没了的这一页，就等于丢了

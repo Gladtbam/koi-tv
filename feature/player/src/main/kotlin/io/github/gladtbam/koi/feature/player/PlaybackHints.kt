@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,8 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -36,6 +39,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.player.engine.BufferingState
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.delay
@@ -58,6 +62,9 @@ private const val EXIT_CONFIRM_WINDOW_MS = 2_500L
 /** 缓冲超过这么久才写出进度和网速，跳转后的一小会儿不写；之后每隔 [BUFFERING_DETAIL_INTERVAL_MS] 更新。 */
 private const val BUFFERING_DETAIL_DELAY_MS = 1_000L
 private const val BUFFERING_DETAIL_INTERVAL_MS = 500L
+
+/** 缓冲的说明离画面中心多远，在转圈下面。 */
+private val SPINNER_CLEARANCE = 40.dp
 
 /** 没有能播放的音轨时，开始播放后提示这么久。 */
 private const val NO_AUDIO_NOTICE_MS = 8_000L
@@ -105,9 +112,18 @@ internal fun showsNoAudioNotice(status: PlaybackStatus): Boolean {
     return shown
 }
 
-/** 缓冲的转圈。等了一会儿还没好时下面写上缓冲到多少、下载多快；断网了写正在重新连接。 */
+/**
+ * 缓冲的转圈。等了一会儿还没好时下面写上缓冲到多少、下载多快；断网了写正在重新连接。
+ * 找到了卡住的原因 [stall] 时写在最下面，[canLowerQuality] 时说明可以换低画质。
+ */
 @Composable
-internal fun BufferingHint(playback: KoiPlayback, reconnecting: Boolean, modifier: Modifier = Modifier) {
+internal fun BufferingHint(
+    playback: KoiPlayback,
+    reconnecting: Boolean,
+    modifier: Modifier = Modifier,
+    stall: Stall? = null,
+    canLowerQuality: Boolean = false,
+) {
     val progress by produceState<BufferingState?>(null, playback) {
         delay(BUFFERING_DETAIL_DELAY_MS)
         while (true) {
@@ -118,20 +134,59 @@ internal fun BufferingHint(playback: KoiPlayback, reconnecting: Boolean, modifie
     // 文字出来时转圈不跟着挪位置
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Spinner()
-        val below = Modifier.offset(y = 64.dp)
+        val below = Modifier.belowCenter(SPINNER_CLEARANCE)
         val shown = progress
         if (reconnecting) {
             PlayerHint(stringResource(R.string.player_reconnecting), below)
         } else if (shown != null) {
-            // 每半秒变一次，不让读屏软件一直念
-            HintCard(below) {
-                Text(
-                    stringResource(R.string.player_buffering, shown.percent, MediaNumbers.speed(shown.bytesPerSecond)),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
+            BufferingDetail(shown, stall, canLowerQuality, below)
         }
     }
+}
+
+/** 上边在中心往下 [distance] 的地方：几行字也不会盖住中间的转圈。 */
+private fun Modifier.belowCenter(distance: Dp) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, 0) { placeable.place(0, distance.roundToPx()) }
+}
+
+@Composable
+private fun BufferingDetail(progress: BufferingState, stall: Stall?, canLowerQuality: Boolean, modifier: Modifier) {
+    val reason = stall?.let { stallText(it, canLowerQuality) }
+    // 速度每半秒变一次，不让读屏软件一直念；原因念一次
+    HintCard(if (reason == null) modifier else modifier.widthIn(max = 640.dp).spokenNow(reason)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // 原因里的几个数都是 Mbps，速度也换成一样的好比较
+            val speed = if (reason == null) {
+                MediaNumbers.speed(progress.bytesPerSecond)
+            } else {
+                MediaNumbers.bitrate(progress.bytesPerSecond * Byte.SIZE_BITS)
+            }
+            Text(
+                stringResource(R.string.player_buffering, progress.percent, speed),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (reason != null) Text(reason, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun stallText(stall: Stall, canLowerQuality: Boolean): String {
+    val network = stall.network?.let(MediaNumbers::bitrate).orEmpty()
+    val reason = when (stall.cause) {
+        StallCause.SERVER -> stringResource(R.string.player_stall_server, network)
+        StallCause.TRANSCODER -> stringResource(R.string.player_stall_transcoder, network)
+        StallCause.NETWORK -> stringResource(R.string.player_stall_network)
+        StallCause.UNKNOWN -> null
+    }
+    val numbers = stall.needed?.let {
+        stringResource(R.string.player_stall_numbers, MediaNumbers.bitrate(it), MediaNumbers.bitrate(stall.actual))
+    }
+    // 服务器读文件慢时，转码也要先读原文件，换低画质没有用
+    val advice = stringResource(R.string.player_stall_lower_quality)
+        .takeIf { canLowerQuality && (stall.cause == StallCause.NETWORK || stall.cause == StallCause.TRANSCODER) }
+    return listOfNotNull(reason, numbers, advice).joinToString("\n")
 }
 
 /**

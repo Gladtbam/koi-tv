@@ -114,6 +114,18 @@ class PlayerFlowTest {
         leave(EPISODE_1)
     }
 
+    @Test
+    fun 服务器给得慢时写明不是网速的问题_恢复后照常播放() {
+        koi.open()
+        server.slowFiles = true
+        koi.play(EPISODE_1)
+        koi.waitForHint(koi.string(PlayerR.string.player_stall_server, "").substringBefore('('))
+
+        server.slowFiles = false
+        koi.waitForPicture()
+        leave(EPISODE_1)
+    }
+
     /** 在播放页的 [panel] 里选 [name]，要换一个播放器：从原来的位置接着播，[paused] 时还停着。 */
     private fun switchSource(@StringRes panel: Int, name: String, paused: Boolean) {
         val before = server.reports.size

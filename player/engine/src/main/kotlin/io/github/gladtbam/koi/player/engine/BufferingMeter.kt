@@ -4,8 +4,8 @@ import android.os.SystemClock
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultLoadControl
 
-/** 正在缓冲时的下载速度 [bytesPerSecond] 和离开始播放还差多少 [percent]（0 到 99）。 */
-data class BufferingState(val bytesPerSecond: Long, val percent: Int)
+/** 正在缓冲时的下载速度 [bytesPerSecond]、这次缓冲以来的平均速度 [averageBytesPerSecond] 和离开始播放还差多少 [percent]（0 到 99）。 */
+data class BufferingState(val bytesPerSecond: Long, val averageBytesPerSecond: Long, val percent: Int)
 
 /** 最近 [WINDOW_MS] 里从网络下载的速度。[add] 在读取线程上调用，其余在主线程上。 */
 internal class DownloadSpeed(private val now: () -> Long = SystemClock::elapsedRealtime) {
@@ -13,6 +13,9 @@ internal class DownloadSpeed(private val now: () -> Long = SystemClock::elapsedR
     private val bytes = LongArray(SLOTS)
     private val slots = LongArray(SLOTS) { -1 }
     private var startedAt = now()
+
+    /** [startedAt] 以来收到的字节。 */
+    private var received = 0L
 
     @Synchronized
     fun add(count: Int) {
@@ -23,6 +26,7 @@ internal class DownloadSpeed(private val now: () -> Long = SystemClock::elapsedR
             bytes[index] = 0
         }
         bytes[index] += count.toLong()
+        received += count
     }
 
     /** 从现在开始量，之前的不算。 */
@@ -30,7 +34,12 @@ internal class DownloadSpeed(private val now: () -> Long = SystemClock::elapsedR
     fun restart() {
         slots.fill(-1)
         startedAt = now()
+        received = 0
     }
+
+    /** 从 [restart] 到现在平均多快。 */
+    @Synchronized
+    fun average(): Long = received * 1000 / (now() - startedAt).coerceAtLeast(SLOT_MS)
 
     @Synchronized
     fun bytesPerSecond(): Long {
@@ -79,6 +88,7 @@ internal class BufferingMeter(private val player: Player, private val speed: Dow
 
     fun state(): BufferingState = BufferingState(
         bytesPerSecond = speed.bytesPerSecond(),
+        averageBytesPerSecond = speed.average(),
         percent = percent(
             player.bufferedPosition - player.currentPosition,
             player.playbackParameters.speed,

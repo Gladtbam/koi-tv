@@ -33,6 +33,7 @@ class PlayPlans internal constructor(
     private val recentBandwidth: RecentBandwidth,
     private val estimateBandwidth: suspend (Session) -> Bandwidth?,
     private val rememberDenied: suspend (Session) -> Unit,
+    private val measureNow: suspend (Session) -> Bandwidth? = { null },
 ) {
     class Factory @Inject constructor(
         private val settings: ServerPlaybackSettings,
@@ -41,8 +42,16 @@ class PlayPlans internal constructor(
         private val permission: TranscodePermission,
         @param:ApplicationScope private val applicationScope: CoroutineScope,
     ) {
-        internal fun create(stage: PlayerStage) =
-            PlayPlans(stage, applicationScope, settings, memory, bandwidth, bandwidth::estimate, permission::denied)
+        internal fun create(stage: PlayerStage) = PlayPlans(
+            stage,
+            applicationScope,
+            settings,
+            memory,
+            bandwidth,
+            bandwidth::estimate,
+            permission::denied,
+            bandwidth::measureNow,
+        )
     }
 
     /** 选的画质；开始播放第一集时取设置里的默认画质，之后自动播放的下一集照样用。 */
@@ -94,6 +103,9 @@ class PlayPlans internal constructor(
         permissions = PlaybackPermissions.NONE
         applicationScope.launch { rememberDenied(session) }
     }
+
+    /** 播放中卡住时现在就量一次到服务器的网速，不当作以后选画质的依据。 */
+    suspend fun networkNow(session: Session): Long? = measureNow(session)?.total
 
     /** 到服务器的网速，条件见 [AutoQuality.shouldMeasure]。正在播放时（[whilePlaying]）只用量过的：再去量会和播放抢网速。 */
     suspend fun measureBandwidth(session: Session, whilePlaying: Boolean = false): Bandwidth? {

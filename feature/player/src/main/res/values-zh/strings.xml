@@ -348,6 +348,11 @@
     <string name="player_error_code">错误代码：%1$s</string>
     <string name="player_reconnecting">网络已断开，正在重新连接…</string>
     <string name="player_buffering">缓冲 %1$d%% · %2$s</string>
+    <string name="player_stall_server">服务器读取影片太慢，网速正常（%1$s）。</string>
+    <string name="player_stall_transcoder">服务器转码跟不上播放，网速正常（%1$s）。</string>
+    <string name="player_stall_network">网速不足。</string>
+    <string name="player_stall_numbers">影片需要 %1$s，实际 %2$s</string>
+    <string name="player_stall_lower_quality">可以在“画质”中选择较低的画质。</string>
     <string name="player_group_waiting">正在等组里的其他人…</string>
     <string name="player_subtitle_add_from_phone">从手机添加字幕</string>
     <string name="player_subtitle_add_from_phone_detail">用手机或电脑的浏览器上传字幕文件</string>

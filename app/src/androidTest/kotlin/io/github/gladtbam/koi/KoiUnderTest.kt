@@ -48,6 +48,7 @@ internal class KoiUnderTest {
     /** 打开 Koi，停在首页，设置都是默认的：前面的测试可能改过。第一次打开时先关掉说明、登录假服务器。 */
     fun open(language: AppLanguage = AppLanguage.SYSTEM, scale: UiScale = UiScale.STANDARD) {
         server.missing.clear()
+        server.slowFiles = false
         launch()
         // 前面的测试没跑完时，它的播放页这时才关：等它报告停了再清空，不然会算到这次头上
         fun reported(what: String) = server.reports.count { it.startsWith(what) }
@@ -114,6 +115,12 @@ internal class KoiUnderTest {
     /** 不经过详情页，直接播放 [itemId]，要先 [open]。 */
     fun play(itemId: String) {
         checkNotNull(scenario).onActivity { it.startActivity(PlayerActivity.intent(it, PlaybackRequest(itemId))) }
+    }
+
+    /** 正在缓冲时，等屏幕上出现 [text]。第一次播放时先关掉按键说明。 */
+    fun waitForHint(text: String) = viewer.waitUntil("缓冲时写着“$text”") {
+        closeKeyHelp()
+        viewer.labels().any { text in it }
     }
 
     /** 等画面和字幕都出来。第一次播放时先显示按键说明，关掉它。 */

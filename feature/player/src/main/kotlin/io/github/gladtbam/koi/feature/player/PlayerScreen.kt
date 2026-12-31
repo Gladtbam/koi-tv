@@ -307,7 +307,7 @@ private fun PlaybackContent(
             DisposableEffect(Unit) { onDispose { onControlsTopChange(null) } }
         }
         if (showsBuffering(state.isBuffering, overlays.frameStep) && state.error == null) {
-            BufferingHint(playback, reconnecting, Modifier.align(Alignment.Center))
+            BufferingHint(playback, reconnecting, Modifier.align(Alignment.Center), state.stall, state.canLowerQuality)
         }
         PlayerPanels(
             state = state,

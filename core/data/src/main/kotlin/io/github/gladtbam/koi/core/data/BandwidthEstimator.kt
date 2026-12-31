@@ -74,6 +74,9 @@ class BandwidthEstimator internal constructor(
     /** 不管有没有量过，重新量一次。之后播放时也用这次的结果。 */
     suspend fun remeasure(session: Session): Bandwidth? = mutex.withLock { measureAndKeep(session) }
 
+    /** 现在就量一次，结果不留着：播放中卡住时用，影片还在下，量到的可能偏低。 */
+    suspend fun measureNow(session: Session): Bandwidth? = mutex.withLock { measure(session) }
+
     private suspend fun measureAndKeep(session: Session): Bandwidth? =
         measure(session)?.also { measurements[routeTo(session.server)] = Measurement(it, now()) }
 
