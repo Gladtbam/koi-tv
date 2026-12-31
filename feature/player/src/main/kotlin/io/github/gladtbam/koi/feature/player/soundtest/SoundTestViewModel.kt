@@ -112,11 +112,11 @@ class SoundTestViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val settings = playbackSettings.settings.first()
-            val speakerOutput = withContext(Dispatchers.Default) { SpeakerOutput.of(context, settings.toTuning()) }
+            val speakerOutput = withContext(Dispatchers.Default) { playerFactory.speakerOutput(settings.toTuning()) }
             _uiState.update { it.copy(speakerOutput = speakerOutput, delays = audioSync.current(settings.audioDelays)) }
         }
         viewModelScope.launch {
-            playerFactory.soundOutput.collect { output -> _uiState.update { it.copy(output = output) } }
+            playerFactory.soundOutputs.current.collect { output -> _uiState.update { it.copy(output = output) } }
         }
     }
 

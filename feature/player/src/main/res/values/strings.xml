@@ -110,6 +110,17 @@
     <string name="player_speed_value">%1$s×</string>
     <string name="player_speed_note">For the rest of this viewing. Dolby and DTS audio normally sent to the receiver is decoded on this device while the speed is changed.</string>
     <string name="player_speed_locked">Speed can\'t be changed while watching together</string>
+    <string name="player_output">Sound output</string>
+    <string name="player_output_hint">Left or Right to choose a device</string>
+    <string name="player_output_hint_reset">OK to go back to automatic</string>
+    <string name="player_output_auto">Automatic</string>
+    <string name="player_output_speaker">Built-in speakers</string>
+    <string name="player_output_hdmi">HDMI</string>
+    <string name="player_output_arc">HDMI ARC</string>
+    <string name="player_output_bluetooth">Bluetooth</string>
+    <string name="player_output_usb">USB</string>
+    <string name="player_output_wired">Wired</string>
+    <string name="player_output_digital">Digital output</string>
     <string name="player_audio_sync">Audio sync</string>
     <string name="player_audio_sync_hint">Left if sound lags, right if it leads</string>
     <string name="player_audio_sync_hint_reset">Only for %1$s. OK to reset</string>

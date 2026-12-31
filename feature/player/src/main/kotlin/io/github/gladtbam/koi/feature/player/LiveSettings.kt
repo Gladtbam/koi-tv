@@ -7,12 +7,12 @@ import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.PlayMethod
-import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.VolumeBoost
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.PlaybackAdjustments
+import io.github.gladtbam.koi.player.engine.SoundOutputChoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -28,7 +28,7 @@ internal class LiveSettings(
     private val settings: PlaybackSettingsRepository,
     private val memory: PlaybackMemoryRepository,
     private val night: NightTime,
-    private val soundOutput: () -> SoundOutput,
+    override val soundOutputs: SoundOutputChoice,
     /** 播放中到了（true）或过了夜里那段时间，画面或声音跟着变了。 */
     private val onNightChanged: (began: Boolean) -> Unit = {},
 ) : LiveAdjustments {
@@ -103,7 +103,7 @@ internal class LiveSettings(
 
     /** 改声音正在用的设备的音画同步：正数让声音晚出现，负数让声音早出现。马上生效，见 [AudioSync]。 */
     override fun updateAudioDelay(transform: (Long) -> Long) {
-        audioSync.change(adjustments.audioDelays, soundOutput(), transform)?.let {
+        audioSync.change(adjustments.audioDelays, soundOutputs.current.value, transform)?.let {
             adjust(adjustments.copy(audioDelays = it))
         }
     }

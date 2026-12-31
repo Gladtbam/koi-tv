@@ -26,7 +26,6 @@ import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.ServerRoutes
-import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.VersionSupport
@@ -43,7 +42,6 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runInterruptible
 
 /** 按设备档位创建播放器。ASS 字幕交给 libass 渲染，叠在视频上，不经过视频画面的处理流程。 */
@@ -70,10 +68,13 @@ class KoiPlayerFactory(
 
     private val toneMapping = ToneMappingSupport()
     private val displayHdr = DisplayHdr(context)
-    private val soundOutputs = SoundOutputs()
+    private val outputs = SoundOutputs(context)
 
-    /** 声音正从哪个设备出来，音画同步按它取值。还没出过声音时是 [SoundOutput.UNKNOWN]。 */
-    val soundOutput: StateFlow<SoundOutput> get() = soundOutputs.current
+    /** 声音从哪个设备出来，所有播放器共用。音画同步按正在用的那个取值。 */
+    val soundOutputs: SoundOutputChoice get() = outputs
+
+    /** 按现在的设置和用户选的设备，声音能分开送到几个音箱。要问系统的音频服务，不要在主线程调用。 */
+    fun speakerOutput(tuning: PlaybackTuning): SpeakerOutput = SpeakerOutput.of(context, tuning, outputs.chosenDevice)
 
     /** 第一次遇到 HDR 视频时要创建一次解码器来问它能不能转成 SDR，几十到上百毫秒。 */
     override fun hdrOutput(version: MediaVersion, mode: HdrVideoMode, serverAllowed: Boolean): HdrOutput {
@@ -273,9 +274,11 @@ class KoiPlayerFactory(
         val secondary = SecondarySubtitles(assHandler, assParserFactory)
         val trackSelector = KoiTrackSelector(context)
         val speedControl = PlaybackSpeedControl(trackSelector)
-        val audioEffects = AudioEffects(tuning.pcmChannels.maxChannels, outputChannels = { maxPcmChannels(context) })
+        val audioEffects = AudioEffects(tuning.pcmChannels.maxChannels, outputChannels = {
+            maxPcmChannels(context, outputs.chosenDevice)
+        })
         val dolbyDigitalOutput = DolbyDigitalOutput(enabled = tuning.dolbyDigital)
-        val audioDelay = AudioDelay(soundOutput)
+        val audioDelay = AudioDelay(outputs.current)
         val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)
         val frameAdvancer = FrameAdvancer()
 
@@ -290,7 +293,7 @@ class KoiPlayerFactory(
             dolbyDigital = dolbyDigitalOutput,
             audioDelay = audioDelay,
             leadingSilenceMillis = tuning.leadingSilence.millis,
-            soundOutputs = soundOutputs,
+            soundOutputs = outputs,
             hdrConverter = hdrConverter,
             frameAdvancer = frameAdvancer,
             preferSoftwareVideo = softwareVideo,
@@ -385,6 +388,11 @@ class KoiPlayerFactory(
             .build()
         assHandler.init(player)
         speedControl.attach(player)
+        val outputFollower = SoundOutputFollower(outputs) {
+            player.setPreferredAudioDevice(it)
+            trackSelector.reselect()
+        }
+        outputFollower.start()
         networkRecovery.attach(player)
         // libass-android 按第一个选中的 ASS 轨道定当前字幕，第二条字幕也被播放器标成选中，
         // 所以不让它直接听播放器，由这里转一手，轨道里去掉第二条。它听的就是下面这几个回调
@@ -434,6 +442,7 @@ class KoiPlayerFactory(
             assTracks = assParserFactory,
             cueTimeline = cueTimeline,
             speedControl = speedControl,
+            outputFollower = outputFollower,
             audioEffects = audioEffects,
             audioDelay = audioDelay,
             frames = FrameStepper(frameAdvancer, ExoSteppedPlayer(player, frameAdvancer)),

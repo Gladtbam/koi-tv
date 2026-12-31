@@ -38,4 +38,21 @@ class SoundOutputTest {
     fun `别的设备的名字不要`() {
         assertEquals("HDMI", of(AudioDeviceInfo.TYPE_HDMI, "HDMI 1").key)
     }
+
+    @Test
+    fun `可以选的每个设备只列一次，不列只能通话的和不认识的`() {
+        val devices = listOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO to "WH-1000XM5",
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP to "WH-1000XM5",
+            AudioDeviceInfo.TYPE_BLE_HEADSET to "WH-1000XM5",
+            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE to null,
+            AudioDeviceInfo.TYPE_TELEPHONY to null,
+            AudioDeviceInfo.TYPE_HDMI to null,
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER to null,
+            AudioDeviceInfo.TYPE_USB_DEVICE to "DAC",
+        )
+        val found = selectable(devices, { it.first }) { of(it.first, it.second) }
+        assertEquals(listOf("SPEAKER", "HDMI", "BLUETOOTH:WH-1000XM5", "USB:DAC"), found.keys.map { it.key })
+        assertEquals(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, found.values.toList()[2].first)
+    }
 }

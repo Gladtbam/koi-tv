@@ -39,6 +39,7 @@ class KoiPlayback internal constructor(
     private val assTracks: KoiAssSubtitleParserFactory,
     private val cueTimeline: CueTimeline,
     private val speedControl: PlaybackSpeedControl,
+    private val outputFollower: SoundOutputFollower,
     private val audioEffects: AudioEffects,
     private val audioDelay: AudioDelay,
     /** 暂停时一帧一帧地前进、后退。 */
@@ -346,6 +347,7 @@ class KoiPlayback internal constructor(
         bufferingMeter.release()
         connectionMonitor?.release()
         speedControl.release()
+        outputFollower.release()
         // 释放时 Media3 会把没派发完的事件再派发一次。那时还在播的话，它的卡住检测会重新排一个延时消息，
         // 到这一集剩下的时长过完才放开播放器和整个播放页；先暂停就不会排
         player.playWhenReady = false

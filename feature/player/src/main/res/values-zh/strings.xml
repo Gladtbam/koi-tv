@@ -109,6 +109,17 @@
     <string name="player_speed_value">%1$s×</string>
     <string name="player_speed_note">这次观看内有效。变速时，原本直接交给功放的杜比、DTS 音频改由本机解码。</string>
     <string name="player_speed_locked">一起看时不能改变播放速度</string>
+    <string name="player_output">声音输出</string>
+    <string name="player_output_hint">左右键选择设备</string>
+    <string name="player_output_hint_reset">确认键恢复自动</string>
+    <string name="player_output_auto">自动</string>
+    <string name="player_output_speaker">内置扬声器</string>
+    <string name="player_output_hdmi">HDMI</string>
+    <string name="player_output_arc">HDMI ARC</string>
+    <string name="player_output_bluetooth">蓝牙设备</string>
+    <string name="player_output_usb">USB 音频</string>
+    <string name="player_output_wired">有线输出</string>
+    <string name="player_output_digital">数字输出</string>
     <string name="player_audio_sync">音画同步</string>
     <string name="player_audio_sync_hint">声音比画面慢按左键，比画面快按右键</string>
     <string name="player_audio_sync_hint_reset">只对“%1$s”生效，按确认键恢复</string>

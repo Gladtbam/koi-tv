@@ -103,6 +103,7 @@ internal fun BoxScope.PlayerPanels(
             onStepVolumeBoost = actions.adjust::stepVolumeBoost,
             onResetVolumeBoost = { actions.adjust.setVolumeBoost(0) },
             onAudioDelayChange = actions.adjust::updateAudioDelay,
+            outputs = actions.adjust.soundOutputs,
             passthrough = rememberPassthrough(diagnostics),
             modifier = end,
         )

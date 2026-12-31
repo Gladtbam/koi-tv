@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
 import android.content.Context
+import android.media.AudioDeviceInfo
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -16,10 +17,10 @@ data class SpeakerOutput(
 ) {
     @OptIn(UnstableApi::class)
     companion object {
-        /** 要问系统的音频服务，不要在主线程调用。 */
-        fun of(context: Context, tuning: PlaybackTuning): SpeakerOutput {
-            val capabilities = AudioCapabilities.getCapabilities(context, AudioAttributes.DEFAULT, null)
-            return of(tuning, maxPcmChannels(context), capabilities.supportsEncoding(C.ENCODING_AC3))
+        /** [chosen] 是用户选的输出设备，null 是由系统决定。要问系统的音频服务，不要在主线程调用。 */
+        internal fun of(context: Context, tuning: PlaybackTuning, chosen: AudioDeviceInfo?): SpeakerOutput {
+            val capabilities = AudioCapabilities.getCapabilities(context, AudioAttributes.DEFAULT, chosen)
+            return of(tuning, maxPcmChannels(context, chosen), capabilities.supportsEncoding(C.ENCODING_AC3))
         }
 
         internal fun of(tuning: PlaybackTuning, reportedChannels: Int, supportsAc3: Boolean): SpeakerOutput {

@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -21,7 +23,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -47,6 +51,7 @@ import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenState
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.player.engine.SoundOutputChoice
 import java.util.Locale
 import kotlin.math.absoluteValue
 
@@ -228,6 +233,7 @@ internal fun AudioPanel(
     onStepVolumeBoost: (Int) -> Unit,
     onResetVolumeBoost: () -> Unit,
     onAudioDelayChange: ((Long) -> Long) -> Unit,
+    outputs: SoundOutputChoice,
     /** 当前音轨直通给功放，改声音的几项对它都不起作用。 */
     passthrough: Boolean,
     modifier: Modifier = Modifier,
@@ -237,6 +243,8 @@ internal fun AudioPanel(
     FocusOnOpen(selectedFocus, firstFocus)
     val unavailable = stringResource(R.string.player_track_unavailable)
     val viaServer = stringResource(R.string.player_track_via_server)
+    val connected by outputs.connected.collectAsStateWithLifecycle()
+    val chosen by outputs.chosen.collectAsStateWithLifecycle()
     // 当前音轨前面有标题一行
     val listState =
         rememberPanelListState(1 + state.audioOptions.indexOfFirst { it.track.index == state.selectedAudio })
@@ -261,6 +269,10 @@ internal fun AudioPanel(
                     .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
                     .then(if (selected) Modifier.focusRequester(selectedFocus) else Modifier),
             )
+        }
+        // 只接着一个设备时没有可选的
+        if (connected.size > 1) {
+            item(key = "sound-output") { SoundOutputItem(connected, chosen, outputs::choose) }
         }
         item(key = "audio-delay") {
             AdjustItem(
@@ -369,6 +381,24 @@ internal fun AudioPanel(
     }
 }
 
+/** 声音从哪个设备出来，左右键在“自动”和接着的几个设备之间换。[chosen] 没接着时等于自动。 */
+@Composable
+private fun SoundOutputItem(connected: List<SoundOutput>, chosen: SoundOutput?, onChoose: (SoundOutput?) -> Unit) {
+    val choices = listOf(null) + connected
+    val index = choices.indexOf(chosen).coerceAtLeast(0)
+    AdjustItem(
+        title = stringResource(R.string.player_output),
+        hint = stringResource(if (index == 0) R.string.player_output_hint else R.string.player_output_hint_reset),
+        value = choices[index]?.let { outputName(it) } ?: stringResource(R.string.player_output_auto),
+        onAdjust = { direction, repeats ->
+            val next = (index + direction).coerceIn(choices.indices)
+            // 按住不放时不连着换，每换一次声音都会停顿一下
+            if (next != index && repeats == 0) onChoose(choices[next])
+        },
+        onReset = { onChoose(null) },
+    )
+}
+
 /** 从左到右的顺序：按左键听左声道，按右键听右声道。 */
 private val STEREO_SIDES = listOf(StereoSide.LEFT, StereoSide.BOTH, StereoSide.RIGHT)
 
@@ -473,7 +503,14 @@ internal fun AdjustItem(
             val style = MaterialTheme.typography.titleMedium.withoutShadowOnDarkContent()
             Box {
                 // 箭头和值读屏都不念：读屏的人用左右键，值在上面的状态里
-                Text(if (onAdjust == null) value else "‹ $value ›", modifier = Modifier.notSpoken(), style = style)
+                Text(
+                    text = if (onAdjust == null) value else "‹ $value ›",
+                    // 蓝牙设备的名字可能很长，不能把左边的标题挤没了
+                    modifier = Modifier.widthIn(max = ValueMaxWidth).notSpoken(),
+                    style = style,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
+                )
                 if (onAdjust != null) {
                     // 点左半边减、右半边加，比只点箭头容易点中
                     Row(modifier = Modifier.matchParentSize()) {
@@ -513,6 +550,21 @@ internal fun subtitleDelayStep(repeatCount: Int): Long =
 /** 字幕延迟换算成秒，保留一位小数，带正负号：0.0、+0.3、-1.5。 */
 internal fun formatSubtitleDelay(delayMillis: Long): String = formatDelay(delayMillis, "%.1f")
 
+/** 选输出设备时写的名字，和 [soundOutputText] 不同的是单独成词，不是句子里的一部分。 */
+@Composable
+private fun outputName(output: SoundOutput): String = output.name ?: stringResource(
+    when (output.kind) {
+        SoundOutputKind.SPEAKER -> R.string.player_output_speaker
+        SoundOutputKind.HDMI -> R.string.player_output_hdmi
+        SoundOutputKind.ARC -> R.string.player_output_arc
+        SoundOutputKind.BLUETOOTH -> R.string.player_output_bluetooth
+        SoundOutputKind.USB -> R.string.player_output_usb
+        SoundOutputKind.WIRED -> R.string.player_output_wired
+        SoundOutputKind.DIGITAL -> R.string.player_output_digital
+        SoundOutputKind.OTHER -> R.string.player_output_auto
+    },
+)
+
 /** 声音正在用的设备：蓝牙和 USB 设备写它自己的名字。 */
 @Composable
 internal fun soundOutputText(output: SoundOutput): String = output.name ?: stringResource(
@@ -545,3 +597,5 @@ private const val AUDIO_DELAY_STEP_MS = 50L
 private const val SUBTITLE_DELAY_STEP_MS = 100L
 private const val SUBTITLE_DELAY_FAST_STEP_MS = 500L
 private const val SUBTITLE_DELAY_FAST_AFTER_REPEATS = 10
+
+private val ValueMaxWidth = 200.dp

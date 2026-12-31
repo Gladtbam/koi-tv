@@ -63,6 +63,17 @@ class SoundLossRulesTest {
     }
 
     @Test
+    fun `选了从喇叭出声时，接着的耳机断开了不停`() = runTest {
+        val rules = rules(headphones)
+        rules.onOutput(SoundOutput(SoundOutputKind.SPEAKER))
+        advanceTimeBy(60_000)
+        rules.onBecomingNoisy()
+        rules.onRemoved(headphones)
+        advanceTimeBy(60_000)
+        assertEquals(emptyList<SoundLoss>(), lost)
+    }
+
+    @Test
     fun `一开始就没接 HDMI 的电视机不停`() = runTest {
         rules(SoundOutput(SoundOutputKind.SPEAKER)).onHdmi(plugged = false)
         advanceTimeBy(60_000)

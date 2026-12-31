@@ -41,6 +41,7 @@ class SimpleControlsTest {
                     queuedPrevious = true,
                     queuedNext = true,
                 ),
+                logo = null,
                 player = player,
                 scrubber = scrubber,
                 seekBarFocus = seekBar,

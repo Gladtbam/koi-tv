@@ -17,9 +17,12 @@ import io.github.gladtbam.koi.core.model.SoundOutputKind
  *
  * 不用 Media3 的 AudioCapabilities.maxChannelCount：Android 10 到 12 的电视上它总是 10，Android 13 起把直通的
  * 杜比、DTS 也算在里面，只接了立体声的也会说成 5.1、7.1。
+ *
+ * [chosen] 是用户选的输出设备，见 [SoundOutputChoice]；有时只看它的。
  */
 @OptIn(UnstableApi::class)
-fun maxPcmChannels(context: Context): Int {
+fun maxPcmChannels(context: Context, chosen: AudioDeviceInfo? = null): Int {
+    if (chosen != null) return maxOf(STEREO, chosen.pcmChannels() ?: STEREO)
     val audio = context.getSystemService(AudioManager::class.java) ?: return STEREO
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val attributes = AudioAttributes.DEFAULT.getPlatformAudioAttributes()

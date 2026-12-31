@@ -12,9 +12,13 @@ import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.VideoDecoding
+import io.github.gladtbam.koi.player.engine.SoundOutputChoice
 
 /** 面板里只改一个值、马上生效的几项，不用管现在在播什么，由 [LiveSettings] 执行。 */
 interface LiveAdjustments {
+    /** 声音从哪个设备出来。 */
+    val soundOutputs: SoundOutputChoice
+
     fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook)
 
     fun setDialogueBoost(level: DialogueBoost)

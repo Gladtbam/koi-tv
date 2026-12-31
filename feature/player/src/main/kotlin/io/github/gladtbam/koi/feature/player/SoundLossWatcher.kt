@@ -126,6 +126,9 @@ internal class SoundLossRules(
     private var leaving: Job? = null
 
     fun onBecomingNoisy() {
+        // 接着耳机，声音却是用户选了从喇叭出的：耳机断开对它没有影响
+        val settled = now() - outputChangedAt >= JUST_CHANGED_MS
+        if (output.kind == SoundOutputKind.SPEAKER && settled) return
         val fromHdmi = when (output.kind) {
             // 声音本来就从 HDMI 出，断开的就是它
             SoundOutputKind.HDMI -> true

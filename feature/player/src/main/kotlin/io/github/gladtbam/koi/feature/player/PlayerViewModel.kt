@@ -202,7 +202,7 @@ class PlayerViewModel @AssistedInject constructor(
         playbackSettings,
         playbackMemory,
         night,
-        soundOutput = { playerFactory.soundOutput.value },
+        playerFactory.soundOutputs,
         onNightChanged = { began ->
             notices.show(if (began) PlayerNotice.NIGHT_BEGAN else PlayerNotice.NIGHT_ENDED, NoticeBoard.LONG_NOTICE_MS)
         },
@@ -608,7 +608,7 @@ class PlayerViewModel @AssistedInject constructor(
         object : ItemStarter.Host {
             override fun PlayerUiState.Ready.withLasting() = copy(
                 playbackSpeed = speedControl.chosen,
-                soundOutput = playerFactory.soundOutput.value,
+                soundOutput = playerFactory.soundOutputs.current.value,
                 sleepTimer = sleepCountdown.timer,
             )
 
@@ -659,7 +659,7 @@ class PlayerViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch { night.settings.collect(live::follow) }
         viewModelScope.launch {
-            playerFactory.soundOutput.collect { output -> stage.update { it.copy(soundOutput = output) } }
+            playerFactory.soundOutputs.current.collect { output -> stage.update { it.copy(soundOutput = output) } }
         }
         stalls.start()
         viewModelScope.launch { childLock.follow(stage.ui) { notices.show(PlayerNotice.CHILD_LOCK_OFF) } }

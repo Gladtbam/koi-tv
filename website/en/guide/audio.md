@@ -4,6 +4,13 @@ Choose an audio track in the **Audio** panel on the player controls. Koi remembe
 
 Night mode, volume leveling, dialogue boost, volume boost and hearing only one channel, all described below, only work for audio that Koi decodes itself. When Dolby or DTS goes straight to a receiver, make these adjustments on the receiver.
 
+## Choose the output device
+
+When several output devices are connected (for example, a box connected to a TV and to Bluetooth headphones), the audio panel has a **Sound output** row. Press Left or Right to choose where the sound goes, and OK to go back to automatic. Koi keeps using that device for other episodes and movies until you exit. If the device disconnects, the system decides, and when it connects again Koi goes back to it.
+
+- With only one device connected, the row isn't shown.
+- The system on some TVs and boxes ignores the choice, or lists speakers that don't exist. If there is no sound, press OK to go back to automatic.
+
 ## Audio sync
 
 On Bluetooth speakers, soundbars and some TVs, the sound lags behind the picture. Adjust it in the audio panel: Left if the sound lags, Right if it leads, 0.05 seconds at a time, up to 1 second, and OK to reset. It applies to all videos and also works with audio passthrough. Each output device has its own value: adjust Bluetooth speakers, USB audio devices, the receiver and the TV speakers once each, and Koi uses the right value when you switch devices.

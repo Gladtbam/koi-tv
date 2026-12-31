@@ -72,7 +72,7 @@ class PlayerActivity : ComponentActivity() {
 
     private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
     private val soundLoss by lazy {
-        SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutput) { viewModel?.onSoundLost(it) }
+        SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutputs.current) { viewModel?.onSoundLost(it) }
     }
 
     /** 播放页显示出来后才有。 */

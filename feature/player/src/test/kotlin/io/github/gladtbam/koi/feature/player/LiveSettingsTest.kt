@@ -10,7 +10,9 @@ import io.github.gladtbam.koi.core.model.SoundOutputKind
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
 import io.github.gladtbam.koi.core.testing.unused
+import io.github.gladtbam.koi.player.engine.SoundOutputChoice
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -51,7 +53,7 @@ class LiveSettingsTest {
         settings,
         memory,
         night,
-        soundOutput = { SoundOutput(SoundOutputKind.SPEAKER) },
+        FakeSoundOutputs(SoundOutput(SoundOutputKind.SPEAKER)),
         onNightChanged = { nights += it },
     )
 
@@ -165,5 +167,15 @@ class LiveSettingsTest {
         live.setPictureBrightness(80)
         live.follow(PlaybackSettings(pictureBrightnessPercent = 90))
         assertEquals(80, stage.ready?.pictureBrightnessPercent)
+    }
+}
+
+private class FakeSoundOutputs(output: SoundOutput) : SoundOutputChoice {
+    override val current = MutableStateFlow(output)
+    override val connected = MutableStateFlow(listOf(output))
+    override val chosen = MutableStateFlow<SoundOutput?>(null)
+
+    override fun choose(output: SoundOutput?) {
+        chosen.value = output
     }
 }
