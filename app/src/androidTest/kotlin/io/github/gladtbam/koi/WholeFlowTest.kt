@@ -58,7 +58,7 @@ class WholeFlowTest {
         try {
             koi.open()
             val viewer = koi.viewer
-            viewer.waitUntil("连上服务器的推送") { koi.server.isPushing }
+            viewer.waitUntil("连上服务器的推送", RECONNECT_MILLIS) { koi.server.isPushing }
             koi.server.goDown("ServerRestarting")
             viewer.moveTo(FakeEmbyServer.FILM_NAME, KeyEvent.KEYCODE_DPAD_DOWN)
             viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -88,5 +88,10 @@ class WholeFlowTest {
         koi.chooseFoundServer { connected = true }
         assertTrue(viewer.click(koi.string(LoginR.string.login_new_address_found_add)))
         viewer.waitUntil("去登录") { connected }
+    }
+
+    private companion object {
+        /** 前面的测试都不让 Koi 连推送，它一直连不上时隔 60 秒才再试一次。 */
+        const val RECONNECT_MILLIS = 75_000L
     }
 }

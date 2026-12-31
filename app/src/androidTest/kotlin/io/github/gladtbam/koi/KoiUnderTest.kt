@@ -80,7 +80,7 @@ internal class KoiUnderTest {
             viewer.waitUntil("首页或者登录页") { signedIn() || onLoginPage() }
         }
         if (!signedIn()) signIn()
-        viewer.waitUntil("首页", signedIn)
+        viewer.waitUntil("首页", condition = signedIn)
     }
 
     /** 改设置，要先 [open]；下次 [open] 时恢复默认。 */
@@ -127,16 +127,25 @@ internal class KoiUnderTest {
     /** 等画面和字幕都出来。第一次播放时先显示按键说明，关掉它。 */
     fun waitForPicture() {
         var picture: FilmPicture? = null
-        viewer.waitUntil({ "画面和字幕（$picture）" }) {
+        val showsPicture = {
             closeKeyHelp()
             viewer.screenshot().filmPicture().also { picture = it }.isComplete
         }
+        viewer.waitUntil({ "画面和字幕（$picture）" }, condition = showsPicture)
+        if (keyHelpDone) return
+        // 按键说明比画面晚一点出来。以前的一次运行里显示过的话，这次就没有了
+        runCatching { viewer.waitUntil("按键说明", KEY_HELP_MILLIS, ::closeKeyHelp) }
+        keyHelpDone = true
+        viewer.waitUntil({ "画面和字幕（$picture）" }, condition = showsPicture)
     }
 
-    /** 第一次播放时先显示按键说明，按任意键开始。 */
-    private fun closeKeyHelp() {
+    /** 第一次播放时先显示按键说明，按任意键开始。正显示着时关掉它，返回 true。 */
+    private fun closeKeyHelp(): Boolean {
         val keyHelp = string(UiR.string.ui_remote_help_title)
-        if (viewer.labels().any { keyHelp in it }) viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        if (viewer.labels().none { keyHelp in it }) return false
+        viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        keyHelpDone = true
+        return true
     }
 
     /** 不经过首页，直接显示 [page]，要先 [open]。 */
@@ -174,6 +183,11 @@ internal class KoiUnderTest {
     }
 
     private companion object {
+        const val KEY_HELP_MILLIS = 3_000L
+
+        /** 这次运行里按键说明已经显示过，不会再有了。 */
+        var keyHelpDone = false
+
         /** 端口是固定的，几个测试共用一个。 */
         val theServer by lazy {
             FakeEmbyServer { name ->
