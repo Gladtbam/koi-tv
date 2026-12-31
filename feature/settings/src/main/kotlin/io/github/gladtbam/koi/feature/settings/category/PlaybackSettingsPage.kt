@@ -98,6 +98,19 @@ internal fun PlaybackSettingsPage(
             )
         }
         item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_first_intro),
+                detail = stringResource(R.string.settings_first_intro_detail),
+                checked = uiState.playback.skipPreferences.askInFirstEpisode,
+                onChange = { enabled ->
+                    viewModel.updatePlayback {
+                        it.copy(skipPreferences = it.skipPreferences.copy(askInFirstEpisode = enabled))
+                    }
+                },
+                modifier = Modifier.settingRow(focusMemory, "firstIntro"),
+            )
+        }
+        item {
             OptionSettingRow(
                 title = stringResource(R.string.settings_skip_outro),
                 options = SkipMode.entries,

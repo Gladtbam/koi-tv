@@ -79,8 +79,8 @@ sealed interface PlayerUiState {
         val localSubtitles: List<LocalSubtitle> = emptyList(),
         /** 可以跳过的片头、片尾等片段，见 [SkipSegments]。 */
         val skipSegments: List<MediaSegment> = emptyList(),
-        /** 各种片段怎么跳过。 */
-        val skipPreferences: SkipPreferences = SkipPreferences(),
+        /** 设置里各种片段怎么跳过；这一集实际用的见 [skipPreferences]。 */
+        val skipSettings: SkipPreferences = SkipPreferences(),
         /** 刚自动跳过的片段，还能撤销时不为 null。 */
         val autoSkipped: AutoSkipped? = null,
         /** 这一集里跳远之前播到哪，见 [JumpOrigin]；没跳远过时为 null。 */

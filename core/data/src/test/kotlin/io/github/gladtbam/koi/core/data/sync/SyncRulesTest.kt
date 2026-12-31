@@ -376,7 +376,9 @@ class SyncRulesTest {
         val playback = server.section("playback")
         assertEquals(JsonPrimitive(true), playback["spokenChapters"])
         assertEquals(
-            Json.parseToJsonElement("""{"intro":"BY_VOICE","recap":"AUTO","outro":"NEVER","preview":"ASK"}"""),
+            Json.parseToJsonElement(
+                """{"intro":"BY_VOICE","recap":"AUTO","outro":"NEVER","preview":"ASK","askInFirstEpisode":false}""",
+            ),
             playback["skipPreferences"],
         )
         assertEquals(

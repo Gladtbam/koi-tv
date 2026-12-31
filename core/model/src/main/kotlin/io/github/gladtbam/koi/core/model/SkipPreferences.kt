@@ -21,7 +21,13 @@ data class SkipPreferences(
     val outro: SkipMode = SkipMode.ASK,
     /** 下集预告和前情回顾：都是别的集里的内容，放在一起选。 */
     val preview: SkipMode = SkipMode.ASK,
+    /** 片头设成自动跳过时，每季第一集只提示：新一季的片头第一次出现，多半想看一遍。 */
+    val askInFirstEpisode: Boolean = false,
 ) {
+    /** 这一集实际用的。[isFirst] 是不是一季的第一集。 */
+    fun forEpisode(isFirst: Boolean): SkipPreferences =
+        if (askInFirstEpisode && isFirst && intro == SkipMode.AUTO) copy(intro = SkipMode.ASK) else this
+
     fun modeOf(type: SegmentType): SkipMode = when (type) {
         SegmentType.INTRO -> intro
         SegmentType.OUTRO -> outro

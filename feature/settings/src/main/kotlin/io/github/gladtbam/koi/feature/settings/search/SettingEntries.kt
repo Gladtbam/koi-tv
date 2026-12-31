@@ -218,6 +218,12 @@ private fun playbackEntries(): List<SettingEntry> {
         SettingEntry(SettingsCategory.PLAYBACK, "skipIntro", R.string.settings_skip_intro),
         SettingEntry(
             SettingsCategory.PLAYBACK,
+            "firstIntro",
+            R.string.settings_first_intro,
+            R.string.settings_first_intro_detail,
+        ),
+        SettingEntry(
+            SettingsCategory.PLAYBACK,
             "skipOutro",
             R.string.settings_skip_outro,
             R.string.settings_skip_outro_detail,

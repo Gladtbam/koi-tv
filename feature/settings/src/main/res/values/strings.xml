@@ -160,6 +160,8 @@
     <string name="settings_suggest_after_play">Suggest what to watch next</string>
     <string name="settings_suggest_after_play_detail">When a movie or the last episode of a show ends, list other titles in its collection and similar titles. When off, playback returns to the page you started from. Not used with Simple interface</string>
     <string name="settings_skip_intro">Skip intro</string>
+    <string name="settings_first_intro">Always play the first intro of a season</string>
+    <string name="settings_first_intro_detail">With Skip intro set to skip automatically, the first episode of each season only asks</string>
     <string name="settings_skip_outro">Skip credits</string>
     <string name="settings_skip_outro_detail">When nothing follows the credits, the next episode starts right away if auto-play is on; otherwise playback ends</string>
     <string name="settings_skip_preview">Skip previews and recaps</string>

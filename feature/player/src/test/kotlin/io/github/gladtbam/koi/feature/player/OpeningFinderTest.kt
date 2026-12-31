@@ -105,7 +105,7 @@ class OpeningFinderTest {
     @Test
     fun `自动跳过只跳从头播过来的，确认过没有由跳过的地方看`() = runTest {
         val automatic = SkipPreferences(intro = SkipMode.AUTO)
-        stage.update { it.copy(skipPreferences = automatic) }
+        stage.update { it.copy(skipSettings = automatic) }
         val settings = PlaybackSettings(skipPreferences = automatic)
 
         remember(known)

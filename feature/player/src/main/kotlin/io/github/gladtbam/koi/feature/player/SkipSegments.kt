@@ -1,10 +1,23 @@
 package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.SkipPreferences
+
+/** 这一集里各种片段怎么跳过。 */
+internal val PlayerUiState.Ready.skipPreferences: SkipPreferences
+    get() = skipSettings.forEpisode(isFirstOfSeason(item, seasonEpisodes))
+
+/** [item] 是不是一季的第一集：第 1 集，或者 [seasonEpisodes] 里这一季最前面的（各季集号连着排，或者缺了前几集）。 */
+internal fun isFirstOfSeason(item: MediaItem, seasonEpisodes: List<MediaItem>): Boolean {
+    // 特别篇各是各的，不成一季
+    if (item.type != MediaType.EPISODE || item.seasonNumber == 0) return false
+    return item.episodeNumber == 1 || seasonEpisodes.firstOrNull { it.seasonNumber == item.seasonNumber }?.id == item.id
+}
 
 /** 片头、片尾这些可以跳过的片段：服务器标的优先，没有时看章节名。 */
 internal object SkipSegments {

@@ -13,7 +13,7 @@ internal fun StartingItem.startingState(detail: ItemDetail, request: PlaybackReq
     localSubtitles = playing.localSubtitles.files,
     // 先按章节名推断，服务器的片段到了再换
     skipSegments = SkipSegments.resolve(emptyList(), detail.chapters, detail.item.runTimeMillis),
-    skipPreferences = settings.skipPreferences,
+    skipSettings = settings.skipPreferences,
     pauseInfo = settings.pauseInfo,
     playingClock = settings.playingClock,
     subtitlesInBlackBar = settings.subtitlesInBlackBar,

@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.SkipMode
@@ -170,5 +171,29 @@ class SkipSegmentsTest {
         )
         assertEquals(listOf(SegmentType.OUTRO), SkipSegments.resolve(server, emptyList(), runTime).map { it.type })
         assertEquals(3, SkipSegments.resolve(server, emptyList(), durationMillis = null).size)
+    }
+
+    @Test
+    fun `打开后每季第一集的片头只提示，其余照设置`() {
+        val on = SkipPreferences(intro = SkipMode.AUTO, outro = SkipMode.AUTO, askInFirstEpisode = true)
+        fun mode(preferences: SkipPreferences, item: MediaItem, season: List<MediaItem> = emptyList()) =
+            PlayerUiState.Ready(item = item, skipSettings = preferences, seasonEpisodes = season).skipPreferences.intro
+        fun episode(id: String, season: Int, number: Int) =
+            episode(id).copy(seasonNumber = season, episodeNumber = number)
+
+        val first = episode("a", 2, 1)
+        assertEquals(SkipMode.ASK, mode(on, first))
+        assertEquals(SkipMode.AUTO, mode(on.copy(askInFirstEpisode = false), first))
+        assertEquals(SkipMode.NEVER, mode(on.copy(intro = SkipMode.NEVER), first))
+        assertEquals(SkipMode.AUTO, on.forEpisode(isFirst = true).outro)
+        assertEquals(SkipMode.AUTO, mode(on, episode("b", 2, 2)))
+        // 特别篇和电影不算
+        assertEquals(SkipMode.AUTO, mode(on, episode("s", 0, 1)))
+        assertEquals(SkipMode.AUTO, mode(on, movie("m")))
+
+        // 第二季从第 13 集开始排，前面还插着一个特别篇
+        val season = listOf(episode("s", 0, 3), episode("c", 2, 13), episode("d", 2, 14))
+        assertEquals(SkipMode.ASK, mode(on, season[1], season))
+        assertEquals(SkipMode.AUTO, mode(on, season[2], season))
     }
 }

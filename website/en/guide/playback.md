@@ -41,6 +41,8 @@ In **Settings → Playback**, you can set **Skip intro**, **Skip credits** and *
 - **Skip automatically**: skips right away. Press Back within a few seconds to return to where you were, even if the next episode has already started. Koi doesn't skip automatically if you jump into an intro yourself or resume in the middle of one. It also doesn't when you watch together, so that it doesn't make the whole group jump.
 - **Don't ask**: plays everything as usual.
 
+With **Always play the first intro of a season** turned on, the first episode of each season only asks, even if **Skip intro** is set to skip automatically. That way you can watch the new intro once. Skipping starts with the second episode. It is off by default.
+
 If nothing follows the credits, skipping them goes straight to the next episode. If auto-play of the next episode is off, playback ends.
 
 ### Recognize intros and credits
