@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.EncryptedDns
 import io.github.gladtbam.koi.core.data.LoginHeaders
 import io.github.gladtbam.koi.core.data.LoginProxy
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
@@ -50,6 +51,7 @@ class ServerSelectViewModel @Inject constructor(
     private val certificates: ServerCertificates,
     private val headers: LoginHeaders,
     proxy: LoginProxy,
+    dns: EncryptedDns,
     private val localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
@@ -66,6 +68,9 @@ class ServerSelectViewModel @Inject constructor(
     /** 给手动输入的地址填了代理。 */
     val usesProxy: StateFlow<Boolean> =
         proxy.proxy.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val usesDns: StateFlow<Boolean> =
+        dns.address.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, dns.address.value != null)
 
     init {
         // 刚在提示里选过“以后再说”时不接着问

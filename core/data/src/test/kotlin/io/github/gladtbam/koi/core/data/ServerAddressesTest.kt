@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStoreFactory
 import io.github.gladtbam.koi.core.model.AddressCheck
+import io.github.gladtbam.koi.core.model.Connections
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
@@ -76,7 +77,7 @@ class ServerAddressesTest {
     private val sent = mutableListOf<String>()
     private val certificates = FakeCertificates()
 
-    private val headers = ServerRouteTable()
+    private val headers = ServerRouteTable(Connections.System)
     private val localNetwork = FakeLocalNetworkAccess()
 
     private fun TestScope.repository() = SessionStores(

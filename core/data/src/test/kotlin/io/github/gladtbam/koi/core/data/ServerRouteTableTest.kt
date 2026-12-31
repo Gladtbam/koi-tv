@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
+import io.github.gladtbam.koi.core.model.Connections
 import io.github.gladtbam.koi.core.model.ProxyType
 import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -18,7 +19,7 @@ import org.junit.Test
 class ServerRouteTableTest {
 
     private val key = ServerHeader("X-Key", "secret")
-    private val headers = ServerRouteTable()
+    private val headers = ServerRouteTable(Connections.System)
 
     private fun sent(url: String) = URI(url).toURL().let { headers.headersFor(it, it) }
 

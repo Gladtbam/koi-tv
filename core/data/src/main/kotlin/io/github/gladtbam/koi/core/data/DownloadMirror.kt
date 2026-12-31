@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.gladtbam.koi.core.model.Connections
 import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
@@ -26,7 +27,10 @@ import kotlinx.coroutines.withContext
  * 镜像看得到电视的 IP 地址和下载了什么，但换不了内容：安装包核对签名，字体包核对 SHA-256。
  */
 @Singleton
-class DownloadMirror @Inject constructor(@ApplicationContext context: Context) {
+class DownloadMirror @Inject constructor(
+    @ApplicationContext context: Context,
+    private val connections: Connections = Connections.System,
+) {
     private val prefs = context.getSharedPreferences("koi_mirror", Context.MODE_PRIVATE)
 
     private val _address = MutableStateFlow(prefs.getString(KEY_ADDRESS, null))
@@ -43,7 +47,7 @@ class DownloadMirror @Inject constructor(@ApplicationContext context: Context) {
     /** 经过镜像 [address] 能不能下载 GitHub 发布里的文件：试着下一个很小的。 */
     suspend fun works(address: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            httpConnection("$address/$PROBE_URL").openDownload().use { input ->
+            connections.toDownload("$address/$PROBE_URL").openDownload().use { input ->
                 val start = ByteArray(PROBE_SHA256_CHARS)
                 var read = 0
                 while (read < start.size) {

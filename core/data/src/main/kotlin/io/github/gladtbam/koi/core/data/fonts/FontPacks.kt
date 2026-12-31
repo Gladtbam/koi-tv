@@ -7,10 +7,11 @@ import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.DownloadCheck
 import io.github.gladtbam.koi.core.data.DownloadMirror
 import io.github.gladtbam.koi.core.data.MirroredRequests
-import io.github.gladtbam.koi.core.data.httpConnection
 import io.github.gladtbam.koi.core.data.openDownload
+import io.github.gladtbam.koi.core.data.toDownload
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.FontPack
+import io.github.gladtbam.koi.core.model.Connections
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -82,11 +83,12 @@ class FontPacks internal constructor(
         @ApplicationContext context: Context,
         @ApplicationScope scope: CoroutineScope,
         mirror: DownloadMirror,
+        connections: Connections,
     ) : this(
         FontDirs.packs(context),
         scope,
         Dispatchers.IO,
-        { url -> httpConnection(url).openDownload() },
+        { url -> connections.toDownload(url).openDownload() },
         MirroredRequests({ mirror.address.value }, { message, error -> Log.w(TAG, message, error) }),
         ImportedFonts.allocatableBytes(context),
         { message, error -> Log.w(TAG, message, error) },

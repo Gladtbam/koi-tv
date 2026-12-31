@@ -16,7 +16,7 @@ When Koi can't connect, it tells you what it found:
 | Message | What to check |
 | --- | --- |
 | The TV isn't connected to a network | Wi-Fi or the network cable in the system settings |
-| Can't find the server's domain name | Whether the address is correct, and the TV's DNS settings. A new domain can take a while to work |
+| Can't find the server's domain name | Whether the address is correct, and the TV's DNS settings. A new domain can take a while to work. If the TV's DNS doesn't work well, set an [encrypted DNS](./connect.md#encrypted-dns) in Koi |
 | The server refused the connection | The device is on, but nothing is listening on this port. Make sure Jellyfin or Emby is running and the port is correct |
 | The server didn't respond | Whether the server is turned on, whether it is on the same network as the TV, and whether a firewall blocks the connection |
 | Can't connect to the server through the proxy | The address, username and password in **Settings → Accounts → Proxy**, and whether the proxy is running |

@@ -87,6 +87,10 @@ data object ServerWakeKey : NavKey
 @Serializable
 data object DownloadMirrorKey : NavKey
 
+/** 从设置里和登录页都能打开。 */
+@Serializable
+data object EncryptedDnsKey : NavKey
+
 /** 设置里的“自定义请求头”：当前账号所在服务器的。 */
 @Serializable
 data object CustomHeadersKey : NavKey

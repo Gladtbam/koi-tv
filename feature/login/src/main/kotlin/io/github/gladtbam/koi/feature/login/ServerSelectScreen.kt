@@ -64,12 +64,14 @@ fun ServerSelectScreen(
     onPhoneLogin: (address: String) -> Unit,
     onEditHeaders: () -> Unit,
     onEditProxy: () -> Unit,
+    onEditDns: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ServerSelectViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val headerNames by viewModel.headerNames.collectAsStateWithLifecycle()
     val usesProxy by viewModel.usesProxy.collectAsStateWithLifecycle()
+    val usesDns by viewModel.usesDns.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.connectedServer) {
         val server = uiState.connectedServer ?: return@LaunchedEffect
@@ -81,12 +83,14 @@ fun ServerSelectScreen(
         uiState = uiState,
         headerCount = headerNames.size,
         usesProxy = usesProxy,
+        usesDns = usesDns,
         onConnect = viewModel::connect,
         onConnectDiscovered = viewModel::connect,
         onDiscoverAgain = viewModel::discover,
         onPhoneLogin = { address -> onPhoneLogin(viewModel.phoneLoginAddress(address)) },
         onEditHeaders = onEditHeaders,
         onEditProxy = onEditProxy,
+        onEditDns = onEditDns,
         modifier = modifier,
     )
     uiState.untrusted?.let {
@@ -103,12 +107,14 @@ internal fun ServerSelectContent(
     uiState: ServerSelectUiState,
     headerCount: Int,
     usesProxy: Boolean,
+    usesDns: Boolean,
     onConnect: (String) -> Unit,
     onConnectDiscovered: (DiscoveredServer) -> Unit,
     onDiscoverAgain: () -> Unit,
     onPhoneLogin: (address: String) -> Unit,
     onEditHeaders: () -> Unit,
     onEditProxy: () -> Unit,
+    onEditDns: () -> Unit,
     modifier: Modifier = Modifier,
     address: TextFieldState = rememberTextFieldState(),
 ) {
@@ -118,8 +124,9 @@ internal fun ServerSelectContent(
     val firstServerFocus = remember { FocusRequester() }
     val headersFocus = remember { FocusRequester() }
     val proxyFocus = remember { FocusRequester() }
+    val dnsFocus = remember { FocusRequester() }
     var addressFocused by remember { mutableStateOf(false) }
-    // 从“自定义请求头”和“代理”返回时焦点回到它的按钮，其他时候都从地址开始
+    // 从“自定义请求头”等返回时焦点回到它的按钮，其他时候都从地址开始
     var editing by rememberSaveable { mutableStateOf<ConnectionOption?>(null) }
 
     val submit: () -> Unit = {
@@ -132,6 +139,7 @@ internal fun ServerSelectContent(
         when (editing) {
             ConnectionOption.HEADERS -> headersFocus
             ConnectionOption.PROXY -> proxyFocus
+            ConnectionOption.DNS -> dnsFocus
             null -> addressFocus
         }.tryRequestFocus()
         editing = null
@@ -264,6 +272,15 @@ internal fun ServerSelectContent(
                         ) {
                             Text(stringResource(if (usesProxy) R.string.login_proxy_on else R.string.login_proxy))
                         }
+                        OutlinedButton(
+                            onClick = {
+                                editing = ConnectionOption.DNS
+                                onEditDns()
+                            },
+                            modifier = Modifier.focusRequester(dnsFocus),
+                        ) {
+                            Text(stringResource(if (usesDns) R.string.login_dns_on else R.string.login_dns))
+                        }
                     }
                 }
             }
@@ -272,7 +289,7 @@ internal fun ServerSelectContent(
 }
 
 /** 连接手动输入的地址时，可以另外填的。 */
-private enum class ConnectionOption { HEADERS, PROXY }
+private enum class ConnectionOption { HEADERS, PROXY, DNS }
 
 @Composable
 private fun DiscoveredServerList(
@@ -335,12 +352,14 @@ private fun ServerSelectPreview() {
             ),
             headerCount = 2,
             usesProxy = true,
+            usesDns = false,
             onConnect = {},
             onConnectDiscovered = {},
             onDiscoverAgain = {},
             onPhoneLogin = {},
             onEditHeaders = {},
             onEditProxy = {},
+            onEditDns = {},
         )
     }
 }

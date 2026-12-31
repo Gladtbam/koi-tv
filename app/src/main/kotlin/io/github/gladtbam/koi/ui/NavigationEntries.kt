@@ -23,6 +23,7 @@ import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.screensaver.ScreensaverSettingsScreen
 import io.github.gladtbam.koi.feature.settings.search.SettingsSearchScreen
 import io.github.gladtbam.koi.feature.settings.server.CustomHeadersScreen
+import io.github.gladtbam.koi.feature.settings.server.EncryptedDnsScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerAddressesScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerProxyScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerWakeScreen
@@ -36,6 +37,7 @@ import io.github.gladtbam.koi.navigation.ConnectionKey
 import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
 import io.github.gladtbam.koi.navigation.DownloadMirrorKey
+import io.github.gladtbam.koi.navigation.EncryptedDnsKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeLayoutKey
 import io.github.gladtbam.koi.navigation.LegalDocumentKey
@@ -74,6 +76,7 @@ internal fun EntryProviderScope<NavKey>.loginEntries(
             onPhoneLogin = { address -> backStack.openOnce(PhoneLoginKey(address)) },
             onEditHeaders = { backStack.openOnce(LoginHeadersKey) },
             onEditProxy = { backStack.openOnce(LoginProxyKey) },
+            onEditDns = { backStack.openOnce(EncryptedDnsKey) },
         )
     }
     entry<LoginHeadersKey> { LoginHeadersScreen() }
@@ -112,6 +115,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<N
     entry<ServerAddressesKey> { ServerAddressesScreen() }
     entry<ServerWakeKey> { ServerWakeScreen() }
     entry<DownloadMirrorKey> { MirrorScreen() }
+    entry<EncryptedDnsKey> { EncryptedDnsScreen() }
     entry<CustomHeadersKey> { CustomHeadersScreen() }
     entry<AccountNamesKey> { AccountNamesScreen() }
     entry<ServerProxyKey> { ServerProxyScreen() }

@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
+import io.github.gladtbam.koi.core.model.Connections
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
@@ -13,7 +14,10 @@ import kotlinx.coroutines.flow.onEach
  *
  * 请求头和代理每次有变化都告诉 [routes]，发请求的地方从它那里取。
  */
-internal class SessionFile(store: DataStore<StoredSessions>, val routes: ServerRouteTable = ServerRouteTable()) {
+internal class SessionFile(
+    store: DataStore<StoredSessions>,
+    val routes: ServerRouteTable = ServerRouteTable(Connections.System),
+) {
 
     private val dataStore = MemoryFallbackDataStore(store) { routes.store(it.serverRoutes()) }
 

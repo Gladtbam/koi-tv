@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.data.DownloadCheck
 import io.github.gladtbam.koi.core.data.DownloadMirror
 import io.github.gladtbam.koi.core.data.MirroredRequests
 import io.github.gladtbam.koi.core.data.fonts.ImportedFonts
+import io.github.gladtbam.koi.core.model.Connections
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
@@ -60,12 +61,13 @@ class GitHubUpdates internal constructor(
         target: UpdateTarget,
         @ApplicationScope scope: CoroutineScope,
         mirror: DownloadMirror,
+        connections: Connections,
     ) : this(
         target,
         SharedUpdatePrefs(context),
         scope,
         Dispatchers.IO,
-        GitHubHttp,
+        GitHubHttp(connections),
         MirroredRequests({ mirror.address.value }, { message, error -> Log.w(TAG, message, error) }),
         File(context.cacheDir, "updates"),
         ImportedFonts.allocatableBytes(context),

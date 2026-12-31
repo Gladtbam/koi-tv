@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.ConnectingProxy
+import io.github.gladtbam.koi.core.model.Connections
 import io.github.gladtbam.koi.core.model.KnownServerRoutes
 import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -10,6 +11,9 @@ import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.serverUrl
 import io.github.gladtbam.koi.core.model.with
 import io.github.gladtbam.koi.core.model.without
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.Proxy
 import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -86,9 +90,9 @@ interface LoginProxy {
     fun setProxy(proxy: ServerProxy?)
 }
 
-/** 知道现在怎么连哪些地址：保存着的服务器由 [SessionFile] 放进来，正在添加的由登录页给出。 */
+/** 知道现在怎么连哪些地址：保存着的服务器由 [SessionFile] 放进来，正在添加的由登录页给出。域名怎么解析由 [connections] 定。 */
 @Singleton
-internal class ServerRouteTable @Inject constructor() :
+internal class ServerRouteTable @Inject constructor(private val connections: Connections) :
     ServerRoutes,
     LoginHeaders,
     LoginProxy {
@@ -113,6 +117,10 @@ internal class ServerRouteTable @Inject constructor() :
 
     private val _proxy = MutableStateFlow<ServerProxy?>(null)
     override val proxy: StateFlow<ServerProxy?> = _proxy
+
+    override fun lookup(host: String): List<InetAddress> = connections.lookup(host)
+
+    override fun open(url: URL, proxy: Proxy?): HttpURLConnection = connections.open(url, proxy)
 
     override fun headersFor(server: URL, current: URL): List<ServerHeader> = routes.headersFor(server, current)
 

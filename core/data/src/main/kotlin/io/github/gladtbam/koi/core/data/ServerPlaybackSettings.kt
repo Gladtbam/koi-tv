@@ -30,7 +30,7 @@ class ServerPlaybackSettings(
     constructor(settings: PlaybackSettingsRepository, routes: ServerRoutes) :
         this(
             settings,
-            RecentAnswer { address: String -> findLocalAddress(address) }.let { isLocal ->
+            RecentAnswer { address: String -> findLocalAddress(address, resolve = routes::lookup) }.let { isLocal ->
                 { server -> usesOutsideAddress(server, routes, isLocal::of) }
             },
         )

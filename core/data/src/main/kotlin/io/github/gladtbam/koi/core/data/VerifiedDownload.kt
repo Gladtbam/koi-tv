@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
+import io.github.gladtbam.koi.core.model.Connections
 import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
@@ -77,8 +78,8 @@ internal suspend fun downloadVerified(
 private const val BUFFER_BYTES = 64 * 1024
 private const val DEFAULT_PROGRESS_STEP_BYTES = 256 * 1024L
 
-/** 用系统自带的 HttpURLConnection：只是下载字体包和检查更新的几个请求，不为它们带上 OkHttp。会跟随跳转。 */
-internal fun httpConnection(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
+/** 不是服务器上的地址，下载字体包和检查更新用。会跟随跳转。 */
+internal fun Connections.toDownload(url: String): HttpURLConnection = open(URL(url)).apply {
     connectTimeout = 15_000
     readTimeout = 30_000
     // 系统默认的 User-Agent 里有电视的型号和 Android 版本，不用告诉对方

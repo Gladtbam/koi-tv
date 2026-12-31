@@ -4,6 +4,8 @@ import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.isSameServer
 import java.io.IOException
+import java.net.InetAddress
+import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -11,11 +13,13 @@ import okhttp3.Response
 
 /**
  * 请求媒体服务器用的客户端：证书按 [tls] 校验，跟随重定向时登录令牌只发给服务器自己，
- * 用户给服务器填的请求头（[routes]）也一样，见 [CustomHeaders]；填了代理的走代理，见 [through]。
+ * 用户给服务器填的请求头（[routes]）也一样，见 [CustomHeaders]；填了代理的走代理，见 [through]；
+ * 指定了加密 DNS 时按它解析域名，见 [KoiConnections]。
  */
 fun OkHttpClient.Builder.forServer(tls: ServerTls, routes: ServerRoutes): OkHttpClient.Builder =
     sslSocketFactory(tls.socketFactory, tls.trustManager)
         .hostnameVerifier(tls.hostnameVerifier)
+        .dns(RouteDns(routes))
         .through(routes)
         .addNetworkInterceptor(ServerRedirects)
         .addNetworkInterceptor(CustomHeaders(routes))
@@ -24,9 +28,14 @@ fun OkHttpClient.Builder.forServer(tls: ServerTls, routes: ServerRoutes): OkHttp
 fun OkHttpClient.Builder.forServerSocket(tls: ServerTls, routes: ServerRoutes): OkHttpClient.Builder =
     sslSocketFactory(tls.socketFactory, tls.trustManager)
         .hostnameVerifier(tls.hostnameVerifier)
+        .dns(RouteDns(routes))
         .through(routes)
         .followRedirects(false)
         .addInterceptor(SameServerRedirects(routes))
+
+private class RouteDns(private val routes: ServerRoutes) : Dns {
+    override fun lookup(hostname: String): List<InetAddress> = routes.lookup(hostname)
+}
 
 /** 放着登录令牌的请求头。 */
 private val CREDENTIAL_HEADERS = listOf("Authorization", "X-Emby-Authorization", "X-Emby-Token")

@@ -74,6 +74,9 @@ internal object DataModule {
     internal fun serverRoutes(table: ServerRouteTable): ServerRoutes = table
 
     @Provides
+    internal fun encryptedDns(dns: PreferencesEncryptedDns): EncryptedDns = dns
+
+    @Provides
     internal fun loginHeaders(table: ServerRouteTable): LoginHeaders = table
 
     @Provides

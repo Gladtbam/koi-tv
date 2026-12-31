@@ -149,7 +149,7 @@ internal class KoiUnderTest {
 
     /** 显示选择服务器页，选局域网里找到的那台：地址没用过，停在问要不要添加的弹窗上。要先 [open]。 */
     fun chooseFoundServer(onConnected: () -> Unit = {}) {
-        show { ServerSelectScreen({ onConnected() }, {}, {}, {}) }
+        show { ServerSelectScreen({ onConnected() }, {}, {}, {}, {}) }
         viewer.waitUntil("局域网里的服务器") { viewer.click(FakeEmbyServer.SERVER) }
         viewer.waitFor(string(LoginR.string.login_new_address_title))
     }

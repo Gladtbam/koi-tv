@@ -112,7 +112,13 @@ internal class DefaultLocalNetworkAccess(
         notice: FirstRunNotice,
         routes: ServerRoutes,
     ) :
-        this(AndroidLocalNetworkPlatform(context), sessions, notice.acknowledged, routes, { isLocalAddress(it) })
+        this(
+            AndroidLocalNetworkPlatform(context),
+            sessions,
+            notice.acknowledged,
+            routes,
+            { isLocalAddress(it, resolve = routes::lookup) },
+        )
 
     private val _state =
         MutableStateFlow(if (platform.granted) LocalNetworkState.ALLOWED else LocalNetworkState.UNDECIDED)

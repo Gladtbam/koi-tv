@@ -13,6 +13,7 @@ android {
 dependencies {
     api(projects.core.model)
     implementation(libs.okhttp)
+    implementation(libs.okhttp.dnsoverhttps)
     // DisplayPreferences 按原文改几个键再写回
     implementation(libs.kotlinx.serialization.json)
 

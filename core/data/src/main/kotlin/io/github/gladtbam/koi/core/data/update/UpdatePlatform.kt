@@ -10,8 +10,9 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
-import io.github.gladtbam.koi.core.data.httpConnection
 import io.github.gladtbam.koi.core.data.openDownload
+import io.github.gladtbam.koi.core.data.toDownload
+import io.github.gladtbam.koi.core.model.Connections
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -70,10 +71,7 @@ internal interface UpdateHttp {
     fun open(url: String): InputStream
 }
 
-internal object GitHubHttp : UpdateHttp {
-
-    /** 接口返回的内容不会这么大，超过时当作出错，不全读进内存。 */
-    private const val MAX_TEXT_BYTES = 2 * 1024 * 1024
+internal class GitHubHttp(private val connections: Connections) : UpdateHttp {
 
     override fun getText(url: String): String? {
         val connection = connect(url)
@@ -91,7 +89,7 @@ internal object GitHubHttp : UpdateHttp {
 
     override fun open(url: String): InputStream = connect(url).openDownload()
 
-    private fun connect(url: String): HttpURLConnection = httpConnection(url).apply {
+    private fun connect(url: String): HttpURLConnection = connections.toDownload(url).apply {
         setRequestProperty("Accept", "application/vnd.github+json")
         setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
     }
@@ -106,6 +104,11 @@ internal object GitHubHttp : UpdateHttp {
             output.write(buffer, 0, read)
         }
         return output.toByteArray()
+    }
+
+    private companion object {
+        /** 接口返回的内容不会这么大，超过时当作出错，不全读进内存。 */
+        const val MAX_TEXT_BYTES = 2 * 1024 * 1024
     }
 }
 

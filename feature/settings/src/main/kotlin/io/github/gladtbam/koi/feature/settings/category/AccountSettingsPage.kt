@@ -47,6 +47,7 @@ import io.github.gladtbam.koi.feature.settings.SettingsLockRow
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalDialogs
 import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalViewModel
+import io.github.gladtbam.koi.feature.settings.server.EncryptedDnsViewModel
 import io.github.gladtbam.koi.feature.settings.server.LibraryScanRow
 import io.github.gladtbam.koi.feature.settings.sync.ChooseSettingsDialog
 import io.github.gladtbam.koi.feature.settings.sync.ClearSyncedSettingsRow
@@ -63,9 +64,11 @@ internal fun AccountSettingsPage(
     modifier: Modifier = Modifier,
     quickConnect: QuickConnectApprovalViewModel = hiltViewModel(),
     settingsSync: SettingsSyncViewModel = hiltViewModel(),
+    encryptedDns: EncryptedDnsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val syncState by settingsSync.uiState.collectAsStateWithLifecycle()
+    val dns by encryptedDns.address.collectAsStateWithLifecycle()
     val lockActions = remember(viewModel) {
         AccountLockActions(
             onUnlock = viewModel::unlock,
@@ -196,6 +199,15 @@ internal fun AccountSettingsPage(
                     detail = stringResource(R.string.settings_proxy_detail, account.serverName),
                     onClick = { onOpen(SettingsDestination.SERVER_PROXY) },
                     modifier = Modifier.settingRow(focusMemory, "serverProxy"),
+                )
+            }
+            item {
+                LinkSettingRow(
+                    title = stringResource(R.string.settings_dns),
+                    detail = dns?.let { stringResource(R.string.settings_dns_on, it.removePrefix("https://")) }
+                        ?: stringResource(R.string.settings_dns_off),
+                    onClick = { onOpen(SettingsDestination.ENCRYPTED_DNS) },
+                    modifier = Modifier.settingRow(focusMemory, "encryptedDns"),
                 )
             }
             item {

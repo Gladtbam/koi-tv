@@ -43,6 +43,14 @@ If the server is on the internet, a direct connection is slow and you can't inst
 - If the server address starts with `http://`, the proxy can see everything sent through it. Only use a proxy you trust.
 - The password is stored only on this TV and is never shown again. It is not included when you export or sync settings.
 
+### Encrypted DNS
+
+If the DNS your TV uses can't find the server's domain name, or gives a wrong address for it, enter the address of a service that supports DNS over HTTPS (DoH) in **Settings → Accounts → Encrypted DNS**, for example `https://cloudflare-dns.com/dns-query`. An IP address alone, such as `1.1.1.1`, also works. When you save, Koi tries it once and tells you whether it works. When you add a server, you can also set it on the sign-in page, below the field where you enter the address.
+
+- It is used for all servers, update checks and downloads. The TV's settings and other apps are not affected. For a server that uses a proxy, the proxy still looks up the domain name.
+- Names on your local network, such as `nas.local`, and names this DNS can't find are still looked up by the TV. If this DNS can't be reached, the TV takes over for a while.
+- The service sees which domain names Koi connects to, but not what is sent. Koi doesn't come with any DNS service of its own.
+
 ### Custom request headers
 
 If the reverse proxy in front of your server requires certain request headers (for example a Cloudflare Access service token), choose **Custom headers** on the sign-in page, below the field where you enter the address, and enter the name and value. You can add several. After you sign in, change them in **Settings → Accounts → Custom request headers**.

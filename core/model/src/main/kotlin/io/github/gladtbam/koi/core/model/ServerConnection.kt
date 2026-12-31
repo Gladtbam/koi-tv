@@ -49,9 +49,7 @@ fun openServerConnection(
     var current = url
     val proxy = routes.proxyFor(server)?.toJavaProxy()
     repeat(MAX_REDIRECTS + 1) {
-        val connection = (
-            if (proxy == null) current.openConnection() else current.openConnection(proxy)
-            ) as HttpURLConnection
+        val connection = routes.open(current, proxy)
         setUp(connection)
         connection.instanceFollowRedirects = false
         val onServer = isSameServer(server, current)

@@ -8,9 +8,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.BuildConfig
 import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.EncryptedDns
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.VersionSupportCheck
 import io.github.gladtbam.koi.core.data.update.UpdateTarget
+import io.github.gladtbam.koi.core.model.Connections
+import io.github.gladtbam.koi.core.model.DnsCheck
 import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.WakeOnLan
@@ -18,6 +21,8 @@ import io.github.gladtbam.koi.core.ui.ApkVariant
 import io.github.gladtbam.koi.core.ui.readAppVersion
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
+import io.github.gladtbam.koi.server.common.DnsOverHttpsCheck
+import io.github.gladtbam.koi.server.common.KoiConnections
 import io.github.gladtbam.koi.server.common.UdpWakeOnLan
 import io.github.gladtbam.koi.server.emby.EmbyClientInfo
 import io.github.gladtbam.koi.server.jellyfin.KoiJellyfin
@@ -40,6 +45,13 @@ object AppModule {
 
     @Provides
     fun wakeOnLan(): WakeOnLan = UdpWakeOnLan()
+
+    @Provides
+    @Singleton
+    fun connections(tls: ServerTls, dns: EncryptedDns): Connections = KoiConnections(tls) { dns.address.value }
+
+    @Provides
+    fun dnsCheck(): DnsCheck = DnsOverHttpsCheck
 
     @Provides
     @Singleton

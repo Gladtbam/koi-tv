@@ -26,6 +26,8 @@
     <string name="login_proxy">代理</string>
     <string name="login_proxy_on">代理：已设置</string>
     <string name="login_proxy_intro">连接手动输入的地址时使用，登录后保存在这台电视上。地址以 http:// 开头时，代理能看到传输的内容，包括密码。</string>
+    <string name="login_dns">加密 DNS</string>
+    <string name="login_dns_on">加密 DNS：已设置</string>
 
     <!-- 登录 -->
     <string name="login_title">登录到 %1$s</string>

@@ -5,6 +5,7 @@ import android.util.Log
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.model.AddressCheck
+import io.github.gladtbam.koi.core.model.Connections
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificate
 import io.github.gladtbam.koi.core.model.ServerCertificates
@@ -153,7 +154,7 @@ internal class DefaultServerAddresses(
     private val elapsedMillis: () -> Long,
     private val log: (String) -> Unit,
     private val localNetwork: LocalNetworkAccess,
-    private val routes: ServerRouteTable = ServerRouteTable(),
+    private val routes: ServerRouteTable = ServerRouteTable(Connections.System),
 ) : ServerAddresses {
 
     @Inject

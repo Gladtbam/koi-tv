@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.Connections
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ProxyType
 import io.github.gladtbam.koi.core.model.ServerHeader
@@ -40,7 +41,7 @@ class DataStoreSessionRepositoryTest {
 
     private fun file() = File(tmp.root, "sessions.json")
 
-    private val headers = ServerRouteTable()
+    private val headers = ServerRouteTable(Connections.System)
 
     private fun repository(scope: CoroutineScope, file: File = file(), headers: ServerRouteTable = this.headers) =
         SessionStores(
@@ -261,7 +262,7 @@ class DataStoreSessionRepositoryTest {
         assertEquals(emptyList<String>(), headers.names.value)
         firstScope.coroutineContext[Job]!!.cancelAndJoin()
 
-        val reopened = ServerRouteTable()
+        val reopened = ServerRouteTable(Connections.System)
         assertEquals(session, repository(backgroundScope, headers = reopened).activeSession.first())
         assertEquals(listOf(key), reopened.sent("$homeUrl/Items"))
         assertEquals(emptyList<ServerHeader>(), reopened.sent("http://192.168.1.11:8096/Items"))
@@ -392,7 +393,7 @@ class DataStoreSessionRepositoryTest {
         assertNull(headers.proxy.value)
         firstScope.coroutineContext[Job]!!.cancelAndJoin()
 
-        val reopened = ServerRouteTable()
+        val reopened = ServerRouteTable(Connections.System)
         val repository = repository(backgroundScope, headers = reopened)
         assertEquals(session, repository.activeSession.first())
         assertEquals(proxy, reopened.proxy("$homeUrl/Items"))

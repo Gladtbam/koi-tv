@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.screensaver.ScreensaverSettingsScreen
 import io.github.gladtbam.koi.feature.settings.search.SettingsSearchScreen
 import io.github.gladtbam.koi.feature.settings.server.CustomHeadersScreen
+import io.github.gladtbam.koi.feature.settings.server.EncryptedDnsScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerAddressesScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerProxyScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerWakeScreen
@@ -30,7 +31,7 @@ import io.github.gladtbam.koi.feature.settings.update.MirrorScreen
 /** 能单独显示的每一页：设置里除了各个类别以外的，和登录前的。加了页面就在这里加上，[TextFitsTest] 和 [ReachableTest] 都会查。 */
 internal val PAGES: List<Pair<String, @Composable () -> Unit>> = listOf(
     "选择账号" to { AccountChooserScreen(onAddAccount = {}) },
-    "选择服务器" to { ServerSelectScreen({}, {}, {}, {}) },
+    "选择服务器" to { ServerSelectScreen({}, {}, {}, {}, {}) },
     "登录用的请求头" to { LoginHeadersScreen() },
     "登录用的代理" to { LoginProxyScreen() },
     "设置" to { SettingsScreen(onOpenCategory = {}, onSearch = {}) },
@@ -41,6 +42,7 @@ internal val PAGES: List<Pair<String, @Composable () -> Unit>> = listOf(
     "服务器地址" to { ServerAddressesScreen() },
     "唤醒服务器" to { ServerWakeScreen() },
     "下载镜像" to { MirrorScreen() },
+    "加密 DNS" to { EncryptedDnsScreen() },
     "自定义请求头" to { CustomHeadersScreen() },
     "账号名称" to { AccountNamesScreen() },
     "代理" to { ServerProxyScreen() },

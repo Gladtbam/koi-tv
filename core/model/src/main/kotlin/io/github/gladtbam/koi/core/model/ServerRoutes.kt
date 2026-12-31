@@ -9,8 +9,9 @@ import java.net.URL
 /**
  * 怎么连服务器：请求该带哪些自定义请求头（[ServerHeader]），走不走代理（[ServerProxy]）。所有请求服务器的地方每连接一次都来问，
  * 不自己决定：OkHttp 的在 server:common 的 forServer 里，系统的 HttpURLConnection 在 [openServerConnection] 里。
+ * 域名怎么解析也在这里，见 [Connections]。
  */
-fun interface ServerRoutes {
+fun interface ServerRoutes : Connections {
 
     /**
      * 发给 [server] 的请求现在要连 [current]：第一次就是它自己，之后是重定向到的地址。

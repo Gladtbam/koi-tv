@@ -149,7 +149,11 @@ internal class ServerHttpDataSource(
             active = connection
             if (cancelled) throw InterruptedIOException()
             // 每次连接前都看，重定向和 HLS 列表里的地址也一样
-            if (refusesThisDevice && pointsToThisDevice(connection.url.host)) throw IOException("地址指向这台设备自己")
+            if (refusesThisDevice &&
+                pointsToThisDevice(connection.url.host, serverRoutes::lookup)
+            ) {
+                throw IOException("地址指向这台设备自己")
+            }
             connection.connectTimeout = connectTimeoutMs
             connection.readTimeout = readTimeoutMs
             extraHeaders.forEach(connection::setRequestProperty)
@@ -349,5 +353,5 @@ internal class ServerHttpDataSource(
 }
 
 /** [host] 是不是这台设备自己。域名也可能指向本机，所以要解析出来再看；写法再怪的 IP 也一样。 */
-internal fun pointsToThisDevice(host: String): Boolean =
-    InetAddress.getAllByName(host.removeSurrounding("[", "]")).any { it.isLoopbackAddress || it.isAnyLocalAddress }
+internal fun pointsToThisDevice(host: String, lookup: (String) -> List<InetAddress>): Boolean =
+    lookup(host.removeSurrounding("[", "]")).any { it.isLoopbackAddress || it.isAnyLocalAddress }

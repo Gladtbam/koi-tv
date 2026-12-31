@@ -14,6 +14,7 @@ enum class SettingsDestination {
     SERVER_WAKE,
     CUSTOM_HEADERS,
     SERVER_PROXY,
+    ENCRYPTED_DNS,
     CONNECTION,
     HOME_LAYOUT,
     SCREENSAVER,

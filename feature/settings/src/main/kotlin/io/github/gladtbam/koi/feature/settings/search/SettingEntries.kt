@@ -78,6 +78,13 @@ private fun accountEntries() = listOf(
         R.string.settings_headers_detail,
     ),
     SettingEntry(SettingsCategory.ACCOUNTS, "serverProxy", UiR.string.ui_proxy_title),
+    SettingEntry(
+        SettingsCategory.ACCOUNTS,
+        "encryptedDns",
+        R.string.settings_dns,
+        R.string.settings_dns_detail,
+        words = "DoH DNS over HTTPS",
+    ),
     SettingEntry(SettingsCategory.ACCOUNTS, "connection", R.string.settings_connection),
     SettingEntry(SettingsCategory.ACCOUNTS, "parallelLoading", R.string.settings_parallel_loading),
     SettingEntry(SettingsCategory.ACCOUNTS, "settingsSync", R.string.settings_sync),
