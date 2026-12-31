@@ -26,7 +26,8 @@ class SleepTimersTest {
     @Test
     fun `按定时找回面板里的选项`() {
         assertEquals(SleepTimerOption.OFF, SleepTimerOption.of(null))
-        assertEquals(SleepTimerOption.END_OF_EPISODE, SleepTimerOption.of(SleepTimer.EndOfEpisode))
+        assertEquals(SleepTimerOption.END_OF_EPISODE, SleepTimerOption.of(SleepTimer.AfterEpisodes(0)))
+        assertEquals(SleepTimerOption.TWO_MORE, SleepTimerOption.of(SleepTimer.AfterEpisodes(2)))
         assertEquals(SleepTimerOption.MIN_60, SleepTimerOption.of(SleepTimer.At(minutes = 60, endsAtMillis = 0)))
     }
 }

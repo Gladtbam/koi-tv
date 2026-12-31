@@ -122,6 +122,28 @@ class SleepCountdownTest {
     }
 
     @Test
+    fun `再播几集时每换一集少一集，撤销时加回来，数完就和本集结束一样`() = runTest {
+        val sleep = countdown()
+        sleep.movedOn(1)
+        assertEquals(null, sleep.timer)
+        sleep.set(SleepTimerOption.TWO_MORE)
+        assertTrue(sleep.playsOn)
+        assertFalse(sleep.endsWithEpisode)
+        sleep.movedOn(1)
+        assertEquals(SleepTimer.AfterEpisodes(1), sleep.timer)
+        sleep.movedOn(1)
+        assertFalse(sleep.playsOn)
+        assertTrue(sleep.endsWithEpisode)
+        sleep.movedOn(-1)
+        assertTrue(sleep.playsOn)
+        // 组里连着换了几次，不会数成负的
+        sleep.movedOn(5)
+        assertTrue(sleep.endsWithEpisode)
+        advanceUntilIdle()
+        assertEquals(0, timeUp)
+    }
+
+    @Test
     fun `倒数时读屏只在出现时和剩 30 秒、10 秒时念`() {
         assertEquals(listOf(60, 30, 10), (60 downTo 1).map { spokenCountdown(60, it) }.distinct())
         assertEquals(listOf(20, 10), (20 downTo 1).map { spokenCountdown(20, it) }.distinct())

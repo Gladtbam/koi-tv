@@ -79,8 +79,8 @@ class ItemEndingTest {
             }
             override suspend fun expireSession() = Unit
         }
-        switcher = ItemSwitcher(PlaybackRequest("e1"), backgroundScope, upNext, host)
         sleep = SleepCountdown(backgroundScope, onChange = { _, _ -> }, setVolume = {}, onTimeUp = {})
+        switcher = ItemSwitcher(PlaybackRequest("e1"), backgroundScope, upNext, sleep, host)
         ending = ItemEnding(
             stage,
             { player },
@@ -131,6 +131,23 @@ class ItemEndingTest {
         group.following = true
         ending.onSkippedToEnd({ log += "跳到片尾" }, {})
         expect("算看完了", "离开组", "退出")
+    }
+
+    @Test
+    fun `睡眠定时选了再播一集时，放完下一集才停`() = runTest {
+        val ending = ending()
+        sleep.set(SleepTimerOption.ONE_MORE)
+        ending.onEnded()
+        expect("换成 e2")
+        assertTrue(ending.endsHere)
+
+        // 一起看的组换到别的才算，从头放同一集不算
+        sleep.set(SleepTimerOption.ONE_MORE)
+        stage.playing = playing(episode("e2"))
+        ending.onGroupMoved(PlaybackRequest("e2"))
+        assertFalse(sleep.endsWithEpisode)
+        ending.onGroupMoved(PlaybackRequest("e3"))
+        assertTrue(sleep.endsWithEpisode)
     }
 
     @Test

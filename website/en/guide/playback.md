@@ -88,7 +88,7 @@ Audio that goes straight to a receiver (Dolby and DTS passthrough) can't change 
 
 ## Sleep timer
 
-**Sleep timer** on the player controls offers 15, 30, 60 and 90 minutes, or **End of this episode**. In the last minute, a countdown appears in the middle of the screen and the sound slowly fades. Press any button to cancel the timer and bring the volume back. If nobody presses anything, playback stops and you return to the details page, with your progress saved as usual. With audio passthrough, Koi can't change the volume, so the sound doesn't fade. **End of this episode** stops when this episode ends, and the next one doesn't play. When you watch together, this TV leaves the group when it stops, and the others keep watching.
+**Sleep timer** on the player controls offers 15, 30, 60 and 90 minutes, or **End of this episode**. For series, there are also **1 more episode** and **2 more episodes**. With a timer in minutes, in the last minute a countdown appears in the middle of the screen and the sound slowly fades. Press any button to cancel the timer and bring the volume back. If nobody presses anything, playback stops and you return to the details page, with your progress saved as usual. With audio passthrough, Koi can't change the volume, so the sound doesn't fade. **End of this episode** stops when this episode ends, and the next one doesn't play. **1 more episode** stops after the next episode. Going to the next episode yourself counts too. These episodes play even if auto-play is off. When you watch together, this TV leaves the group when it stops, and the others keep watching.
 
 ## When headphones disconnect or the TV turns off
 

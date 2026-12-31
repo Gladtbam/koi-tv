@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.feature.player.about.AboutPanel
 import io.github.gladtbam.koi.feature.player.about.PersonWorksPanel
 import io.github.gladtbam.koi.player.engine.AudioDecoding
@@ -128,6 +129,7 @@ internal fun BoxScope.PlayerPanels(
         SidePanel.Speed -> SpeedPanel(speed = state.playbackSpeed, onSelect = actions.speed::set, modifier = end)
         SidePanel.SleepTimer -> SleepTimerPanel(
             timer = state.sleepTimer,
+            isEpisode = state.item.type == MediaType.EPISODE,
             onSelect = actions.sleep::set,
             modifier = end,
         )

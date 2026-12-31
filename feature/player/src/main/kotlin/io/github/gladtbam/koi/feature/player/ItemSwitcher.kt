@@ -23,6 +23,7 @@ internal class ItemSwitcher(
     request: PlaybackRequest,
     private val scope: CoroutineScope,
     private val upNext: UpNext,
+    private val toGo: EpisodesToGo,
     private val host: Host,
 ) : ReportedQueue {
     /** 播放页要提供的。 */
@@ -61,6 +62,9 @@ internal class ItemSwitcher(
 
     /** 自动跳过片尾换到了下一项之前的队列，撤销时换回来。 */
     private var queueBeforeSkip: PlayQueue? = null
+
+    /** 自动跳过片尾换过去时数了几集，撤销时还回去。 */
+    private var countedBySkip = 0
 
     /** 服务器已经知道的队列。在报告进度的线程上改。 */
     @Volatile
@@ -239,18 +243,23 @@ internal class ItemSwitcher(
                     val before = queue
                     play(next, watched = true)
                     queueBeforeSkip = before
+                    countedBySkip = next.kind.episodes
                     onSwitched()
                 }
             }
         }
     }
 
-    /** 播完、跳过片尾后接着放哪一个。按了“下一集”还在找时，不管设置里有没有打开自动播放。 */
+    /** 播完、跳过片尾后接着放哪一个。按了“下一集”还在找，或者睡眠定时还要再播几集时，不管设置里有没有打开自动播放。 */
     private fun nextToPlay(): suspend () -> NextItem? =
-        if (waitingFor == Reason.NEXT) upNext::await else upNext::awaitAutoPlay
+        if (waitingFor == Reason.NEXT || toGo.playsOn) upNext::await else upNext::awaitAutoPlay
 
     /** 撤销 [skippedToEnd]，换回 [request]。 */
-    fun undoSkip(request: PlaybackRequest) = play(request, queueBeforeSkip ?: queue)
+    fun undoSkip(request: PlaybackRequest) {
+        toGo.movedOn(-countedBySkip)
+        countedBySkip = 0
+        play(request, queueBeforeSkip ?: queue)
+    }
 
     /** 正在加载的这一个放不了：队列里还有可以换的就换过去，返回 true。 */
     fun skipUnplayable(): Boolean {
@@ -287,16 +296,19 @@ internal class ItemSwitcher(
         upNext.find(current.session, current.item, host.filmParts?.next(current.item.id), queue.upcoming)
     }
 
-    private fun play(next: NextItem, watched: Boolean = false) = play(
-        next.request,
-        when (next.kind) {
+    private fun play(next: NextItem, watched: Boolean = false) {
+        toGo.movedOn(next.kind.episodes)
+        val queue = when (next.kind) {
             NextKind.PART -> queue.toPart(next.id)
             NextKind.QUEUE -> queue.next() ?: queue
             // 队列放完了，之后和没有队列时一样
             NextKind.EPISODE, NextKind.MOVIE -> PlayQueue.single(next.id)
-        },
-        watched,
-    )
+        }
+        play(next.request, queue, watched)
+    }
+
+    /** 换过去算放了几集：分段影片换到下一段不算。 */
+    private val NextKind.episodes get() = if (this == NextKind.PART) 0 else 1
 
     private fun launch(reason: Reason, block: suspend () -> Unit) {
         job?.cancel()

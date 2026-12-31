@@ -71,6 +71,7 @@ internal class ItemEnding(
         ) {
             stopForSleep()
         } else {
+            if (request.itemId != stage.playing?.id) sleep.movedOn(1)
             switcher.play(request)
         }
     }

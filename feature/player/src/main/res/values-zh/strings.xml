@@ -199,6 +199,12 @@
     <string name="player_sleep_off">关闭</string>
     <string name="player_sleep_end_of_episode">本集结束</string>
     <string name="player_sleep_after_episode">本集结束后停止</string>
+    <plurals name="player_sleep_more_episodes">
+        <item quantity="other">再播 %1$d 集</item>
+    </plurals>
+    <plurals name="player_sleep_after_more_episodes">
+        <item quantity="other">再播 %1$d 集后停止</item>
+    </plurals>
     <plurals name="player_sleep_minutes">
         <item quantity="other">%1$d 分钟</item>
     </plurals>

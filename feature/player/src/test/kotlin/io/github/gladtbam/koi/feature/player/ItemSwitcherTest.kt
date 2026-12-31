@@ -31,6 +31,16 @@ class ItemSwitcherTest {
     private val loaded = mutableListOf<PlaybackRequest>()
     private var parts: FilmParts? = null
     private var inGroup = false
+
+    /** 睡眠定时还要再播几集；没选时为 null。 */
+    private var episodesToGo: Int? = null
+    private val toGo = object : EpisodesToGo {
+        override val playsOn get() = (episodesToGo ?: 0) > 0
+
+        override fun movedOn(episodes: Int) {
+            episodesToGo = episodesToGo?.minus(episodes)
+        }
+    }
     private lateinit var switcher: ItemSwitcher
 
     private val host = object : ItemSwitcher.Host {
@@ -69,6 +79,7 @@ class ItemSwitcherTest {
             PlaybackRequest(itemId = ids.first(), queue = queue, recorded = recorded),
             backgroundScope,
             upNext,
+            toGo,
             host,
         )
         started(item)
@@ -208,6 +219,46 @@ class ItemSwitcherTest {
         start("e1")
         switcher.ended { log += "finish" }
         expect("finish")
+    }
+
+    @Test
+    fun `睡眠定时还要再播几集时，关了自动播放也接着放，换一集数一集`() = runTest {
+        autoPlay = false
+        episodesToGo = 1
+        library.nextEpisode = { ServerResult.Success(episode("e2")) }
+        start("e1")
+        runCurrent()
+        switcher.ended { log += "finish" }
+        runCurrent()
+        assertEquals(listOf("release e1", "load e2"), log)
+        assertEquals(0, episodesToGo)
+        // 数完了，照设置停下
+        started(episode("e2"))
+        runCurrent()
+        switcher.ended { log += "finish" }
+        runCurrent()
+        assertEquals("finish", log.last())
+    }
+
+    @Test
+    fun `跳过片尾换过去的撤销后，再播几集也加回来；换到分段影片的下一段不算`() = runTest {
+        episodesToGo = 2
+        library.nextEpisode = { ServerResult.Success(episode("e2")) }
+        start("e1")
+        runCurrent()
+        switcher.skippedToEnd({}, {})
+        runCurrent()
+        assertEquals(1, episodesToGo)
+        switcher.undoSkip(PlaybackRequest(itemId = "e1", exactPosition = true))
+        assertEquals(2, episodesToGo)
+
+        parts = FilmParts(itemDetail(movie("cd1")), listOf(FilmPart("cd2", null, null, null)))
+        start("cd1", item = movie("cd1"))
+        runCurrent()
+        switcher.ended {}
+        runCurrent()
+        assertEquals("load cd2", log.last())
+        assertEquals(2, episodesToGo)
     }
 
     @Test

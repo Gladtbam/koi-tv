@@ -11,25 +11,27 @@ sealed interface SleepTimer {
     /** 定的 [minutes] 分钟到 [endsAtMillis]（System.currentTimeMillis 的时间）时停止。 */
     data class At(val minutes: Int, val endsAtMillis: Long) : SleepTimer
 
-    /** 这一集播完后停止，不接着播下一集。 */
-    data object EndOfEpisode : SleepTimer
+    /** 这一集播完后再放 [more] 集就停止；0 是播完这一集就停。 */
+    data class AfterEpisodes(val more: Int) : SleepTimer
 }
 
-/** 睡眠定时面板里的选项。[minutes] 为 null 的是“关闭”和“本集结束”。 */
-enum class SleepTimerOption(val minutes: Int?) {
-    OFF(null),
+/** 睡眠定时面板里的选项。按时间的有 [minutes]，按集数的有 [moreEpisodes]，“关闭”两样都没有。 */
+enum class SleepTimerOption(val minutes: Int? = null, val moreEpisodes: Int? = null) {
+    OFF,
     MIN_15(15),
     MIN_30(30),
     MIN_60(60),
     MIN_90(90),
-    END_OF_EPISODE(null),
+    END_OF_EPISODE(moreEpisodes = 0),
+    ONE_MORE(moreEpisodes = 1),
+    TWO_MORE(moreEpisodes = 2),
     ;
 
     companion object {
         /** [timer] 对应的选项。 */
         fun of(timer: SleepTimer?): SleepTimerOption = when (timer) {
             null -> OFF
-            SleepTimer.EndOfEpisode -> END_OF_EPISODE
+            is SleepTimer.AfterEpisodes -> entries.firstOrNull { it.moreEpisodes == timer.more } ?: OFF
             is SleepTimer.At -> entries.firstOrNull { it.minutes == timer.minutes } ?: OFF
         }
     }
@@ -72,7 +74,8 @@ internal class SleepCountdown(
     /** 到时间了，没人取消。 */
     private val onTimeUp: () -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
-) : SleepActions {
+) : SleepActions,
+    EpisodesToGo {
     var timer: SleepTimer? = null
         private set
     private var job: Job? = null
@@ -89,7 +92,7 @@ internal class SleepCountdown(
         prompting = false
         val minutes = option.minutes
         timer = when {
-            option == SleepTimerOption.END_OF_EPISODE -> SleepTimer.EndOfEpisode
+            option.moreEpisodes != null -> SleepTimer.AfterEpisodes(option.moreEpisodes)
             minutes != null -> SleepTimer.At(minutes, now() + minutes * SleepTimers.MINUTE_MS)
             else -> null
         }
@@ -122,5 +125,22 @@ internal class SleepCountdown(
     }
 
     /** 选了“本集结束”。 */
-    val endsWithEpisode: Boolean get() = timer == SleepTimer.EndOfEpisode
+    val endsWithEpisode: Boolean get() = timer == SleepTimer.AfterEpisodes(0)
+
+    override val playsOn: Boolean get() = (timer as? SleepTimer.AfterEpisodes)?.let { it.more > 0 } == true
+
+    override fun movedOn(episodes: Int) {
+        val current = timer as? SleepTimer.AfterEpisodes ?: return
+        timer = SleepTimer.AfterEpisodes((current.more - episodes).coerceAtLeast(0))
+        onChange(timer, null)
+    }
+}
+
+/** 睡眠定时选了“再播几集”时，还要放几集。换集由 [ItemSwitcher] 做，换了就在这里数。 */
+internal interface EpisodesToGo {
+    /** 还要接着放：不管设置里有没有打开自动播放下一集。 */
+    val playsOn: Boolean
+
+    /** 往后换了 [episodes] 集；撤销时是负数。 */
+    fun movedOn(episodes: Int)
 }

@@ -244,6 +244,7 @@ class PlayerViewModel @AssistedInject constructor(
         request,
         viewModelScope,
         upNext,
+        sleepCountdown,
         object : ItemSwitcher.Host {
             override val filmParts get() = stage.filmParts
 

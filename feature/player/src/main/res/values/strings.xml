@@ -201,6 +201,14 @@
     <string name="player_sleep_off">Off</string>
     <string name="player_sleep_end_of_episode">End of this episode</string>
     <string name="player_sleep_after_episode">Stops after this episode</string>
+    <plurals name="player_sleep_more_episodes">
+        <item quantity="one">%1$d more episode</item>
+        <item quantity="other">%1$d more episodes</item>
+    </plurals>
+    <plurals name="player_sleep_after_more_episodes">
+        <item quantity="one">Stops after %1$d more episode</item>
+        <item quantity="other">Stops after %1$d more episodes</item>
+    </plurals>
     <plurals name="player_sleep_minutes">
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
