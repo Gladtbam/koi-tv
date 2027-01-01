@@ -69,6 +69,7 @@ class EmbyLibraryTest {
                     val body = when (url.encodedPath.substringAfterLast('/')) {
                         "Years" -> """{"Items":[{"Id":"2019","Name":"2019"},{"Id":"2023","Name":"2023"}]}"""
                         "Studios" -> """{"Items":[{"Id":"7","Name":"某制作公司"}]}"""
+                        "StreamLanguages" -> """{"Items":[{"Name":"chi"},{"Name":"jpn"},{"Name":"und"}]}"""
                         // 分级没有自己的页面，ID 不一定有，也可能不是字符串
                         "OfficialRatings" -> """{"Items":[{"Name":"PG-13","Id":5},{"Name":"TV-14"},{"Name":""}]}"""
                         "Upcoming" -> UPCOMING
@@ -238,7 +239,7 @@ class EmbyLibraryTest {
     }
 
     @Test
-    fun `年份从新到旧，标签读不到时当作没有，剧集库不列 4K 和字幕`() = runBlocking {
+    fun `年份从新到旧，标签读不到时当作没有，剧集库不列 4K、字幕和音轨语言`() = runBlocking {
         failingPaths += "Tags"
         val series = (service.filterOptions(session, "lib", BrowseKind.TV_SHOWS) as ServerResult.Success).value
 
@@ -248,10 +249,13 @@ class EmbyLibraryTest {
         assertEquals(listOf("PG-13", "TV-14"), series.officialRatings)
         assertFalse(series.supports4k)
         assertFalse(series.supportsSubtitles)
+        assertEquals(emptyList<String>(), series.audioLanguages)
+        assertFalse(requests.any { "StreamLanguages" in it.encodedPath })
 
         val movies = (service.filterOptions(session, "lib", BrowseKind.MOVIES) as ServerResult.Success).value
         assertTrue(movies.supports4k)
         assertTrue(movies.supportsSubtitles)
+        assertEquals(listOf("chi", "jpn", "und"), movies.audioLanguages)
     }
 
     @Test

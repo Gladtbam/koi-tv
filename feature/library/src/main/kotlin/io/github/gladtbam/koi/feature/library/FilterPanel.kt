@@ -34,7 +34,6 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.PlayedFilter
-import io.github.gladtbam.koi.core.model.PremiereQuarter
 import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.ActionListItem
@@ -166,28 +165,7 @@ internal fun FilterPanel(
                 )
             }
         }
-        if (options.years.isNotEmpty()) {
-            item(key = "year") {
-                FilterRow(
-                    title = stringResource(R.string.library_filter_year),
-                    options = listOf(null) + options.years,
-                    selected = filter.year,
-                    label = { it?.toString() ?: all },
-                    onSelect = { year -> onChange { it.withYear(year) } },
-                )
-            }
-            if (kind == BrowseKind.TV_SHOWS && filter.year != null) {
-                item(key = "quarter") {
-                    FilterRow(
-                        title = stringResource(R.string.library_filter_quarter),
-                        options = listOf(null) + PremiereQuarter.entries,
-                        selected = filter.quarter,
-                        label = { quarter -> quarter?.let { stringResource(it.label) } ?: all },
-                        onSelect = { chosen -> onChange { it.copy(quarter = chosen) } },
-                    )
-                }
-            }
-        }
+        yearItems(kind, filter, options.years, onChange)
         if (options.tags.isNotEmpty() && fixed != TitleFacet.Kind.TAG) {
             item(key = "tag") {
                 AnyOfRow(
@@ -232,6 +210,7 @@ internal fun FilterPanel(
                 )
             }
         }
+        audioLanguageItem(filter, options.audioLanguages, onChange)
         if (options.supports4k) {
             item(key = "4k") {
                 FilterRow(
@@ -247,7 +226,7 @@ internal fun FilterPanel(
 }
 
 @Composable
-private fun <T> FilterRow(
+internal fun <T> FilterRow(
     title: String,
     options: List<T>,
     selected: T,
@@ -325,15 +304,6 @@ private const val MAX_NAMES = 2
 internal fun FilterOptions.genreName(id: String): String? = genres.firstOrNull { it.id == id }?.name
 
 internal fun FilterOptions.studioName(id: String): String? = studios.firstOrNull { it.id == id }?.name
-
-@get:StringRes
-internal val PremiereQuarter.label: Int
-    get() = when (this) {
-        PremiereQuarter.WINTER -> R.string.library_filter_quarter_winter
-        PremiereQuarter.SPRING -> R.string.library_filter_quarter_spring
-        PremiereQuarter.SUMMER -> R.string.library_filter_quarter_summer
-        PremiereQuarter.AUTUMN -> R.string.library_filter_quarter_autumn
-    }
 
 @get:StringRes
 internal val SeriesStatus.label: Int

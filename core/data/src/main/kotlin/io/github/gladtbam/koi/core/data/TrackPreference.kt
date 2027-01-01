@@ -153,7 +153,7 @@ private fun sameText(a: String?, b: String?): Boolean =
 internal fun sameLanguage(a: String?, b: String?): Boolean = languageKey(a) == languageKey(b)
 
 /** 统一成 ISO 639-2 的术语代码。 */
-private fun languageKey(code: String?): String? {
+internal fun languageKey(code: String?): String? {
     val primary = code?.trim()?.lowercase(Locale.ROOT)?.split('-', '_')?.first()?.takeIf { it.isNotEmpty() }
         ?: return null
     return when (primary.length) {

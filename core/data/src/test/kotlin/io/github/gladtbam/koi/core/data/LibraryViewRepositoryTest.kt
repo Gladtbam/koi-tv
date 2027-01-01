@@ -83,4 +83,17 @@ class LibraryViewRepositoryTest {
         )
         assertEquals(several, StoredJson.decodeFromString(serializer, StoredJson.encodeToString(serializer, several)))
     }
+
+    @Test
+    fun `一段年份和音轨语言存得下，没选时不写，以前的版本读到时只当作看一年`() {
+        val serializer = LibraryView.serializer()
+        val filter = BrowseFilter(year = 2010, lastYear = 2019, audioLanguages = setOf("chi", "zho"))
+        val stored = StoredJson.encodeToString(serializer, LibraryView(filter = filter))
+        assertEquals("""{"filter":{"year":2010,"lastYear":2019,"audioLanguages":"chi|zho"}}""", stored)
+        assertEquals(filter, StoredJson.decodeFromString(serializer, stored).filter)
+        assertEquals(
+            """{"filter":{"year":2010}}""",
+            StoredJson.encodeToString(serializer, LibraryView(filter = BrowseFilter(year = 2010))),
+        )
+    }
 }

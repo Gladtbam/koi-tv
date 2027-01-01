@@ -13,6 +13,7 @@ class FilterOptionsTest {
         officialRatings = listOf("PG-13"),
         supports4k = true,
         supportsSubtitles = true,
+        audioLanguages = listOf("chi", "jpn"),
     )
 
     private val filter = BrowseFilter(
@@ -27,6 +28,7 @@ class FilterOptionsTest {
         officialRating = "PG-13",
         hasSubtitles = false,
         quarter = PremiereQuarter.AUTUMN,
+        audioLanguages = setOf("jpn"),
     )
 
     @Test
@@ -45,6 +47,7 @@ class FilterOptionsTest {
             tags = listOf("冒险"),
             studios = listOf(Studio("s2", "另一家")),
             officialRatings = listOf("R"),
+            audioLanguages = listOf("eng"),
         )
         assertEquals(
             BrowseFilter(PlayedFilter.UNPLAYED, favoritesOnly = true),
@@ -68,5 +71,40 @@ class FilterOptionsTest {
         )
         assertEquals(quarter.copy(year = 2022), quarter.withYear(2022))
         assertEquals(BrowseFilter(), quarter.withYear(null))
+    }
+
+    @Test
+    fun `一段年份里还有一年就留着，一年都没有了才去掉`() {
+        val decade = BrowseFilter(year = 2010, lastYear = 2019)
+        assertEquals(decade, FilterOptions(years = listOf(2024, 2015)).withoutMissing(decade, BrowseKind.MOVIES))
+        assertEquals(
+            BrowseFilter(),
+            FilterOptions(years = listOf(2024, 2009)).withoutMissing(decade, BrowseKind.MOVIES),
+        )
+        val onwards = BrowseFilter(year = 2020, lastYear = BrowseFilter.ONWARDS)
+        assertEquals(onwards, FilterOptions(years = listOf(2026)).withoutMissing(onwards, BrowseKind.TV_SHOWS))
+        assertEquals(onwards, FilterOptions().withoutMissing(onwards, BrowseKind.TV_SHOWS))
+    }
+
+    @Test
+    fun `一段年份一年年列出来，以后都算时列到很远，换了年份重新只看一年`() {
+        assertEquals(emptyList<Int>(), BrowseFilter().years)
+        assertEquals(listOf(2023), BrowseFilter(year = 2023).years)
+        assertEquals(listOf(2018, 2019, 2020), BrowseFilter(year = 2018, lastYear = 2020).years)
+        val onwards = BrowseFilter(year = 2020).withLastYear(BrowseFilter.ONWARDS)
+        assertEquals(2020, onwards.years.first())
+        assertEquals(80, onwards.years.size)
+        assertEquals(BrowseFilter(year = 2021), onwards.withYear(2021))
+        // 同步来的数据写反了也不能变成不限年份
+        assertEquals(listOf(2023), BrowseFilter(year = 2023, lastYear = 2001).years)
+    }
+
+    @Test
+    fun `一段年份里不分季度`() {
+        val quarter = BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER)
+        assertEquals(emptyList<Int>(), quarter.years)
+        assertEquals(BrowseFilter(year = 2025, lastYear = 2026), quarter.withLastYear(2026))
+        assertEquals(quarter, quarter.withLastYear(null))
+        assertEquals(null, quarter.copy(lastYear = 2026).premiereDates)
     }
 }

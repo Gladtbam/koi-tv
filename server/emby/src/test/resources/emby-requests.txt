@@ -38,13 +38,16 @@ browse 剧集 RUNTIME
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=Runtime,SortName&SortOrder=Ascending,Ascending&StartIndex=60
 
 browse 电影 全部筛选
-GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,RecursiveItemCount,Status&Filters=IsUnplayed,IsFavorite&GenreIds=2|12&HasSubtitles=false&ImageTypeLimit=1&IncludeItemTypes=Movie&Is4K=true&Limit=60&OfficialRatings=PG-13&ParentId=1&Recursive=true&SortBy=DateCreated,SortName&SortOrder=Descending,Ascending&StartIndex=0&StudioIds=3&Tags=百合&Years=2019
+GET /emby/Users/99/Items AudioLanguages=chi,jpn&EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,RecursiveItemCount,Status&Filters=IsUnplayed,IsFavorite&GenreIds=2|12&HasSubtitles=false&ImageTypeLimit=1&IncludeItemTypes=Movie&Is4K=true&Limit=60&OfficialRatings=PG-13&ParentId=1&Recursive=true&SortBy=DateCreated,SortName&SortOrder=Descending,Ascending&StartIndex=0&StudioIds=3&Tags=百合&Years=2019
 
 browse 剧集 连载中
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,RecursiveItemCount,Status&HasSubtitles=true&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SeriesStatus=Continuing&SortBy=SortName&SortOrder=Ascending&StartIndex=0
 
 browse 剧集 首播季度
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&MaxPremiereDate=2025-03-21T23:59:59Z&MinPremiereDate=2024-12-22T00:00:00Z&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+
+browse 剧集 一段年份
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0&Years=2018,2019,2020
 
 browse 列表视图
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,RecursiveItemCount,Status,Overview,CommunityRating&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=60
@@ -62,7 +65,7 @@ browse 合集
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=BoxSet&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
 
 browseNames 电影 全部筛选
-GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&Filters=IsUnplayed,IsFavorite&GenreIds=2|12&HasSubtitles=false&IncludeItemTypes=Movie&Is4K=true&OfficialRatings=PG-13&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StudioIds=3&Tags=百合&Years=2019
+GET /emby/Users/99/Items AudioLanguages=chi,jpn&EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&Filters=IsUnplayed,IsFavorite&GenreIds=2|12&HasSubtitles=false&IncludeItemTypes=Movie&Is4K=true&OfficialRatings=PG-13&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StudioIds=3&Tags=百合&Years=2019
 
 browseNames 所有作品
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=SortName&SortOrder=Ascending
@@ -73,6 +76,14 @@ GET /emby/OfficialRatings EnableImages=false&EnableTotalRecordCount=false&Includ
 GET /emby/Studios EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
 GET /emby/Tags EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
 GET /emby/Years EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+
+filterOptions 电影
+GET /emby/Genres EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/OfficialRatings EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/StreamLanguages EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StreamType=Audio&UserId=99
+GET /emby/Studios EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/Tags EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/Years EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
 
 facetCounts
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=Genres,Studios&IncludeItemTypes=Series&Limit=1000&ParentId=1&Recursive=true&SortBy=SortName&StartIndex=0

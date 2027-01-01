@@ -97,14 +97,43 @@ data class BrowseFilter(
     val hasSubtitles: Boolean? = null,
     /** [year] 年的哪个季度首播，只用在剧集库；没选年份时不起作用。 */
     val quarter: PremiereQuarter? = null,
+    /**
+     * 从 [year] 年到这一年（包括）都算，[ONWARDS] 表示以后的全都算；为 null 时只看 [year] 这一年。
+     * 以前的版本读不懂它，当作只看一年。
+     */
+    val lastYear: Int? = null,
+    /** 音轨的语言，和文件里写的代码一样。同一种语言可能有几种写法（chi、zho），符合其中任意一个就算。 */
+    @Serializable(with = AnyOfSerializer::class)
+    val audioLanguages: Set<String> = emptySet(),
 ) {
     val isActive: Boolean get() = this != BrowseFilter()
 
-    /** 换成 [year] 年；不限年份时季度也不限。 */
-    fun withYear(year: Int?): BrowseFilter = copy(year = year, quarter = quarter.takeIf { year != null })
+    /** 换成只看 [year] 年；不限年份时季度也不限。 */
+    fun withYear(year: Int?): BrowseFilter =
+        copy(year = year, lastYear = null, quarter = quarter.takeIf { year != null })
+
+    /** 从选好的那一年看到 [last] 年，见 [lastYear]。一段年份里分不了季度。 */
+    fun withLastYear(last: Int?): BrowseFilter = copy(lastYear = last, quarter = quarter.takeIf { last == null })
+
+    /** 按年份筛选时是哪几年，一年年列出来：两种服务器都只能这样要一段年份。不按年份筛选时是空的。 */
+    val years: List<Int>
+        get() {
+            val first = year ?: return emptyList()
+            if (premiereDates != null) return emptyList()
+            return (first..maxOf(first, minOf(lastYear ?: first, FARTHEST_YEAR))).toList()
+        }
 
     /** 选了年份和季度时，首播日期的范围。这时不再按年份筛选：一月开播的可能提前到上一年十二月。 */
-    val premiereDates: Pair<String, String>? get() = year?.let { quarter?.premiereDates(it) }
+    val premiereDates: Pair<String, String>?
+        get() = year?.takeIf { lastYear == null }?.let { quarter?.premiereDates(it) }
+
+    companion object {
+        /** [lastYear] 是它时，以后的年份都算。 */
+        const val ONWARDS = 9999
+
+        /** “以后都算”列到哪一年。写定了，同样的筛选每次发的请求才一样。 */
+        private const val FARTHEST_YEAR = 2099
+    }
 }
 
 /**
@@ -171,6 +200,8 @@ data class FilterOptions(
     val supports4k: Boolean = false,
     /** 服务器能不能按有没有字幕筛选。 */
     val supportsSubtitles: Boolean = false,
+    /** 音轨有哪些语言，和文件里写的代码一样；服务器不能按它筛选时是空的。 */
+    val audioLanguages: List<String> = emptyList(),
 ) {
     /**
      * 去掉 [filter] 里这个媒体库已经没有的条件。筛选会记到下次，记住的类型、标签可能已经从服务器上没了，
@@ -178,9 +209,7 @@ data class FilterOptions(
      *
      * 类型以外的条件读不到时也是空的，分不清是没有还是没读到，这时先留着。
      */
-    fun withoutMissing(filter: BrowseFilter, kind: BrowseKind): BrowseFilter = filter.withYear(
-        filter.year?.takeIf { years.isEmpty() || it in years },
-    ).copy(
+    fun withoutMissing(filter: BrowseFilter, kind: BrowseKind): BrowseFilter = filter.withoutMissingYears().copy(
         genreIds = filter.genreIds.filterTo(LinkedHashSet()) { id -> genres.any { it.id == id } },
         // 只有大小写不同的，服务器只列其中一个，每次不一定是同一个
         tags = filter.tags.filterTo(LinkedHashSet()) { tag ->
@@ -195,7 +224,18 @@ data class FilterOptions(
             officialRatings.isEmpty() || officialRatings.any { it.equals(rating, ignoreCase = true) }
         },
         hasSubtitles = filter.hasSubtitles?.takeIf { supportsSubtitles },
+        audioLanguages = filter.audioLanguages.filterTo(LinkedHashSet()) { code ->
+            audioLanguages.isEmpty() || code in audioLanguages
+        },
     ).let { if (kind == BrowseKind.TV_SHOWS) it else it.copy(quarter = null) }
+
+    /** 一段年份里只要还有一年，就还能列出东西。 */
+    private fun BrowseFilter.withoutMissingYears(): BrowseFilter {
+        val first = year ?: return this
+        val last = lastYear ?: first
+        val available = this@FilterOptions.years
+        return if (available.isEmpty() || available.any { it in first..last }) this else withYear(null)
+    }
 }
 
 /**

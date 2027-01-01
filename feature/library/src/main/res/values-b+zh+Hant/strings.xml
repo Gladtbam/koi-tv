@@ -32,6 +32,10 @@
     <string name="library_filter_ended">已完結</string>
     <string name="library_filter_genre">類型</string>
     <string name="library_filter_year">年份</string>
+    <string name="library_filter_last_year">到哪一年</string>
+    <string name="library_filter_year_only">只看 %1$d 年</string>
+    <string name="library_filter_year_onwards">%1$d 年起</string>
+    <string name="library_filter_year_span">%1$d–%2$d 年</string>
     <string name="library_filter_quarter">首播季度</string>
     <string name="library_filter_quarter_winter">1–3 月</string>
     <string name="library_filter_quarter_spring">4–6 月</string>
@@ -42,6 +46,8 @@
     <string name="library_filter_studio">製作公司</string>
     <string name="library_filter_rating">分級</string>
     <string name="library_filter_subtitles">字幕</string>
+    <string name="library_filter_audio_language">音軌語言</string>
+    <string name="library_filter_audio_in">%1$s音軌</string>
     <string name="library_filter_with_subtitles">有字幕</string>
     <string name="library_filter_without_subtitles">無字幕</string>
     <string name="library_filter_resolution">解析度</string>

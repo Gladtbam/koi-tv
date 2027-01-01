@@ -60,7 +60,7 @@ class FileSizeTest {
         ),
         "feature/library" to Limits(
             exceptions = mapOf(
-                "FilterPanel.kt" to 358,
+                "FilterPanel.kt" to 328,
                 "LibraryScreen.kt" to 333,
                 "ItemGrid.kt" to 317,
                 "WatchHistoryScreen.kt" to 308,
@@ -117,7 +117,6 @@ class FileSizeTest {
             exceptions = mapOf(
                 "JellyfinPlaybackService.kt" to 541,
                 "JellyfinMappers.kt" to 436,
-                "JellyfinBrowseLibrary.kt" to 312,
             ),
         ),
         "player/engine" to Limits(

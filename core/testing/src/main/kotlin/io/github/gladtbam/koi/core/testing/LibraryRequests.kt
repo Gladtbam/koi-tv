@@ -26,7 +26,7 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         played = PlayedFilter.UNPLAYED, favoritesOnly = true, genreIds = setOf(id(2), id(12)), year = 2019,
         tags = setOf("百合"),
         studioIds = setOf(id(3)), only4k = true,
-        officialRating = "PG-13", hasSubtitles = false,
+        officialRating = "PG-13", hasSubtitles = false, audioLanguages = setOf("jpn", "chi"),
     )
 
     private val calls: List<Pair<String, suspend MediaLibraryService.() -> Any?>> = buildList {
@@ -68,6 +68,19 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
             },
         )
         add(
+            "browse 剧集 一段年份" to {
+                browse(
+                    session,
+                    id(1),
+                    BrowseKind.TV_SHOWS,
+                    BrowseSort.NAME,
+                    BrowseFilter(year = 2018, lastYear = 2020),
+                    0,
+                    60,
+                )
+            },
+        )
+        add(
             "browse 列表视图" to {
                 browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(), 60, 60, details = true)
             },
@@ -83,6 +96,7 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
             },
         )
         add("filterOptions" to { filterOptions(session, id(1), BrowseKind.TV_SHOWS) })
+        add("filterOptions 电影" to { filterOptions(session, id(1), BrowseKind.MOVIES) })
         add("facetCounts" to { facetCounts(session, id(1), BrowseKind.TV_SHOWS) })
         add("upcomingEpisodes" to { upcomingEpisodes(session, id(1), 100) })
         add("watchHistory" to { watchHistory(session, 50, 50) })
@@ -138,6 +152,6 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
     }
 
     private companion object {
-        val PARALLEL = setOf("filterOptions", "extras", "missingEpisodes")
+        val PARALLEL = setOf("filterOptions", "filterOptions 电影", "extras", "missingEpisodes")
     }
 }

@@ -7,7 +7,6 @@ import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.FilterOptions
-import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.PlayedFilter
@@ -15,21 +14,15 @@ import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.server.common.FACET_PAGE_SIZE
 import io.github.gladtbam.koi.server.common.countFacets
-import java.util.UUID
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.filterApi
 import org.jellyfin.sdk.api.client.extensions.get
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.QueryFiltersLegacy
 import org.jellyfin.sdk.model.api.SeriesStatus as JellyfinSeriesStatus
 import org.jellyfin.sdk.model.api.SortOrder
 
@@ -37,6 +30,8 @@ import org.jellyfin.sdk.model.api.SortOrder
 internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
     JellyfinLibraryPart(clients),
     BrowseLibrary {
+
+    private val filters = JellyfinFilterOptions(clients)
 
     override suspend fun browse(
         session: Session,
@@ -84,74 +79,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
         session: Session,
         parentId: String,
         kind: BrowseKind,
-    ): ServerResult<FilterOptions> = coroutineScope {
-        val values = async { filterValues(session, parentId, kind).orNull() }
-        val studios = async { studios(session, parentId, kind).orNull() }
-        when (val genres = genres(session, parentId, kind)) {
-            is ServerResult.Failure -> genres
-            is ServerResult.Success -> ServerResult.Success(
-                FilterOptions(
-                    genres = genres.value,
-                    years = values.await()?.years.orEmpty().sortedDescending(),
-                    tags = values.await()?.tags.orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
-                    studios = studios.await().orEmpty(),
-                    officialRatings = values.await()?.officialRatings.orEmpty().filter {
-                        it.isNotBlank()
-                    }.sortedWith(String.CASE_INSENSITIVE_ORDER),
-                    supports4k = true,
-                    supportsSubtitles = true,
-                ),
-            )
-        }
-    }
-
-    private fun <T> ServerResult<T>.orNull(): T? = (this as? ServerResult.Success)?.value
-
-    private suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
-        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val result = api.cards(
-                session,
-                "/Genres",
-                mapOf(
-                    "parentId" to parentId,
-                    "includeItemTypes" to kind.itemTypes(),
-                    "sortBy" to listOf(ItemSortBy.SORT_NAME),
-                    "sortOrder" to listOf(SortOrder.ASCENDING),
-                    "enableImages" to false,
-                    "enableTotalRecordCount" to false,
-                ),
-            )
-            ServerResult.Success(
-                result.items.mapNotNull { genre -> genre.name?.let { Genre(genre.id.toString(), it) } },
-            )
-        }
-
-    /** 库里出现过的年份、标签和分级。用旧的筛选接口：新的那个要读完整个库的轨道信息，慢得多，又不给年份和分级。 */
-    private suspend fun filterValues(
-        session: Session,
-        parentId: String,
-        kind: BrowseKind,
-    ): ServerResult<QueryFiltersLegacy> = call(session) { api ->
-        val values = api.filterApi.getQueryFiltersLegacy(
-            userId = session.userUuid,
-            parentId = UUID.fromString(parentId),
-            includeItemTypes = kind.itemTypes(),
-        ).content
-        ServerResult.Success(values)
-    }
-
-    private suspend fun studios(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Studio>> =
-        call(session) { api ->
-            val result =
-                api.cards(
-                    session,
-                    "/Studios",
-                    NAMES_QUERY + mapOf("parentId" to parentId, "includeItemTypes" to kind.itemTypes()),
-                )
-            ServerResult.Success(
-                result.items.mapNotNull { studio -> studio.name?.let { Studio(studio.id.toString(), it) } },
-            )
-        }
+    ): ServerResult<FilterOptions> = filters.options(session, parentId, kind)
 
     override suspend fun facetCounts(
         session: Session,
@@ -212,7 +140,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
                 ItemFilter.IS_FAVORITE.takeIf { filter.favoritesOnly || kind == BrowseKind.FAVORITES },
             ).ifEmpty { null },
             "genreIds" to filter.genreIds.toList().ifEmpty { null },
-            "years" to filter.year?.takeIf { filter.premiereDates == null }?.let(::listOf),
+            "years" to filter.years.ifEmpty { null },
             "minPremiereDate" to filter.premiereDates?.first,
             "maxPremiereDate" to filter.premiereDates?.second,
             "tags" to filter.tags.toList().ifEmpty { null },
@@ -225,18 +153,10 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
             },
             "officialRatings" to filter.officialRating?.let(::listOf),
             "hasSubtitles" to filter.hasSubtitles,
+            "audioLanguages" to filter.audioLanguages.sorted().ifEmpty { null },
             "sortBy" to sortBy,
             "sortOrder" to sortOrder,
         )
-    }
-
-    private fun BrowseKind.itemTypes(): List<BaseItemKind>? = when (this) {
-        BrowseKind.MOVIES -> listOf(BaseItemKind.MOVIE)
-        BrowseKind.TV_SHOWS -> listOf(BaseItemKind.SERIES)
-        BrowseKind.COLLECTIONS -> listOf(BaseItemKind.BOX_SET)
-        BrowseKind.ALL_TITLES -> listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
-        BrowseKind.FAVORITES -> FAVORITE_TYPES
-        BrowseKind.FOLDER -> null
     }
 
     /** 排序字段和各自的方向。一样时再按名称排，翻页时顺序才稳定。 */

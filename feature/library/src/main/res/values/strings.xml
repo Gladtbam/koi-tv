@@ -33,6 +33,10 @@
     <string name="library_filter_ended">Ended</string>
     <string name="library_filter_genre">Genre</string>
     <string name="library_filter_year">Year</string>
+    <string name="library_filter_last_year">Until year</string>
+    <string name="library_filter_year_only">Only %1$d</string>
+    <string name="library_filter_year_onwards">Since %1$d</string>
+    <string name="library_filter_year_span">%1$d–%2$d</string>
     <string name="library_filter_quarter">Premiere quarter</string>
     <string name="library_filter_quarter_winter">Jan–Mar</string>
     <string name="library_filter_quarter_spring">Apr–Jun</string>
@@ -43,6 +47,8 @@
     <string name="library_filter_studio">Studio</string>
     <string name="library_filter_rating">Parental rating</string>
     <string name="library_filter_subtitles">Subtitles</string>
+    <string name="library_filter_audio_language">Audio language</string>
+    <string name="library_filter_audio_in">%1$s audio</string>
     <string name="library_filter_with_subtitles">With subtitles</string>
     <string name="library_filter_without_subtitles">No subtitles</string>
     <string name="library_filter_resolution">Resolution</string>

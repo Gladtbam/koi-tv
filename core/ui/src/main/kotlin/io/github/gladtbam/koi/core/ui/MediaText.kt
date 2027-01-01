@@ -128,9 +128,10 @@ private fun trackOneLine(title: String?, language: String?): String? = when {
     else -> joinWithDot(listOf(language, title))
 }
 
+/** 文件里的语言代码（chi、jpn 等）用界面语言怎么说；没标语言、认不出时为 null。 */
 @Composable
 @ReadOnlyComposable
-private fun languageName(code: String?): String? = languageDisplayName(code, LocalConfiguration.current.locales[0])
+fun languageName(code: String?): String? = languageDisplayName(code, LocalConfiguration.current.locales[0])
 
 /** 画质的名字：原画，或者“1080p · 20 Mbps”这样的上限。 */
 @Composable
