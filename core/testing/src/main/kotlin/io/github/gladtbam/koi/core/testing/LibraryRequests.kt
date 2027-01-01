@@ -40,6 +40,11 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         add("randomBackdrops 一个媒体库" to { randomBackdrops(session, 20, id(1)) })
         BrowseSort.entries.forEach { sort ->
             add("browse 剧集 $sort" to { browse(session, id(1), BrowseKind.TV_SHOWS, sort, BrowseFilter(), 60, 60) })
+            add(
+                "browse 电影 $sort 反过来" to {
+                    browse(session, id(1), BrowseKind.MOVIES, sort, BrowseFilter(), 0, 60, reversed = true)
+                },
+            )
         }
         add("browse 电影 全部筛选" to { browse(session, id(1), BrowseKind.MOVIES, BrowseSort.DATE_ADDED, everything, 0, 60) })
         add(
@@ -94,6 +99,11 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         add(
             "browseNames 所有作品" to {
                 browseNames(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter())
+            },
+        )
+        add(
+            "browseNames 反过来" to {
+                browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, BrowseFilter(), reversed = true)
             },
         )
         add("filterOptions" to { filterOptions(session, id(1), BrowseKind.TV_SHOWS) })

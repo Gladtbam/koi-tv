@@ -76,12 +76,13 @@ class LibraryViewModel @AssistedInject constructor(
             libraryService.browse(
                 session,
                 parentId,
-                kind,
+                view.kindOf(kind),
                 view.sort,
                 view.filter.withFacet(),
                 start,
                 limit,
                 details = view.layout == LibraryLayout.LIST,
+                reversed = view.reversed,
             )
         },
         onNamesChanged = { names.load(sessionRepository) },
@@ -90,8 +91,9 @@ class LibraryViewModel @AssistedInject constructor(
     /** 现在列的这些在不在首页上，见 [toggleHomeRow]。 */
     val onHome: StateFlow<Boolean> get() = homeRow.onHome
 
-    private val names = LibraryNames(viewModelScope, jumpIndexBuilder, _uiState) { session, view ->
-        libraryService.browseNames(session, parentId, kind, view.sort, view.filter.withFacet())
+    private val names = LibraryNames(kind, viewModelScope, jumpIndexBuilder, _uiState) { session, view ->
+        val shown = view.kindOf(kind)
+        libraryService.browseNames(session, parentId, shown, view.sort, view.filter.withFacet(), view.reversed)
     }
 
     private val filterOptions = LibraryFilterOptions(
@@ -126,7 +128,13 @@ class LibraryViewModel @AssistedInject constructor(
     fun toggleHomeRow(name: String, listName: String, landscape: Boolean) =
         homeRow.toggle(name, listName, landscape, _uiState.value.view)
 
-    fun selectSort(sort: BrowseSort) = select(_uiState.value.view.copy(sort = sort))
+    /** 再选一次正在用的排序就反过来。 */
+    fun selectSort(sort: BrowseSort) =
+        _uiState.value.view.let { select(it.copy(sort = sort, reversed = sort == it.sort && !it.reversed)) }
+
+    /** 按服务器的文件夹看，或者换回整理好的海报，见 [inFolders]。 */
+    fun selectFolders(folders: Boolean) =
+        select(_uiState.value.view.let { if (folders) it.inFolders() else it.copy(folders = false) })
 
     fun changeFilter(change: (BrowseFilter) -> BrowseFilter) =
         _uiState.value.view.let { select(it.copy(filter = change(it.filter))) }
@@ -162,8 +170,7 @@ class LibraryViewModel @AssistedInject constructor(
      * 跳到 [letter] 开头的第一项。已经读到时直接把焦点放过去；没读到时从那一页开始重新读一段，
      * 不把前面的全读一遍，上千项的媒体库跳到后面也只读一两页。
      */
-    fun jumpTo(letter: Char) {
-        val target = _uiState.value.jumpIndex?.targets?.get(letter) ?: return
+    fun jumpTo(target: JumpTarget) {
         val content = _uiState.value.content as? LibraryContent.Items
         if (content != null && content.items.any { it.id == target.itemId }) {
             pages.focus(target.itemId)

@@ -44,7 +44,12 @@ private val JumpSlotMaxHeight = 28.dp
  * 从网格往右移进来时，焦点落在这个字母上。按确认键跳到这个字母开头的第一项。
  */
 @Composable
-internal fun JumpBar(index: JumpIndex, currentLetter: Char?, onJump: (Char) -> Unit, modifier: Modifier = Modifier) {
+internal fun JumpBar(
+    index: JumpIndex,
+    currentLetter: Char?,
+    onJump: (JumpTarget) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val letters = index.targets.keys.toList()
     val requesters = remember(letters) { letters.associateWith { FocusRequester() } }
     val density = LocalDensity.current
@@ -66,7 +71,7 @@ internal fun JumpBar(index: JumpIndex, currentLetter: Char?, onJump: (Char) -> U
                     letter = letter,
                     current = letter == currentLetter,
                     height = slotHeight,
-                    onClick = { onJump(letter) },
+                    onClick = { index.targets[letter]?.let(onJump) },
                     modifier = Modifier.focusRequester(requesters.getValue(letter)),
                 )
             }

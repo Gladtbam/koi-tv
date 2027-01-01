@@ -43,11 +43,12 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
         startIndex: Int,
         limit: Int,
         details: Boolean,
+        reversed: Boolean,
     ): ServerResult<ItemPage> = callInFolder(session) { api ->
         val result = api.cards(
             session,
             "/Items",
-            ITEMS_CARD_QUERY + browseQuery(parentId, kind, sort, filter) +
+            ITEMS_CARD_QUERY + browseQuery(parentId, kind, sort, filter, reversed) +
                 mapOf("startIndex" to startIndex, "limit" to limit, "enableTotalRecordCount" to true) +
                 if (details) mapOf("fields" to DETAIL_FIELDS) else emptyMap(),
         )
@@ -65,11 +66,13 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
         kind: BrowseKind,
         sort: BrowseSort,
         filter: BrowseFilter,
+        reversed: Boolean,
     ): ServerResult<List<BrowseName>> = callInFolder(session) { api ->
         val result = api.cards(
             session,
             "/Items",
-            NAMES_QUERY + browseQuery(parentId, kind, sort, filter) + ("fields" to listOf(ItemFields.SORT_NAME)),
+            NAMES_QUERY + browseQuery(parentId, kind, sort, filter, reversed) +
+                ("fields" to listOf(ItemFields.SORT_NAME)),
         )
         ServerResult.Success(
             result.items.map { BrowseName(it.id.toString(), it.type.toMediaType(), it.name.orEmpty(), it.sortName) },
@@ -124,10 +127,11 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
         kind: BrowseKind,
         sort: BrowseSort,
         filter: BrowseFilter,
+        reversed: Boolean,
     ): Map<String, Any?> {
         // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
         val itemTypes = kind.itemTypes()
-        val (sortBy, sortOrder) = sortFields(kind, sort)
+        val (sortBy, sortOrder) = sortFields(kind, sort, reversed)
         return mapOf(
             "parentId" to parentId.takeUnless { kind.wholeServer },
             "includeItemTypes" to itemTypes,
@@ -160,29 +164,27 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
         )
     }
 
-    /** 排序字段和各自的方向。一样时再按名称排，翻页时顺序才稳定。 */
-    private fun sortFields(kind: BrowseKind, sort: BrowseSort): Pair<List<ItemSortBy>, List<SortOrder>> = when (sort) {
-        BrowseSort.NAME -> listOf(ItemSortBy.SORT_NAME) to listOf(SortOrder.ASCENDING)
-        BrowseSort.DATE_ADDED -> {
+    /** 排序字段和各自的方向。一样时再按名称排，翻页时顺序才稳定。文件夹里总是文件夹在前。 */
+    private fun sortFields(
+        kind: BrowseKind,
+        sort: BrowseSort,
+        reversed: Boolean,
+    ): Pair<List<ItemSortBy>, List<SortOrder>> {
+        val direction = if (sort.ascending != reversed) SortOrder.ASCENDING else SortOrder.DESCENDING
+        val field = when (sort) {
+            BrowseSort.NAME -> null
             // 剧集按最近一次加入新集的时间，追的剧更新了会排到前面
-            val added = if (kind == BrowseKind.TV_SHOWS) ItemSortBy.DATE_LAST_CONTENT_ADDED else ItemSortBy.DATE_CREATED
-            listOf(added, ItemSortBy.SORT_NAME) to listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
+            BrowseSort.DATE_ADDED ->
+                if (kind == BrowseKind.TV_SHOWS) ItemSortBy.DATE_LAST_CONTENT_ADDED else ItemSortBy.DATE_CREATED
+            BrowseSort.YEAR -> ItemSortBy.PRODUCTION_YEAR
+            BrowseSort.RATING -> ItemSortBy.COMMUNITY_RATING
+            BrowseSort.LAST_PLAYED ->
+                if (kind == BrowseKind.TV_SHOWS) ItemSortBy.SERIES_DATE_PLAYED else ItemSortBy.DATE_PLAYED
+            BrowseSort.RUNTIME -> ItemSortBy.RUNTIME
         }
-        BrowseSort.YEAR ->
-            listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME) to listOf(
-                SortOrder.DESCENDING,
-                SortOrder.ASCENDING,
-            )
-        BrowseSort.RATING ->
-            listOf(ItemSortBy.COMMUNITY_RATING, ItemSortBy.SORT_NAME) to listOf(
-                SortOrder.DESCENDING,
-                SortOrder.ASCENDING,
-            )
-        BrowseSort.LAST_PLAYED -> {
-            val played = if (kind == BrowseKind.TV_SHOWS) ItemSortBy.SERIES_DATE_PLAYED else ItemSortBy.DATE_PLAYED
-            listOf(played, ItemSortBy.SORT_NAME) to listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
-        }
-        BrowseSort.RUNTIME -> listOf(ItemSortBy.RUNTIME, ItemSortBy.SORT_NAME) to List(2) { SortOrder.ASCENDING }
+        val folders = ItemSortBy.IS_FOLDER.takeIf { kind == BrowseKind.FOLDER }
+        return listOfNotNull(folders, field, ItemSortBy.SORT_NAME) to
+            listOfNotNull(folders?.let { SortOrder.ASCENDING }, direction, field?.let { SortOrder.ASCENDING })
     }
 
     override suspend fun upcomingEpisodes(

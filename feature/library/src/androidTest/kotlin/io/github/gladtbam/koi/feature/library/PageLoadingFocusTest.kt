@@ -80,6 +80,7 @@ class PageLoadingFocusTest {
         onToggleHomeRow = {},
         onSelectSort = {},
         onSelectLayout = {},
+        onSelectFolders = {},
         onChangeFilter = {},
         onLoadFilterOptions = {},
         onRetry = { library = library.copy(content = LibraryContent.Loading) },

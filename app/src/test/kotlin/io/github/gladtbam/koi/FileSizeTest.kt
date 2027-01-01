@@ -52,7 +52,7 @@ class FileSizeTest {
             limit = 200,
             exceptions = mapOf(
                 "HomeScreen.kt" to 298,
-                "HomeRowsLoader.kt" to 278,
+                "HomeRowsLoader.kt" to 224,
             ),
         ),
         "feature/library" to Limits(

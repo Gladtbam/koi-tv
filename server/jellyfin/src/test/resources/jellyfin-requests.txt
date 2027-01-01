@@ -22,20 +22,38 @@ GET /Items enableImageTypes=Backdrop&enableImageTypes=Logo&enableImages=true&ena
 browse 剧集 NAME
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
+browse 电影 NAME 反过来
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Descending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+
 browse 剧集 DATE_ADDED
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=DateLastContentAdded&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
+
+browse 电影 DATE_ADDED 反过来
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=DateCreated&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 剧集 YEAR
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=ProductionYear&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
+browse 电影 YEAR 反过来
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=ProductionYear&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+
 browse 剧集 RATING
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=CommunityRating&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
+
+browse 电影 RATING 反过来
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=CommunityRating&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 剧集 LAST_PLAYED
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SeriesDatePlayed&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
+browse 电影 LAST_PLAYED 反过来
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=DatePlayed&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+
 browse 剧集 RUNTIME
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=Runtime&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
+
+browse 电影 RUNTIME 反过来
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=Runtime&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 电影 全部筛选
 GET /Items audioLanguages=chi&audioLanguages=jpn&enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&filters=IsUnplayed&filters=IsFavorite&genreIds=00000000-0000-0000-0000-000000000002&genreIds=00000000-0000-0000-0000-000000000012&hasSubtitles=false&imageTypeLimit=1&includeItemTypes=Movie&is4K=true&limit=60&officialRatings=PG-13&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=DateCreated&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=0&studioIds=00000000-0000-0000-0000-000000000003&tags=%E7%99%BE%E5%90%88&userId=00000000-0000-0000-0000-000000000099&years=2019
@@ -59,7 +77,7 @@ browse 收藏
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&filters=IsFavorite&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&limit=60&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 文件夹
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=IsFolder&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 合集
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=BoxSet&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
@@ -69,6 +87,9 @@ GET /Items audioLanguages=chi&audioLanguages=jpn&enableImages=false&enableTotalR
 
 browseNames 所有作品
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&includeItemTypes=Movie&includeItemTypes=Series&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
+
+browseNames 反过来
+GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&includeItemTypes=Movie&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Descending&userId=00000000-0000-0000-0000-000000000099
 
 filterOptions
 GET /Genres enableImages=false&enableTotalRecordCount=false&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099

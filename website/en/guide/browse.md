@@ -62,6 +62,7 @@ On the home page, **Favorites** and the **Recently added** rows of movie and TV 
 At the top right of a library you find **Sort by** and **Filter**:
 
 - **Sort by**: name, date added (in series libraries this is **Recently updated**, by when new episodes were added), year, rating or last played. Movie libraries can also be sorted by length, shortest first. The length is then shown below each poster, and movies whose length the server doesn't know come first. When series are sorted by **Last played**, only episodes you finished count.
+  Select the sort order you are using again to reverse it, such as oldest first when sorting by year. The option shows which end comes first. When the order is reversed, titles with no rating, no year or never played come first.
 - **Filter**: watched status, favorites, genre, year, tag, studio, parental rating, show status (series libraries), subtitles (with or without), audio language and resolution (4K only). You can use several at once, and **Clear filters** shows everything again. For genre, studio and tag you can pick several values, and titles that match any one of them are listed, for example "Suspense" or "Mystery". A filter isn't listed if the server has no information for it. For example, a library without any tags has no **Tag**. Series libraries on Emby can't be filtered by 4K, subtitles and audio language, because this information is stored only for episodes. Jellyfin needs version 12 or later to filter by audio language. Audio tracks without a language aren't found.
 
 Each library, collection and folder remembers the sorting and filters you chose last and uses them the next time you open it, separately for each account. While a filter is on, there is also a **Clear filters** button next to it. Press it once to show everything again. Lists opened from a genre, studio or tag on a details page are not remembered and always start with the defaults.
@@ -73,6 +74,10 @@ With a single year in a series library, you can also choose the premiere quarter
 After you choose filters or sorting, **Add to home** appears to the right of the title. Press it to turn this selection into a row on the home page, for example "anime from January 2026, not finished, by rating". Its content follows the server. You can add several rows with different filters for the same library, and rename the rows in **Settings → Interface → Home and sidebar**.
 
 When there are many options (studios, for example), press Left or Right to move 10 rows at a time. When a library is sorted by name, you can jump to a first letter on the right.
+
+## Folders
+
+Turn on **Folders** to the right of the title of a movie or series library to go through the folders on your server one level at a time, folders first, instead of seeing the whole library as one wall of posters. This suits libraries you have sorted into folders yourself. Select it again to go back. Each library remembers its own choice. In this view only the current folder is listed, you can filter by watched status and favorites only, and it can't be added to the home page.
 
 ## List view
 

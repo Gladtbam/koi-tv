@@ -132,9 +132,13 @@ data class StartLibrary(val id: String, val name: String, val kind: BrowseKind, 
 /** 每一行打开首页时都要请求一次服务器。自己一行一行加的到不了这么多，不用另外限制。 */
 private const val MAX_CUSTOM_ROWS = 500
 
-/** 在媒体库页上选好的排序和筛选，加到首页的行照着它列。 */
+/** 在媒体库页上选好的排序和筛选，加到首页的行照着它列。[reversed] 是按 [sort] 反过来排。 */
 @Serializable
-data class HomeRowView(val sort: BrowseSort = BrowseSort.NAME, val filter: BrowseFilter = BrowseFilter())
+data class HomeRowView(
+    val sort: BrowseSort = BrowseSort.NAME,
+    val filter: BrowseFilter = BrowseFilter(),
+    val reversed: Boolean = false,
+)
 
 /**
  * 自己加到首页的一行，列出一个媒体库页里的前几项：整个服务器上或者媒体库 [parentId] 里的一类（[facet]），
@@ -162,6 +166,8 @@ data class CustomHomeRow(
 
     /** 没选过时，同一类的作品会越来越多，最近添加的在前；合集和文件夹按名称，和打开它时一样。 */
     val sort: BrowseSort get() = view?.sort ?: if (facet != null) BrowseSort.DATE_ADDED else BrowseSort.NAME
+
+    val reversed: Boolean get() = view?.reversed == true
 
     val filter: BrowseFilter get() = (view?.filter ?: BrowseFilter()).let { facet?.narrow(it) ?: it }
 }

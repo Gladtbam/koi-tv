@@ -15,6 +15,18 @@
     <string name="library_sort_rating">評分</string>
     <string name="library_sort_last_played">最近播放</string>
     <string name="library_sort_runtime">片長</string>
+    <string name="library_sort_again">%1$s，再選一次就反過來</string>
+    <string name="library_order_a_to_z">從 A 到 Z</string>
+    <string name="library_order_z_to_a">從 Z 到 A</string>
+    <string name="library_order_newest">新的在前</string>
+    <string name="library_order_oldest">舊的在前</string>
+    <string name="library_order_highest">高的在前</string>
+    <string name="library_order_lowest">低的在前</string>
+    <string name="library_order_latest">最近的在前</string>
+    <string name="library_order_earliest">最早的在前</string>
+    <string name="library_order_shortest">短的在前</string>
+    <string name="library_order_longest">長的在前</string>
+    <string name="library_folders">資料夾</string>
 
     <!-- 篩選 -->
     <string name="library_filter">篩選</string>

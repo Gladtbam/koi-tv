@@ -16,6 +16,19 @@
     <string name="library_sort_rating">Rating</string>
     <string name="library_sort_last_played">Last played</string>
     <string name="library_sort_runtime">Length</string>
+    <!-- %1$s is one of the directions below. Shown under the sort order in use. -->
+    <string name="library_sort_again">%1$s. Select again to reverse.</string>
+    <string name="library_order_a_to_z">A to Z</string>
+    <string name="library_order_z_to_a">Z to A</string>
+    <string name="library_order_newest">Newest first</string>
+    <string name="library_order_oldest">Oldest first</string>
+    <string name="library_order_highest">Highest first</string>
+    <string name="library_order_lowest">Lowest first</string>
+    <string name="library_order_latest">Most recent first</string>
+    <string name="library_order_earliest">Least recent first</string>
+    <string name="library_order_shortest">Shortest first</string>
+    <string name="library_order_longest">Longest first</string>
+    <string name="library_folders">Folders</string>
 
     <!-- Filters -->
     <string name="library_filter">Filter</string>

@@ -54,6 +54,10 @@ enum class BrowseSort {
 
     /** 片长短的在前。只用于电影；服务器不知道片长的排在最前面。 */
     RUNTIME,
+    ;
+
+    /** 平时从小到大排的；其他的平时从大到小（新的、高的在前）。选了反过来时相反。 */
+    val ascending: Boolean get() = this == NAME || this == RUNTIME
 }
 
 /** 按看没看过筛选。剧集看完了所有集才算看过。 */

@@ -29,7 +29,7 @@ internal class LibraryViewMemory(
         val view = libraryViews.view(session.key, parentId)
         if (isLibrary) return view
         val start = opened ?: HomeRowView()
-        return LibraryView(start.sort, start.filter, view.layout)
+        return LibraryView(start.sort, start.filter, view.layout, start.reversed)
     }
 
     /** 全部媒体库里的某一类（[parentId] 是空的）没有媒体库可跟，单独记布局。选完马上离开页面也要存上。 */

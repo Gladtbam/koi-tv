@@ -42,6 +42,7 @@ class BackToTopTest {
         onToggleHomeRow = {},
         onSelectSort = {},
         onSelectLayout = {},
+        onSelectFolders = {},
         onChangeFilter = {},
         onLoadFilterOptions = {},
         onRetry = {},
@@ -84,6 +85,7 @@ class BackToTopTest {
     @Test
     fun 按字母跳到了后面_前面的还没读时也回到第一部() {
         val index = JumpIndex(
+            first = JumpTarget("0", 0),
             linkedMapOf('A' to JumpTarget("0", 0), 'M' to JumpTarget("150", 150)),
             mapOf("0" to 'A', "150" to 'M'),
         )

@@ -22,20 +22,38 @@ GET /emby/Users/99/Items EnableImageTypes=Backdrop,Logo&EnableTotalRecordCount=f
 browse 剧集 NAME
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=60
 
+browse 电影 NAME 反过来
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Movie&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Descending&StartIndex=0
+
 browse 剧集 DATE_ADDED
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=DateLastContentAdded,SortName&SortOrder=Descending,Ascending&StartIndex=60
+
+browse 电影 DATE_ADDED 反过来
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Movie&Limit=60&ParentId=1&Recursive=true&SortBy=DateCreated,SortName&SortOrder=Ascending,Ascending&StartIndex=0
 
 browse 剧集 YEAR
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=ProductionYear,SortName&SortOrder=Descending,Ascending&StartIndex=60
 
+browse 电影 YEAR 反过来
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Movie&Limit=60&ParentId=1&Recursive=true&SortBy=ProductionYear,SortName&SortOrder=Ascending,Ascending&StartIndex=0
+
 browse 剧集 RATING
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=CommunityRating,SortName&SortOrder=Descending,Ascending&StartIndex=60
+
+browse 电影 RATING 反过来
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Movie&Limit=60&ParentId=1&Recursive=true&SortBy=CommunityRating,SortName&SortOrder=Ascending,Ascending&StartIndex=0
 
 browse 剧集 LAST_PLAYED
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=SeriesDatePlayed,SortName&SortOrder=Descending,Ascending&StartIndex=60
 
+browse 电影 LAST_PLAYED 反过来
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Movie&Limit=60&ParentId=1&Recursive=true&SortBy=DatePlayed,SortName&SortOrder=Ascending,Ascending&StartIndex=0
+
 browse 剧集 RUNTIME
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=60&ParentId=1&Recursive=true&SortBy=Runtime,SortName&SortOrder=Ascending,Ascending&StartIndex=60
+
+browse 电影 RUNTIME 反过来
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Movie&Limit=60&ParentId=1&Recursive=true&SortBy=Runtime,SortName&SortOrder=Descending,Ascending&StartIndex=0
 
 browse 电影 全部筛选
 GET /emby/Users/99/Items AudioLanguages=chi,jpn&EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&Filters=IsUnplayed,IsFavorite&GenreIds=2|12&HasSubtitles=false&ImageTypeLimit=1&IncludeItemTypes=Movie&Is4K=true&Limit=60&OfficialRatings=PG-13&ParentId=1&Recursive=true&SortBy=DateCreated,SortName&SortOrder=Descending,Ascending&StartIndex=0&StudioIds=3&Tags=百合&Years=2019
@@ -59,7 +77,7 @@ browse 收藏
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&Filters=IsFavorite&ImageTypeLimit=1&IncludeItemTypes=Movie,Series,Episode,Video,MusicVideo,BoxSet&Limit=60&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
 
 browse 文件夹
-GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&Limit=60&ParentId=1&Recursive=false&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&Limit=60&ParentId=1&Recursive=false&SortBy=IsFolder,SortName&SortOrder=Ascending,Ascending&StartIndex=0
 
 browse 合集
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=BoxSet&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
@@ -69,6 +87,9 @@ GET /emby/Users/99/Items AudioLanguages=chi,jpn&EnableImages=false&EnableTotalRe
 
 browseNames 所有作品
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=SortName&SortOrder=Ascending
+
+browseNames 反过来
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Descending
 
 filterOptions
 GET /emby/Genres EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99

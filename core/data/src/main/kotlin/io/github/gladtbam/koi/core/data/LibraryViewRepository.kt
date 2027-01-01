@@ -10,12 +10,14 @@ import kotlinx.serialization.Serializable
 /** 媒体库页怎么排：海报墙，或者一行一部、带简介的列表。 */
 enum class LibraryLayout { POSTERS, LIST }
 
-/** 媒体库页上选的排序、筛选和布局。 */
+/** 媒体库页上选的排序、筛选和布局。[reversed] 是按 [sort] 反过来排，[folders] 是按服务器的文件夹一层层看。 */
 @Serializable
 data class LibraryView(
     val sort: BrowseSort = BrowseSort.NAME,
     val filter: BrowseFilter = BrowseFilter(),
     val layout: LibraryLayout = LibraryLayout.POSTERS,
+    val reversed: Boolean = false,
+    val folders: Boolean = false,
 )
 
 /**

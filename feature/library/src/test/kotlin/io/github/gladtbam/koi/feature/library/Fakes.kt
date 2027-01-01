@@ -35,6 +35,7 @@ data class BrowseRequest(
     val limit: Int,
     val filter: BrowseFilter = BrowseFilter(),
     val details: Boolean = false,
+    val reversed: Boolean = false,
 )
 
 /** 测试里的首字母：拉丁字母取大写，其他都归到 #，不用 ICU。 */
@@ -42,7 +43,8 @@ fun testInitial(name: String): Char = name.firstOrNull()?.uppercaseChar()?.takeI
 
 /** 直接在当前线程建跳转栏。 */
 class DirectJumpIndexBuilder : JumpIndexBuilder() {
-    override suspend fun build(names: List<BrowseName>): JumpIndex = buildJumpIndex(names, ::testInitial)
+    override suspend fun build(names: List<BrowseName>, reversed: Boolean, foldersFirst: Boolean): JumpIndex =
+        buildJumpIndex(names, ::testInitial, reversed, foldersFirst)
 }
 
 /**
@@ -80,8 +82,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         startIndex: Int,
         limit: Int,
         details: Boolean,
+        reversed: Boolean,
     ): ServerResult<ItemPage> {
-        requests += BrowseRequest(parentId, kind, sort, startIndex, limit, filter, details)
+        requests += BrowseRequest(parentId, kind, sort, startIndex, limit, filter, details, reversed)
         hold?.await()
         failures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
         val source = itemsFor(filter)
@@ -95,6 +98,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         kind: BrowseKind,
         sort: BrowseSort,
         filter: BrowseFilter,
+        reversed: Boolean,
     ): ServerResult<List<BrowseName>> {
         nameRequests += sort to filter
         namesFailure?.let { return ServerResult.Failure(it) }

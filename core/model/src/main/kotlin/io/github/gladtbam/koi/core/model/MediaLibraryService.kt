@@ -52,7 +52,8 @@ interface BrowseLibrary {
     /**
      * 媒体库页的内容：媒体库、合集或文件夹 [parentId] 里按 [kind] 列出、符合 [filter] 的条目，按 [sort] 排序，
      * 从第 [startIndex] 项开始取最多 [limit] 项。[parentId] 不存在时返回 [ServerError.ITEM_NOT_FOUND]。
-     * [details] 为 true 时带上简介、评分和集数，数据量大约翻倍。
+     * [BrowseKind.FOLDER] 里的文件夹（和剧集）总是排在其他的前面，各自再按 [sort]。
+     * [details] 为 true 时带上简介、评分和集数，数据量大约翻倍。[reversed] 为 true 时按 [sort] 反过来排，一样的仍按名称。
      */
     suspend fun browse(
         session: Session,
@@ -63,6 +64,7 @@ interface BrowseLibrary {
         startIndex: Int,
         limit: Int,
         details: Boolean = false,
+        reversed: Boolean = false,
     ): ServerResult<ItemPage>
 
     /**
@@ -75,6 +77,7 @@ interface BrowseLibrary {
         kind: BrowseKind,
         sort: BrowseSort,
         filter: BrowseFilter,
+        reversed: Boolean = false,
     ): ServerResult<List<BrowseName>>
 
     /** 媒体库 [parentId] 里按 [kind] 列出的条目可以按哪些条件筛选。类型以外的读不到时当作没有。 */

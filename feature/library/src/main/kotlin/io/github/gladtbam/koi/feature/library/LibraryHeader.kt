@@ -48,6 +48,8 @@ internal fun LibraryHeader(
     uiState: LibraryUiState,
     kind: BrowseKind,
     wholeLibrary: Boolean,
+    /** 可以换成按文件夹看。 */
+    hasFolders: Boolean,
     acceptsFocus: Boolean,
     focusMemory: FocusMemory,
     filterChipFocus: FocusRequester,
@@ -123,25 +125,24 @@ internal fun LibraryHeader(
                         .spokenWhenChanged(label),
                 ) { Text(label) }
             }
-            FilterChip(
-                selected = layout == LibraryLayout.LIST,
-                onClick = {
-                    actions.onSelectLayout(
-                        if (layout == LibraryLayout.LIST) LibraryLayout.POSTERS else LibraryLayout.LIST,
-                    )
-                },
-                modifier = Modifier
-                    .staysInView()
-                    .restorableFocus(memory = focusMemory, key = "layout")
-                    .spokenToggle(
-                        stringResource(
-                            if (layout == LibraryLayout.LIST) UiR.string.ui_switch_on else UiR.string.ui_switch_off,
-                        ),
-                    ),
-            ) { Text(stringResource(R.string.library_list_view)) }
+            if (hasFolders) {
+                ToggleChip(
+                    text = stringResource(R.string.library_folders),
+                    checked = uiState.view.folders,
+                    onChange = actions.onSelectFolders,
+                    modifier = Modifier.staysInView().restorableFocus(memory = focusMemory, key = "folders"),
+                )
+            }
+            ToggleChip(
+                text = stringResource(R.string.library_list_view),
+                checked = layout == LibraryLayout.LIST,
+                onChange = { actions.onSelectLayout(if (it) LibraryLayout.LIST else LibraryLayout.POSTERS) },
+                modifier = Modifier.staysInView().restorableFocus(memory = focusMemory, key = "layout"),
+            )
             SortButton(
                 kind = kind,
                 sort = uiState.sort,
+                reversed = uiState.view.reversed,
                 onSelect = actions.onSelectSort,
                 modifier = Modifier.staysInView().restorableFocus(
                     memory = focusMemory,
@@ -176,6 +177,18 @@ internal fun LibraryHeader(
         }
         HeaderClock(modifier = Modifier.padding(horizontal = HeaderFocusRoom))
     }
+}
+
+/** 标题栏上的开关，读屏念开着还是关着。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun ToggleChip(text: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    FilterChip(
+        selected = checked,
+        onClick = { onChange(!checked) },
+        modifier = modifier
+            .spokenToggle(stringResource(if (checked) UiR.string.ui_switch_on else UiR.string.ui_switch_off)),
+    ) { Text(text) }
 }
 
 /** 按钮多、字又大时，标题至少留这么宽，按钮放不下的左右滚动。 */

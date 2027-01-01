@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.library
 
 import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -13,8 +14,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** 字母跳转栏用的全部名称，只在按名称排序时读。[browseNames] 按现在的排序和筛选读一遍。 */
+/** 列 [kind] 的页面上，字母跳转栏用的全部名称，只在按名称排序时读。[browseNames] 按现在的排序和筛选读一遍。 */
 internal class LibraryNames(
+    private val kind: BrowseKind,
     private val scope: CoroutineScope,
     private val builder: JumpIndexBuilder,
     private val uiState: MutableStateFlow<LibraryUiState>,
@@ -33,7 +35,8 @@ internal class LibraryNames(
             val result = browseNames(session, view)
             if (result !is ServerResult.Success) return@launch
             val names = result.value
-            val index = builder.build(names).takeIf { names.size >= MIN_JUMP_ITEMS && it.targets.size >= 2 }
+            val index = builder.build(names, view.reversed, foldersFirst = view.kindOf(kind) == BrowseKind.FOLDER)
+                .takeIf { names.size >= MIN_JUMP_ITEMS && it.targets.size >= 2 }
             uiState.update { state -> if (state.view == view) state.copy(jumpIndex = index) else state }
         }
     }

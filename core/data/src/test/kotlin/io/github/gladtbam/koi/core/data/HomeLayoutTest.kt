@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -188,6 +189,10 @@ class HomeLayoutTest {
     fun `键不能变，不然加过的行就认不出了`() {
         val view = HomeRowView(BrowseSort.RATING, BrowseFilter(genreIds = setOf("2", "1"), year = 2026))
         assertEquals("custom-lib~52ece621", HomeRowKeys.custom("lib", null, view))
+        assertNotEquals(
+            HomeRowKeys.custom("lib", null, view),
+            HomeRowKeys.custom("lib", null, view.copy(reversed = true)),
+        )
     }
 
     @Test

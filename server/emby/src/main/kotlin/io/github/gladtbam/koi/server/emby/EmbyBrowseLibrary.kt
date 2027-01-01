@@ -36,11 +36,12 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         startIndex: Int,
         limit: Int,
         details: Boolean,
+        reversed: Boolean,
     ): ServerResult<ItemPage> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val result = items(
             session,
             "/Users/${urlEncode(session.userId)}/Items",
-            CARD_QUERY + browseQuery(parentId, kind, sort, filter) + mapOf(
+            CARD_QUERY + browseQuery(parentId, kind, sort, filter, reversed) + mapOf(
                 "StartIndex" to startIndex,
                 "Limit" to limit,
                 "Fields" to if (details) "$WORK_FIELDS,Overview" else WORK_FIELDS,
@@ -60,11 +61,12 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         kind: BrowseKind,
         sort: BrowseSort,
         filter: BrowseFilter,
+        reversed: Boolean,
     ): ServerResult<List<BrowseName>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val result = items(
             session,
             "/Users/${urlEncode(session.userId)}/Items",
-            browseQuery(parentId, kind, sort, filter) + mapOf(
+            browseQuery(parentId, kind, sort, filter, reversed) + mapOf(
                 "Fields" to "SortName",
                 "EnableImages" to false,
                 "EnableUserData" to false,
@@ -114,10 +116,11 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         kind: BrowseKind,
         sort: BrowseSort,
         filter: BrowseFilter,
+        reversed: Boolean,
     ): Map<String, Any?> {
         // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
         val itemTypes = kind.itemTypes()
-        val (sortBy, sortOrder) = sortFields(kind, sort)
+        val (sortBy, sortOrder) = sortFields(kind, sort, reversed)
         return mapOf(
             "ParentId" to parentId.takeUnless { kind.wholeServer },
             "Recursive" to (itemTypes != null),
@@ -154,18 +157,21 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
     /** 符合其中任意一个的都列出来。用竖线隔开：标签里可能有逗号。 */
     private fun Set<String>.anyOf(): String? = joinToString("|").ifEmpty { null }
 
-    /** 排序字段和各自的方向。数值相同或者没有数值时按名称排，翻页时顺序才稳定。 */
-    private fun sortFields(kind: BrowseKind, sort: BrowseSort): Pair<String, String> {
+    /** 排序字段和各自的方向。数值相同或者没有数值时按名称排，翻页时顺序才稳定。文件夹里总是文件夹在前。 */
+    private fun sortFields(kind: BrowseKind, sort: BrowseSort, reversed: Boolean): Pair<String, String> {
+        val direction = if (sort.ascending != reversed) "Ascending" else "Descending"
         val field = when (sort) {
-            BrowseSort.NAME -> return "SortName" to "Ascending"
+            BrowseSort.NAME -> null
             // 剧集按最近一次加入新集的时间，追的剧更新了会排到前面
             BrowseSort.DATE_ADDED -> if (kind == BrowseKind.TV_SHOWS) "DateLastContentAdded" else "DateCreated"
             BrowseSort.YEAR -> "ProductionYear"
             BrowseSort.RATING -> "CommunityRating"
             BrowseSort.LAST_PLAYED -> if (kind == BrowseKind.TV_SHOWS) "SeriesDatePlayed" else "DatePlayed"
-            BrowseSort.RUNTIME -> return "Runtime,SortName" to "Ascending,Ascending"
+            BrowseSort.RUNTIME -> "Runtime"
         }
-        return "$field,SortName" to "Descending,Ascending"
+        val folders = if (kind == BrowseKind.FOLDER) "IsFolder" else null
+        return listOfNotNull(folders, field, "SortName").joinToString(",") to
+            listOfNotNull(folders?.let { "Ascending" }, direction, field?.let { "Ascending" }).joinToString(",")
     }
 
     override suspend fun upcomingEpisodes(

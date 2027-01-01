@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
@@ -78,7 +77,9 @@ internal class LibraryHomeRow(
 }
 
 /** 加到首页时带上的排序和筛选；都没选过时为 null。 */
-internal val LibraryView.forHome: HomeRowView? get() = HomeRowView(sort, filter).takeIf { it != HomeRowView() }
+internal val LibraryView.forHome: HomeRowView? get() = HomeRowView(sort, filter, reversed).takeIf {
+    it != HomeRowView()
+}
 
 /** “加到首页”这个按钮。[adding] 是按过了，还在等类型和制作公司的名字。 */
 internal class HomeRowButton(val adding: Boolean, val press: () -> Unit)
@@ -126,13 +127,10 @@ internal fun homeRowName(title: String, kind: BrowseKind, view: LibraryView, opt
     joinWithDot(
         listOf(title) + filterParts(kind, view.filter, options) +
             listOfNotNull(
-                if (view.sort == BrowseSort.NAME) {
+                if (view.sort == BrowseSort.NAME && !view.reversed) {
                     null
                 } else {
-                    stringResource(
-                        R.string.library_sort_by,
-                        stringResource(view.sort.label(kind)),
-                    )
+                    sortText(kind, view.sort, view.reversed)
                 },
             ),
     )

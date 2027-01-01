@@ -87,6 +87,7 @@ fun LibraryScreen(
             onToggleHomeRow = { toggleHomeRow() },
             onSelectSort = viewModel::selectSort,
             onSelectLayout = viewModel::selectLayout,
+            onSelectFolders = viewModel::selectFolders,
             onChangeFilter = viewModel::changeFilter,
             onLoadFilterOptions = viewModel::loadFilterOptions,
             onRetry = viewModel::retry,
@@ -108,7 +109,7 @@ fun LibraryScreen(
         modifier = modifier,
         posterSize = posterSize,
         onHome = onHome.takeIf {
-            kind != BrowseKind.FAVORITES && (canAddToHome || uiState.view.forHome != null)
+            kind != BrowseKind.FAVORITES && !uiState.view.folders && (canAddToHome || uiState.view.forHome != null)
         },
         addingToHome = homeRowButton.adding,
         facet = facet?.kind,
@@ -138,6 +139,7 @@ internal fun LibraryScreenContent(
     // 每种排序、筛选和布局各记各的滚动位置：换了从头开始，从详情页返回时回到原来的位置
     val gridState = key(uiState.view) { rememberLazyGridState() }
     val content = uiState.content
+    val shownKind = uiState.view.kindOf(kind)
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     val filterChipFocus = remember { FocusRequester() }
     // 请求网格本身的焦点时，焦点进到屏幕上的第一张卡片
@@ -175,11 +177,11 @@ internal fun LibraryScreenContent(
         }
     }
 
-    // 按字母跳到了后面，第一部还没读时，回到最上面要跳到它的字母
+    // 按字母跳到了后面，第一部还没读时，回到最上面也要跳过去
     val items = content as? LibraryContent.Items
     val unreadFirst = remember(items, uiState.jumpIndex) {
         val first = uiState.jumpIndex?.takeIf { items?.hasEarlier == true }?.first
-        first?.takeIf { letter -> items?.items.orEmpty().none { it.id == uiState.jumpIndex.targets[letter]?.itemId } }
+        first?.takeIf { items?.items.orEmpty().none { item -> item.id == it.itemId } }
     }
     // 已经在往那里跳了，还没读到：服务器很慢时再按返回键照常离开
     var openingFirst by remember(items) { mutableStateOf(false) }
@@ -227,8 +229,9 @@ internal fun LibraryScreenContent(
                 LibraryHeader(
                     title = title,
                     uiState = uiState,
-                    kind = kind,
+                    kind = shownKind,
                     wholeLibrary = wholeLibrary,
+                    hasFolders = wholeLibrary && kind.hasFilterOptions,
                     acceptsFocus = !headerWaits || filterClosed,
                     focusMemory = focusMemory,
                     filterChipFocus = filterChipFocus,
@@ -262,10 +265,10 @@ internal fun LibraryScreenContent(
             if (filterOpen) {
                 Box(modifier = Modifier.fillMaxSize().pointerTap(::closeFilter))
                 FilterPanel(
-                    kind = kind,
+                    kind = shownKind,
                     filter = uiState.filter,
-                    options = uiState.filterOptions,
-                    failed = uiState.filterOptionsFailed,
+                    options = uiState.filterOptions.takeIf { shownKind.hasFilterOptions },
+                    failed = uiState.filterOptionsFailed && shownKind.hasFilterOptions,
                     fixed = facet,
                     onRetry = actions.onLoadFilterOptions,
                     onChange = actions.onChangeFilter,

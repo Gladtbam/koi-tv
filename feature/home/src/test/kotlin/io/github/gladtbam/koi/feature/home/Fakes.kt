@@ -81,6 +81,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         startIndex: Int,
         limit: Int,
         details: Boolean,
+        reversed: Boolean,
     ): ServerResult<ItemPage> {
         browsed += Triple(parentId, sort, filter)
         browseGates[parentId]?.await()

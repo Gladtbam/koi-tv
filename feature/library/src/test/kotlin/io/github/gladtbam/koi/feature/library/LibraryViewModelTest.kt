@@ -236,7 +236,7 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun `换排序从头重读，选同一种不动`() = runTest {
+    fun `换排序从头重读，再选同一种就反过来`() = runTest {
         service.items = movies(150)
         val viewModel = viewModel()
         viewModel.loadMore()
@@ -247,7 +247,47 @@ class LibraryViewModelTest {
         assertEquals(60, viewModel.items().items.size)
 
         viewModel.selectSort(BrowseSort.DATE_ADDED)
-        assertEquals(3, service.requests.size)
+        val reversed = BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.DATE_ADDED, 0, 60, reversed = true)
+        assertEquals(reversed, service.requests.last())
+        viewModel.selectSort(BrowseSort.DATE_ADDED)
+        assertEquals(reversed.copy(reversed = false), service.requests.last())
+
+        // 换成别的排序，总是从平常的方向开始
+        viewModel.selectSort(BrowseSort.DATE_ADDED)
+        viewModel.selectSort(BrowseSort.RATING)
+        assertFalse(viewModel.uiState.value.view.reversed)
+    }
+
+    @Test
+    fun `反过来的排序下次还在，也能加到首页`() = runTest {
+        service.items = movies(3)
+        viewModel().run { repeat(2) { selectSort(BrowseSort.YEAR) } }
+
+        val again = viewModel()
+        assertEquals(LibraryView(BrowseSort.YEAR, reversed = true), again.uiState.value.view)
+        assertTrue(service.requests.last().reversed)
+        assertEquals(HomeRowView(BrowseSort.YEAR, reversed = true), again.uiState.value.view.forHome)
+    }
+
+    @Test
+    fun `按文件夹看时只列一层，去掉文件夹里用不上的筛选和排序`() = runTest {
+        service.items = movies(3)
+        val viewModel = viewModel()
+        viewModel.changeFilter { BrowseFilter(PlayedFilter.UNPLAYED, setOf("g"), year = 2020) }
+        viewModel.selectSort(BrowseSort.RUNTIME)
+
+        viewModel.selectFolders(true)
+        val unplayed = BrowseFilter(PlayedFilter.UNPLAYED)
+        assertEquals(
+            BrowseRequest("lib-1", BrowseKind.FOLDER, BrowseSort.NAME, 0, 60, unplayed),
+            service.requests.last(),
+        )
+
+        // 下次进来照旧，换回去又是整个库
+        val again = viewModel()
+        assertTrue(again.uiState.value.view.folders)
+        again.selectFolders(false)
+        assertEquals(BrowseKind.MOVIES, service.requests.last().kind)
     }
 
     @Test
@@ -697,5 +737,10 @@ class LibraryViewModelTest {
         page.complete(Unit)
         assertEquals(listOf(0 to 60, 60 to 180, 0 to 240), service.requests.map { it.startIndex to it.limit })
         assertEquals(240, viewModel.items().items.size)
+    }
+
+    /** 列表里没有的字母，跳转栏上也没有。 */
+    private fun LibraryViewModel.jumpTo(letter: Char) {
+        uiState.value.jumpIndex?.targets?.get(letter)?.let(::jumpTo)
     }
 }

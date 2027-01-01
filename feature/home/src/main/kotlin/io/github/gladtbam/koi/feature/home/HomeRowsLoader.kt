@@ -1,17 +1,13 @@
 package io.github.gladtbam.koi.feature.home
 
-import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.NextUp
 import io.github.gladtbam.koi.core.data.SessionRepository
-import io.github.gladtbam.koi.core.model.ItemPage
-import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
-import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -78,10 +74,7 @@ internal class HomeRowsLoader(
         val favoritesCall = fetchIf(HomeRowKeys.FAVORITES) { libraryService.favorites(session, FAVORITES_LIMIT) }
         val suggestionsCall = fetchIf(HomeRowKeys.SUGGESTIONS) { suggestions.get(session, keepSuggestions) }
         val customCalls = layout.customRows.mapNotNull { row ->
-            fetchIf(row.key) {
-                libraryService.browse(session, row.parentId, row.kind, row.sort, row.filter, 0, CUSTOM_LIMIT)
-            }
-                ?.let { row to it }
+            fetchIf(row.key) { libraryService.itemsOf(session, row, CUSTOM_LIMIT) }?.let { row to it }
         }
 
         val libraries = when (val result = librariesCall.await()) {
@@ -213,54 +206,6 @@ internal class HomeRowsLoader(
             ),
         )
     }
-
-    /** [result] 为 null 表示这一行不显示，没有向服务器要；这次没读到时用 [fallback] 里原来的那一行。 */
-    private fun MutableMap<String, HomeRow>.putItemsRow(
-        key: String,
-        title: RowTitle,
-        style: CardStyle,
-        result: ServerResult<List<MediaItem>>?,
-        fallback: Map<String, HomeRow>,
-        more: (List<MediaItem>) -> CustomHomeRow? = { null },
-    ) {
-        if (result.failedForNow) fallback[key]?.let { put(key, it) }
-        // 同一行里条目重复会让列表崩溃，去重一次
-        val items = (result as? ServerResult.Success)?.value?.distinctBy { it.id }.orEmpty()
-        if (items.isNotEmpty()) put(key, HomeRow.Items(key, title, style, items, more(items)))
-    }
-
-    private fun MutableMap<String, HomeRow>.putCustomRow(
-        row: CustomHomeRow,
-        result: ServerResult<ItemPage>,
-        fallback: Map<String, HomeRow>,
-    ) {
-        if (result.failedForNow) fallback[row.key]?.let { put(row.key, it) }
-        val page = (result as? ServerResult.Success)?.value ?: return
-        // 文件夹里可能有 Koi 打不开的（音乐、图片）
-        val items = page.items.filter { it.type != MediaType.OTHER }.distinctBy { it.id }
-        if (items.isEmpty()) return
-        val style = if (row.landscape) CardStyle.THUMB else CardStyle.POSTER
-        put(
-            row.key,
-            HomeRow.Items(
-                row.key,
-                RowTitle.Custom(row.name),
-                style,
-                items,
-                row.takeIf { page.totalCount > page.items.size },
-            ),
-        )
-    }
-
-    /** 只是这次没读到，不是以后都读不到了（比如合集删掉了）。 */
-    private val ServerResult<*>?.failedForNow: Boolean
-        get() = this is ServerResult.Failure && error.isTemporary
-
-    private val ServerResult<*>.isExpired: Boolean
-        get() = this is ServerResult.Failure && error == ServerError.SESSION_EXPIRED
-
-    private val LibraryType.latestStyle: CardStyle
-        get() = if (prefersLandscapeCards) CardStyle.THUMB else CardStyle.POSTER
 
     companion object {
         private const val RESUME_LIMIT = 12

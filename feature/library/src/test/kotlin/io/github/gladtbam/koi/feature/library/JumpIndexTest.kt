@@ -56,4 +56,35 @@ class JumpIndexTest {
         assertEquals(JumpTarget("movie", 1), index.targets['A'])
         assertNull(index.letterOf("song"))
     }
+
+    @Test
+    fun `名称从 Z 到 A 排时，字母也从 Z 开始`() {
+        val names = listOf("Zoo", "Bee", "Bat", "Ant", "1984").mapIndexed { index, name ->
+            BrowseName("$index", MediaType.MOVIE, name, sortName = null)
+        }
+        val index = buildJumpIndex(names, ::testInitial, reversed = true)
+        assertEquals(listOf('Z', 'B', 'A', '#'), index.targets.keys.toList())
+        assertEquals(JumpTarget("1", 1), index.targets['B'])
+        assertEquals(JumpTarget("0", 0), index.first)
+    }
+
+    @Test
+    fun `文件夹排在前面时，字母跳到多的那一半，只有文件夹里有的也跳得到`() {
+        val names = listOf(
+            name("fa", "Abc", type = MediaType.FOLDER),
+            name("fc", "Cde", type = MediaType.FOLDER),
+            name("a", "Akira"),
+            name("b", "Berserk"),
+            name("z", "Zoo"),
+        )
+        val index = buildJumpIndex(names, ::testInitial, foldersFirst = true)
+        assertEquals(JumpTarget("a", 2), index.targets['A'])
+        assertEquals(JumpTarget("fc", 1), index.targets['C'])
+        assertEquals('A', index.letterOf("fa"))
+        assertEquals(JumpTarget("fa", 0), index.first)
+
+        // 大多是文件夹时反过来
+        val folders = buildJumpIndex(names.take(3), ::testInitial, foldersFirst = true)
+        assertEquals(JumpTarget("fa", 0), folders.targets['A'])
+    }
 }
