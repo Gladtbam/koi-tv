@@ -198,7 +198,7 @@ internal fun LibraryHeader(
 }
 
 /** 按钮多、字又大时，标题至少留这么宽，按钮放不下的左右滚动。 */
-private val TitleMinWidth = 160.dp
+private val TitleMinWidth = 140.dp
 
 /** 最右边的时间最多占这么宽，12 小时制时更长一些。 */
 private val ClockRoom = 104.dp
