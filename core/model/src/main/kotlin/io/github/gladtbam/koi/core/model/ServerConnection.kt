@@ -54,20 +54,20 @@ fun openServerConnection(
     setUp: (HttpURLConnection) -> Unit,
 ): ServerConnection {
     if (exactly) return openAt(url, credentials, routes, server, setUp)
+    fun open(target: URL) = openAt(target, credentials, routes, routes.addressFor(target, routes.inUse(server)), setUp)
     val first = routes.inUse(url)
     val result = try {
-        openAt(first, credentials, routes, routes.inUse(server), setUp)
+        open(first)
     } catch (e: IOException) {
         // 读的那边自己停下来了，不是连不上；等超时了也是这一类异常
         val stopped = e is InterruptedIOException && e !is SocketTimeoutException
         if (stopped || !wanted()) throw e
-        val another = routes.findAnother(first) ?: throw e
-        return openAt(another, credentials, routes, routes.inUse(server), setUp)
+        return open(routes.findAnother(first) ?: throw e)
     }
     if (result.connection.responseCode !in GATEWAY_FAILURES) return result
     val another = routes.findAnother(first) ?: return result
     result.connection.disconnect()
-    return openAt(another, credentials, routes, routes.inUse(server), setUp)
+    return open(another)
 }
 
 private fun openAt(

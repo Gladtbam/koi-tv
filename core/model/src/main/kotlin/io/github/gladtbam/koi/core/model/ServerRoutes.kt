@@ -34,6 +34,12 @@ fun interface ServerRoutes : Connections {
      */
     fun findAnother(url: URL): URL? = null
 
+    /**
+     * [url] 在 [server] 那台服务器的另一个地址上时，返回那个地址，否则还是 [server]。换过地址以后，
+     * HLS 播放列表里的分段可能还在之前那个地址上，也要带令牌。
+     */
+    fun addressFor(url: URL, server: URL): URL = server
+
     /** 用着的所有代理，回答它们的登录要求时用，见 [ProxyLogins]。 */
     val proxies: List<ServerProxy> get() = emptyList()
 }
@@ -74,6 +80,9 @@ class ServerRoute(private val addresses: List<URL>, val headers: List<ServerHead
     fun proxyTo(url: URL): ServerProxy? =
         proxy?.takeUnless { url.isLocal && addresses.any { address -> !address.isLocal } }
 
+    /** [url] 在哪个地址上，协议、端口也一样；几个都是时取路径最长的。 */
+    fun addressOf(url: URL): URL? = addresses.filter { it.isExactBaseOf(url) }.maxByOrNull { it.basePath.length }
+
     /** 加上一个还没有存下的地址。 */
     fun withAddress(url: URL) = ServerRoute(addresses + url, headers, proxy)
 
@@ -87,6 +96,10 @@ private val URL.basePath: String get() = path.trimEnd('/')
 /** [url] 在这个地址下面。 */
 fun URL.isBaseOf(url: URL): Boolean = protocol.equals(url.protocol, ignoreCase = true) && isSameServer(this, url) &&
     (url.path == basePath || url.path.startsWith("$basePath/"))
+
+/** 同 [isBaseOf]，但协议和端口要完全一样：一个主机上可能有几台服务器。 */
+fun URL.isExactBaseOf(url: URL): Boolean = isBaseOf(url) && protocol.equals(url.protocol, ignoreCase = true) &&
+    (if (port >= 0) port else defaultPort) == (if (url.port >= 0) url.port else url.defaultPort)
 
 /** [this] 在服务器的地址 [from] 下面时，换成另一个地址 [to] 下面同样的位置；不在时返回 null。 */
 fun URL.movedTo(from: URL, to: URL): URL? {

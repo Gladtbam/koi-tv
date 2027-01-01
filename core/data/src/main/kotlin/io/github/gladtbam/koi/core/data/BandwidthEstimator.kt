@@ -63,6 +63,12 @@ class BandwidthEstimator internal constructor(
     private fun routeTo(server: ServerInfo) =
         Route(server.baseUrl, serverUrl(server.baseUrl)?.let(routes::proxyFor), server.parallelLoading)
 
+    /** 播放中换过地址时，会话里还是旧的。 */
+    private fun Session.atCurrentAddress(): Session {
+        val address = serverUrl(server.baseUrl)?.let(routes::inUse)?.toString() ?: return this
+        return if (address == server.baseUrl) this else copy(server = server.copy(baseUrl = address))
+    }
+
     private class Measurement(val bandwidth: Bandwidth, val atMillis: Long)
 
     private val mutex = Mutex()
@@ -79,12 +85,12 @@ class BandwidthEstimator internal constructor(
      * 也不占着 [mutex]，免得换音轨时等 [recent]。
      */
     suspend fun measureNow(session: Session, parallel: Boolean): Long? =
-        if (parallel) measureTogether(session) else measureOnce(session)
+        session.atCurrentAddress().let { if (parallel) measureTogether(it) else measureOnce(it) }
 
     private suspend fun measureAndKeep(session: Session): Bandwidth? =
         measure(session)?.also { measurements[routeTo(session.server)] = Measurement(it, now()) }
 
-    override suspend fun recent(session: Session): Bandwidth? = mutex.withLock { valid(session) }
+    override suspend fun recent(session: Session): Bandwidth? = mutex.withLock { valid(session.atCurrentAddress()) }
 
     private fun valid(session: Session): Bandwidth? =
         measurements[routeTo(session.server)]?.takeIf { now() - it.atMillis < CACHE_MS }?.bandwidth

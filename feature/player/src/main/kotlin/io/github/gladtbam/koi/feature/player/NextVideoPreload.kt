@@ -16,7 +16,7 @@ internal class NextVideoPreload(
     private val players: KoiPlayerFactory,
 ) {
     suspend fun load(session: Session, detail: ItemDetail): PreloadedVideo? {
-        val version = versions.choose(session, detail, plans.quality, plans.qualityPicked) ?: return null
+        val version = versions.choose(session, detail, plans.qualityFor(session), plans.qualityPicked) ?: return null
         if (!sources.playsDirectly(plans.ahead(session, detail, version))) return null
         val source = server.directPlaySource(session, detail.item.id, version)
         return players.preload(source.url, session.server.baseUrl, source.headers, version.bitrate)

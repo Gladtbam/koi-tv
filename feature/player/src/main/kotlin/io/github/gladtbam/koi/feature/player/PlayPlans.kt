@@ -54,7 +54,7 @@ class PlayPlans internal constructor(
         )
     }
 
-    /** 选的画质；开始播放第一集时取设置里的默认画质，之后自动播放的下一集照样用。 */
+    /** 选的画质；没有选过时，每一集开始播放时取设置里的默认画质，见 [qualityFor]。 */
     var quality: StreamQuality? = null
 
     /** 服务器转出来的 HEVC 出过错：这次观看内都只要 H.264，下一集也不再试。 */
@@ -62,6 +62,10 @@ class PlayPlans internal constructor(
 
     /** 播放中在“画质”里手动选过：之后不再按网速自动调整，自动播放的下一集也一样。 */
     var qualityPicked = false
+
+    /** 接下来要播的用什么画质：选过的，没选过时是设置里的默认画质。中途换成了外网的地址时，和上一集用的可能不同。 */
+    suspend fun qualityFor(session: Session): StreamQuality? =
+        if (qualityPicked) quality else settings.of(session).defaultQuality
 
     /**
      * 账号让服务器转封装、转码的权限，请服务器之前按 [allowsServerStream] 判断。不能转码视频时不给选画质，
@@ -109,6 +113,7 @@ class PlayPlans internal constructor(
 
     /** 到服务器的网速，条件见 [AutoQuality.shouldMeasure]。正在播放时（[whilePlaying]）只用量过的：再去量会和播放抢网速。 */
     suspend fun measureBandwidth(session: Session, whilePlaying: Boolean = false): Bandwidth? {
+        val quality = if (whilePlaying) quality else qualityFor(session)
         if (!AutoQuality.shouldMeasure(settings.of(session), quality, qualityPicked, canTranscodeVideo)) {
             return null
         }
@@ -152,7 +157,7 @@ class PlayPlans internal constructor(
             quality = if (canTranscodeVideo == false) {
                 StreamQuality.AUTO
             } else {
-                lowered ?: quality ?: settings.defaultQuality
+                lowered ?: qualityFor(session) ?: settings.defaultQuality
             },
             decoding = memory.videoDecoding(session, group),
             hdrMode = settings.hdrVideo,

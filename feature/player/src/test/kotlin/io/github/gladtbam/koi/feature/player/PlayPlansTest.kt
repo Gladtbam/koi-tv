@@ -167,6 +167,18 @@ class PlayPlansTest {
     }
 
     @Test
+    fun `没选过画质时接下来的一集用默认画质，和上一集用的不同也一样；选过的一直用`() = runTest {
+        settings.settings.value = settings.current.copy(defaultQuality = StreamQuality.P720_3M)
+        val plans = plans()
+        plans.quality = StreamQuality.AUTO
+        assertEquals(StreamQuality.P720_3M, plans.qualityFor(testSession))
+        assertNull("默认画质不是原画，不用量", plans.measureBandwidth(testSession))
+        assertEquals(StreamQuality.P720_3M, plans.ahead(testSession, itemDetail(episode("e2")), mediaVersion()).quality)
+        plans.qualityPicked = true
+        assertEquals(StreamQuality.AUTO, plans.qualityFor(testSession))
+    }
+
+    @Test
     fun `连外网地址时，下一集按外网的默认画质算`() = runTest {
         settings.update { it.copy(awayQuality = StreamQuality.P720_3M, lowerQualityOnSlowNetwork = false) }
         suspend fun quality(away: Boolean) = PlayPlans(

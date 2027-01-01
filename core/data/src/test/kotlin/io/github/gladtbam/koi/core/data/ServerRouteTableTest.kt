@@ -53,21 +53,78 @@ class ServerRouteTableTest {
         val wan = "https://nas.example.com"
         val vpn = "http://100.64.0.2:8096"
         val both = server(wan).copy(addresses = listOf(lan, wan, vpn))
-        fun inUse(url: String) = headers.inUse(URI(url).toURL()).toString()
 
-        headers.settled(both, working = setOf(vpn))
+        headers.moves.settle(both, working = setOf(vpn))
         assertEquals("$wan/Items?a=1", inUse("$lan/Items?a=1"))
         assertEquals("$vpn/Items", inUse("$vpn/Items"))
         assertEquals("https://other.example.com/a", inUse("https://other.example.com/a"))
 
         // 又换回局域网的
-        headers.settled(both.copy(baseUrl = lan), working = emptySet())
+        headers.moves.settle(both.copy(baseUrl = lan), working = emptySet())
         assertEquals("$lan/Items", inUse("$lan/Items"))
         assertEquals("$lan/Items", inUse("$wan/Items"))
         // 删掉了两个地址：手里还是旧地址的页面照样能用
-        headers.settled(server(wan), working = emptySet())
+        headers.moves.settle(server(wan), working = emptySet())
         assertEquals("$wan/Items", inUse("$lan/Items"))
         assertEquals("$wan/Items", inUse("$wan/Items"))
+    }
+
+    private fun inUse(url: String) = headers.inUse(URI(url).toURL()).toString()
+
+    private fun saved(id: String, vararg addresses: String) =
+        ServerRouteTable.Known(id, ServerRoute(addresses.map { URI(it).toURL() }, emptyList()))
+
+    @Test
+    fun `几台服务器填了同一个地址时不换，不把一台的令牌发到另一台`() {
+        val lan = "http://192.168.1.10:8096"
+        val wan = "https://a.example.com"
+        val a = server(wan).copy(addresses = listOf(lan, wan))
+        headers.store(listOf(saved("server-1", lan, wan)))
+        headers.moves.settle(a, working = emptySet())
+        assertEquals("$wan/Items", inUse("$lan/Items"))
+
+        // 另一个家里的服务器正好也是这个地址：正在登录时不动，登录以后说不清是谁的
+        headers.connected(server(lan).copy(id = "server-2"))
+        assertEquals("$lan/Users/AuthenticateByName", inUse("$lan/Users/AuthenticateByName"))
+        headers.store(listOf(saved("server-1", lan, wan), saved("server-2", lan)))
+        headers.clear()
+        assertEquals("$lan/Items", inUse("$lan/Items"))
+        // 退出了第一台的账号，它换过的也不留着
+        headers.store(listOf(saved("server-2", lan)))
+        assertEquals("$lan/Items", inUse("$lan/Items"))
+        headers.store(listOf(saved("server-1", lan, wan)))
+        assertEquals("$lan/Items", inUse("$lan/Items"))
+    }
+
+    @Test
+    fun `一个主机上按路径或端口分给几台服务器时各换各的`() {
+        val lan = "http://nas:8096"
+        val wan = "https://home.example.com"
+        headers.store(
+            listOf(saved("server-1", lan, wan), saved("emby", "$wan/emby"), saved("other", "https://nas:8920")),
+        )
+        headers.moves.settle(server(lan).copy(addresses = listOf(lan, wan)), working = emptySet())
+        assertEquals("$lan/Items", inUse("$wan/Items"))
+        assertEquals("$wan/emby/Items", inUse("$wan/emby/Items"))
+        assertEquals("$lan/embypremiere", inUse("$wan/embypremiere"))
+
+        headers.moves.settle(server(wan).copy(addresses = listOf(lan, wan)), working = emptySet())
+        assertEquals("$wan/Items", inUse("$lan/Items"))
+        assertEquals("https://nas:8920/Items", inUse("https://nas:8920/Items"))
+    }
+
+    @Test
+    fun `同一台服务器的另一个地址上的也算它的，别的服务器的不算`() {
+        val lan = "http://nas:8096"
+        val wan = "https://home.example.com"
+        headers.store(listOf(saved("server-1", lan, wan), saved("emby", "$wan/emby")))
+        fun addressFor(url: String, server: String = lan) =
+            headers.addressFor(URI(url).toURL(), URI(server).toURL()).toString()
+        assertEquals(wan, addressFor("$wan/videos/1/segment.ts"))
+        assertEquals(lan, addressFor("$lan/videos/1/segment.ts"))
+        assertEquals(lan, addressFor("$wan/emby/videos/1/segment.ts"))
+        assertEquals(lan, addressFor("https://cdn.example.net/segment.ts"))
+        assertEquals("http://nobody", addressFor("$wan/a", server = "http://nobody"))
     }
 
     @Test
@@ -81,7 +138,7 @@ class ServerRouteTableTest {
         assertNull(headers.findAnother(url))
         headers.onUnreachable = {
             looked++
-            headers.settled(server(wan).copy(addresses = listOf(lan, wan)), working = emptySet())
+            headers.moves.settle(server(wan).copy(addresses = listOf(lan, wan)), working = emptySet())
         }
         assertEquals("$wan/Items", headers.findAnother(url).toString())
         assertEquals("$wan/Items", headers.findAnother(url).toString())

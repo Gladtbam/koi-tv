@@ -8,8 +8,6 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerProxy
 import io.github.gladtbam.koi.core.model.ServerRoute
 import io.github.gladtbam.koi.core.model.ServerRoutes
-import io.github.gladtbam.koi.core.model.isBaseOf
-import io.github.gladtbam.koi.core.model.movedTo
 import io.github.gladtbam.koi.core.model.serverUrl
 import io.github.gladtbam.koi.core.model.with
 import io.github.gladtbam.koi.core.model.without
@@ -133,20 +131,19 @@ internal class ServerRouteTable @Inject constructor(private val connections: Con
 
     override val proxies: List<ServerProxy> get() = routes.proxies
 
-    /** 请求连不上时重新选地址，选好后调用 [settled]。由 [ServerAddresses] 给出，不在这里依赖它：它也要用这里。 */
+    /** 请求连不上时重新选地址，选好后更新 [moves]。由 [ServerAddresses] 给出，不在这里依赖它：它也要用这里。 */
     @Volatile
     var onUnreachable: (suspend (URL) -> Unit)? = null
 
-    /** 断了的 [from] 换成了 [to]。不比较 URL：它的 equals 会去解析域名。 */
-    private class Move(val from: URL, val to: URL)
+    /** 断了的地址换成了哪个。 */
+    val moves = AddressMoves()
 
-    /** 键是服务器 ID。 */
-    private val moves = MutableStateFlow(emptyMap<String, List<Move>>())
+    override fun inUse(url: URL): URL = moves.of(url)
 
-    override fun inUse(url: URL): URL = moves.value.values.flatten()
-        .filter { it.from.isBaseOf(url) }
-        .maxByOrNull { it.from.path.length }
-        ?.let { url.movedTo(it.from, it.to) } ?: url
+    override fun addressFor(url: URL, server: URL): URL {
+        val owner = moves.ownerOf(server) ?: return server
+        return moves.ownerOf(url)?.takeIf { it.serverId == owner.serverId }?.address ?: server
+    }
 
     override fun findAnother(url: URL): URL? {
         fun changed() = inUse(url).takeIf { it.toString() != url.toString() }
@@ -159,18 +156,6 @@ internal class ServerRouteTable @Inject constructor(private val connections: Con
             throw InterruptedIOException()
         }
         return changed()
-    }
-
-    /** 重新选过地址了，[server] 现在用的是它的 baseUrl。[working] 里的也连得上，正在用它们的不换；其余的都换成现在用的。 */
-    fun settled(server: ServerInfo, working: Set<String>) {
-        val current = serverUrl(server.baseUrl) ?: return
-        val usable = working + server.baseUrl
-        moves.update { all ->
-            val before = all[server.id].orEmpty().flatMap { listOf(it.from.toString(), it.to.toString()) }
-            val lost = (before + server.addresses).filter { it !in usable }.distinct()
-                .mapNotNull { address -> serverUrl(address)?.let { Move(it, current) } }
-            if (lost.isEmpty()) all - server.id else all + (server.id to lost)
-        }
     }
 
     override fun setProxy(proxy: ServerProxy?) {
@@ -197,6 +182,7 @@ internal class ServerRouteTable @Inject constructor(private val connections: Con
 
     override fun connected(server: ServerInfo) = change {
         val url = serverUrl(server.baseUrl)
+        moves.signingIn = url
         if (url != null) connectingProxy = connectingProxy?.let { ConnectingProxy(url.host, it.proxy) }
     }
 
@@ -256,6 +242,7 @@ internal class ServerRouteTable @Inject constructor(private val connections: Con
     }
 
     private fun connecting(url: URL?, headers: List<ServerHeader>, proxy: ServerProxy?) = change {
+        moves.signingIn = null
         connecting = url?.takeIf { headers.isNotEmpty() }?.let { ServerRoute(listOf(it), headers) }
         connectingProxy = if (url == null || proxy == null) null else ConnectingProxy(url.host, proxy)
     }
@@ -267,6 +254,7 @@ internal class ServerRouteTable @Inject constructor(private val connections: Con
 
     private fun change(block: () -> Unit) = synchronized(lock) {
         block()
+        moves.save(known.orEmpty())
         routes = KnownServerRoutes(known.orEmpty().map { it.route }, connecting, connectingProxy)
     }
 

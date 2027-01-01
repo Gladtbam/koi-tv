@@ -190,6 +190,26 @@ class ServerConnectionTest {
     }
 
     @Test
+    fun `分段在同一台服务器的另一个地址上时也带着令牌，在别的主机上时不带`() {
+        val lan = server()
+        val wan = server()
+        val routes = object : ServerRoutes {
+            val route = ServerRoute(listOf(URL(lan), URL(wan)), listOf(ServerHeader(CUSTOM, "custom")))
+            override fun headersFor(server: URL, current: URL) =
+                KnownServerRoutes(listOf(route)).headersFor(server, current)
+            override fun addressFor(url: URL, server: URL): URL = route.addressOf(url) ?: server
+        }
+        fun segment(at: String) =
+            openServerConnection(URL("$at/segment.ts"), mapOf(TOKEN to "secret"), routes, server = URL(lan)) {}
+
+        assertTrue(segment(wan).onServer)
+        assertTrue(segment(lan).onServer)
+        assertFalse(segment(server()).onServer)
+        assertEquals(listOf("secret", "secret", null), received.map { it.second })
+        assertEquals(listOf("custom", "custom", null), custom.toList())
+    }
+
+    @Test
     fun `反向代理说连不上服务器时也换，服务器正在启动时不换`() {
         val alive = server()
         val proxy = TwoAddresses(server(status = 502), alive)

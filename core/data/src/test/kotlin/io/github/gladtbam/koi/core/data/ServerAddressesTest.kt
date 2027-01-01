@@ -334,13 +334,13 @@ class ServerAddressesTest {
         delay(60_000)
         network.answers.clear()
         addresses.prepare(xiaoming.key)
-        assertFalse(addresses.isChecked(repository.activeSession.first()!!.server))
         assertEquals(setOf("server-1"), addresses.unusable.value)
+        // 网络断一下不算没核对过：手机遥控、一起看的组不用断开重来
+        assertTrue(addresses.isChecked(repository.activeSession.first()!!.server))
 
         // 网络恢复
         network.answers[LAN] = { AddressCheck.Found(LAN) }
-        addresses.checks.first { addresses.isChecked(repository.activeSession.first()!!.server) }
-        assertEquals(emptySet<String>(), addresses.unusable.value)
+        addresses.unusable.first { it.isEmpty() }
     }
 
     @Test
@@ -647,6 +647,132 @@ class ServerAddressesTest {
         delay(10_000)
         assertEquals("$LAN/Items", lost("$LAN/Items"))
         assertEquals(LAN, repository.current())
+    }
+
+    @Test
+    fun `两个家里的服务器是同一个局域网地址，换了地址也不会发到另一家`() = runTest {
+        val friend = Session(server.copy(id = "server-2"), userId = "user-9", userName = "朋友", accessToken = "token-9")
+        val repository = repository().apply {
+            setActive(friend)
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        val addresses = addresses(repository)
+        // 在朋友家：局域网地址上是朋友的服务器
+        network.answers[LAN] = { AddressCheck.OtherServer }
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
+        addresses.prepare(xiaoming.key)
+        assertEquals(WAN, repository.current())
+        repository.switchTo(friend.key)
+        assertEquals("$LAN/Items", headers.inUse(URI("$LAN/Items").toURL()).toString())
+        // 朋友的服务器断了也不去动别人的
+        network.probed.clear()
+        delay(60_000)
+        assertEquals("$LAN/Items", lost("$LAN/Items"))
+        assertEquals(emptyList<String>(), network.probed)
+    }
+
+    @Test
+    fun `局域网地址上换成了别的设备，以前换过的不能又把请求送回去`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        val addresses = addresses(repository)
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        addresses.prepare(xiaoming.key)
+        assertEquals("$LAN/Items", headers.inUse(URI("$WAN/Items").toURL()).toString())
+
+        delay(60_000)
+        network.answers[LAN] = { AddressCheck.OtherServer }
+        network.answers[WAN] = { AddressCheck.NoAnswer }
+        addresses.prepare(xiaoming.key)
+        assertEquals(WAN, repository.current())
+        assertFalse(addresses.isChecked(repository.activeSession.first()!!.server))
+        assertEquals("$WAN/Items", headers.inUse(URI("$WAN/Items").toURL()).toString())
+        assertEquals("$WAN/Items", headers.inUse(URI("$LAN/Items").toURL()).toString())
+
+        // 两个地址上都是别的设备：哪个都不换，也不把一个换成另一个
+        delay(60_000)
+        network.answers[WAN] = { AddressCheck.OtherServer }
+        addresses.prepare(xiaoming.key)
+        assertEquals("$LAN/Items", headers.inUse(URI("$LAN/Items").toURL()).toString())
+    }
+
+    @Test
+    fun `局域网的断了换到外网以后，恢复了会自己换回来`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        val addresses = addresses(repository)
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
+        addresses.start(backgroundScope)
+        addresses.setForeground(true)
+        addresses.checks.first { addresses.isChecked(repository.activeSession.first()!!.server) }
+        // 用着排在最前面的那个时不用一直看
+        network.probed.clear()
+        delay(60 * 60_000)
+        assertEquals(emptyList<String>(), network.probed)
+
+        network.answers.remove(LAN)
+        lost("$LAN/Items")
+        assertEquals(WAN, repository.current())
+        // 还没恢复时接着用外网的
+        delay(6 * 60_000)
+        assertEquals(WAN, repository.current())
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        delay(6 * 60_000)
+        assertEquals(LAN, repository.current())
+        // 正在播放的还从外网的读，不用断开
+        assertEquals("$WAN/Items", headers.inUse(URI("$WAN/Items").toURL()).toString())
+    }
+
+    @Test
+    fun `局域网的断着时外网的换了域名，同意以后，局域网的恢复了也会换回来`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        val addresses = addresses(repository)
+        network.answers[WAN] = { AddressCheck.Moved(NEW) }
+        network.answers[NEW] = { AddressCheck.Found(NEW) }
+        addresses.start(backgroundScope)
+        addresses.setForeground(true)
+        delay(60_000)
+        assertTrue(addresses.follow(repository.activeSession.first()!!.server, MovedAddress(WAN, NEW)))
+        delay(6 * 60_000)
+        assertEquals(NEW, repository.current())
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        delay(6 * 60_000)
+        assertEquals(LAN, repository.current())
+    }
+
+    @Test
+    fun `换地址时，一直开着的连接直接换过去，中间不断开`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        val addresses = addresses(repository)
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
+        val ready = readySession(repository.activeSession, addresses = addresses)
+        val seen = mutableListOf<String?>()
+        backgroundScope.launch { ready.whileVisible.collect { seen += it?.server?.baseUrl } }
+        addresses.start(backgroundScope)
+        ready.setForeground(true)
+        delay(60_000)
+        assertEquals(LAN, seen.last())
+
+        seen.clear()
+        network.answers.remove(LAN)
+        lost("$LAN/Items")
+        delay(60_000)
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        delay(6 * 60_000)
+        assertEquals(listOf<String?>(WAN, LAN), seen)
     }
 
     @Test

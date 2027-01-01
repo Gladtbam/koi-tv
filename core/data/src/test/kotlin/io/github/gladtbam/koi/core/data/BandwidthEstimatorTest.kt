@@ -10,13 +10,16 @@ import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
+import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import java.io.IOException
+import java.net.URL
 import java.time.Instant
 import kotlin.math.abs
 import kotlinx.coroutines.test.runTest
@@ -44,6 +47,7 @@ class BandwidthEstimatorTest {
         val rampBitsPerSecond: Long = bitsPerSecond,
     ) : BandwidthProbe {
         val requested = mutableListOf<Int>()
+        val addresses = mutableSetOf<String>()
         var fail = false
 
         /** 每次来回的毫秒数。 */
@@ -58,6 +62,7 @@ class BandwidthEstimatorTest {
         override suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress> {
             val size = file.url.substringAfter("size=").toInt()
             requested += size
+            addresses += file.url.substringBefore("/Playback")
             if (fail) throw IOException("连不上")
             val progress = mutableListOf<ProbeProgress>()
             var bytes = 0.0
@@ -246,6 +251,22 @@ class BandwidthEstimatorTest {
         network.fail = true
         assertNull(estimator.measureNow(session(), parallel = false))
         assertNull(estimator.measureNow(session(), parallel = true))
+    }
+
+    @Test
+    fun `播放中换过地址时，按现在用的地址量，也用它量过的`() = runTest {
+        val network = FakeNetwork(bitsPerSecond = 50_000_000)
+        val routes = object : ServerRoutes {
+            override fun headersFor(server: URL, current: URL): List<ServerHeader> = emptyList()
+            override fun inUse(url: URL): URL = if (url.host == "nas") URL("https://away") else url
+        }
+        val estimator = BandwidthEstimator(Service(), network, { clock }, {}, routes)
+        assertAbout(50_000_000, estimator.measureNow(session("https://nas"), parallel = false))
+        assertEquals(setOf("https://away"), network.addresses)
+
+        assertNull(estimator.recent(session("https://nas")))
+        estimator.estimate(session("https://away"))
+        assertAbout(50_000_000, estimator.recent(session("https://nas")))
     }
 
     @Test

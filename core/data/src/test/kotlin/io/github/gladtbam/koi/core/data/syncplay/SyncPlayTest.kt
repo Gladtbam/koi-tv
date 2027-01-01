@@ -419,6 +419,35 @@ class SyncPlayTest {
     }
 
     @Test
+    fun `同一个账号换了地址时还在组里，连上后再问服务器，换了账号才离开`() = runTest {
+        stored.value = koi.copy(syncPlay = SyncPlayAccess.CREATE_AND_JOIN)
+        val active = MutableStateFlow<Session?>(koi)
+        val ready = readySession(active)
+        val syncPlay = SyncPlay(ready, stored, service, backgroundScope, ServerClock(Instant::now), logs::add)
+        syncPlay.start()
+        ready.setForeground(true)
+        runCurrent()
+        join()
+        runCurrent()
+        service.requests.clear()
+
+        active.value = koi.copy(server = server.copy(baseUrl = "https://nas.example.com"))
+        runCurrent()
+        assertTrue(syncPlay.state.value is SyncPlayState.InGroup)
+        assertEquals(emptyList<String>(), service.requests)
+        // 服务器把这台设备算作走了，就重新加入
+        service.dropped = true
+        service.events.emit(SyncPlayEvent.Connected)
+        runCurrent()
+        assertEquals(listOf("join g1"), service.requests)
+
+        active.value = koi.copy(userId = "user-2")
+        runCurrent()
+        assertEquals(SyncPlayState.Off, syncPlay.state.value)
+        assertEquals("leave", service.requests[1])
+    }
+
+    @Test
     fun `服务器说已离开时不再跟着组`() = runTest {
         val syncPlay = connected()
         join()

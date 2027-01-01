@@ -88,6 +88,9 @@ class SyncPlay internal constructor(
     @Volatile
     private var session: Session? = null
 
+    /** 最近一次接收消息的会话，断开以后也留着。 */
+    private var lastConnected: Session? = null
+
     /** 加入组的时间（服务器时间），比它早发出的指令是上一次加入时的，丢掉。 */
     @Volatile
     private var joinedAt: Instant? = null
@@ -114,6 +117,9 @@ class SyncPlay internal constructor(
     fun start() {
         scope.launch {
             readySession.whileVisible.collectLatest { current ->
+                // 同一个账号只是换了地址、代理：还留在组里，重新连上后再问服务器，见 [GroupMembership.confirm]
+                val last = lastConnected
+                if (current?.key != last?.key || current?.accessToken != last?.accessToken) leaveBehind()
                 if (current == null) _access.value = SyncPlayAccess.NONE else follow(current)
             }
         }
@@ -124,13 +130,13 @@ class SyncPlay internal constructor(
         val access =
             activeSession.map { it?.takeIf { session -> session.key == current.key }?.syncPlay ?: SyncPlayAccess.NONE }
         launch { access.collect { _access.value = it } }
-        access.map {
-            it != SyncPlayAccess.NONE
-        }.distinctUntilChanged().collectLatest { allowed -> if (allowed) connect(current) }
+        access.map { it != SyncPlayAccess.NONE }.distinctUntilChanged()
+            .collectLatest { allowed -> if (allowed) connect(current) else leaveBehind() }
     }
 
     private suspend fun connect(current: Session) {
         session = current
+        lastConnected = current
         try {
             coroutineScope {
                 membership.start(this, current)
@@ -146,16 +152,18 @@ class SyncPlay internal constructor(
                 clockJob.cancel()
                 membership.stop()
             }
+            leaveBehind()
         } finally {
-            // 断开时还在组里：离开，免得组一直等这台设备
-            withContext(NonCancellable) {
-                if (_state.value is SyncPlayState.InGroup) {
-                    service.leaveGroup(current)
-                    leftGroup()
-                }
-            }
             if (session == current) session = null
         }
+    }
+
+    /** 不再连着服务器时还在组里：离开，免得组一直等这台设备。 */
+    private suspend fun leaveBehind() = withContext(NonCancellable) {
+        val last = lastConnected
+        if (last == null || _state.value !is SyncPlayState.InGroup) return@withContext
+        service.leaveGroup(last)
+        leftGroup()
     }
 
     internal fun onEvent(event: SyncPlayEvent) {
@@ -178,24 +186,11 @@ class SyncPlay internal constructor(
             }
             is SyncPlayEvent.UserJoined -> {
                 // 服务器的成员名单里同一个用户只出现一次（同一账号的几台设备算一个），这里也一样
-                updateGroup {
-                    if (event.userName in it.participants) {
-                        it
-                    } else {
-                        it.copy(participants = it.participants + event.userName)
-                    }
-                }
+                updateGroup { it.copy(participants = (it.participants + event.userName).distinct()) }
                 _notices.tryEmit(SyncPlayNotice.UserJoined(event.userName))
             }
             is SyncPlayEvent.UserLeft -> {
-                updateGroup { group ->
-                    val index = group.participants.indexOf(event.userName)
-                    if (index < 0) {
-                        group
-                    } else {
-                        group.copy(participants = group.participants.filterIndexed { i, _ -> i != index })
-                    }
-                }
+                updateGroup { it.copy(participants = it.participants - event.userName) }
                 _notices.tryEmit(SyncPlayNotice.UserLeft(event.userName))
             }
             is SyncPlayEvent.StateChanged -> updateGroup { it.copy(state = event.state) }

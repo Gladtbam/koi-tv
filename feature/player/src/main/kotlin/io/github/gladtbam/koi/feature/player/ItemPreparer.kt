@@ -53,10 +53,11 @@ class ItemPreparer @Inject constructor(
         previous: PlayingItem?,
     ): StartingItem? {
         val requested = detail.versions.firstOrNull { it.id == request.mediaSourceId }
-        val fileVersion = (requested ?: versionChooser.choose(session, detail, plans.quality, plans.qualityPicked))
-            // 详情页带过来的已经加上了传来的字幕，先去掉：下面按服务器的字幕选
-            ?.withLocalSubtitles(emptyList())
-            ?: return null
+        val fileVersion =
+            (requested ?: versionChooser.choose(session, detail, plans.qualityFor(session), plans.qualityPicked))
+                // 详情页带过来的已经加上了传来的字幕，先去掉：下面按服务器的字幕选
+                ?.withLocalSubtitles(emptyList())
+                ?: return null
         val uploaded = localSubtitles.load(SubtitleItem(session.server.id, detail.item.id))
         val version = fileVersion.withLocalSubtitles(uploaded.files)
         val rules = fontRules.rules.first()

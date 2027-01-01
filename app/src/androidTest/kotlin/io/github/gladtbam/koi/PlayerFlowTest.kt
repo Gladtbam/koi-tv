@@ -159,9 +159,11 @@ class PlayerFlowTest {
             assertEquals(emptyList<String>(), server.secondRequests)
 
             server.slowFiles = false
+            server.streamStarts.clear()
             server.loseFirstAddress()
             koi.waitForPicture()
             assertTrue("GET /Videos/$EPISODE_1/stream" in server.secondRequests)
+            assertTrue("从头读的：${server.streamStarts}", server.streamStarts.first() > 0)
             leave(EPISODE_1)
             assertEquals(
                 "报告没有发到第二个地址",

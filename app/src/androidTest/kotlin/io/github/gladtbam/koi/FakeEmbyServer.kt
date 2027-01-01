@@ -32,6 +32,9 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
     /** 收到的请求，“方法 路径”，不带参数。 */
     val requests = CopyOnWriteArrayList<String>()
 
+    /** 每次读影片从文件的哪里读起。 */
+    val streamStarts = CopyOnWriteArrayList<Long>()
+
     /** 收到的开始和停止播放的报告，按先后：“开始 条目”“停止 条目”。 */
     val reports = CopyOnWriteArrayList<String>()
 
@@ -143,8 +146,11 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
         when {
             down -> output.send(503, "")
             path in missing -> output.send(404, "")
-            path.startsWith("/Videos/") && path.endsWith("/stream") ->
-                output.send(film, "video/x-matroska", headers["range"], mayBeSlow = true)
+            path.startsWith("/Videos/") && path.endsWith("/stream") -> {
+                val range = headers["range"]
+                streamStarts += range?.substringAfter("bytes=")?.substringBefore('-')?.toLongOrNull() ?: 0
+                output.send(film, "video/x-matroska", range, mayBeSlow = true)
+            }
             path == "/Playback/BitrateTest" -> output.send(ByteArray(SPEED_TEST_SIZE), "application/octet-stream", null)
             path == TRANSCODE_PATH -> output.send(assets("film.m3u8"), "application/vnd.apple.mpegurl", range = null)
             path == "/videos/$EPISODE_1/film.ts" -> output.send(assets("film.ts"), "video/mp2t", headers["range"])
