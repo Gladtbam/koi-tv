@@ -1,127 +1,38 @@
 package io.github.gladtbam.koi.feature.settings.update
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Button
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
-import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
-import io.github.gladtbam.koi.core.ui.focusLine
-import io.github.gladtbam.koi.core.ui.rememberFocusMemory
-import io.github.gladtbam.koi.core.ui.restorableFocus
-import io.github.gladtbam.koi.core.ui.spokenNow
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.feature.settings.AddressResult
 import io.github.gladtbam.koi.feature.settings.R
-import io.github.gladtbam.koi.feature.settings.SettingsListPage
+import io.github.gladtbam.koi.feature.settings.SavedTextLabels
+import io.github.gladtbam.koi.feature.settings.TestedAddressPage
 
 /** 设置里的“下载镜像”：GitHub 很慢或连不上时，更新和字体包经过它下载。 */
 @Composable
 fun MirrorScreen(modifier: Modifier = Modifier, viewModel: MirrorViewModel = hiltViewModel()) {
-    val address by viewModel.address.collectAsStateWithLifecycle()
-    val result by viewModel.result.collectAsStateWithLifecycle()
-    MirrorContent(address, result, viewModel::save, viewModel::remove, modifier)
-}
-
-@Composable
-internal fun MirrorContent(
-    address: String?,
-    result: MirrorResult?,
-    onSave: (String) -> Unit,
-    onRemove: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val focusMemory = rememberFocusMemory()
-    RestoreFocusEffect(focusMemory, true)
-    val saveButton = remember { FocusRequester() }
-    val input = rememberTextFieldState()
-    // 保存后换成统一的写法，清除后清空
-    LaunchedEffect(address) {
-        address?.let { input.setTextAndPlaceCursorAtEnd(it) } ?: input.clearText()
-    }
-
-    SettingsListPage(
-        title = stringResource(R.string.settings_mirror),
-        intro = stringResource(R.string.mirror_intro),
-        focusMemory = focusMemory,
-        modifier = modifier.spokenNow(result?.let { stringResource(it.text()) }),
-    ) {
-        item(key = "input") {
-            KoiTextField(
-                state = input,
-                label = stringResource(R.string.mirror_label),
-                placeholder = stringResource(R.string.mirror_placeholder),
-                keyboardType = KeyboardType.Uri,
-                imeAction = ImeAction.Done,
-                onImeAction = { onSave(input.text.toString()) },
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .restorableFocus(focusMemory, key = "input", isDefault = true),
-            )
-        }
-        item(key = "actions") {
-            Row(Modifier.focusLine(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { onSave(input.text.toString()) }, modifier = Modifier.focusRequester(saveButton)) {
-                    Text(stringResource(R.string.mirror_save))
-                }
-                if (address != null) {
-                    // 清除后这个按钮会消失，先把焦点交给“保存”
-                    OutlinedButton(
-                        onClick = {
-                            saveButton.tryRequestFocus()
-                            onRemove()
-                        },
-                    ) { Text(stringResource(R.string.mirror_remove)) }
-                }
-            }
-        }
-        result?.let {
-            item(key = "result") {
-                val failed = it == MirrorResult.INVALID || it == MirrorResult.UNREACHABLE
-                Text(
-                    text = stringResource(it.text()),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
+    TestedAddressPage(
+        viewModel = viewModel,
+        labels = SavedTextLabels(
+            title = stringResource(R.string.settings_mirror),
+            intro = stringResource(R.string.mirror_intro),
+            label = stringResource(R.string.mirror_label),
+            placeholder = stringResource(R.string.mirror_placeholder),
+            save = stringResource(R.string.mirror_save),
+            remove = stringResource(R.string.mirror_remove),
+        ),
+        textOf = ::textOf,
+        modifier = modifier,
+    )
 }
 
 @StringRes
-private fun MirrorResult.text(): Int = when (this) {
-    MirrorResult.INVALID -> R.string.mirror_invalid
-    MirrorResult.TESTING -> R.string.mirror_testing
-    MirrorResult.WORKS -> R.string.mirror_works
-    MirrorResult.UNREACHABLE -> R.string.mirror_unreachable
-    MirrorResult.REMOVED -> R.string.mirror_removed
-}
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun MirrorPreview() {
-    KoiTheme {
-        MirrorContent("https://gh.example.com", MirrorResult.WORKS, onSave = {}, onRemove = {})
-    }
+private fun textOf(result: AddressResult): Int = when (result) {
+    AddressResult.INVALID -> R.string.mirror_invalid
+    AddressResult.TESTING -> R.string.mirror_testing
+    AddressResult.WORKS -> R.string.mirror_works
+    AddressResult.UNREACHABLE -> R.string.mirror_unreachable
+    AddressResult.REMOVED -> R.string.mirror_removed
 }

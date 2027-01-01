@@ -257,3 +257,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }
+
+// FileSizeTest 看所有模块的源文件，改了哪个都要重新跑
+tasks.withType<Test>().configureEach {
+    inputs.files(fileTree(rootDir) { include("*/src/main/kotlin/**", "*/*/src/main/kotlin/**") })
+        .withPropertyName("sourcesOfAllModules")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

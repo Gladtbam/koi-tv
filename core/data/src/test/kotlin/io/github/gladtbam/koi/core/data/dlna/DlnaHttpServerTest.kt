@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data.dlna
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
@@ -29,8 +30,8 @@ class DlnaHttpServerTest {
         RendererDevice("11111111-2222-3333-4444-555555555555", "Koi (<客厅> & \"电视\")", "0.22.0", "12"),
         control,
         subscriptions,
-        // 不占固定的端口：跑测试的电脑上可能有别的程序在用
-        preferredPort = 0,
+        // 不占固定的端口：跑测试的电脑上可能有别的程序在用。只在本机地址上用着的也要避开，不然连到的是那个程序
+        preferredPort = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort },
     )
     private val phone = InetAddress.getByName("192.168.1.20")
 
