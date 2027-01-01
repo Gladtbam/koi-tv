@@ -28,6 +28,9 @@ abstract class RealServerTest internal constructor(argument: String, connect: (S
 
     @Before
     fun 先看有没有服务器() {
+        // 单独选了这个类却没给地址，是 CI 里写漏了，跳过的话看着像通过了
+        val chosen = InstrumentationRegistry.getArguments().getString("class").orEmpty()
+        if (javaClass.name in chosen) assertNotNull("没有给出服务器的地址", address)
         assumeNotNull(address)
         server.forgetProgress(film)
     }
