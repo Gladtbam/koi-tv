@@ -90,15 +90,17 @@ class SearchViewModel @AssistedInject constructor(
     /** 看完或标记了某一项后在后台重新搜，见 [SearchRun.refresh]。 */
     private var refreshJob: Job? = null
 
+    private val facets = FacetSearch(viewModelScope, libraryService, indexBuilder, libraryId, kind)
     private val run = SearchRun(
         AccountSearch(viewModelScope, libraryService, indexBuilder, libraryId),
-        FacetSearch(viewModelScope, libraryService, indexBuilder, libraryId, kind),
+        facets,
         sessionRepository,
         otherAccounts.takeIf { libraryId == null },
         _uiState,
     )
 
     init {
+        viewModelScope.launch { sessionRepository.activeSession.first()?.let { facets.prepare(it) } }
         viewModelScope.launch {
             merge(
                 typed.debounce { if (it.isEmpty()) 0L else DEBOUNCE_MILLIS }.map { Request(it, force = false) },

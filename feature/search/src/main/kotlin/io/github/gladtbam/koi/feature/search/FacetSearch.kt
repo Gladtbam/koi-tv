@@ -8,8 +8,8 @@ import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * 按名字和拼音找类型、制作公司和标签。服务器没有搜它们的接口，所以第一次搜索时把名字都读来，由 Koi 自己找；
- * 一般几百个。只是多出来的一行，读不到时当作没有。
+ * 按名字和拼音找类型、制作公司和标签。服务器没有搜它们的接口，所以把名字都读来，由 Koi 自己找；一般几百个。
+ * 三份名单各读各的，没读到的下次搜索时再读；一份读完再读下一份：服务器可能要很久，不能占着连接让别的请求等。
  *
  * [libraryId] 不为 null 时只找这个媒体库里的，[kind] 是它列的是什么；不是电影库或剧集库就没有这些。
  */
@@ -20,14 +20,31 @@ internal class FacetSearch(
     libraryId: String?,
     private val kind: BrowseKind,
 ) {
-    private val table = AccountTable(scope) { session ->
-        (libraryService.searchFacets(session, libraryId, kind) as? ServerResult.Success)
-            ?.let { indexBuilder.buildFacets(it.value) }
+    private val tables = TitleFacet.Kind.entries.map { type ->
+        AccountTable(scope) { session ->
+            (libraryService.searchFacets(session, type, libraryId, kind) as? ServerResult.Success)
+                ?.let { indexBuilder.buildFacets(it.value) }
+        }
     }
 
-    suspend fun find(session: Session, query: String): List<TitleFacet> {
-        if (kind !in KINDS || !FacetMatch.accepts(query)) return emptyList()
-        return FacetMatch.find(table.of(session).orEmpty(), query, AccountSearch.LIMIT)
+    /** 打开搜索页时就读，第一次搜的时候多半已经有了。 */
+    suspend fun prepare(session: Session) {
+        if (kind in KINDS) tables.forEach { it.of(session) }
+    }
+
+    suspend fun find(session: Session, query: String): List<TitleFacet> =
+        if (searches(query)) match(query, tables.map { it.of(session) }) else emptyList()
+
+    /** 只在已经读到的名单里找。 */
+    fun findLoaded(session: Session, query: String): List<TitleFacet> =
+        if (searches(query)) match(query, tables.map { it.loaded(session) }) else emptyList()
+
+    private fun searches(query: String) = kind in KINDS && FacetMatch.accepts(query)
+
+    /** 标签常把类型又写一遍，重名的只列前面的。 */
+    private fun match(query: String, lists: List<List<IndexedFacet>?>): List<TitleFacet> {
+        val all = lists.flatMap { it.orEmpty() }.distinctBy { it.facet.name.lowercase() }
+        return FacetMatch.find(all, query, AccountSearch.LIMIT)
     }
 
     private companion object {

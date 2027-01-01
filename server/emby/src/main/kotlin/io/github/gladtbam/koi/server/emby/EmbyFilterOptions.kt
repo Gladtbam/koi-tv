@@ -42,24 +42,30 @@ internal class EmbyFilterOptions(http: EmbyHttp) : EmbyLibraryPart(http) {
             }
         }
 
-    /** 给搜索用的类型、制作公司和标签，见 [io.github.gladtbam.koi.core.model.SearchLibrary.searchFacets]。 */
-    suspend fun searchFacets(session: Session, libraryId: String?, kind: BrowseKind): ServerResult<List<TitleFacet>> =
-        coroutineScope {
-            fun optional(path: String) =
-                async { (filterValues(session, path, libraryId, kind) as? ServerResult.Success)?.value.orEmpty() }
-            val studios = optional("/Studios")
-            val tags = optional("/Tags")
-            when (val genres = filterValues(session, "/Genres", libraryId, kind)) {
-                is ServerResult.Failure -> genres
-                is ServerResult.Success -> ServerResult.Success(
-                    TitleFacet.of(
-                        genres = genres.value.map { (id, name) -> Genre(id, name) },
-                        studios = studios.await().map { (id, name) -> Studio(id, name) },
-                        tags = tags.await().map { (_, name) -> name },
-                    ),
-                )
-            }
+    /** 给搜索用的名单，见 [io.github.gladtbam.koi.core.model.SearchLibrary.searchFacets]。 */
+    suspend fun searchFacets(
+        session: Session,
+        type: TitleFacet.Kind,
+        libraryId: String?,
+        kind: BrowseKind,
+    ): ServerResult<List<TitleFacet>> {
+        val path = when (type) {
+            TitleFacet.Kind.GENRE -> "/Genres"
+            TitleFacet.Kind.STUDIO -> "/Studios"
+            TitleFacet.Kind.TAG -> "/Tags"
         }
+        return when (val found = filterValues(session, path, libraryId, kind)) {
+            is ServerResult.Failure -> found
+            is ServerResult.Success -> ServerResult.Success(
+                when (type) {
+                    TitleFacet.Kind.GENRE -> TitleFacet.of(genres = found.value.map { (id, name) -> Genre(id, name) })
+                    TitleFacet.Kind.STUDIO ->
+                        TitleFacet.of(studios = found.value.map { (id, name) -> Studio(id, name) })
+                    TitleFacet.Kind.TAG -> TitleFacet.of(tags = found.value.map { (_, name) -> name })
+                },
+            )
+        }
+    }
 
     /** 类型、年份、标签、制作公司和分级的接口都一样，返回 ID 和名称，按名称排序。 */
     private suspend fun filterValues(

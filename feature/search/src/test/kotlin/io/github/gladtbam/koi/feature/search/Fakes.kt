@@ -73,19 +73,21 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         return ServerResult.Success(names)
     }
 
-    /** 类型、制作公司和标签；为 null 时读取失败，过 [facetsAfterMillis] 才读到。 */
+    /** 类型、制作公司和标签；为 null 时读取失败，每一种过 [facetsAfterMillis] 才读到。 */
     var facets: List<TitleFacet>? = emptyList()
     var facetsAfterMillis = 0L
-    val facetRequests = mutableListOf<Pair<String?, BrowseKind>>()
+    val facetRequests = mutableListOf<Triple<TitleFacet.Kind, String?, BrowseKind>>()
 
     override suspend fun searchFacets(
         session: Session,
+        type: TitleFacet.Kind,
         libraryId: String?,
         kind: BrowseKind,
     ): ServerResult<List<TitleFacet>> {
-        facetRequests += libraryId to kind
+        facetRequests += Triple(type, libraryId, kind)
         delay(facetsAfterMillis)
-        return facets?.let { ServerResult.Success(it) } ?: ServerResult.Failure(ServerError.UNREACHABLE)
+        return facets?.let { all -> ServerResult.Success(all.filter { it.kind == type }) }
+            ?: ServerResult.Failure(ServerError.UNREACHABLE)
     }
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {

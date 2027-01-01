@@ -35,7 +35,7 @@
     <string name="library_layout_list">清單</string>
     <string name="library_layout_list_detail">一列一部，帶年份、評分和簡介</string>
     <string name="library_group_collections">同一合集的電影合成一張</string>
-    <string name="library_group_collections_detail">按下後進入合集，再選裡面的電影</string>
+    <string name="library_group_collections_detail">按下後進入合集，再選裡面的電影。沒選過時依伺服器的設定。</string>
     <string name="library_search">搜尋</string>
 
     <!-- 篩選 -->

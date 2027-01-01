@@ -37,7 +37,7 @@
     <string name="library_layout_list">List</string>
     <string name="library_layout_list_detail">One title per line with year, rating and overview</string>
     <string name="library_group_collections">Group movies by collection</string>
-    <string name="library_group_collections_detail">Movies in the same collection become one card that opens the collection</string>
+    <string name="library_group_collections_detail">Movies in the same collection become one card that opens the collection. Until you choose, the server\'s setting applies.</string>
     <string name="library_search">Search</string>
 
     <!-- Filters -->

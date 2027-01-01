@@ -161,7 +161,8 @@ class LibraryViewModelTest {
         val again = viewModel()
         assertEquals(true, service.requests.single().groupCollections)
         again.selectFolders(true)
-        assertEquals(null, service.requests.last().groupCollections)
+        assertEquals("服务器自己设置了合也不合", false, service.requests.last().groupCollections)
+        again.selectFolders(false)
         viewModel(BrowseKind.TV_SHOWS)
         assertEquals(null, service.requests.last().groupCollections)
     }
@@ -205,10 +206,19 @@ class LibraryViewModelTest {
         val before = views.toMap()
         val row = HomeRowView(BrowseSort.RATING, BrowseFilter(PlayedFilter.UNPLAYED))
         val viewModel = viewModel(BrowseKind.TV_SHOWS, opened = row)
-        assertEquals(LibraryView(row.sort, row.filter), viewModel.uiState.value.view)
+        assertEquals(LibraryView(row.sort, row.filter, groupCollections = false), viewModel.uiState.value.view)
         assertEquals(row.sort to row.filter, service.requests.last().let { it.sort to it.filter })
         viewModel.selectSort(BrowseSort.NAME)
         assertEquals(before, views)
+    }
+
+    @Test
+    fun `从首页的一行打开的电影库不合，新加的电影才和那一行一样排在前面`() = runTest {
+        viewModel().changeView { it.copy(groupCollections = true) }
+        val opened = viewModel(opened = HomeRowView(BrowseSort.DATE_ADDED))
+        assertEquals(false, service.requests.last().groupCollections)
+        assertFalse(opened.uiState.value.grouped)
+        assertEquals("媒体库的不变", true, views.values.single().groupCollections)
     }
 
     @Test
@@ -316,7 +326,16 @@ class LibraryViewModelTest {
         viewModel.selectFolders(true)
         val unplayed = BrowseFilter(PlayedFilter.UNPLAYED)
         assertEquals(
-            BrowseRequest("lib-1", BrowseKind.FOLDER, BrowseSort.NAME, 0, 60, unplayed, foldersFirst = true),
+            BrowseRequest(
+                "lib-1",
+                BrowseKind.FOLDER,
+                BrowseSort.NAME,
+                0,
+                60,
+                unplayed,
+                foldersFirst = true,
+                groupCollections = false,
+            ),
             service.requests.last(),
         )
 
@@ -337,7 +356,13 @@ class LibraryViewModelTest {
         viewModel(BrowseKind.FOLDER, parentId = "folder", inFolders = true).selectSort(BrowseSort.NAME)
         assertEquals(listOf(true, true), service.requests.drop(2).map { it.foldersFirst })
         assertEquals(
-            NameRequest(BrowseSort.NAME, BrowseFilter(), reversed = true, foldersFirst = true),
+            NameRequest(
+                BrowseSort.NAME,
+                BrowseFilter(),
+                reversed = true,
+                foldersFirst = true,
+                groupCollections = false,
+            ),
             service.nameRequests.last(),
         )
     }

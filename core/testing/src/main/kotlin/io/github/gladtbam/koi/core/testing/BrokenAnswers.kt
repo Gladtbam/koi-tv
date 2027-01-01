@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TitleFacet
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 
@@ -52,7 +53,8 @@ class BrokenAnswers(
         "search" to { library.search(session, "某", SearchCategory.entries.first(), 20) },
         "searchPeople" to { library.searchPeople(session, "某", 20) },
         "searchNames" to { library.searchNames(session) },
-        "searchFacets" to { library.searchFacets(session) },
+        "searchFacets" to { library.searchFacets(session, TitleFacet.Kind.GENRE) },
+        "searchFacets 标签" to { library.searchFacets(session, TitleFacet.Kind.TAG) },
         "person" to { library.person(session, ID) },
         "personItems" to { library.personItems(session, ID, 100) },
         "collections" to { library.collections(session) },

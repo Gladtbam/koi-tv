@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
@@ -532,20 +533,28 @@ class SearchViewModelTest {
 
     private fun SearchViewModel.facets() = (uiState.value.content as SearchContent.Results).facets.map { it.name }
 
+    private fun asked(libraryId: String?, kind: BrowseKind) =
+        TitleFacet.Kind.entries.map { Triple(it, libraryId, kind) }
+
     @Test
-    fun `名字里有这个词的类型、制作公司和标签单独列出，名单只读一次`() = runTest {
-        service.facets = listOf(suspense, TitleFacet(TitleFacet.Kind.STUDIO, "9", "Studio Bones"))
+    fun `名字里有这个词的类型、制作公司和标签单独列出，名单打开页面时读一次`() = runTest {
+        service.facets = listOf(
+            suspense,
+            TitleFacet(TitleFacet.Kind.STUDIO, "9", "Studio Bones"),
+            TitleFacet(TitleFacet.Kind.TAG, "suspense", "suspense"),
+        )
         val viewModel = viewModel()
+        assertEquals(asked(null, BrowseKind.ALL_TITLES), service.facetRequests)
 
         viewModel.submit("sus")
         runCurrent()
-        assertEquals("没有片名对得上也算搜到了", listOf("Suspense"), viewModel.facets())
+        assertEquals("没有片名对得上也算搜到了；和类型重名的标签不列", listOf("Suspense"), viewModel.facets())
         assertEquals(listOf("sus"), viewModel.history.value)
 
         viewModel.submit("bones")
         runCurrent()
         assertEquals(listOf("Studio Bones"), viewModel.facets())
-        assertEquals(listOf(null to BrowseKind.ALL_TITLES), service.facetRequests)
+        assertEquals(3, service.facetRequests.size)
     }
 
     @Test
@@ -556,18 +565,66 @@ class SearchViewModelTest {
         viewModel.submit("Suspense")
         runCurrent()
         assertEquals(emptyList<String>(), viewModel.facets())
+        service.facetRequests.clear()
 
-        service.facets = listOf(suspense)
-        service.facetsAfterMillis = 5_000
+        service.facets = listOf(suspense, TitleFacet(TitleFacet.Kind.TAG, "Suspenseful", "Suspenseful"))
+        service.facetsAfterMillis = 1_000
         viewModel.submit("Suspense")
         advanceTimeBy(1_600)
         runCurrent()
-        assertEquals(emptyList<String>(), viewModel.facets())
-        advanceTimeBy(4_000)
+        assertEquals("读完的先用上，没读完的不等", listOf("Suspense"), viewModel.facets())
+        assertEquals("一份一份地读", 2, service.facetRequests.size)
+        advanceTimeBy(1_000)
         viewModel.submit("Suspense")
+        advanceTimeBy(1_100)
         runCurrent()
-        assertEquals(listOf("Suspense"), viewModel.facets())
-        assertEquals("慢的那次没有白读", 2, service.facetRequests.size)
+        assertEquals(listOf("Suspense", "Suspenseful"), viewModel.facets())
+        assertEquals("读过的不再读", asked(null, BrowseKind.ALL_TITLES), service.facetRequests)
+    }
+
+    @Test
+    fun `会话补上了权限时名单不用重新读，重新登录过才重新读`() = runTest {
+        service.facets = listOf(suspense)
+        val viewModel = viewModel()
+        suspend fun searchAs(session: Session) {
+            sessions.setActive(session)
+            viewModel.submit("sus")
+            runCurrent()
+            assertEquals(listOf("Suspense"), viewModel.facets())
+        }
+        searchAs(testSession.copy(administrator = true))
+        assertEquals(3, service.facetRequests.size)
+        searchAs(testSession.copy(accessToken = "new"))
+        assertEquals(6, service.facetRequests.size)
+    }
+
+    @Test
+    fun `别的都没搜到时等名单读完，不先说没有`() = runTest {
+        service.facets = listOf(suspense)
+        service.facetsAfterMillis = 3_000
+        val viewModel = viewModel()
+        viewModel.submit("sus")
+        advanceTimeBy(2_500)
+        runCurrent()
+        assertEquals(SearchContent.Loading, viewModel.uiState.value.content)
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals("读完的那份里就有，不等剩下的两份", listOf("Suspense"), viewModel.facets())
+        advanceTimeBy(6_000)
+
+        // 名单里也没有；名单一直读不完时也不能一直等
+        viewModel.submit("nothing")
+        runCurrent()
+        assertEquals(SearchContent.NoResults, viewModel.uiState.value.content)
+        service.facetsAfterMillis = 10 * 60_000
+        val stuck = viewModel()
+        stuck.submit("sus")
+        advanceTimeBy(15_000)
+        runCurrent()
+        assertEquals(SearchContent.Loading, stuck.uiState.value.content)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(SearchContent.NoResults, stuck.uiState.value.content)
     }
 
     @Test
@@ -582,6 +639,6 @@ class SearchViewModelTest {
         videos.submit("Suspense")
         runCurrent()
         assertEquals(SearchContent.NoResults, videos.uiState.value.content)
-        assertEquals(listOf("lib" to BrowseKind.TV_SHOWS), service.facetRequests)
+        assertEquals(asked("lib", BrowseKind.TV_SHOWS), service.facetRequests)
     }
 }

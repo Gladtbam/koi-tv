@@ -192,15 +192,25 @@ GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&
 searchNames 一个媒体库
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&userId=00000000-0000-0000-0000-000000000099
 
-searchFacets
+searchFacets GENRE
 GET /Genres enableImages=false&enableTotalRecordCount=false&includeItemTypes=Movie&includeItemTypes=Series&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
-GET /Studios enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Movie&includeItemTypes=Series&userId=00000000-0000-0000-0000-000000000099
-GET /UserViews includeHidden=false&userId=00000000-0000-0000-0000-000000000099
 
-searchFacets 一个媒体库
+searchFacets GENRE 一个媒体库
 GET /Genres enableImages=false&enableTotalRecordCount=false&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
-GET /Items/Filters includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
+
+searchFacets STUDIO
+GET /Studios enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Movie&includeItemTypes=Series&userId=00000000-0000-0000-0000-000000000099
+
+searchFacets STUDIO 一个媒体库
 GET /Studios enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
+
+searchFacets TAG
+GET /UserViews includeHidden=false&userId=00000000-0000-0000-0000-000000000099
+GET /Items/Filters includeItemTypes=Movie&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000007&userId=00000000-0000-0000-0000-000000000099
+GET /Items/Filters includeItemTypes=Movie&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000008&userId=00000000-0000-0000-0000-000000000099
+
+searchFacets TAG 一个媒体库
+GET /Items/Filters includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
 
 itemsByIds
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&ids=00000000-0000-0000-0000-000000000006&ids=00000000-0000-0000-0000-000000000007&imageTypeLimit=1&userId=00000000-0000-0000-0000-000000000099

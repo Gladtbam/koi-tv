@@ -91,9 +91,10 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
 
     override suspend fun searchFacets(
         session: Session,
+        type: TitleFacet.Kind,
         libraryId: String?,
         kind: BrowseKind,
-    ): ServerResult<List<TitleFacet>> = filters.searchFacets(session, libraryId, kind)
+    ): ServerResult<List<TitleFacet>> = filters.searchFacets(session, type, libraryId, kind)
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
         if (ids.isEmpty()) return ServerResult.Success(emptyList())

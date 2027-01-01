@@ -47,6 +47,10 @@ class DiskBufferTest {
     /** 网络卡住，放开以后才读得到。 */
     @Volatile
     private var stall: CountDownLatch? = null
+
+    /** 下载到这个位置以后才卡住。 */
+    @Volatile
+    private var stallsAt = 0L
     private val stalled = AtomicInteger()
 
     @Volatile
@@ -59,7 +63,7 @@ class DiskBufferTest {
         }
 
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-            stall?.let {
+            stall?.takeIf { position >= stallsAt }?.let {
                 stalled.incrementAndGet()
                 it.await()
             }
@@ -350,9 +354,10 @@ class DiskBufferTest {
     @Test
     fun `拔掉 U 盘时马上关掉文件，等着的播放器改为自己去读`() {
         val buffer = buffer()
-        buffer.check(0, 10)
-        // 下载的线程卡在网络上，播放器等着它
+        // 下载的线程卡在网络上，播放器等着它。先定好从哪里卡住：读完开头再定的话，可能已经全下载完了
+        stallsAt = 50_000
         stall = CountDownLatch(1)
+        buffer.check(0, 10)
         buffer.open(90_000)
         val result = threads.submit<Int?> { buffer.read(ByteArray(10), 0, 10) }
         waitUntil("没有卡住") { stalled.get() > 0 }

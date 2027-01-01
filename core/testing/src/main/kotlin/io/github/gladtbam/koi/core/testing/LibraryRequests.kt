@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.model.PremiereQuarter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TitleFacet
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 
@@ -161,8 +162,10 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         add("searchPeople" to { searchPeople(session, "小书痴 & 1", 20) })
         add("searchNames" to { searchNames(session) })
         add("searchNames 一个媒体库" to { searchNames(session, libraryId = id(1)) })
-        add("searchFacets" to { searchFacets(session) })
-        add("searchFacets 一个媒体库" to { searchFacets(session, id(1), BrowseKind.TV_SHOWS) })
+        for (type in TitleFacet.Kind.entries) {
+            add("searchFacets $type" to { searchFacets(session, type) })
+            add("searchFacets $type 一个媒体库" to { searchFacets(session, type, id(1), BrowseKind.TV_SHOWS) })
+        }
         add("itemsByIds" to { itemsByIds(session, listOf(id(6), id(7))) })
         add("person" to { person(session, id(9)) })
         add("personItems" to { personItems(session, id(9), 100) })
@@ -204,8 +207,6 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         val PARALLEL = setOf(
             "filterOptions",
             "filterOptions 电影",
-            "searchFacets",
-            "searchFacets 一个媒体库",
             "extras",
             "missingEpisodes",
         )

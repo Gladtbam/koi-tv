@@ -91,7 +91,7 @@ This is remembered for each library and separately for each account. Lists opene
 
 ### Group movies by collection
 
-In a movie library there is one more switch at the bottom of **View**. When it is on, movies in the same collection show up as one card; press it to open the collection and choose a movie. Movies without a collection are listed as usual. Sorting and filters still work, and the number below the title counts the grouped cards. Movies are not grouped while you browse by folder. If the server itself is set to group movies into collections, the switch is already on, and you can turn it off here. The rows on the home page don't change.
+In a movie library there is one more switch at the bottom of **View**. When it is on, movies in the same collection show up as one card; press it to open the collection and choose a movie. Movies without a collection are listed as usual. Sorting and filters still work, and the number below the title counts the grouped cards. Movies are not grouped while you browse by folder. Until you choose, the server's own setting applies: if the server is set to group movies into collections, the switch is usually shown as on, and you can turn it off here. If none of the first movies belongs to a collection, it looks off; press it twice to turn grouping off. The rows on the home page and the lists you open from them are never grouped, so that new movies stay visible.
 
 ## Browse similar titles
 
@@ -116,7 +116,7 @@ The search page has a keyboard with letters and digits on the left. Choose keys 
 
 You can also find people such as actors and directors. They are listed in a row of their own, and selecting one opens that person's page.
 
-Genres, studios and tags can be found too: type "drama" or the name of a studio, for example. They have their own row, which says what each one is, and selecting one lists all of its titles. The first search has to read the list of names from the server. If the server is very slow, this row may only appear when you search again.
+Genres, studios and tags can be found too: type "drama" or the name of a studio, for example. They have their own row, which says what each one is, and selecting one lists all of its titles. Koi reads the list of names from the server when you open the search page. If the server is very slow, this row may only appear when you search again.
 
 While the search box is empty, a QR code is shown on the right. Scan it with a phone on the same local network (or open the address next to it in a browser) to type on your phone. Results appear on the TV as you type. The web page stops working when you leave the search page, and you can go on using it when you come back.
 

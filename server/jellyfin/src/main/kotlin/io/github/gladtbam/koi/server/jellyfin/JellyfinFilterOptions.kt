@@ -3,16 +3,15 @@ package io.github.gladtbam.koi.server.jellyfin
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.TitleFacet
-import io.github.gladtbam.koi.core.model.browseKind
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.client.extensions.filterApi
@@ -49,38 +48,62 @@ internal class JellyfinFilterOptions(clients: JellyfinClients) : JellyfinLibrary
             }
         }
 
-    /** 给搜索用的类型、制作公司和标签，见 [io.github.gladtbam.koi.core.model.SearchLibrary.searchFacets]。 */
-    suspend fun searchFacets(session: Session, libraryId: String?, kind: BrowseKind): ServerResult<List<TitleFacet>> =
-        coroutineScope {
-            val studios = async { studios(session, libraryId, kind).orNull() }
-            val tags = async { tags(session, libraryId, kind) }
-            when (val genres = genres(session, libraryId, kind)) {
-                is ServerResult.Failure -> genres
-                is ServerResult.Success ->
-                    ServerResult.Success(TitleFacet.of(genres.value, studios.await().orEmpty(), tags.await()))
+    /** 给搜索用的名单，见 [io.github.gladtbam.koi.core.model.SearchLibrary.searchFacets]。 */
+    suspend fun searchFacets(
+        session: Session,
+        type: TitleFacet.Kind,
+        libraryId: String?,
+        kind: BrowseKind,
+    ): ServerResult<List<TitleFacet>> = when (type) {
+        TitleFacet.Kind.GENRE -> genres(session, libraryId, kind).facets { TitleFacet.of(genres = it) }
+        TitleFacet.Kind.STUDIO -> studios(session, libraryId, kind).facets { TitleFacet.of(studios = it) }
+        TitleFacet.Kind.TAG -> tags(session, libraryId, kind).facets { TitleFacet.of(tags = it) }
+    }
+
+    private inline fun <T> ServerResult<T>.facets(of: (T) -> List<TitleFacet>): ServerResult<List<TitleFacet>> =
+        when (this) {
+            is ServerResult.Failure -> this
+            is ServerResult.Success -> ServerResult.Success(of(value))
+        }
+
+    /**
+     * 标签要一个媒体库一个媒体库地问：不说是哪个库，服务器什么也不给。一个问完再问下一个：服务器要看整个库，
+     * 一起问的话，又忙又占满连接，别的请求都得等。
+     */
+    private suspend fun tags(session: Session, libraryId: String?, kind: BrowseKind): ServerResult<List<String>> {
+        val libraries = if (libraryId != null) {
+            listOf(libraryId to kind)
+        } else {
+            when (val found = titleLibraries(session)) {
+                is ServerResult.Failure -> return found
+                is ServerResult.Success -> found.value
             }
         }
-
-    /** 标签要一个媒体库一个媒体库地问：不说是哪个库，服务器什么也不给。 */
-    private suspend fun tags(session: Session, libraryId: String?, kind: BrowseKind): List<String> = coroutineScope {
-        val libraries = if (libraryId != null) listOf(libraryId to kind) else titleLibraries(session)
-        libraries
-            .map { (id, kind) -> async { filterValues(session, id, kind).orNull()?.tags.orEmpty() } }
-            .awaitAll()
-            .flatten()
-            .distinct()
-    }
-
-    /** 放电影和剧集的媒体库，和各自列的是哪一种。 */
-    private suspend fun titleLibraries(session: Session): List<Pair<String, BrowseKind>> {
-        val views = call(session) { api ->
-            ServerResult.Success(api.userViewApi.getUserViews(session.userUuid, includeHidden = false).content)
+        val tags = LinkedHashSet<String>()
+        for ((id, listed) in libraries) {
+            when (val values = filterValues(session, id, listed)) {
+                is ServerResult.Failure -> return values
+                is ServerResult.Success -> tags += values.value.tags.orEmpty()
+            }
         }
-        return views.orNull()?.items.orEmpty()
-            .map { it.toMediaLibrary(session.server.baseUrl) }
-            .mapNotNull { library -> library.type.browseKind?.let { library.id to it } }
-            .filter { (_, kind) -> kind == BrowseKind.MOVIES || kind == BrowseKind.TV_SHOWS }
+        return ServerResult.Success(tags.toList())
     }
+
+    /** 可能有电影和剧集的媒体库，和各自列的是哪一种。 */
+    private suspend fun titleLibraries(session: Session): ServerResult<List<Pair<String, BrowseKind>>> =
+        call(session) { api ->
+            val views = api.userViewApi.getUserViews(session.userUuid, includeHidden = false).content
+            ServerResult.Success(
+                views.items.map { it.toMediaLibrary(session.server.baseUrl) }.mapNotNull { library ->
+                    when (library.type) {
+                        LibraryType.MOVIES -> BrowseKind.MOVIES
+                        LibraryType.TV_SHOWS -> BrowseKind.TV_SHOWS
+                        LibraryType.MIXED -> BrowseKind.ALL_TITLES
+                        else -> null
+                    }?.let { library.id to it }
+                },
+            )
+        }
 
     private fun <T> ServerResult<T>.orNull(): T? = (this as? ServerResult.Success)?.value
 

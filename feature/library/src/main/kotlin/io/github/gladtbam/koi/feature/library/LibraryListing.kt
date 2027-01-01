@@ -28,6 +28,13 @@ internal class LibraryListing(
         facet?.narrow(filter) ?: filter,
         reversed,
         foldersFirst(inFolders),
-        groupCollections.takeIf { facet == null && canGroup(kind) },
+        grouping(),
     )
+
+    /** 不说的话服务器按它自己的设置合；按文件夹看时列的是文件夹里的每一部，不能合。 */
+    private fun LibraryView.grouping(): Boolean? = when {
+        facet != null -> null
+        foldersFirst(inFolders) -> false
+        else -> groupCollections.takeIf { canGroup(kind) }
+    }
 }

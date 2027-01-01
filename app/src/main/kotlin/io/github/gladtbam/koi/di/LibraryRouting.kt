@@ -153,9 +153,10 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun searchFacets(
         session: Session,
+        type: TitleFacet.Kind,
         libraryId: String?,
         kind: BrowseKind,
-    ): ServerResult<List<TitleFacet>> = of(session).searchFacets(session, libraryId, kind)
+    ): ServerResult<List<TitleFacet>> = of(session).searchFacets(session, type, libraryId, kind)
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
         of(session).itemsByIds(session, ids)

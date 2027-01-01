@@ -202,7 +202,11 @@ data class TitleFacet(val kind: Kind, val id: String, val name: String) {
 
     companion object {
         /** 依次是类型、公司、标签。标签常把类型又写一遍，和前面重名的去掉。 */
-        fun of(genres: List<Genre>, studios: List<Studio>, tags: List<String>): List<TitleFacet> = (
+        fun of(
+            genres: List<Genre> = emptyList(),
+            studios: List<Studio> = emptyList(),
+            tags: List<String> = emptyList(),
+        ): List<TitleFacet> = (
             genres.map { TitleFacet(Kind.GENRE, it.id, it.name) } +
                 studios.map { TitleFacet(Kind.STUDIO, it.id, it.name) } +
                 tags.map { TitleFacet(Kind.TAG, it, it) }

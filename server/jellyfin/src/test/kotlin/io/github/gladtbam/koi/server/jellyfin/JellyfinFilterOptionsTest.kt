@@ -6,8 +6,10 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class JellyfinFilterOptionsTest {
@@ -46,6 +48,36 @@ class JellyfinFilterOptionsTest {
             assertEquals(answer, listOf(2023, 2019), options.years)
             assertEquals(answer, listOf("R"), options.officialRatings)
         }
+    }
+
+    @Test
+    fun `标签一个媒体库一个媒体库地问，混合的库也问；有一个没读到就算失败`() = runBlocking {
+        val asked = mutableListOf<String>()
+        var broken = ""
+        val api = FakeJellyfinApi { path ->
+            asked += path
+            when (path) {
+                "/UserViews" -> views("movies" to 1, "tvshows" to 2, "music" to 3, null to 4)
+                "/Items/Filters" -> if (broken == "filters") "<html>" else """{"Tags":["标签 ${asked.size}","共有"]}"""
+                else -> ""
+            }
+        }
+        suspend fun tags() = JellyfinFilterOptions(api.clients)
+            .searchFacets(session, TitleFacet.Kind.TAG, null, BrowseKind.ALL_TITLES)
+        val names = (tags() as ServerResult.Success).value.map { it.name }
+        assertEquals(listOf("标签 2", "共有", "标签 3", "标签 4"), names)
+        assertEquals(listOf("/UserViews", "/Items/Filters", "/Items/Filters", "/Items/Filters"), asked)
+        broken = "filters"
+        assertTrue(tags() is ServerResult.Failure)
+    }
+
+    private fun views(vararg types: Pair<String?, Int>) = types.joinToString(
+        ",",
+        """{"Items":[""",
+        """],"TotalRecordCount":${types.size},"StartIndex":0}""",
+    ) { (type, id) ->
+        val collection = type?.let { ""","CollectionType":"$it"""" }.orEmpty()
+        """{"Id":"00000000-0000-0000-0000-00000000000$id","Name":"库 $id","Type":"CollectionFolder"$collection}"""
     }
 
     private companion object {

@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -70,8 +71,14 @@ internal class SearchRun(
             }
             // 只是多出来的两行，不为它们一直等。之后再补上会把别的服务器的结果往下推
             withTimeoutOrNull(EXTRAS_WAIT_MS) { joinAll(matchingPeople, matchingFacets) }
-            val people = matchingPeople.soFar()
-            val extras = matchingFacets.soFar()
+            val people = matchingPeople.soFar { emptyList() }
+            // 别的都没搜到时，不能名单还没读完就说没有：要找的可能正是一个类型。读完的那几份里有了就不再等
+            if (found.rows.isEmpty() && found.failure == null && people.isEmpty()) {
+                withTimeoutOrNull(NOTHING_WAIT_MS) {
+                    while (!matchingFacets.isCompleted && facets.findLoaded(session, query).isEmpty()) delay(LOOK_MS)
+                }
+            }
+            val extras = matchingFacets.soFar { facets.findLoaded(session, query) }
             val content = when {
                 found.rows.isNotEmpty() || people.isNotEmpty() || extras.isNotEmpty() ->
                     SearchContent.Results(found.rows, people, extras)
@@ -95,13 +102,17 @@ internal class SearchRun(
         }
     }
 
-    /** 已经找到的；还没找完就不等了，当作没有。 */
+    /** 找到的；还没找完就不等了，用 [otherwise]。 */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun <T> Deferred<List<T>>.soFar(): List<T> =
-        if (isCompleted) getCompleted() else emptyList<T>().also { cancel() }
+    private fun <T> Deferred<List<T>>.soFar(otherwise: () -> List<T>): List<T> =
+        if (isCompleted) getCompleted() else otherwise().also { cancel() }
 
     private companion object {
-        /** 别的都搜好了还没搜到演职人员和类型时，再等这么久。平时一两百毫秒就有，第一次找类型要读一份名单。 */
+        /** 别的都搜好了还没搜到演职人员和类型时，再等这么久。平时一两百毫秒就有，第一次找类型要等名单。 */
         const val EXTRAS_WAIT_MS = 1_500L
+
+        /** 什么都没搜到、名单还没读完时，最多再等这么久。 */
+        const val NOTHING_WAIT_MS = 15_000L
+        const val LOOK_MS = 250L
     }
 }

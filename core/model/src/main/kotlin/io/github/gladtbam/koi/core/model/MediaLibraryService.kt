@@ -155,12 +155,12 @@ interface SearchLibrary {
     suspend fun searchNames(session: Session, libraryId: String? = null): ServerResult<List<SearchName>>
 
     /**
-     * 服务器上的电影和剧集有哪些类型、制作公司和标签，依次列出，由 Koi 自己按名字和拼音匹配。
-     * [libraryId] 不为 null 时只要这个媒体库里的，[kind] 是它列的是电影还是剧集。
-     * 制作公司和标签读不到时当作没有。
+     * 服务器上的电影和剧集有哪些类型、制作公司或标签（[type]），由 Koi 自己按名字和拼音匹配。
+     * [libraryId] 不为 null 时只要这个媒体库里的，[kind] 是它列的是电影还是剧集。有一部分没读到就算失败。
      */
     suspend fun searchFacets(
         session: Session,
+        type: TitleFacet.Kind,
         libraryId: String? = null,
         kind: BrowseKind = BrowseKind.ALL_TITLES,
     ): ServerResult<List<TitleFacet>>

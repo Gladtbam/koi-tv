@@ -13,7 +13,8 @@ import kotlinx.coroutines.withContext
  * 媒体库页打开时用哪种排序、筛选和布局，选了以后记不记。
  *
  * 媒体库用上次选的。看同类的页面（[facet]）和从首页的一行打开的（[opened]），布局跟着所在的媒体库，
- * 排序和筛选每次都从默认的、那一行的开始，改了也不影响媒体库的。
+ * 排序和筛选每次都从默认的、那一行的开始，改了也不影响媒体库的。从首页打开的不把合集合成一张：合集按它自己的日期排，
+ * 老合集里新加的电影就不在前面了，和那一行对不上。
  */
 internal class LibraryViewMemory(
     private val sessions: SessionRepository,
@@ -34,7 +35,7 @@ internal class LibraryViewMemory(
             start.filter,
             view.layout,
             start.reversed,
-            groupCollections = view.groupCollections.takeIf { facet == null },
+            groupCollections = if (opened != null) false else null,
         )
     }
 
