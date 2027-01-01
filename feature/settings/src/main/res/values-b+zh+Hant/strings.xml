@@ -801,6 +801,18 @@
     <string name="storage_subtitles_detail">只存在電視上，不影響伺服器上的字幕</string>
     <string name="storage_screenshots">截圖</string>
     <string name="storage_screenshots_detail">播放時擷取的畫面，保留 7 天後自動刪除</string>
+    <string name="screenshots_detail">檢視和刪除播放時擷取的畫面</string>
+    <string name="screenshots_none">還沒有截圖。播放時可以在控制列的「更多」中截圖，也可以在「遙控器按鍵」中把截圖設到一個按鍵上</string>
+    <plurals name="screenshots_count">
+        <item quantity="other">%1$d 張截圖</item>
+    </plurals>
+    <string name="screenshots_note">只儲存在電視上，7 天後自動刪除</string>
+    <string name="screenshots_position">%1$d / %2$d</string>
+    <string name="screenshots_keys">左右鍵翻看，確定鍵刪除</string>
+    <string name="screenshots_keys_single">確定鍵刪除</string>
+    <string name="screenshots_delete_title">刪除這張截圖？</string>
+    <string name="screenshots_delete_cancel">取消</string>
+    <string name="screenshots_delete">刪除</string>
     <string name="storage_confirm">再按一次確定鍵清除</string>
     <string name="storage_clearing">正在清除…</string>
 

@@ -220,7 +220,7 @@
         <item quantity="one">%1$d screenshot</item>
         <item quantity="other">%1$d screenshots</item>
     </plurals>
-    <string name="player_screenshots_note">Screenshots stay on the TV and are deleted after 7 days</string>
+    <string name="player_screenshots_note">Screenshots stay on the TV and are deleted after 7 days. To view and delete them on the TV, go to \"Settings → About → Screenshots\"</string>
     <string name="player_screenshots_page_failed">Couldn\'t open the page</string>
     <string name="player_child_lock">Child lock</string>
     <string name="player_child_lock_detail">Playback goes on, the remote stops working</string>

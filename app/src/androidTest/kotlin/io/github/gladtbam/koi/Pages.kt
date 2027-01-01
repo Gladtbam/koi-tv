@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.screensaver.ScreensaverSettingsScreen
+import io.github.gladtbam.koi.feature.settings.screenshots.ScreenshotsScreen
 import io.github.gladtbam.koi.feature.settings.search.SettingsSearchScreen
 import io.github.gladtbam.koi.feature.settings.server.CustomHeadersScreen
 import io.github.gladtbam.koi.feature.settings.server.EncryptedDnsScreen
@@ -50,6 +51,7 @@ internal val PAGES: List<Pair<String, @Composable () -> Unit>> = listOf(
     "导出和导入" to { SettingsTransferScreen() },
     "设备能力" to { DeviceCapabilitiesScreen() },
     "声音测试" to { SoundTestScreen() },
+    "截图" to { ScreenshotsScreen() },
     "存储占用" to { StorageScreen() },
     "屏保" to { ScreensaverSettingsScreen(onPreview = {}) },
     "开源许可" to { LicensesScreen(onOpen = {}) },

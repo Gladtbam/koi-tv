@@ -51,6 +51,24 @@ class ScreenshotsTest {
     }
 
     @Test
+    fun `在电视上看时新的在前面，放了太久的不列，可以单独删一张`() = runTest {
+        save()
+        now += Screenshots.MAX_AGE_MILLIS
+        save()
+        now += 1_000
+        save()
+        val shots = screenshots.all()
+        assertEquals(listOf(now, now - 1_000), shots.map { it.takenAtMillis })
+
+        screenshots.delete(shots.first())
+        assertEquals(shots.drop(1), screenshots.all())
+        assertEquals(1, screenshots.count.value)
+        // 已经不在了的再删一次也没事
+        screenshots.delete(shots.first())
+        assertEquals(1, screenshots.count.value)
+    }
+
+    @Test
     fun `总大小有上限，刚截的那张再大也留着`() = runTest {
         save()
         now += 1_000

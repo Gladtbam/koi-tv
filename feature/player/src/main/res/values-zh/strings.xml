@@ -218,7 +218,7 @@
     <plurals name="player_screenshots_count">
         <item quantity="other">共 %1$d 张</item>
     </plurals>
-    <string name="player_screenshots_note">截图只保存在电视上，7 天后自动删除</string>
+    <string name="player_screenshots_note">截图只保存在电视上，7 天后自动删除。在电视上可以到“设置 → 关于 → 截图”中查看和删除</string>
     <string name="player_screenshots_page_failed">无法打开网页</string>
     <string name="player_child_lock">童锁</string>
     <string name="player_child_lock_detail">继续播放，遥控器不再起作用</string>

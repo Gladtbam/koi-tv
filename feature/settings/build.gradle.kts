@@ -76,6 +76,7 @@ dependencies {
     // 设备能力页：能解码哪些格式，和播放时用同一套判断
     implementation(projects.player.engine)
 
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.coil.compose)

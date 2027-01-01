@@ -813,6 +813,19 @@
     <string name="storage_subtitles_detail">Stored only on this TV. Subtitles on the server aren\'t affected</string>
     <string name="storage_screenshots">Screenshots</string>
     <string name="storage_screenshots_detail">Taken while watching. Deleted automatically after 7 days</string>
+    <string name="screenshots_detail">View and delete the pictures you took during playback</string>
+    <string name="screenshots_none">No screenshots yet. During playback, take one under \"More\" in the player controls, or set a button for it in \"Remote buttons\"</string>
+    <plurals name="screenshots_count">
+        <item quantity="one">%1$d screenshot</item>
+        <item quantity="other">%1$d screenshots</item>
+    </plurals>
+    <string name="screenshots_note">Kept on this TV only and deleted after 7 days</string>
+    <string name="screenshots_position">%1$d of %2$d</string>
+    <string name="screenshots_keys">Left and Right: next picture. OK: delete</string>
+    <string name="screenshots_keys_single">OK: delete</string>
+    <string name="screenshots_delete_title">Delete this screenshot?</string>
+    <string name="screenshots_delete_cancel">Cancel</string>
+    <string name="screenshots_delete">Delete</string>
     <string name="storage_confirm">Press OK again to clear</string>
     <string name="storage_clearing">Clearing…</string>
 

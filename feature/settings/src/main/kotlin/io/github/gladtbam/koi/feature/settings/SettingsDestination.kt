@@ -24,6 +24,7 @@ enum class SettingsDestination {
     REMOTE_KEYS,
     DEVICE,
     DOWNLOAD_MIRROR,
+    SCREENSHOTS,
     STORAGE,
     TRANSFER,
     PRIVACY_POLICY,

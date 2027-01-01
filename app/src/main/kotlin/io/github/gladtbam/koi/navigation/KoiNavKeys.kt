@@ -122,6 +122,10 @@ data object DeviceCapabilitiesKey : NavKey
 @Serializable
 data object SoundTestKey : NavKey
 
+/** 播放时截的图，从设置页打开。 */
+@Serializable
+data object ScreenshotsKey : NavKey
+
 /** 存储占用，从设置页打开。 */
 @Serializable
 data object StorageKey : NavKey

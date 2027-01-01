@@ -33,6 +33,7 @@ import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.PhoneLoginKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.ScreensaverSettingsKey
+import io.github.gladtbam.koi.navigation.ScreenshotsKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
 import io.github.gladtbam.koi.navigation.ServerProxyKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
@@ -153,6 +154,7 @@ internal fun SettingsDestination.navKey(): NavKey = when (this) {
     SettingsDestination.DEVICE -> DeviceCapabilitiesKey
     SettingsDestination.DOWNLOAD_MIRROR -> DownloadMirrorKey
     SettingsDestination.ENCRYPTED_DNS -> EncryptedDnsKey
+    SettingsDestination.SCREENSHOTS -> ScreenshotsKey
     SettingsDestination.STORAGE -> StorageKey
     SettingsDestination.TRANSFER -> SettingsTransferKey
     SettingsDestination.PRIVACY_POLICY -> LegalDocumentKey(LegalDocument.PRIVACY)

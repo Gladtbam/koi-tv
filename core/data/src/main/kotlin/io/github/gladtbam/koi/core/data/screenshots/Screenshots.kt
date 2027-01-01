@@ -17,8 +17,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
+/** 一张截图，[takenAtMillis] 是什么时候截的。 */
+data class Screenshot(val file: File, val takenAtMillis: Long)
+
+/** 在电视上看和删除截图。 */
+interface ScreenshotAlbum {
+    /** 新的在前面；放了太久的先删掉。 */
+    suspend fun all(): List<Screenshot>
+
+    suspend fun delete(screenshot: Screenshot)
+}
+
 /**
- * 播放时截的图。放在缓存目录里，用手机从局域网网页取走（[ScreenshotServer]）；电视上没有相册，不往系统的图片目录里放。
+ * 播放时截的图。放在缓存目录里，在设置里看（[ScreenshotAlbum]），或者用手机从局域网网页取走（[ScreenshotServer]）；
+ * 电视上没有相册，不往系统的图片目录里放。
  *
  * 只留最近的：超过 [MAX_COUNT] 张、[MAX_TOTAL_BYTES] 或者 [MAX_AGE_MILLIS] 的删掉。文件名只有时间，不写片名。
  */
@@ -27,7 +39,7 @@ class Screenshots internal constructor(
     private val dir: File,
     private val now: () -> Long = System::currentTimeMillis,
     private val freeBytes: (File) -> Long = File::getUsableSpace,
-) {
+) : ScreenshotAlbum {
     @Inject
     constructor(@ApplicationContext context: Context) : this(File(context.cacheDir, "screenshots"))
 
@@ -69,6 +81,19 @@ class Screenshots internal constructor(
 
     /** 叫 [name] 的那张；没有时为 null。只在列出来的里面找，网页上来的名字再怪也读不到别的文件。 */
     internal fun find(name: String): File? = list().firstOrNull { it.name == name }
+
+    override suspend fun all(): List<Screenshot> = withContext(Dispatchers.IO) {
+        trim()
+        list().map { Screenshot(it, it.lastModified()) }
+    }
+
+    override suspend fun delete(screenshot: Screenshot): Unit = withContext(Dispatchers.IO) { remove(screenshot.file) }
+
+    @Synchronized
+    private fun remove(file: File) {
+        file.delete()
+        _count.value = files().size
+    }
 
     /** 占多少字节，读文件，在后台线程上调用。 */
     fun sizeBytes(): Long = files().sumOf { it.length() }

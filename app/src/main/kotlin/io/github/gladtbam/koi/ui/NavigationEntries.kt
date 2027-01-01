@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.screensaver.ScreensaverSettingsScreen
+import io.github.gladtbam.koi.feature.settings.screenshots.ScreenshotsScreen
 import io.github.gladtbam.koi.feature.settings.search.SettingsSearchScreen
 import io.github.gladtbam.koi.feature.settings.server.CustomHeadersScreen
 import io.github.gladtbam.koi.feature.settings.server.EncryptedDnsScreen
@@ -50,6 +51,7 @@ import io.github.gladtbam.koi.navigation.LoginProxyKey
 import io.github.gladtbam.koi.navigation.PhoneLoginKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.ScreensaverSettingsKey
+import io.github.gladtbam.koi.navigation.ScreenshotsKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
 import io.github.gladtbam.koi.navigation.ServerProxyKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
@@ -137,6 +139,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
     entry<SettingsTransferKey> { SettingsTransferScreen() }
     entry<DeviceCapabilitiesKey> { DeviceCapabilitiesScreen() }
     entry<SoundTestKey> { SoundTestScreen() }
+    entry<ScreenshotsKey> { ScreenshotsScreen() }
     entry<StorageKey> { StorageScreen() }
     entry<LicensesKey> {
         LicensesScreen(onOpen = { backStack.openOnce(LicenseKey(it)) })

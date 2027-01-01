@@ -124,6 +124,7 @@ internal class AboutLink(val destination: SettingsDestination, val title: Int, v
 
 internal val ABOUT_LINKS = listOf(
     AboutLink(SettingsDestination.DEVICE, R.string.settings_device, R.string.settings_device_detail),
+    AboutLink(SettingsDestination.SCREENSHOTS, R.string.storage_screenshots, R.string.screenshots_detail),
     AboutLink(SettingsDestination.STORAGE, R.string.settings_storage, R.string.settings_storage_detail),
     AboutLink(SettingsDestination.TRANSFER, R.string.settings_transfer, R.string.settings_transfer_detail),
     AboutLink(
