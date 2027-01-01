@@ -19,7 +19,8 @@ import org.junit.Test
 class ServerDowntimeTest {
     private val session = MutableStateFlow<Session?>(testSession)
     private val changes = MutableSharedFlow<ServerChange>()
-    private val downtime = ServerDowntime(session, changes)
+    private var ready = true
+    private val downtime = ServerDowntime(session, changes, isReady = { ready })
 
     private suspend fun TestScope.receive(change: ServerChange) {
         changes.emit(change)
@@ -46,6 +47,34 @@ class ServerDowntimeTest {
         assertEquals(2, downtime.connections.value)
         assertEquals(ServerDown.RESTARTING, downtime.down.value)
         advanceTimeBy(ServerDowntime.SETTLE_MS + 1)
+        assertNull(downtime.down.value)
+    }
+
+    @Test
+    fun `连上了但还答不上来时，等它准备好才让页面重试`() = runTest {
+        start()
+        receive(ServerChange.GoingDown(ServerDown.RESTARTING))
+        ready = false
+        receive(ServerChange.Connected)
+        advanceTimeBy(60_000)
+        assertEquals(0, downtime.connections.value)
+        assertEquals(ServerDown.RESTARTING, downtime.down.value)
+
+        ready = true
+        advanceTimeBy(ServerDowntime.POLL_MS + 1)
+        assertEquals(1, downtime.connections.value)
+        advanceTimeBy(ServerDowntime.SETTLE_MS + 1)
+        assertNull(downtime.down.value)
+    }
+
+    @Test
+    fun `一直答不上来时不无限等下去`() = runTest {
+        start()
+        receive(ServerChange.GoingDown(ServerDown.RESTARTING))
+        ready = false
+        receive(ServerChange.Connected)
+        advanceTimeBy(ServerDowntime.EXPIRE_MS + ServerDowntime.SETTLE_MS + 1)
+        assertEquals(1, downtime.connections.value)
         assertNull(downtime.down.value)
     }
 
