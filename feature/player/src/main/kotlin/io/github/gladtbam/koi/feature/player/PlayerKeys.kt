@@ -139,7 +139,7 @@ internal class PlayerKeys(
     fun closeKeyHelp() {
         if (!overlays.keyHelp) return
         overlays.keyHelp = false
-        actions.closeKeyHelp()
+        actions.keyHelp.close()
     }
 
     /** 音量键这类归系统管的键；返回键虽然也归系统，这里要自己处理。 */

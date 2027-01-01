@@ -69,8 +69,10 @@ class PlayerKeysTest {
                 log += "awake"
             }
         }
-        override fun closeKeyHelp() {
-            log += "helpRead"
+        override val keyHelp = object : KeyHelpActions by unused() {
+            override fun close() {
+                log += "helpRead"
+            }
         }
         override fun selectSubtitle(index: Int?) {
             log += "subtitle $index"

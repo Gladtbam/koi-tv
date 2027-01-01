@@ -36,7 +36,6 @@ import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleUploadServer
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
-import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaVersion
@@ -52,7 +51,6 @@ import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.player.engine.PlayerTrack
-import io.github.gladtbam.koi.player.engine.PreloadedVideo
 import io.github.gladtbam.koi.player.engine.selectAudioTrack
 import io.github.gladtbam.koi.player.engine.selectSubtitleTrack
 import kotlinx.coroutines.CoroutineScope
@@ -93,11 +91,11 @@ class PlayerViewModel @AssistedInject constructor(
     private val localSubtitles: LocalSubtitles,
     private val subtitleUploads: SubtitleUploadServer,
     telemetry: Telemetry,
-    private val versionChooser: VersionChooser,
+    versionChooser: VersionChooser,
     private val itemPreparer: ItemPreparer,
     private val collectionIndex: CollectionIndex,
     private val afterPlay: AfterPlay,
-    private val keyHelp: PlayerKeyHelp,
+    playerKeyHelp: PlayerKeyHelp,
     private val parallelLoading: ParallelLoadingSetting,
     playPlans: PlayPlans.Factory,
     playbackReporting: PlaybackReporting.Factory,
@@ -231,7 +229,7 @@ class PlayerViewModel @AssistedInject constructor(
             player != null && !ending.endsHere &&
                 NextEpisodePreload.isTime(player.currentPosition, player.bufferedPosition, player.duration)
         },
-        preloadVideo = ::preloadVideo,
+        preloadVideo = NextVideoPreload(versionChooser, sourceChooser, plans, playbackService, playerFactory)::load,
     )
 
     /** 换到别的条目都从这里走，播放队列也在里面。 */
@@ -632,18 +630,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 跟着一起看的组、组在等有人缓冲好时为 true。 */
     val groupWaiting: StateFlow<Boolean> = group.waiting
 
-    /** 第一次播放时先暂停、显示按键说明，返回 true。一起看、开着童锁时不停下来，留到下次播放。 */
-    override fun openKeyHelp(): Boolean {
-        if (keyHelp.seen || group.following || childLock.active.value) return false
-        pause()
-        return true
-    }
-
-    /** 看过按键说明了，接着播放。 */
-    override fun closeKeyHelp() {
-        keyHelp.seen = true
-        play()
-    }
+    override val keyHelp: KeyHelpActions = KeyHelpPause(playerKeyHelp::seen, group, childLock, playback = this)
 
     /** 播放中断网、正在重新连接。 */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -754,14 +741,6 @@ class PlayerViewModel @AssistedInject constructor(
     override fun playPreviousEpisode() = switcher.previous()
 
     override fun playSeasonEpisode(episode: MediaItem) = ending.playEpisode(episode)
-
-    /** 下一项 [detail] 能直接播放时，提前读它的视频开头。 */
-    private suspend fun preloadVideo(session: Session, detail: ItemDetail): PreloadedVideo? {
-        val version = versionChooser.choose(session, detail, plans.quality, plans.qualityPicked) ?: return null
-        if (!sourceChooser.playsDirectly(plans.ahead(session, detail, version))) return null
-        val source = playbackService.directPlaySource(session, detail.item.id, version)
-        return playerFactory.preload(source.url, session.server.baseUrl, source.headers, version.bitrate)
-    }
 
     private fun onDisplaySettled(result: FrameRateSwitch?) {
         playPause.show()

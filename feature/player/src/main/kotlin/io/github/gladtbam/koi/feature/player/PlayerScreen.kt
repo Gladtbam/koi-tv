@@ -398,7 +398,7 @@ private fun ShowKeyHelp(
     val currentState by rememberUpdatedState(state)
     LaunchedEffect(Unit) {
         snapshotFlow { currentState.isPlaying && !currentState.isBuffering }.first { it }
-        if (!actions.openKeyHelp()) return@LaunchedEffect
+        if (!actions.keyHelp.open()) return@LaunchedEffect
         overlays.keyHelp = true
         overlays.controls = false
         snapshotFlow { currentState.isPlaying }.first { !it }

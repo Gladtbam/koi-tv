@@ -153,6 +153,8 @@ interface PlayerActions : PlaybackActions {
 
     val sleep: SleepActions
 
+    val keyHelp: KeyHelpActions
+
     /** 开童锁，见 [ChildLock]。暂停着的接着播。 */
     fun lockForChild()
 
@@ -165,12 +167,6 @@ interface PlayerActions : PlaybackActions {
 
     /** 把诊断报告（纯文本）传到服务器的日志里。 */
     fun uploadDiagnostics(report: String)
-
-    /** 第一次播放时先暂停、显示按键说明，返回 true。 */
-    fun openKeyHelp(): Boolean
-
-    /** 看过按键说明了，接着播放。 */
-    fun closeKeyHelp()
 
     /** 第 [thumbnailIndex] 张拖动预览缩略图；没有或者取不到时为 null。 */
     suspend fun thumbnail(thumbnailIndex: Int): ImageBitmap?
