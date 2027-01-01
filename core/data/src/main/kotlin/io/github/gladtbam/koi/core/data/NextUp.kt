@@ -56,4 +56,13 @@ class NextUp @Inject constructor(
             events.onUserDataChanged(seriesId)
         }
     }
+
+    /** 用户改了主意，重新列出 [seriesId] 这部剧。 */
+    fun restore(seriesId: String) {
+        scope.launch {
+            val session = sessions.activeSession.first() ?: return@launch
+            store.update(session.key) { all -> all.filterNot { it.seriesId == seriesId } }
+            events.onUserDataChanged(seriesId)
+        }
+    }
 }

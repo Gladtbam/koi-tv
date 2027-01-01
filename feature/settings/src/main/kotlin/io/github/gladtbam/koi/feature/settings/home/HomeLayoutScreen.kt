@@ -6,9 +6,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -25,18 +27,16 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.ui.ActionListItem
-import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.SwitchListItem
-import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
-import io.github.gladtbam.koi.feature.settings.RenameDialog
 import io.github.gladtbam.koi.feature.settings.SectionTitle
 import io.github.gladtbam.koi.feature.settings.SettingsListPage
 
@@ -45,8 +45,13 @@ import io.github.gladtbam.koi.feature.settings.SettingsListPage
  * 侧栏的媒体库按确认键切换显示。
  */
 @Composable
-fun HomeLayoutScreen(modifier: Modifier = Modifier, viewModel: HomeLayoutViewModel = hiltViewModel()) {
+fun HomeLayoutScreen(
+    modifier: Modifier = Modifier,
+    viewModel: HomeLayoutViewModel = hiltViewModel(),
+    droppedSeries: DroppedSeriesViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val dropped by droppedSeries.series.collectAsStateWithLifecycle()
     HomeLayoutContent(
         state = state,
         onRowAction = viewModel::onRowAction,
@@ -57,6 +62,8 @@ fun HomeLayoutScreen(modifier: Modifier = Modifier, viewModel: HomeLayoutViewMod
         onReset = viewModel::reset,
         onRetry = viewModel::retry,
         modifier = modifier,
+        dropped = dropped,
+        onRestoreSeries = droppedSeries::restore,
     )
 }
 
@@ -71,12 +78,17 @@ internal fun HomeLayoutContent(
     onReset: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 从“接下来”移出的剧。 */
+    dropped: List<MediaItem> = emptyList(),
+    onRestoreSeries: (id: String) -> Unit = {},
 ) {
     val focusMemory = rememberFocusMemory()
     // 读不到时焦点要放到“重试”上，按下重试后它又会消失
     RestoreFocusEffect(focusMemory, state::class)
     var editing by remember { mutableStateOf<String?>(null) }
-    var renaming by remember { mutableStateOf<HomeRowItem?>(null) }
+    // 全部重新列出以后这一行还在：焦点在它上面
+    var everDropped by rememberSaveable { mutableStateOf(false) }
+    if (dropped.isNotEmpty()) SideEffect { everDropped = true }
     val listState = rememberLazyListState()
     val order = (state as? HomeLayoutUiState.Ready)?.rows?.map { it.key }
     var focusAfterRemoval by remember { mutableStateOf<String?>(null) }
@@ -134,53 +146,30 @@ internal fun HomeLayoutContent(
                 onStartLibraryChange = onStartLibraryChange,
                 onReset = onReset,
                 rowModifier = { if (it == focusAfterRemoval) Modifier.focusRequester(removalFocus) else Modifier },
+                droppedRow = {
+                    if (everDropped || dropped.isNotEmpty()) {
+                        item(key = "dropped") {
+                            DroppedSeriesRow(
+                                dropped,
+                                onRestoreSeries,
+                                Modifier.restorableFocus(focusMemory, key = "dropped"),
+                            )
+                        }
+                    }
+                },
             )
         }
     }
 
-    val ready = state as? HomeLayoutUiState.Ready
-    val editingIndex = ready?.rows?.indexOfFirst { it.key == editing } ?: -1
-    if (ready != null && editingIndex >= 0) {
-        val row = ready.rows[editingIndex]
-        ChoicePanel(
-            title = rowName(row),
-            options = row.actions,
-            isSelected = { false },
-            label = { actionLabel(it, row.shown) },
-            onSelect = {
-                // 这一行没了以后，焦点交给顶上它位置的那一行
-                if (it == HomeRowAction.REMOVE) {
-                    focusAfterRemoval = (ready.rows.getOrNull(editingIndex + 1) ?: ready.rows[editingIndex - 1]).key
-                }
-                if (it == HomeRowAction.RENAME) {
-                    editing = null
-                    renaming = row
-                } else {
-                    onRowAction(row.key, it)
-                }
-            },
-            onDismiss = { editing = null },
-            description = joinWithDot(
-                listOf(
-                    stringResource(R.string.home_layout_position, editingIndex + 1, ready.rows.size),
-                    stringResource(if (row.shown) R.string.home_layout_shown else R.string.home_layout_hidden),
-                ),
-            ),
-            // 留着面板可以连续移动；后面不变暗，看得到这一行移到了哪
-            closeOnSelect = false,
-            dimBehind = false,
-            showSelection = false,
-        )
-    }
-    renaming?.let { row ->
-        RenameDialog(
-            name = row.name.orEmpty(),
-            placeholder = row.name.orEmpty(),
-            onSave = {
-                onRenameRow(row.key, it)
-                renaming = null
-            },
-            onDismiss = { renaming = null },
+    (state as? HomeLayoutUiState.Ready)?.let { ready ->
+        HomeRowPanel(
+            rows = ready.rows,
+            editing = editing,
+            onAction = onRowAction,
+            onRename = onRenameRow,
+            // 这一行没了以后，焦点交给顶上它位置的那一行
+            onRemoving = { focusAfterRemoval = it },
+            onClose = { editing = null },
         )
     }
 }
@@ -194,6 +183,7 @@ private fun LazyListScope.readyItems(
     onStartLibraryChange: (id: String?) -> Unit,
     onReset: () -> Unit,
     rowModifier: (key: String) -> Modifier,
+    droppedRow: LazyListScope.() -> Unit,
 ) {
     item(key = "rows-title") { SectionTitle(stringResource(R.string.home_layout_rows)) }
     items(state.rows, key = { "row/" + it.key }) { row ->
@@ -216,6 +206,7 @@ private fun LazyListScope.readyItems(
             supportingContent = { Text(stringResource(R.string.home_layout_merge_next_up_detail)) },
         )
     }
+    droppedRow()
     if (state.libraries.isNotEmpty()) {
         item(key = "sidebar-title") { SectionTitle(stringResource(R.string.home_layout_sidebar)) }
         items(state.libraries, key = { "library/" + it.id }) { library ->
@@ -256,29 +247,6 @@ private fun LazyListScope.readyItems(
         )
     }
 }
-
-@Composable
-private fun rowName(row: HomeRowItem): String = when (row.kind) {
-    HomeRowKind.CONTINUE_WATCHING -> stringResource(R.string.home_layout_row_continue_watching)
-    HomeRowKind.NEXT_UP -> stringResource(R.string.home_layout_row_next_up)
-    HomeRowKind.FAVORITES -> stringResource(R.string.home_layout_row_favorites)
-    HomeRowKind.SUGGESTIONS -> stringResource(R.string.home_layout_row_suggestions)
-    HomeRowKind.LATEST -> stringResource(R.string.home_layout_row_latest, row.name.orEmpty())
-    HomeRowKind.CUSTOM -> row.name.orEmpty()
-}
-
-@Composable
-private fun actionLabel(action: HomeRowAction, shown: Boolean): String = stringResource(
-    when (action) {
-        HomeRowAction.TOGGLE -> if (shown) R.string.home_layout_action_hide else R.string.home_layout_action_show
-        HomeRowAction.MOVE_UP -> R.string.home_layout_action_up
-        HomeRowAction.MOVE_DOWN -> R.string.home_layout_action_down
-        HomeRowAction.MOVE_TOP -> R.string.home_layout_action_top
-        HomeRowAction.MOVE_BOTTOM -> R.string.home_layout_action_bottom
-        HomeRowAction.RENAME -> R.string.account_names_rename
-        HomeRowAction.REMOVE -> R.string.home_layout_action_remove
-    },
-)
 
 @Preview(device = "id:tv_1080p")
 @Composable

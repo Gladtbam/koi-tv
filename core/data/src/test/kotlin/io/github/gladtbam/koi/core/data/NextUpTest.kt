@@ -77,6 +77,20 @@ class NextUpTest {
     }
 
     @Test
+    fun `移出以后改了主意，重新列出，页面马上刷新`() = runTest {
+        server(episode("a", 3), episode("b", 5))
+        nextUp.drop(episode("a", 3))
+        nextUp.drop(episode("b", 5))
+        val refreshed = mutableListOf<RefreshCause>()
+        val job = scope.launch { events.refreshes.collect { refreshed += it } }
+        nextUp.restore("a")
+        assertEquals(listOf("a3"), ids())
+        assertEquals(listOf("b"), dropped())
+        assertEquals(1, refreshed.size)
+        job.cancel()
+    }
+
+    @Test
     fun `又看了一集、服务器改列后一集时恢复，以后也不再去掉`() = runTest {
         nextUp.drop(episode("a", 5))
         server(episode("a", 6))
