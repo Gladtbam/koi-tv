@@ -6,7 +6,7 @@ import java.io.ByteArrayOutputStream
  * PGS 字幕的 .sup 文件是一串段，每段前面有 13 字节的头："PG"、4 字节 PTS、4 字节 DTS（都按 90 kHz 计）、
  * 1 字节段类型、2 字节段长度。一组画面（display set）从 PCS 段开始，到 END 段结束。
  *
- * Matroska 里的 PGS 样本就是一组画面里的各段去掉 "PG" 和两个时间戳，Media3 的 PgsParser 认的也是这个格式。
+ * Matroska 里的 PGS 样本就是一组画面里的各段去掉 "PG" 和两个时间戳，[PgsDecoder] 认的就是这个格式。
  */
 internal object SupFormat {
     const val HEADER_SIZE = 13
@@ -29,12 +29,18 @@ internal object SupFormat {
         return SegmentHeader(timeUs = pts * 100 / 9, type = type, size = size)
     }
 
+    /** PCS 段的内容 [payload] 说这组画面自带全部图片，不用前面的。 */
+    fun startsAfresh(payload: ByteArray): Boolean = payload.size > STATE_OFFSET &&
+        payload[STATE_OFFSET].toInt() and (PgsDecoder.EPOCH_START or PgsDecoder.ACQUISITION_POINT) != 0
+
+    private const val STATE_OFFSET = 7
+
     private fun hasMagic(header: ByteArray) = header[0] == 'P'.code.toByte() && header[1] == 'G'.code.toByte()
 
     private fun ByteArray.u8(index: Int): Long = this[index].toLong() and 0xFF
 }
 
-/** 一组画面：开始时间、PCS 段头在文件里的位置，以及去掉 13 字节头、交给 PgsParser 的数据。 */
+/** 一组画面：开始时间、PCS 段头在文件里的位置，以及去掉 13 字节头、交给 [PgsDecoder] 的数据。 */
 internal class SupDisplaySet(val timeUs: Long, val position: Long, val data: ByteArray)
 
 /** 把一段段的数据拼成一组组画面。 */

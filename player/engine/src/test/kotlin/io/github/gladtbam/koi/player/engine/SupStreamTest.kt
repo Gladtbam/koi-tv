@@ -133,4 +133,13 @@ class SupStreamTest {
         assertEquals(1_000_000L to 100L, index.seekPoint(1_500_000))
         assertEquals(3_000_000L to 300L, index.seekPoint(3_000_000))
     }
+
+    @Test
+    fun `只有自带全部图片的一组才能当跳转的起点`() {
+        fun composition(state: Int) = byteArrayOf(7, 0x80.toByte(), 4, 0x38, 0x10, 0, 1, state.toByte(), 0, 0, 0)
+        assertTrue(SupFormat.startsAfresh(composition(0x80)))
+        assertTrue(SupFormat.startsAfresh(composition(0x40)))
+        assertFalse(SupFormat.startsAfresh(composition(0)))
+        assertFalse(SupFormat.startsAfresh(byteArrayOf(7)))
+    }
 }

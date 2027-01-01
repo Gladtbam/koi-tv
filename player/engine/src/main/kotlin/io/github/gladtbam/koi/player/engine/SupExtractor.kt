@@ -16,10 +16,9 @@ import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.text.CueEncoder
 import androidx.media3.extractor.text.SubtitleExtractor
 import androidx.media3.extractor.text.SubtitleParser
-import androidx.media3.extractor.text.pgs.PgsParser
 
 /**
- * 外挂的 PGS 字幕（.sup 文件）。Media3 没有 .sup 的解析器，这里一组组读出画面，用 Media3 的 [PgsParser] 解码，
+ * 外挂的 PGS 字幕（.sup 文件）。Media3 没有 .sup 的解析器，这里一组组读出画面，用 [KoiPgsParser] 解码，
  * 再交给为这条外挂字幕预先声明的轨道（[declared]，见 [ExternalSubtitleOutput]）。
  *
  * 两种来源：服务器上本来就是 .sup 的外挂字幕；以及 Jellyfin 的 ASS 字幕插件把外挂 ASS 预先渲染成 .sup 返回，
@@ -35,7 +34,8 @@ internal class SupExtractor(private val declared: Format, private val onRecogniz
     private val header = ByteArray(SupFormat.HEADER_SIZE)
     private val assembler = SupDisplaySetAssembler()
     private val index = SupSeekIndex()
-    private val parser = GuardedSubtitleParser(PgsParser(), isPgs = true)
+    private val pgs = KoiPgsParser()
+    private val parser = GuardedSubtitleParser(pgs)
     private val cueEncoder = CueEncoder()
     private var trackOutput: TrackOutput? = null
 
@@ -58,7 +58,7 @@ internal class SupExtractor(private val declared: Format, private val onRecogniz
                 Format.Builder()
                     .setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES)
                     .setCodecs(MimeTypes.APPLICATION_PGS)
-                    // 和 PgsParser 一样：新的一组画面替换上一组
+                    // 和 [KoiPgsParser] 一样：新的一组画面替换上一组
                     .setCueReplacementBehavior(Format.CUE_REPLACEMENT_BEHAVIOR_REPLACE)
                     .build(),
             )
@@ -74,7 +74,12 @@ internal class SupExtractor(private val declared: Format, private val onRecogniz
         val segment = SupFormat.parseHeader(header) ?: return endOfInput()
         val payload = ByteArray(segment.size)
         input.readFully(payload, 0, payload.size)
-        if (segment.type == SupFormat.SEGMENT_PCS) index.add(segment.timeUs, position)
+        // 接着用前面图片的那几组不能当起点，从那里读起什么都画不出来
+        if (segment.type == SupFormat.SEGMENT_PCS &&
+            SupFormat.startsAfresh(payload)
+        ) {
+            index.add(segment.timeUs, position)
+        }
         assembler.add(segment, position, payload)?.let(::onDisplaySet)
         return Extractor.RESULT_CONTINUE
     }
@@ -82,6 +87,7 @@ internal class SupExtractor(private val declared: Format, private val onRecogniz
     override fun seek(position: Long, timeUs: Long) {
         assembler.reset()
         pending = null
+        pgs.reset()
         seekTargetUs = timeUs
     }
 
@@ -101,7 +107,10 @@ internal class SupExtractor(private val declared: Format, private val onRecogniz
 
     private fun output(set: SupDisplaySet, durationUs: Long) {
         // 同一时刻的几组只有最后一组看得到；目标时间之前就结束的不用解码
-        if (durationUs <= 0 || set.timeUs + durationUs < seekTargetUs) return
+        if (durationUs <= 0 || set.timeUs + durationUs < seekTargetUs) {
+            pgs.skip(set.data)
+            return
+        }
         val cues = decode(set) ?: return
         // 清屏的那组没有画面，下一组开始前上一组已经结束了，不用交出去
         if (cues.isEmpty()) return

@@ -45,10 +45,9 @@ internal class KoiAssSubtitleParserFactory(private val assHandler: AssHandler) :
     override fun create(format: Format): SubtitleParser {
         when (format.sampleMimeType) {
             MimeTypes.TEXT_SSA -> Unit
-            MimeTypes.APPLICATION_PGS -> return GuardedSubtitleParser(defaults.create(format), isPgs = true)
+            MimeTypes.APPLICATION_PGS -> return GuardedSubtitleParser(KoiPgsParser())
             MimeTypes.APPLICATION_VOBSUB, MimeTypes.APPLICATION_DVBSUBS -> return GuardedSubtitleParser(
                 defaults.create(format),
-                isPgs = false,
             )
             else -> return defaults.create(format)
         }
