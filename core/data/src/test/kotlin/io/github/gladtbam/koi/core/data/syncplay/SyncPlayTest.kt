@@ -81,9 +81,12 @@ class SyncPlayTest {
 
         override suspend fun pause(session: Session) = done("pause")
 
-        override suspend fun unpause(session: Session) = done("unpause")
+        override suspend fun unpause(session: Session) = playback("unpause")
 
-        override suspend fun seek(session: Session, positionMillis: Long) = done("seek $positionMillis")
+        override suspend fun seek(session: Session, positionMillis: Long) = playback("seek $positionMillis")
+
+        private fun playback(request: String): ServerResult<Unit> =
+            done(request).let { success -> playbackError?.let { ServerResult.Failure(it) } ?: success }
 
         override suspend fun nextItem(session: Session, playlistItemId: String) = done("next $playlistItemId")
 
@@ -105,7 +108,18 @@ class SyncPlayTest {
             playlistItemId: String,
         ) = done("ready $playlistItemId")
 
-        override suspend fun ping(session: Session, pingMillis: Long) = ServerResult.Success(Unit)
+        /** 报延迟的请求怎么失败；为 null 时成功。 */
+        var pingError: ServerError? = null
+        var pings = 0
+
+        /** 服务器不认得这台设备在组里的话，收到延迟时会说。 */
+        override suspend fun ping(session: Session, pingMillis: Long): ServerResult<Unit> {
+            pings++
+            return pingError?.let { ServerResult.Failure(it) } ?: ServerResult.Success(Unit)
+        }
+
+        /** 播放、跳转的请求怎么失败；为 null 时成功。 */
+        var playbackError: ServerError? = null
 
         override suspend fun setIgnoreWait(session: Session, ignore: Boolean) = done("ignoreWait $ignore")
 
@@ -140,7 +154,7 @@ class SyncPlayTest {
     ): SyncPlay {
         stored.value = session?.copy(syncPlay = access)
         val ready = readySession(flowOf(session)).also { ready = it }
-        val syncPlay = SyncPlay(ready, stored, service, backgroundScope, ServerClock(), logs::add)
+        val syncPlay = SyncPlay(ready, stored, service, backgroundScope, ServerClock(Instant::now), logs::add)
         syncPlay.start()
         ready.setForeground(true)
         runCurrent()
@@ -411,5 +425,46 @@ class SyncPlayTest {
 
         assertEquals(SyncPlayState.Off, syncPlay.state.value)
         assertFalse(syncPlay.playInGroup(PlaybackRequest(itemId = "ep1")))
+    }
+
+    @Test
+    fun `在组里时断线又连上，马上问服务器自己还在不在`() = runTest {
+        val syncPlay = connected()
+        // 第一次连上时不在组里，不用问
+        service.events.emit(SyncPlayEvent.Connected)
+        runCurrent()
+        assertEquals(0, service.pings)
+        join()
+        advanceTimeBy(SyncPlay.GREEDY_INTERVAL_MS * SyncPlay.GREEDY_SAMPLES)
+        val before = service.pings
+
+        // 服务器重启完还没准备好，先答不上来
+        service.pingError = ServerError.SERVER_DOWN
+        service.events.emit(SyncPlayEvent.Connected)
+        runCurrent()
+        assertEquals(before + 1, service.pings)
+        service.pingError = null
+        advanceTimeBy(SyncPlay.MEMBERSHIP_RETRY_MS + 1)
+        assertEquals(before + 2, service.pings)
+        // 组没有了，服务器回“不在任何组里”
+        service.events.emit(SyncPlayEvent.Left)
+        runCurrent()
+        assertEquals(SyncPlayState.Off, syncPlay.state.value)
+    }
+
+    @Test
+    fun `组没有理会播放和跳转时，告诉播放页自己来`() = runTest {
+        val syncPlay = connected()
+        join()
+        val failed = mutableListOf<String>()
+        syncPlay.unpause { failed += "播放" }
+        runCurrent()
+        assertEquals(emptyList<String>(), failed)
+
+        service.playbackError = ServerError.UNREACHABLE
+        syncPlay.unpause { failed += "播放" }
+        syncPlay.seek(5_000) { failed += "跳转" }
+        runCurrent()
+        assertEquals(listOf("播放", "跳转"), failed)
     }
 }

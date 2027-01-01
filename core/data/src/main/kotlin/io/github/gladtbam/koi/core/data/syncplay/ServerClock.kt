@@ -1,14 +1,21 @@
 package io.github.gladtbam.koi.core.data.syncplay
 
+import android.os.SystemClock
 import io.github.gladtbam.koi.core.model.ServerClockReading
 import java.time.Duration
 import java.time.Instant
+import javax.inject.Inject
 
 /**
  * 服务器时钟和本地时钟的差。和 NTP 一样量：记下请求发出、收到回复的本地时间，加上服务器收到请求、发出回复的时间，
  * 算出时差和来回的延迟。留最近 [MAX_SAMPLES] 次，用延迟最小的一次，它受网络抖动影响最小。
  */
-class ServerClock(private val now: () -> Instant = Instant::now) {
+class ServerClock(
+    /** 本地时间，和实际的差多少都行，但只能匀速地走。 */
+    internal val now: () -> Instant,
+) {
+    @Inject
+    constructor() : this(steadyTime())
 
     private class Sample(val offsetMillis: Long, val delayMillis: Long)
 
@@ -49,6 +56,19 @@ class ServerClock(private val now: () -> Instant = Instant::now) {
 
     companion object {
         const val MAX_SAMPLES = 8
+
+        /**
+         * 从 [wall] 现在说的时间起，按开机以来的时间（[elapsedRealtime]）走。电视的时钟播放途中可能校准、被改掉，
+         * 直接用它的话，组的进度会跟着跳。
+         */
+        internal fun steadyTime(
+            wall: () -> Instant = Instant::now,
+            elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
+        ): () -> Instant {
+            val start = wall()
+            val startedAt = elapsedRealtime()
+            return { start.plusMillis(elapsedRealtime() - startedAt) }
+        }
 
         private fun millisBetween(from: Instant, to: Instant): Long = Duration.between(from, to).toMillis()
     }

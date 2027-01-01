@@ -35,6 +35,7 @@ import org.jellyfin.sdk.model.api.IgnoreWaitRequestDto
 import org.jellyfin.sdk.model.api.JoinGroupRequestDto
 import org.jellyfin.sdk.model.api.NewGroupRequestDto
 import org.jellyfin.sdk.model.api.NextItemRequestDto
+import org.jellyfin.sdk.model.api.OutboundWebSocketMessage
 import org.jellyfin.sdk.model.api.PingRequestDto
 import org.jellyfin.sdk.model.api.PlayQueueUpdate
 import org.jellyfin.sdk.model.api.PlayQueueUpdateReason
@@ -188,11 +189,10 @@ internal class JellyfinSyncPlayService @Inject constructor(
 
     override fun events(session: Session): Flow<SyncPlayEvent> {
         // 一个收集者按收到的顺序处理：“已加入”要在播放列表之前，状态要和指令保持先后
-        return socket.messages(session).mapNotNull { message ->
-            when (message) {
-                is SyncPlayGroupUpdateMessage -> message.data.toEvent()
-                is SyncPlayCommandMessage -> message.data?.toCommand()?.let(SyncPlayEvent::Command)
-                else -> null
+        return socket.events(session).mapNotNull { event ->
+            when (event) {
+                JellyfinSocketEvent.Connected -> SyncPlayEvent.Connected
+                is JellyfinSocketEvent.Message -> event.message.toSyncPlayEvent()
             }
         }
     }
@@ -204,6 +204,13 @@ internal class JellyfinSyncPlayService @Inject constructor(
         api.syncPlayApi.block()
         ServerResult.Success(Unit)
     }
+}
+
+/** 和一起看无关的消息返回 null。 */
+private fun OutboundWebSocketMessage.toSyncPlayEvent(): SyncPlayEvent? = when (this) {
+    is SyncPlayGroupUpdateMessage -> data.toEvent()
+    is SyncPlayCommandMessage -> data?.toCommand()?.let(SyncPlayEvent::Command)
+    else -> null
 }
 
 private val Session.userUuid: UUID get() = UUID.fromString(userId)

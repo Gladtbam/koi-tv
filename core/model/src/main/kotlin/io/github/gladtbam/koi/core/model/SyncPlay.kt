@@ -57,6 +57,9 @@ sealed interface SyncPlayEvent {
     /** 加入了组（新建的也一样）。[at] 之前发出的指令不属于这次加入，要丢掉。 */
     data class Joined(val group: SyncPlayGroup, val at: Instant) : SyncPlayEvent
 
+    /** 连上了服务器，包括断线后重新连上。 */
+    data object Connected : SyncPlayEvent
+
     /** 离开了组，或者服务器说这台设备不在任何组里。 */
     data object Left : SyncPlayEvent
 

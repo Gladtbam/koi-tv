@@ -7,6 +7,7 @@ plugins {
 
 android {
     namespace = "io.github.gladtbam.koi.feature.player"
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {

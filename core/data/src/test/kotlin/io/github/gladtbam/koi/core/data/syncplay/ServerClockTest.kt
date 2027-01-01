@@ -72,4 +72,19 @@ class ServerClockTest {
         assertEquals(0, clock.offsetMillis)
         assertEquals(0, clock.pingMillis)
     }
+
+    @Test
+    fun `电视校准了时间，算出来的服务器时间不跟着跳`() {
+        var wall = Instant.parse("2020-01-01T00:00:00Z")
+        var elapsed = 5_000L
+        val steady = ServerClock(ServerClock.steadyTime(wall = { wall }, elapsedRealtime = { elapsed }))
+        val server = Instant.parse("2026-12-31T20:00:00Z")
+        steady.add(steady.now(), ServerClockReading(server, server), steady.now())
+        assertEquals(server, steady.serverNow())
+
+        // 开机几秒后联网校准，往后跳了几年
+        wall = Instant.parse("2026-12-31T19:59:58Z")
+        elapsed += 10_000
+        assertEquals(server.plusSeconds(10), steady.serverNow())
+    }
 }

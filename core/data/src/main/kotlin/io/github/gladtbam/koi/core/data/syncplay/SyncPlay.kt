@@ -100,7 +100,8 @@ class SyncPlay internal constructor(
         sessions: SessionRepository,
         service: SyncPlayService,
         @ApplicationScope scope: CoroutineScope,
-    ) : this(readySession, sessions.activeSession, service, scope, ServerClock(), { Log.w(TAG, it) })
+        clock: ServerClock,
+    ) : this(readySession, sessions.activeSession, service, scope, clock, { Log.w(TAG, it) })
 
     private val attachedPlayers = MutableStateFlow(0)
     private val _access = MutableStateFlow(SyncPlayAccess.NONE)
@@ -165,10 +166,19 @@ class SyncPlay internal constructor(
                 val staleGroup = launch { leaveStaleGroup(current) }
                 staleGroupJob = staleGroup
                 val clockJob = launch { keepClockInSync(current) }
-                service.events(current).collect(::onEvent)
-                // 事件流自己结束了（令牌失效、服务器断开）：这两个循环不会自己停，不停的话走不到下面离开组
+                var membership: Job? = null
+                service.events(current).collect { event ->
+                    if (event == SyncPlayEvent.Connected) {
+                        membership?.cancel()
+                        membership = launch { confirmMembership(current) }
+                    } else {
+                        onEvent(event)
+                    }
+                }
+                // 事件流自己结束了（令牌失效、服务器断开）：这几个循环不会自己停，不停的话走不到下面离开组
                 clockJob.cancel()
                 staleGroup.cancel()
+                membership?.cancel()
             }
         } finally {
             // 断开时还在组里：离开，免得组一直等这台设备
@@ -197,6 +207,18 @@ class SyncPlay internal constructor(
         }
     }
 
+    /**
+     * 断线后重新连上了，自己还当作在组里：服务器重启过的话，组已经没有了，播放、跳转都没人理。报一次延迟，
+     * 不在组里时服务器会回 [SyncPlayEvent.Left]。服务器刚起来时还答不上来，过一会儿再报。
+     */
+    private suspend fun confirmMembership(current: Session) {
+        repeat(MEMBERSHIP_TRIES) {
+            if (_state.value !is SyncPlayState.InGroup) return
+            if (service.ping(current, clock.pingMillis) is ServerResult.Success) return
+            delay(MEMBERSHIP_RETRY_MS)
+        }
+    }
+
     /** 自己要进组了：[leaveStaleGroup] 还在重试的话停下，不然会把刚进的组也退掉。 */
     private suspend fun sessionToEnterGroup(): Session? = session?.also { staleGroupJob?.cancelAndJoin() }
 
@@ -216,9 +238,9 @@ class SyncPlay internal constructor(
     }
 
     private suspend fun measureClock(current: Session) {
-        val sent = Instant.now()
+        val sent = clock.now()
         val result = service.serverClock(current)
-        val received = Instant.now()
+        val received = clock.now()
         if (result !is ServerResult.Success) return
         clock.add(sent, result.value, received)
         if (_state.value is SyncPlayState.InGroup) service.ping(current, clock.pingMillis)
@@ -227,6 +249,7 @@ class SyncPlay internal constructor(
 
     internal fun onEvent(event: SyncPlayEvent) {
         when (event) {
+            SyncPlayEvent.Connected -> Unit
             is SyncPlayEvent.Joined -> {
                 joinedAt = event.at
                 pendingCommand.set(null)
@@ -365,9 +388,11 @@ class SyncPlay internal constructor(
 
     fun pause() = send { service.pause(it) }
 
-    fun unpause() = send { service.unpause(it) }
+    /** [onFailed] 在没送到、服务器不答应时调用：组反正不会动，由播放页自己播放。不一定在主线程上。 */
+    fun unpause(onFailed: () -> Unit = {}) = send(onFailed) { service.unpause(it) }
 
-    fun seek(positionMillis: Long) = send { service.seek(it, positionMillis) }
+    /** [onFailed] 同 [unpause]。 */
+    fun seek(positionMillis: Long, onFailed: () -> Unit = {}) = send(onFailed) { service.seek(it, positionMillis) }
 
     /** 播放列表里有下一项时让组换到下一项，返回 true。 */
     fun next(): Boolean {
@@ -395,12 +420,15 @@ class SyncPlay internal constructor(
     /** 播放页开始跟着组播放时为 false；退出播放页、还留在组里时为 true，组不用等这台设备。 */
     fun setIgnoreWait(ignore: Boolean) = send { service.setIgnoreWait(it, ignore) }
 
-    private fun send(request: suspend (Session) -> ServerResult<Unit>) {
+    private fun send(onFailed: () -> Unit = {}, request: suspend (Session) -> ServerResult<Unit>) {
         if (_state.value !is SyncPlayState.InGroup) return
         val current = session ?: return
         scope.launch {
             val result = request(current)
-            if (result is ServerResult.Failure) log("一起看的请求失败：${result.error}")
+            if (result is ServerResult.Failure) {
+                log("一起看的请求失败：${result.error}")
+                onFailed()
+            }
         }
     }
 
@@ -411,6 +439,8 @@ class SyncPlay internal constructor(
         const val STEADY_INTERVAL_MS = 60_000L
         const val LEAVE_RETRY_MIN_MS = 5_000L
         const val LEAVE_RETRY_MAX_MS = 5 * 60_000L
+        const val MEMBERSHIP_RETRY_MS = 2_000L
+        private const val MEMBERSHIP_TRIES = 30
         private const val BUFFER = 16
     }
 }

@@ -6,13 +6,17 @@ import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.syncplay.ServerClock
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerClockReading
+import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SyncPlayAccess
+import io.github.gladtbam.koi.core.model.SyncPlayCommand
+import io.github.gladtbam.koi.core.model.SyncPlayCommandType
 import io.github.gladtbam.koi.core.model.SyncPlayEvent
 import io.github.gladtbam.koi.core.model.SyncPlayGroup
 import io.github.gladtbam.koi.core.model.SyncPlayGroupState
@@ -42,13 +46,44 @@ import org.junit.Test
 /** 跟着一起看的组时，这台电视放不了、播完了怎么办。执行组的指令要算的见 [GroupSyncTest]。 */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GroupFollowerTest {
-    private class FakePlayer : Player by unused() {
+    private class FakePlayer(private val now: () -> Long = { 0L }) : Player by unused() {
         var state = Player.STATE_READY
+            set(value) {
+                hold()
+                field = value
+            }
+        private var wanted = false
+        private var base = 0L
+        private var since = 0L
+        val seeks = mutableListOf<Long>()
+
+        /** 位置停在现在的地方，从这一刻重新算。 */
+        private fun hold() {
+            base = currentPosition
+            since = now()
+        }
 
         override fun getPlaybackState() = state
-        override fun getCurrentPosition() = 0L
-        override fun getPlayWhenReady() = false
-        override fun isPlaying() = false
+        override fun getCurrentPosition() = base + if (isPlaying) now() - since else 0
+        override fun getPlayWhenReady() = wanted
+        override fun isPlaying() = wanted && state == Player.STATE_READY
+        override fun getDuration() = 3_600_000L
+
+        override fun play() {
+            hold()
+            wanted = true
+        }
+
+        override fun pause() {
+            hold()
+            wanted = false
+        }
+
+        override fun seekTo(positionMs: Long) {
+            seeks += positionMs
+            hold()
+            base = positionMs
+        }
     }
 
     private val requests = mutableListOf<String>()
@@ -63,7 +98,18 @@ class GroupFollowerTest {
         override suspend fun ping(session: Session, pingMillis: Long) = ServerResult.Success(Unit)
 
         override suspend fun serverClock(session: Session) =
-            ServerResult.Success(Instant.now().let { ServerClockReading(it, it) })
+            ServerResult.Success(time().let { ServerClockReading(it, it) })
+
+        override suspend fun buffering(
+            session: Session,
+            at: Instant,
+            positionMillis: Long,
+            isPlaying: Boolean,
+            playlistItemId: String,
+        ) = done("卡住了")
+
+        override suspend fun unpause(session: Session) =
+            if (refusesPlayback) ServerResult.Failure(ServerError.UNREACHABLE) else done("播放")
 
         override suspend fun nextItem(session: Session, playlistItemId: String) = done("下一项")
 
@@ -86,10 +132,14 @@ class GroupFollowerTest {
     }
 
     private var player: FakePlayer? = FakePlayer()
+
+    /** 本地和服务器共用的时间。 */
+    private var time: () -> Instant = Instant::now
+    private var refusesPlayback = false
     private var finished = false
 
     /** 在组里跟着播 a，后面还有 b。 */
-    private suspend fun TestScope.following(): GroupFollower {
+    private suspend fun TestScope.following(elapsedRealtime: () -> Long = { 0L }): GroupFollower {
         val session = testSession.copy(syncPlay = SyncPlayAccess.CREATE_AND_JOIN)
         val sessions = object : SessionRepository by unused() {
             override val activeSession = flowOf(session)
@@ -103,7 +153,7 @@ class GroupFollowerTest {
             override fun setForeground(visible: Boolean) = Unit
         }
         val ready = ReadySession(sessions, gate, addresses, FakeLocalNetworkAccess(), FakeServerProxies())
-        val syncPlay = SyncPlay(ready, sessions, service, backgroundScope)
+        val syncPlay = SyncPlay(ready, sessions, service, backgroundScope, ServerClock(time))
         syncPlay.start()
         ready.setForeground(true)
         runCurrent()
@@ -120,7 +170,7 @@ class GroupFollowerTest {
             player = { player },
             load = { request, toNext -> loaded += request.itemId to toNext },
             finish = { finished = true },
-            elapsedRealtime = { 0L },
+            elapsedRealtime = elapsedRealtime,
         )
         assertTrue(follower.beginLoad("a"))
         expect("要等")
@@ -204,5 +254,66 @@ class GroupFollowerTest {
         move(SyncPlayQueueReason.PREVIOUS_ITEM, 0, 2)
         move(SyncPlayQueueReason.SET_CURRENT_ITEM, 1, 3)
         assertEquals(listOf("b" to true, "a" to false, "b" to false), loaded)
+    }
+
+    private val start: Instant = Instant.parse("2026-12-31T20:00:00Z")
+
+    /** 组一起从头播了一会儿，播放器的位置跟着测试的时间走。 */
+    private suspend fun TestScope.playing(): Pair<GroupFollower, FakePlayer> {
+        val now = { testScheduler.currentTime }
+        time = { start.plusMillis(now()) }
+        val fake = FakePlayer(now).also { player = it }
+        val follower = following(elapsedRealtime = now)
+        follower.attach()
+        runCurrent()
+        val at = time().plusMillis(500)
+        events.emit(SyncPlayEvent.Command(SyncPlayCommand(SyncPlayCommandType.UNPAUSE, at, time(), 0, "1")))
+        follower.onReady()
+        advanceTimeBy(20_500)
+        assertEquals(20_000, fake.currentPosition)
+        assertEquals(emptyList<Long>(), fake.seeks)
+        requests.clear()
+        return follower to fake
+    }
+
+    private fun TestScope.stall(follower: GroupFollower, fake: FakePlayer, millis: Long) {
+        fake.state = Player.STATE_BUFFERING
+        follower.onBuffering()
+        advanceTimeBy(millis)
+        fake.state = Player.STATE_READY
+        follower.onReady()
+        runCurrent()
+    }
+
+    @Test
+    fun `卡住很久、组停下来等过，恢复后接着播，不跳到所有人前面`() = runTest {
+        val (follower, fake) = playing()
+        stall(follower, fake, millis = 15_000)
+        expect("卡住了", "准备好了")
+        advanceTimeBy(60_000)
+        assertEquals(emptyList<Long>(), fake.seeks)
+        assertEquals(80_000, fake.currentPosition)
+    }
+
+    @Test
+    fun `卡住的时间不长，组没有等，恢复后跳过去追上`() = runTest {
+        val (follower, fake) = playing()
+        stall(follower, fake, millis = 2_500)
+        expect()
+        advanceTimeBy(10_000)
+        assertEquals(1, fake.seeks.size)
+        assertEquals(32_500.0, fake.currentPosition.toDouble(), 50.0)
+    }
+
+    @Test
+    fun `服务器没有理会播放时，自己接着播`() = runTest {
+        val (follower, fake) = playing()
+        events.emit(SyncPlayEvent.Command(SyncPlayCommand(SyncPlayCommandType.PAUSE, time(), time(), 20_000, "1")))
+        runCurrent()
+        assertFalse(fake.playWhenReady)
+        refusesPlayback = true
+        assertTrue(follower.play())
+        runCurrent()
+        assertTrue(fake.playWhenReady)
     }
 }
