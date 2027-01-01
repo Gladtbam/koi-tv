@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,51 +30,35 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
-import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
-import io.github.gladtbam.koi.core.model.BrowseSort
-import io.github.gladtbam.koi.core.model.FilterOptions
-import io.github.gladtbam.koi.core.model.PlayedFilter
-import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.HeaderClock
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.R as UiR
-import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loopsAround
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenToggle
 import io.github.gladtbam.koi.core.ui.spokenWhenChanged
 import io.github.gladtbam.koi.core.ui.staysInView
 
-/** 筛选按钮上最多写出几个条件。 */
-private const val MAX_SUMMARY_PARTS = 2
-
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun LibraryHeader(
     title: String,
-    acceptsFocus: Boolean,
-    totalCount: Int?,
+    uiState: LibraryUiState,
     kind: BrowseKind,
     wholeLibrary: Boolean,
-    sort: BrowseSort,
-    filter: BrowseFilter,
-    filterOptions: FilterOptions?,
-    sortIsDefault: Boolean,
+    acceptsFocus: Boolean,
     focusMemory: FocusMemory,
     filterChipFocus: FocusRequester,
-    onOpenUpcoming: () -> Unit,
-    onOpenFacets: () -> Unit,
     onHome: Boolean?,
     addingToHome: Boolean,
-    onToggleHomeRow: () -> Unit,
-    onSelectSort: (BrowseSort) -> Unit,
-    layout: LibraryLayout,
-    onSelectLayout: (LibraryLayout) -> Unit,
+    actions: LibraryActions,
     onOpenFilter: () -> Unit,
     onClearFilter: () -> Unit,
 ) {
+    val filter = uiState.filter
+    val layout = uiState.view.layout
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -93,7 +75,7 @@ internal fun LibraryHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (totalCount != null) {
+            (uiState.content as? LibraryContent.Items)?.totalCount?.let { totalCount ->
                 Text(
                     text = pluralStringResource(R.plurals.library_count, totalCount, totalCount),
                     style = MaterialTheme.typography.bodyMedium,
@@ -116,13 +98,13 @@ internal fun LibraryHeader(
             // 播出日历只有剧集才有
             if (wholeLibrary && kind == BrowseKind.TV_SHOWS) {
                 AssistChip(
-                    onClick = onOpenUpcoming,
+                    onClick = actions.onOpenUpcoming,
                     modifier = Modifier.restorableFocus(memory = focusMemory, key = "upcoming"),
                 ) { Text(stringResource(R.string.library_calendar)) }
             }
             if (wholeLibrary && kind.hasFilterOptions) {
                 AssistChip(
-                    onClick = onOpenFacets,
+                    onClick = actions.onOpenFacets,
                     modifier = Modifier.restorableFocus(memory = focusMemory, key = "facets"),
                 ) { Text(stringResource(R.string.library_facets)) }
             }
@@ -136,7 +118,7 @@ internal fun LibraryHeader(
                 )
                 FilterChip(
                     selected = onHome,
-                    onClick = onToggleHomeRow,
+                    onClick = actions.onToggleHomeRow,
                     modifier = Modifier.staysInView().restorableFocus(memory = focusMemory, key = "home-row")
                         .spokenWhenChanged(label),
                 ) { Text(label) }
@@ -144,7 +126,9 @@ internal fun LibraryHeader(
             FilterChip(
                 selected = layout == LibraryLayout.LIST,
                 onClick = {
-                    onSelectLayout(if (layout == LibraryLayout.LIST) LibraryLayout.POSTERS else LibraryLayout.LIST)
+                    actions.onSelectLayout(
+                        if (layout == LibraryLayout.LIST) LibraryLayout.POSTERS else LibraryLayout.LIST,
+                    )
                 },
                 modifier = Modifier
                     .staysInView()
@@ -155,24 +139,17 @@ internal fun LibraryHeader(
                         ),
                     ),
             ) { Text(stringResource(R.string.library_list_view)) }
-            var sortOpen by remember { mutableStateOf(false) }
-            // 不是筛选条件，用没有选中状态的 AssistChip，读屏不会念“未选择”
-            AssistChip(
-                onClick = { sortOpen = true },
-                modifier = Modifier
-                    .staysInView()
-                    .restorableFocus(memory = focusMemory, key = "sort", isDefault = sortIsDefault),
-            ) { Text(stringResource(R.string.library_sort_by, stringResource(sort.label(kind)))) }
-            if (sortOpen) {
-                ChoicePanel(
-                    title = stringResource(R.string.library_sort),
-                    options = kind.sorts,
-                    isSelected = { it == sort },
-                    label = { stringResource(it.label(kind)) },
-                    onSelect = onSelectSort,
-                    onDismiss = { sortOpen = false },
-                )
-            }
+            SortButton(
+                kind = kind,
+                sort = uiState.sort,
+                onSelect = actions.onSelectSort,
+                modifier = Modifier.staysInView().restorableFocus(
+                    memory = focusMemory,
+                    key = "sort",
+                    // 没有内容时焦点放在排序按钮上，不然遥控器按什么都没反应
+                    isDefault = uiState.content == LibraryContent.Empty,
+                ),
+            )
             FilterChip(
                 selected = filter.isActive,
                 onClick = onOpenFilter,
@@ -182,7 +159,7 @@ internal fun LibraryHeader(
                     .restorableFocus(memory = focusMemory, key = "filter"),
             ) {
                 Text(
-                    text = filterSummary(kind, filter, filterOptions),
+                    text = filterSummary(kind, filter, uiState.filterOptions),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -221,54 +198,3 @@ private fun Modifier.leaveRoomFor(width: Dp): Modifier = layout { measurable, co
 
 /** 标题栏这一行的最后一个按钮，按右键不往下跑到跳转栏。 */
 private fun Modifier.lastInRow(last: Boolean): Modifier = focusProperties { if (last) right = FocusRequester.Cancel }
-
-/** 筛选按钮上的字：没筛选时是“筛选”，筛选了就写出条件，比如“未看完 · 喜剧”；条件多了写不下，只写有几项。 */
-@Composable
-private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, options: FilterOptions?): String {
-    if (!filter.isActive) return stringResource(R.string.library_filter)
-    val parts = filterParts(kind, filter, options)
-    return if (parts.size > MAX_SUMMARY_PARTS) {
-        stringResource(R.string.library_filter_count, parts.size)
-    } else {
-        joinWithDot(parts)
-    }
-}
-
-/** 选了的条件，每个写成一段，比如“未看完”“2026 年 1 月”。 */
-@Composable
-internal fun filterParts(kind: BrowseKind, filter: BrowseFilter, options: FilterOptions?): List<String> = buildList {
-    if (filter.played != PlayedFilter.ALL) add(stringResource(filter.played.label(kind)))
-    if (filter.favoritesOnly) add(stringResource(R.string.library_filter_favorites))
-    filter.status?.let { add(stringResource(it.label)) }
-    if (filter.genreIds.isNotEmpty()) {
-        add(anyOfLabel(R.string.library_filter_genre, filter.genreIds) { options?.genreName(it) })
-    }
-    yearsText(filter)?.let(::add)
-    if (filter.tags.isNotEmpty()) add(anyOfLabel(R.string.library_filter_tag, filter.tags) { it })
-    if (filter.studioIds.isNotEmpty()) {
-        add(anyOfLabel(R.string.library_filter_studio, filter.studioIds) { options?.studioName(it) })
-    }
-    filter.officialRating?.let(::add)
-    filter.hasSubtitles?.let { add(stringResource(subtitlesLabel(it))) }
-    audioLanguageText(filter)?.let(::add)
-    if (filter.only4k) add(stringResource(R.string.library_filter_4k))
-}
-
-internal fun BrowseSort.label(kind: BrowseKind): Int = when (this) {
-    BrowseSort.NAME -> R.string.library_sort_name
-    BrowseSort.DATE_ADDED ->
-        if (kind == BrowseKind.TV_SHOWS) R.string.library_sort_date_updated else R.string.library_sort_date_added
-    BrowseSort.YEAR -> R.string.library_sort_year
-    BrowseSort.RATING -> R.string.library_sort_rating
-    BrowseSort.LAST_PLAYED -> R.string.library_sort_last_played
-    BrowseSort.RUNTIME -> R.string.library_sort_runtime
-}
-
-/** 可以选的排序。合集本身没有播放时间，电影和剧集混在一起时两者的播放时间记法不同，都不列“最近播放”。片长只有电影库里能比。 */
-private val BrowseKind.sorts: List<BrowseSort>
-    get() = when (this) {
-        BrowseKind.MOVIES -> BrowseSort.entries
-        BrowseKind.TV_SHOWS, BrowseKind.FOLDER -> BrowseSort.entries - BrowseSort.RUNTIME
-        BrowseKind.COLLECTIONS, BrowseKind.ALL_TITLES, BrowseKind.FAVORITES ->
-            BrowseSort.entries - setOf(BrowseSort.LAST_PLAYED, BrowseSort.RUNTIME)
-    }

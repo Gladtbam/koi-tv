@@ -59,11 +59,9 @@ class FileSizeTest {
         ),
         "feature/library" to Limits(
             exceptions = mapOf(
-                "FilterPanel.kt" to 328,
-                "LibraryScreen.kt" to 333,
                 "ItemGrid.kt" to 311,
                 "WatchHistoryScreen.kt" to 308,
-                "LibraryViewModel.kt" to 224,
+                "LibraryViewModel.kt" to 210,
             ),
         ),
         "feature/login" to Limits(
@@ -73,7 +71,7 @@ class FileSizeTest {
         ),
         "feature/player" to Limits(
             exceptions = mapOf(
-                "PlayerViewModel.kt" to 803,
+                "PlayerViewModel.kt" to 790,
                 "PlayerControls.kt" to 523,
                 "PlaybackInfoPanel.kt" to 520,
                 "CastViewModel.kt" to 511,

@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.feature.library
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,7 +21,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -37,7 +35,6 @@ import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.ActionListItem
-import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.SuspendLongBack
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
@@ -222,107 +219,5 @@ internal fun FilterPanel(
                 )
             }
         }
-    }
-}
-
-@Composable
-internal fun <T> FilterRow(
-    title: String,
-    options: List<T>,
-    selected: T,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ChoiceSettingRow(
-        title = title,
-        value = label(selected),
-        options = options,
-        isSelected = { it == selected },
-        label = label,
-        onSelect = onSelect,
-        modifier = modifier,
-    )
-}
-
-/** 可以选几个的条件：第一项是“全部”，选了它就都不选；选一个面板不收起，接着选别的。 */
-@Composable
-private fun AnyOfRow(
-    @StringRes title: Int,
-    options: List<String>,
-    selected: Set<String>,
-    label: (String) -> String?,
-    onChange: ((Set<String>) -> Set<String>) -> Unit,
-) {
-    val all = stringResource(R.string.library_filter_all)
-    ChoiceSettingRow(
-        title = stringResource(title),
-        value = if (selected.isEmpty()) {
-            all
-        } else {
-            chosenNames(selected, label) ?: pluralStringResource(
-                R.plurals.library_filter_chosen,
-                selected.size,
-                selected.size,
-            )
-        },
-        options = listOf(null) + options,
-        isSelected = { if (it == null) selected.isEmpty() else it in selected },
-        label = { it?.let(label) ?: all },
-        onSelect = { id ->
-            onChange { chosen ->
-                if (id == null) {
-                    emptySet()
-                } else if (id in chosen) {
-                    chosen - id
-                } else {
-                    chosen + id
-                }
-            }
-        },
-        panelDescription = stringResource(R.string.library_filter_any_of),
-        closeOnSelect = false,
-        multiple = true,
-    )
-}
-
-/** 选了一两个时写出名字，比如“悬疑/推理”；再多就写有几个，比如“类型（3）”。[title] 是这个条件的名字。 */
-@Composable
-internal fun anyOfLabel(@StringRes title: Int, selected: Set<String>, label: (String) -> String?): String =
-    chosenNames(selected, label) ?: stringResource(
-        R.string.library_filter_several,
-        stringResource(title),
-        selected.size,
-    )
-
-/** 选得多、写不下，或者还没读到名字时为 null。 */
-private fun chosenNames(selected: Set<String>, label: (String) -> String?): String? =
-    selected.mapNotNull(label).takeIf { it.size == selected.size && it.size <= MAX_NAMES }?.joinToString("/")
-
-private const val MAX_NAMES = 2
-
-internal fun FilterOptions.genreName(id: String): String? = genres.firstOrNull { it.id == id }?.name
-
-internal fun FilterOptions.studioName(id: String): String? = studios.firstOrNull { it.id == id }?.name
-
-@get:StringRes
-internal val SeriesStatus.label: Int
-    get() = when (this) {
-        SeriesStatus.CONTINUING -> R.string.library_filter_continuing
-        SeriesStatus.ENDED -> R.string.library_filter_ended
-    }
-
-@StringRes
-internal fun subtitlesLabel(hasSubtitles: Boolean): Int =
-    if (hasSubtitles) R.string.library_filter_with_subtitles else R.string.library_filter_without_subtitles
-
-/** 看没看过的选项名。剧集看完所有集才算看过，所以剧集库里说“看完”。 */
-@StringRes
-internal fun PlayedFilter.label(kind: BrowseKind): Int {
-    val series = kind == BrowseKind.TV_SHOWS
-    return when (this) {
-        PlayedFilter.ALL -> R.string.library_filter_all
-        PlayedFilter.UNPLAYED -> if (series) R.string.library_filter_unfinished else R.string.library_filter_unplayed
-        PlayedFilter.PLAYED -> if (series) R.string.library_filter_finished else R.string.library_filter_played_only
     }
 }

@@ -3,7 +3,6 @@ package io.github.gladtbam.koi.feature.library
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -20,28 +19,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Surface
 import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.designsystem.pointerTap
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
-import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
-import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.LoadingFocus
 import io.github.gladtbam.koi.core.ui.PageFocus
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
-import io.github.gladtbam.koi.core.ui.StatusAction
-import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.backToTop
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
@@ -49,9 +41,6 @@ import io.github.gladtbam.koi.core.ui.isPageAway
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
-
-/** 跳转栏离屏幕右边的距离：在网格右边的安全边距里，和最后一列卡片隔开一点。 */
-private val JumpBarEndPadding = 16.dp
 
 /**
  * 媒体库页。顶部是标题、数量、排序和筛选（电影库和剧集库还有类型和制作公司总览，剧集库还有播出日历），下面是卡片网格，按名称排序时右边有字母跳转栏；
@@ -237,25 +226,15 @@ internal fun LibraryScreenContent(
             Column {
                 LibraryHeader(
                     title = title,
-                    acceptsFocus = !headerWaits || filterClosed,
-                    totalCount = (content as? LibraryContent.Items)?.totalCount,
+                    uiState = uiState,
                     kind = kind,
                     wholeLibrary = wholeLibrary,
-                    sort = uiState.sort,
-                    filter = uiState.filter,
-                    filterOptions = uiState.filterOptions,
-                    // 没有内容时焦点放在排序按钮上，不然遥控器按什么都没反应
-                    sortIsDefault = content == LibraryContent.Empty,
+                    acceptsFocus = !headerWaits || filterClosed,
                     focusMemory = focusMemory,
                     filterChipFocus = filterChipFocus,
-                    onOpenUpcoming = actions.onOpenUpcoming,
-                    onOpenFacets = actions.onOpenFacets,
                     onHome = onHome,
                     addingToHome = addingToHome,
-                    onToggleHomeRow = actions.onToggleHomeRow,
-                    onSelectSort = actions.onSelectSort,
-                    layout = uiState.view.layout,
-                    onSelectLayout = actions.onSelectLayout,
+                    actions = actions,
                     onOpenFilter = {
                         filterOpen = true
                         actions.onLoadFilterOptions()
@@ -266,50 +245,19 @@ internal fun LibraryScreenContent(
                         actions.onChangeFilter { BrowseFilter() }
                     },
                 )
-                when (content) {
-                    LibraryContent.Loading -> PageLoading()
-                    LibraryContent.Empty -> if (uiState.filter.isActive) {
-                        StatusMessage(
-                            text = stringResource(R.string.library_filter_empty),
-                            // 面板开着时不放按钮，免得按钮抢走面板里的焦点
-                            primaryAction = StatusAction(stringResource(R.string.library_filter_clear)) {
-                                actions.onChangeFilter { BrowseFilter() }
-                            }
-                                .takeUnless { filterOpen },
-                            takesFocus = takesFocus,
-                        )
-                    } else {
-                        StatusMessage(text = stringResource(R.string.library_empty))
-                    }
-                    is LibraryContent.Error ->
-                        LoadErrorMessage(content.error, actions.onRetry, takesFocus = takesFocus && !filterOpen)
-                    is LibraryContent.Items -> Box(modifier = Modifier.fillMaxSize()) {
-                        ItemGrid(
-                            content = content,
-                            landscape = landscape,
-                            layout = uiState.view.layout,
-                            sort = uiState.sort,
-                            cellMinWidth = posterSize.gridCellMinWidth(landscape),
-                            gridState = gridState,
-                            gridFocus = gridFocus,
-                            focusMemory = focusMemory,
-                            jumpFocus = uiState.jumpFocus,
-                            onItemFocused = { focusedItemId = it },
-                            actions = actions,
-                        )
-                        val jumpIndex = uiState.jumpIndex
-                        if (jumpIndex != null && uiState.sort == BrowseSort.NAME) {
-                            JumpBar(
-                                index = jumpIndex,
-                                currentLetter = jumpIndex.letterOf(focusedItemId),
-                                onJump = actions.onJump,
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(end = JumpBarEndPadding, top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
-                            )
-                        }
-                    }
-                }
+                LibraryBody(
+                    uiState = uiState,
+                    landscape = landscape,
+                    posterSize = posterSize,
+                    gridState = gridState,
+                    gridFocus = gridFocus,
+                    focusMemory = focusMemory,
+                    takesFocus = takesFocus,
+                    filterOpen = filterOpen,
+                    focusedItemId = focusedItemId,
+                    onItemFocused = { focusedItemId = it },
+                    actions = actions,
+                )
             }
             if (filterOpen) {
                 Box(modifier = Modifier.fillMaxSize().pointerTap(::closeFilter))

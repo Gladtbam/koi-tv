@@ -19,19 +19,14 @@ import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PosterSize
-import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** 这类媒体库能不能按类型、年份等筛选：电影库和剧集库的才有意义，按文件夹浏览时一层里的和整个库的对不上。 */
-internal val BrowseKind.hasFilterOptions: Boolean get() = this == BrowseKind.MOVIES || this == BrowseKind.TV_SHOWS
 
 /**
  * 媒体库页：分页列出媒体库、合集或文件夹里的内容，可以换排序、按观看状态、类型和年份等筛选，按名称排序时可以按首字母跳转。
@@ -48,7 +43,7 @@ class LibraryViewModel @AssistedInject constructor(
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     playbackEvents: PlaybackEvents,
-    private val jumpIndexBuilder: JumpIndexBuilder,
+    jumpIndexBuilder: JumpIndexBuilder,
     homeLayouts: HomeLayoutRepository,
     libraryViews: LibraryViewRepository,
     posterSizeSetting: PosterSizeSetting,
@@ -89,14 +84,26 @@ class LibraryViewModel @AssistedInject constructor(
                 details = view.layout == LibraryLayout.LIST,
             )
         },
-        onNamesChanged = { loadNames() },
+        onNamesChanged = { names.load(sessionRepository) },
     )
 
     /** 现在列的这些在不在首页上，见 [toggleHomeRow]。 */
     val onHome: StateFlow<Boolean> get() = homeRow.onHome
 
-    private var namesJob: Job? = null
-    private var optionsJob: Job? = null
+    private val names = LibraryNames(viewModelScope, jumpIndexBuilder, _uiState) { session, view ->
+        libraryService.browseNames(session, parentId, kind, view.sort, view.filter.withFacet())
+    }
+
+    private val filterOptions = LibraryFilterOptions(
+        viewModelScope,
+        sessionRepository,
+        libraryService,
+        parentId,
+        kind,
+        _uiState,
+        restored = { restoring.join() },
+        onMissing = ::changeFilter,
+    )
 
     /** 读出上次选的排序、筛选和布局，开始读内容。 */
     private val restoring: Job
@@ -174,51 +181,11 @@ class LibraryViewModel @AssistedInject constructor(
     private fun load() {
         _uiState.update { it.copy(content = LibraryContent.Loading, jumpIndex = null, jumpFocus = null) }
         // 大的媒体库名称有几千个，先让第一屏出来
-        loadNames(after = pages.open())
-    }
-
-    /** 按名称排序时读全部名称，建字母跳转栏；读不到就不显示跳转栏，不影响浏览。 */
-    private fun loadNames(after: Job? = null) {
-        namesJob?.cancel()
-        val view = _uiState.value.view
-        if (view.sort != BrowseSort.NAME) return
-        namesJob = viewModelScope.launch {
-            after?.join()
-            val session = sessionRepository.activeSession.first() ?: return@launch
-            val result = libraryService.browseNames(session, parentId, kind, view.sort, view.filter.withFacet())
-            if (result !is ServerResult.Success) return@launch
-            val names = result.value
-            val index = jumpIndexBuilder.build(names).takeIf { names.size >= MIN_JUMP_ITEMS && it.targets.size >= 2 }
-            _uiState.update { state ->
-                if (state.view == view) state.copy(jumpIndex = index) else state
-            }
-        }
+        names.load(sessionRepository, after = pages.open())
     }
 
     private fun BrowseFilter.withFacet(): BrowseFilter = facet?.narrow(this) ?: this
 
-    /**
-     * 读类型、年份这些筛选条件，读过了就不再读。打开筛选面板时，上次没读到的再读一次。
-     * 上次选的、现在媒体库里已经没有的条件去掉，重新列出内容。
-     */
-    fun loadFilterOptions() {
-        if (!kind.hasFilterOptions || _uiState.value.filterOptions != null || optionsJob?.isActive == true) return
-        _uiState.update { it.copy(filterOptionsFailed = false) }
-        optionsJob = viewModelScope.launch {
-            val session = sessionRepository.activeSession.first() ?: return@launch
-            when (val result = libraryService.filterOptions(session, parentId, kind)) {
-                is ServerResult.Failure -> _uiState.update { it.copy(filterOptionsFailed = true) }
-                is ServerResult.Success -> {
-                    restoring.join()
-                    _uiState.update { it.copy(filterOptions = result.value.withChosen(it.filter)) }
-                    changeFilter { result.value.withoutMissing(it, kind) }
-                }
-            }
-        }
-    }
-
-    private companion object {
-        /** 少于这么多项时不显示跳转栏，大约 5 行海报，滚一滚就到了。 */
-        const val MIN_JUMP_ITEMS = 30
-    }
+    /** 打开筛选面板时调用，见 [LibraryFilterOptions.load]。 */
+    fun loadFilterOptions() = filterOptions.load()
 }
