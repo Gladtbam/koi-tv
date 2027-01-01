@@ -8,9 +8,12 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerProxy
 import io.github.gladtbam.koi.core.model.ServerRoute
 import io.github.gladtbam.koi.core.model.ServerRoutes
+import io.github.gladtbam.koi.core.model.isBaseOf
+import io.github.gladtbam.koi.core.model.movedTo
 import io.github.gladtbam.koi.core.model.serverUrl
 import io.github.gladtbam.koi.core.model.with
 import io.github.gladtbam.koi.core.model.without
+import java.io.InterruptedIOException
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.Proxy
@@ -21,6 +24,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 保存着的服务器的自定义请求头。同一台服务器上的几个账号共用。值存下以后不再读出来显示，所以只给出名称。 */
 interface CustomHeaders {
@@ -128,6 +133,46 @@ internal class ServerRouteTable @Inject constructor(private val connections: Con
 
     override val proxies: List<ServerProxy> get() = routes.proxies
 
+    /** 请求连不上时重新选地址，选好后调用 [settled]。由 [ServerAddresses] 给出，不在这里依赖它：它也要用这里。 */
+    @Volatile
+    var onUnreachable: (suspend (URL) -> Unit)? = null
+
+    /** 断了的 [from] 换成了 [to]。不比较 URL：它的 equals 会去解析域名。 */
+    private class Move(val from: URL, val to: URL)
+
+    /** 键是服务器 ID。 */
+    private val moves = MutableStateFlow(emptyMap<String, List<Move>>())
+
+    override fun inUse(url: URL): URL = moves.value.values.flatten()
+        .filter { it.from.isBaseOf(url) }
+        .maxByOrNull { it.from.path.length }
+        ?.let { url.movedTo(it.from, it.to) } ?: url
+
+    override fun findAnother(url: URL): URL? {
+        fun changed() = inUse(url).takeIf { it.toString() != url.toString() }
+        val look = onUnreachable ?: return null
+        changed()?.let { return it }
+        try {
+            runBlocking { withTimeoutOrNull(LOOK_MILLIS) { look(url) } }
+        } catch (_: InterruptedException) {
+            // 等的时候不要了（停止播放、拖走进度条）
+            throw InterruptedIOException()
+        }
+        return changed()
+    }
+
+    /** 重新选过地址了，[server] 现在用的是它的 baseUrl。[working] 里的也连得上，正在用它们的不换；其余的都换成现在用的。 */
+    fun settled(server: ServerInfo, working: Set<String>) {
+        val current = serverUrl(server.baseUrl) ?: return
+        val usable = working + server.baseUrl
+        moves.update { all ->
+            val before = all[server.id].orEmpty().flatMap { listOf(it.from.toString(), it.to.toString()) }
+            val lost = (before + server.addresses).filter { it !in usable }.distinct()
+                .mapNotNull { address -> serverUrl(address)?.let { Move(it, current) } }
+            if (lost.isEmpty()) all - server.id else all + (server.id to lost)
+        }
+    }
+
     override fun setProxy(proxy: ServerProxy?) {
         _proxy.value = proxy
     }
@@ -223,5 +268,10 @@ internal class ServerRouteTable @Inject constructor(private val connections: Con
     private fun change(block: () -> Unit) = synchronized(lock) {
         block()
         routes = KnownServerRoutes(known.orEmpty().map { it.route }, connecting, connectingProxy)
+    }
+
+    private companion object {
+        /** 换地址最多让请求等这么久：看一遍几个地址最多 4 秒，前面可能还有一次正在看。 */
+        const val LOOK_MILLIS = 9_000L
     }
 }

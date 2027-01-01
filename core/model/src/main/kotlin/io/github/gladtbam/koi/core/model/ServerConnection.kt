@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.core.model
 
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 
 /**
@@ -38,12 +40,41 @@ class ServerConnection(val connection: HttpURLConnection, val onServer: Boolean)
  *
  * [url] 本身也可能不在服务器上：HLS 的播放列表被转到别的主机后，里面的分段地址就是那台主机的。
  * 每次连接前调 [setUp] 设超时和其他请求头。
+ *
+ * 连不上时，服务器还有别的地址能用就换过去再来一次，见 [ServerRoutes.findAnother]。要测的就是这个地址时 [exactly] 为 true，不换；
+ * 自己断开、已经不要了时 [wanted] 返回 false，也不去找。
  */
 fun openServerConnection(
     url: URL,
     credentials: Map<String, String>,
     routes: ServerRoutes,
     server: URL = url,
+    exactly: Boolean = false,
+    wanted: () -> Boolean = { true },
+    setUp: (HttpURLConnection) -> Unit,
+): ServerConnection {
+    if (exactly) return openAt(url, credentials, routes, server, setUp)
+    val first = routes.inUse(url)
+    val result = try {
+        openAt(first, credentials, routes, routes.inUse(server), setUp)
+    } catch (e: IOException) {
+        // 读的那边自己停下来了，不是连不上；等超时了也是这一类异常
+        val stopped = e is InterruptedIOException && e !is SocketTimeoutException
+        if (stopped || !wanted()) throw e
+        val another = routes.findAnother(first) ?: throw e
+        return openAt(another, credentials, routes, routes.inUse(server), setUp)
+    }
+    if (result.connection.responseCode !in GATEWAY_FAILURES) return result
+    val another = routes.findAnother(first) ?: return result
+    result.connection.disconnect()
+    return openAt(another, credentials, routes, routes.inUse(server), setUp)
+}
+
+private fun openAt(
+    url: URL,
+    credentials: Map<String, String>,
+    routes: ServerRoutes,
+    server: URL,
     setUp: (HttpURLConnection) -> Unit,
 ): ServerConnection {
     var current = url
@@ -79,6 +110,9 @@ fun openServerConnection(
 }
 
 private const val MAX_REDIRECTS = 20
+
+/** 前面的反向代理还在，但它连不上服务器了；52x 是 Cloudflare 用的。503 不算：多半是服务器自己正在启动。 */
+val GATEWAY_FAILURES: Set<Int> = setOf(502, 504) + (520..530)
 
 /** 300 也算：有的服务器用它给出另一个地址，Media3 也照着跳。 */
 private val REDIRECT_CODES = setOf(300, 301, 302, 303, 307, 308)

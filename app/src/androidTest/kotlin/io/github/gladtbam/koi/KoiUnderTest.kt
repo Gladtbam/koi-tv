@@ -32,6 +32,8 @@ import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.settings.R as SettingsR
 import io.github.gladtbam.koi.ui.PhoneInputViewModel
 import java.io.File
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
 /** 用来登录的账号；[film] 是首页上看得到的一部片，画面和字幕是 [FilmPicture] 认得的那种。 */
@@ -94,6 +96,13 @@ internal class KoiUnderTest(
         }
         if (!signedIn()) signIn()
         viewer.waitUntil("首页", condition = signedIn)
+    }
+
+    /** 服务器用这几个地址，要先 [open]。 */
+    fun useAddresses(vararg addresses: String) = runBlocking {
+        val app = context.applicationContext as KoiApplication
+        val server = app.readySession.get().session.filterNotNull().first().server
+        app.serverAddresses.get().update(server) { addresses.toList() }
     }
 
     /** 改设置，要先 [open]；下次 [open] 时恢复默认。 */

@@ -24,6 +24,8 @@ If Koi says it can't verify a certificate that is fine, check the TV's date and 
 
 If you reach the same server at a local address at home and at an internet address elsewhere, you can enter both. After you sign in, add the other address in **Settings → Accounts → Server addresses**. Each time Koi opens, it tries the addresses from top to bottom and uses the first one that connects, without signing in again. So put the local address at the top. Select an address to move it up, move it down or remove it. Koi checks that it is the same server, and you can't add the address of a different one. All accounts on the same server share these addresses.
 
+If the address in use stops working, Koi tries the others and switches to one that connects. Pages open as usual, and a video that is playing goes on from where it stopped. Noticing the break and switching takes a few seconds, sometimes more than ten, and the video shows as buffering in the meantime.
+
 If you have several internet addresses, you can test their speed on this page. With two or more addresses, press **Test speed** to see the latency and speed of each. Select an address and press **Use first** to move it to the top. Or turn on **Use the fastest address**: Koi then tests the addresses in the background once a day, for about 2 seconds each, and uses the fastest one. A local address always comes first when it connects. Koi doesn't test during playback or casting.
 
 ### When the server's address changes

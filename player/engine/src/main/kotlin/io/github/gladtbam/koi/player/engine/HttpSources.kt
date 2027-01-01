@@ -7,6 +7,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
 import io.github.gladtbam.koi.core.model.PlainRoutes
 import io.github.gladtbam.koi.core.model.ServerRoutes
+import java.net.InetAddress
 
 /**
  * 播一部片时怎么向服务器读：超时、登录和代理都在这里定。[headers] 是登录请求头，只发给 [serverUrl] 这台服务器。
@@ -50,3 +51,7 @@ internal class HttpSources(
         const val ATTACHMENT_READ_TIMEOUT_MS = 120_000
     }
 }
+
+/** [host] 是不是这台设备自己。域名也可能指向本机，所以要解析出来再看；写法再怪的 IP 也一样。 */
+internal fun pointsToThisDevice(host: String, lookup: (String) -> List<InetAddress>): Boolean =
+    lookup(host.removeSurrounding("[", "]")).any { it.isLoopbackAddress || it.isAnyLocalAddress }

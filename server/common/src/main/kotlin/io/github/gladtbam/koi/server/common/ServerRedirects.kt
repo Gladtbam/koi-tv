@@ -14,12 +14,13 @@ import okhttp3.Response
 /**
  * 请求媒体服务器用的客户端：证书按 [tls] 校验，跟随重定向时登录令牌只发给服务器自己，
  * 用户给服务器填的请求头（[routes]）也一样，见 [CustomHeaders]；填了代理的走代理，见 [through]；
- * 指定了加密 DNS 时按它解析域名，见 [KoiConnections]。
+ * 指定了加密 DNS 时按它解析域名，见 [KoiConnections]；正在用的地址断了时换一个，见 [AnotherAddress]。
  */
 fun OkHttpClient.Builder.forServer(tls: ServerTls, routes: ServerRoutes): OkHttpClient.Builder =
     sslSocketFactory(tls.socketFactory, tls.trustManager)
         .hostnameVerifier(tls.hostnameVerifier)
         .dns(RouteDns(routes))
+        .addInterceptor(AnotherAddress(routes))
         .through(routes)
         .addNetworkInterceptor(ServerRedirects)
         .addNetworkInterceptor(CustomHeaders(routes))
@@ -29,6 +30,7 @@ fun OkHttpClient.Builder.forServerSocket(tls: ServerTls, routes: ServerRoutes): 
     sslSocketFactory(tls.socketFactory, tls.trustManager)
         .hostnameVerifier(tls.hostnameVerifier)
         .dns(RouteDns(routes))
+        .addInterceptor(AnotherAddress(routes))
         .through(routes)
         .followRedirects(false)
         .addInterceptor(SameServerRedirects(routes))
@@ -57,9 +59,10 @@ internal object ServerRedirects : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.call().request()
+        val server = chain.serverUrl()
         val request = chain.request()
-        val onServer = isSameServer(original.url, request.url)
-        val response = if (request.url == original.url) {
+        val onServer = isSameServer(server, request.url)
+        val response = if (request.url == server) {
             chain.proceed(request)
         } else {
             val headers = request.newBuilder()
@@ -77,7 +80,7 @@ internal object ServerRedirects : Interceptor {
         val changes = request.method != "GET" && request.method != "HEAD"
         if (!changes || !response.isRedirect) return response
         val target = response.header("Location")?.let { request.url.resolve(it) } ?: return response
-        if (!isSameServer(original.url, target)) {
+        if (!isSameServer(server, target)) {
             response.close()
             throw IOException("Redirected away from the server")
         }

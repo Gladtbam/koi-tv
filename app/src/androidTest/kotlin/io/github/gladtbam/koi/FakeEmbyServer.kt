@@ -26,7 +26,7 @@ import kotlin.concurrent.thread
 internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
 
     /** 手机投屏时用局域网里的地址来取片，所以不能只听 127.0.0.1。 */
-    private val socket = ServerSocket(PORT, BACKLOG)
+    private val sockets = listOf(PORT, SECOND_PORT).map { ServerSocket(it, BACKLOG) }
     private val film by lazy { assets("film.mkv") }
 
     /** 收到的请求，“方法 路径”，不带参数。 */
@@ -61,22 +61,19 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
     @Volatile
     private var down = false
 
+    /** 第一个地址断了：连上马上断开，正在传的也断开。第二个照常。 */
+    @Volatile
+    private var firstLost = false
+    private val firstConnections = CopyOnWriteArraySet<Socket>()
+
+    /** 收到的请求里，发到第二个地址的。 */
+    val secondRequests = CopyOnWriteArrayList<String>()
+
     /** 这些路径现在回答 404。 */
     val missing = CopyOnWriteArraySet<String>()
 
     init {
-        thread(isDaemon = true, name = "fake-server") {
-            while (true) {
-                val connection = socket.accept()
-                thread(isDaemon = true, name = "fake-server-request") {
-                    try {
-                        connection.use(::answer)
-                    } catch (_: IOException) {
-                        // 播放器换位置、退出播放时会断开
-                    }
-                }
-            }
-        }
+        for (socket in sockets) thread(isDaemon = true, name = "fake-server") { serve(socket) }
         thread(isDaemon = true, name = "fake-server-discovery", block = ::answerDiscovery)
     }
 
@@ -92,7 +89,31 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
         pushing.clear()
     }
 
+    private fun serve(socket: ServerSocket) {
+        while (true) {
+            val connection = socket.accept()
+            val first = connection.localPort == PORT
+            thread(isDaemon = true, name = "fake-server-request") {
+                try {
+                    if (first) firstConnections += connection
+                    connection.use { if (!first || !firstLost) answer(it) }
+                } catch (_: IOException) {
+                    // 播放器换位置、退出播放时会断开
+                } finally {
+                    firstConnections -= connection
+                }
+            }
+        }
+    }
+
+    /** 第一个地址断了，直到 [comeBack]。 */
+    fun loseFirstAddress() {
+        firstLost = true
+        firstConnections.forEach { it.close() }
+    }
+
     fun comeBack() {
+        firstLost = false
         down = false
     }
 
@@ -116,6 +137,7 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
         val body = input.readNBytesCompat(headers["content-length"]?.toInt() ?: 0).decodeToString()
         val path = target.substringBefore('?').removePrefix("/emby")
         requests += "$method $path"
+        if (connection.localPort == SECOND_PORT) secondRequests += "$method $path"
 
         val output = connection.getOutputStream()
         when {
@@ -246,6 +268,7 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
     companion object {
         /** 固定的：登录过一次以后，账号里存着这个地址。 */
         const val PORT = 18_096
+        private const val SECOND_PORT = 18_097
         private const val DISCOVERY_PORT = 7359
         private const val BACKLOG = 50
         private const val SPEED_TEST_SIZE = 4 * 1024 * 1024
@@ -257,6 +280,7 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
 
         const val ADDRESS = "http://127.0.0.1:$PORT"
         const val OTHER_ADDRESS = "http://localhost:$PORT"
+        const val SECOND_ADDRESS = "http://127.0.0.1:$SECOND_PORT"
         const val SERVER = "Koi test server"
         const val USER = "tester"
         const val PASSWORD = "test-password"

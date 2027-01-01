@@ -48,6 +48,47 @@ class ServerRouteTableTest {
     }
 
     @Test
+    fun `断了的地址换成现在用的，同一台服务器的别的地址不动`() {
+        val lan = "http://192.168.1.10:8096/emby"
+        val wan = "https://nas.example.com"
+        val vpn = "http://100.64.0.2:8096"
+        val both = server(wan).copy(addresses = listOf(lan, wan, vpn))
+        fun inUse(url: String) = headers.inUse(URI(url).toURL()).toString()
+
+        headers.settled(both, working = setOf(vpn))
+        assertEquals("$wan/Items?a=1", inUse("$lan/Items?a=1"))
+        assertEquals("$vpn/Items", inUse("$vpn/Items"))
+        assertEquals("https://other.example.com/a", inUse("https://other.example.com/a"))
+
+        // 又换回局域网的
+        headers.settled(both.copy(baseUrl = lan), working = emptySet())
+        assertEquals("$lan/Items", inUse("$lan/Items"))
+        assertEquals("$lan/Items", inUse("$wan/Items"))
+        // 删掉了两个地址：手里还是旧地址的页面照样能用
+        headers.settled(server(wan), working = emptySet())
+        assertEquals("$wan/Items", inUse("$lan/Items"))
+        assertEquals("$wan/Items", inUse("$wan/Items"))
+    }
+
+    @Test
+    fun `连不上时才去找，已经换好了就不再找`() {
+        val lan = "http://192.168.1.10:8096"
+        val wan = "https://nas.example.com"
+        val url = URI("$lan/Items").toURL()
+        assertNull(headers.findAnother(url))
+        var looked = 0
+        headers.onUnreachable = { looked++ }
+        assertNull(headers.findAnother(url))
+        headers.onUnreachable = {
+            looked++
+            headers.settled(server(wan).copy(addresses = listOf(lan, wan)), working = emptySet())
+        }
+        assertEquals("$wan/Items", headers.findAnother(url).toString())
+        assertEquals("$wan/Items", headers.findAnother(url).toString())
+        assertEquals(2, looked)
+    }
+
+    @Test
     fun `没写协议时填了请求头就只用 https，没填时照原样`() {
         assertEquals("nas:8096", headers.connectTo("nas:8096"))
         headers.put(key)

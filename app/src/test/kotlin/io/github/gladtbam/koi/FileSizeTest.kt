@@ -25,7 +25,6 @@ class FileSizeTest {
         "core/data" to Limits(
             exceptions = mapOf(
                 "LanServer.kt" to 461,
-                "ServerAddresses.kt" to 457,
                 "SyncPlay.kt" to 377,
                 "GitHubUpdates.kt" to 409,
                 "SettingsSync.kt" to 387,

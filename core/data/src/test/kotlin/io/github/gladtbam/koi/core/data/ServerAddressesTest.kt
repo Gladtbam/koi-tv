@@ -15,6 +15,8 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import java.io.File
 import java.net.URI
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -593,6 +595,58 @@ class ServerAddressesTest {
         network.connectResult = ServerResult.Success(server.copy(baseUrl = second))
         addresses(repository).add(repository.activeSession.first()!!.server, second)
         assertEquals(listOf(key), sent(second))
+    }
+
+    /** 请求连不上 [url] 时做的事，返回之后该连哪里。 */
+    private suspend fun lost(url: String): String {
+        checkNotNull(headers.onUnreachable)(URI(url).toURL())
+        return headers.inUse(URI(url).toURL()).toString()
+    }
+
+    @Test
+    fun `用着的地址断了，换到连得上的那个，几个请求一起失败时只看一次`() = runTest {
+        val repository = repository().apply { setActive(xiaoming) }
+        val addresses = addresses(repository)
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        addresses.update(server) { it + WAN }
+        assertEquals(LAN, repository.current())
+        assertEquals("$LAN/Items", lost("$LAN/Items"))
+
+        // 刚选过也要重新看：请求是在那以后失败的
+        delay(1_000)
+        network.answers.clear()
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
+        network.probed.clear()
+        val requests = List(3) { async { lost("$LAN/Items?page=$it") } }
+        assertEquals(List(3) { "$WAN/Items?page=$it" }, requests.awaitAll())
+        assertEquals(listOf(LAN, WAN), network.probed)
+        assertEquals(WAN, repository.current())
+
+        // 外网的也断了，局域网的恢复了
+        delay(1_000)
+        network.answers.clear()
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        assertEquals("$LAN/Items", lost("$WAN/Items"))
+        assertEquals("$LAN/Items", headers.inUse(URI("$LAN/Items").toURL()).toString())
+    }
+
+    @Test
+    fun `只有一个地址、别人的地址和都连不上时不换`() = runTest {
+        val repository = repository().apply { setActive(xiaoming) }
+        val addresses = addresses(repository)
+        assertEquals("$LAN/Items", lost("$LAN/Items"))
+        addresses.update(server) { it + WAN }
+        network.probed.clear()
+        delay(10_000)
+        assertEquals("https://other.example.com/a", lost("https://other.example.com/a"))
+        assertEquals(emptyList<String>(), network.probed)
+        assertEquals("$LAN/Items", lost("$LAN/Items"))
+        assertEquals(listOf(LAN, WAN), network.probed)
+        // 换成了别的设备的地址不用
+        network.answers[WAN] = { AddressCheck.OtherServer }
+        delay(10_000)
+        assertEquals("$LAN/Items", lost("$LAN/Items"))
+        assertEquals(LAN, repository.current())
     }
 
     @Test

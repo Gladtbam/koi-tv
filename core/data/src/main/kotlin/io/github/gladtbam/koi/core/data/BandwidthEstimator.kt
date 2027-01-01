@@ -227,8 +227,8 @@ private class HttpBandwidthProbe(private val routes: ServerRoutes) : BandwidthPr
         }
     }
 
-    private fun open(file: RemoteFile, readTimeoutMillis: Int): HttpURLConnection =
-        openServerConnection(URL(file.url), file.headers, routes) { connection ->
+    private fun open(file: RemoteFile, readTimeoutMillis: Int): HttpURLConnection = // 测的就是这个地址，断了也不换成别的
+        openServerConnection(URL(file.url), file.headers, routes, exactly = true) { connection ->
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = readTimeoutMillis
             connection.useCaches = false

@@ -20,7 +20,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
 import java.net.HttpURLConnection
-import java.net.InetAddress
 import java.net.URL
 import java.util.zip.GZIPInputStream
 
@@ -146,7 +145,8 @@ internal class ServerHttpDataSource(
 
     private fun connect(dataSpec: DataSpec): ServerConnection {
         val url = URL(dataSpec.uri.toString())
-        return openServerConnection(url, credentials, serverRoutes, server ?: url) { connection ->
+        val base = server ?: url
+        return openServerConnection(url, credentials, serverRoutes, base, wanted = { !cancelled }) { connection ->
             active = connection
             if (cancelled) throw InterruptedIOException()
             // 每次连接前都看，重定向和 HLS 列表里的地址也一样
@@ -349,7 +349,3 @@ internal class ServerHttpDataSource(
         const val MAX_ERROR_BODY_BYTES = 64 * 1024
     }
 }
-
-/** [host] 是不是这台设备自己。域名也可能指向本机，所以要解析出来再看；写法再怪的 IP 也一样。 */
-internal fun pointsToThisDevice(host: String, lookup: (String) -> List<InetAddress>): Boolean =
-    lookup(host.removeSurrounding("[", "]")).any { it.isLoopbackAddress || it.isAnyLocalAddress }

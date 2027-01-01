@@ -9,7 +9,7 @@ import java.net.URL
 /**
  * 怎么连服务器：请求该带哪些自定义请求头（[ServerHeader]），走不走代理（[ServerProxy]）。所有请求服务器的地方每连接一次都来问，
  * 不自己决定：OkHttp 的在 server:common 的 forServer 里，系统的 HttpURLConnection 在 [openServerConnection] 里。
- * 域名怎么解析也在这里，见 [Connections]。
+ * 域名怎么解析也在这里，见 [Connections]；正在用的地址断了时换到哪一个也在这里，见 [findAnother]。
  */
 fun interface ServerRoutes : Connections {
 
@@ -21,6 +21,18 @@ fun interface ServerRoutes : Connections {
 
     /** 连接 [server] 要经过的代理；直接连时为 null。 */
     fun proxyFor(server: URL): ServerProxy? = null
+
+    /**
+     * 本来要连 [url]，现在实际该连哪里。它的服务器填了几个地址、这个已经断了而换成了别的时，是换过去以后的，否则就是它自己。
+     * 已经打开的页面、正在播放的视频手里还是旧地址，所以每次连接前都要问。
+     */
+    fun inUse(url: URL): URL = url
+
+    /**
+     * 连不上 [url]。它的服务器还填了别的地址、有一个能用时，返回换过去以后的，没有时返回 null。
+     * 会等几秒，不在主线程上调用。
+     */
+    fun findAnother(url: URL): URL? = null
 
     /** 用着的所有代理，回答它们的登录要求时用，见 [ProxyLogins]。 */
     val proxies: List<ServerProxy> get() = emptyList()
@@ -68,12 +80,18 @@ class ServerRoute(private val addresses: List<URL>, val headers: List<ServerHead
     internal fun headersTo(url: URL): List<ServerHeader> = if (httpsOnly && !url.isHttps) emptyList() else headers
 
     private val URL.isHttps: Boolean get() = protocol.equals("https", ignoreCase = true)
+}
 
-    private val URL.basePath: String get() = path.trimEnd('/')
+private val URL.basePath: String get() = path.trimEnd('/')
 
-    private fun URL.isBaseOf(url: URL): Boolean =
-        protocol.equals(url.protocol, ignoreCase = true) && isSameServer(this, url) &&
-            (url.path == basePath || url.path.startsWith("$basePath/"))
+/** [url] 在这个地址下面。 */
+fun URL.isBaseOf(url: URL): Boolean = protocol.equals(url.protocol, ignoreCase = true) && isSameServer(this, url) &&
+    (url.path == basePath || url.path.startsWith("$basePath/"))
+
+/** [this] 在服务器的地址 [from] 下面时，换成另一个地址 [to] 下面同样的位置；不在时返回 null。 */
+fun URL.movedTo(from: URL, to: URL): URL? {
+    if (!from.isBaseOf(this)) return null
+    return URL(to.protocol, to.host, to.port, to.path.trimEnd('/') + file.substring(from.path.trimEnd('/').length))
 }
 
 /** 正在添加、登录的服务器用的代理。还不知道实际的协议和端口，几种都会试，所以只按主机认。 */

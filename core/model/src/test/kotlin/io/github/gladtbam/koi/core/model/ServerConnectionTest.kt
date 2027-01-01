@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.model
 
 import com.sun.net.httpserver.HttpServer
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URI
@@ -149,6 +150,87 @@ class ServerConnectionTest {
         assertFalse(isSameServer(URL("https://emby.example.com/a"), URL("https://cdn.example.com/a")))
         assertFalse(isSameServer(URL("http://nas:8096/a"), URL("http://nas:5244/a")))
         assertFalse(isSameServer(URL("https://emby.example.com/a"), URL("http://emby.example.com/a")))
+    }
+
+    /** 一台服务器有 [dead] 和 [alive] 两个地址。[asked] 是问过几次“别的地址能不能用”。 */
+    private inner class TwoAddresses(val dead: String, private val alive: String?) : ServerRoutes {
+        var asked = 0
+        private var moved = false
+
+        override fun headersFor(server: URL, current: URL): List<ServerHeader> =
+            headersFor(alive ?: dead).headersFor(server, current)
+
+        override fun inUse(url: URL): URL = if (moved) url.movedTo(URL(dead), URL(checkNotNull(alive))) ?: url else url
+
+        override fun findAnother(url: URL): URL? {
+            asked++
+            moved = alive != null
+            return inUse(url).takeIf { moved }
+        }
+    }
+
+    /** 没有人在听的地址。 */
+    private fun deadAddress() = server().also {
+        servers.removeLast().stop(0)
+        received.clear()
+    }
+
+    @Test
+    fun `连不上时换到另一个地址，令牌和自定义请求头一起带过去，之后直接连它`() {
+        val alive = server() + "/base"
+        val dead = deadAddress()
+        val both = TwoAddresses(dead, alive)
+        val result = open("$dead/video?static=true", both)
+        assertTrue(result.onServer)
+        assertEquals("static=true", result.connection.url.query)
+        open("$dead/next", both)
+        assertEquals(listOf("/base/video" to "secret", "/base/next" to "secret"), received.toList())
+        assertEquals(listOf("custom", "custom"), custom.takeLast(2))
+        assertEquals(1, both.asked)
+    }
+
+    @Test
+    fun `反向代理说连不上服务器时也换，服务器正在启动时不换`() {
+        val alive = server()
+        val proxy = TwoAddresses(server(status = 502), alive)
+        assertEquals(200, open("${proxy.dead}/video", proxy).connection.responseCode)
+
+        val starting = TwoAddresses(server(status = 503), alive)
+        assertEquals(503, open("${starting.dead}/video", starting).connection.responseCode)
+        assertEquals(0, starting.asked)
+    }
+
+    @Test
+    fun `没有别的地址能用时照常报错，自己停下来的不去找`() {
+        val dead = deadAddress()
+        val routes = TwoAddresses(dead, alive = null)
+        assertThrows(IOException::class.java) { open("$dead/video", routes) }
+        assertEquals(1, routes.asked)
+        assertThrows(InterruptedIOException::class.java) {
+            openServerConnection(URL("$dead/video"), emptyMap(), routes) { throw InterruptedIOException() }
+        }
+        assertThrows(IOException::class.java) {
+            openServerConnection(URL("$dead/video"), emptyMap(), routes, wanted = { false }) {}
+        }
+        assertEquals(1, routes.asked)
+        // 测的就是这个地址
+        assertThrows(IOException::class.java) {
+            openServerConnection(URL("$dead/video"), emptyMap(), routes, exactly = true) {}
+        }
+        assertEquals(1, routes.asked)
+    }
+
+    @Test
+    fun `换地址时接上同样的路径和参数，不在它下面的不动`() {
+        fun moved(url: String, from: String, to: String) = URL(url).movedTo(URL(from), URL(to))?.toString()
+        assertEquals(
+            "https://nas.example.com/emby2/Items?x=1",
+            moved("http://nas:8096/emby/Items?x=1", "http://nas:8096/emby/", "https://nas.example.com/emby2/"),
+        )
+        assertEquals("http://nas//a", moved("https://tv.example.com//a", "https://tv.example.com", "http://nas"))
+        assertEquals(null, moved("http://nas:8096/embyother", "http://nas:8096/emby", "http://b"))
+        assertEquals(null, moved("http://nas:8097/emby", "http://nas:8096/emby", "http://b"))
+        assertEquals("http://[fe80::1]:8096/a", moved("http://nas/a", "http://nas", "http://[fe80::1]:8096"))
     }
 
     private companion object {

@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
+import io.github.gladtbam.koi.server.common.PUBLIC_INFO
 import io.github.gladtbam.koi.server.common.answer
 import io.github.gladtbam.koi.server.common.httpStatusError
 import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
+import okhttp3.Dispatcher
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -71,9 +73,13 @@ internal class EmbyHttp(
                 }
         }
 
-    /** 不带令牌请求 [path]，返回跟着重定向最后到的地址和内容。 */
-    suspend fun getFollowing(baseUrl: String, path: String): Pair<String, String> = withContext(Dispatchers.IO) {
-        client.newCall(request(baseUrl, "GET", path, token = null, query = emptyMap(), body = null))
+    /** 单独排队：同一台主机上默认只同时发 5 个，都在等换地址时，看哪个地址能用的请求就发不出去，见 AnotherAddress。 */
+    private val checks = client.newBuilder().dispatcher(Dispatcher()).build()
+
+    /** 不带令牌读 [baseUrl] 上的服务器的公开信息，返回跟着重定向最后到的地址和内容。 */
+    suspend fun publicInfo(baseUrl: String): Pair<String, String> = withContext(Dispatchers.IO) {
+        val path = PUBLIC_INFO
+        checks.newCall(request(baseUrl, "GET", path, token = null, query = emptyMap(), body = null))
             .answer { response ->
                 if (!response.isSuccessful) throw EmbyStatusException(response.code, "GET $path → ${response.code}")
                 response.request.url.toString() to response.body.string()
@@ -163,7 +169,7 @@ internal class EmbyHttp(
 
     /** 不带令牌读服务器的公开信息，看是不是连这个也不让，见 [isRefusedBeforeServer]。连不上时不知道，当作不是。 */
     suspend fun refusedBeforeServer(baseUrl: String): Boolean = try {
-        getFollowing(baseUrl, PUBLIC_INFO)
+        publicInfo(baseUrl)
         false
     } catch (e: EmbyStatusException) {
         isRefusedBeforeServer(e.status)
@@ -200,9 +206,6 @@ internal class EmbyHttp(
     companion object {
         const val AUTHORIZATION = "X-Emby-Authorization"
         const val TOKEN = "X-Emby-Token"
-
-        /** 谁都能读的服务器信息。 */
-        const val PUBLIC_INFO = "/System/Info/Public"
 
         /** 登录了就能读的，和权限无关。 */
         private const val SIGNED_IN_ONLY = "/System/Endpoint"

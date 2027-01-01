@@ -146,6 +146,34 @@ class PlayerFlowTest {
         leave(EPISODE_1)
     }
 
+    @Test
+    fun 正在用的地址断了_播放和页面都换到另一个地址() {
+        koi.open()
+        koi.useAddresses(FakeEmbyServer.ADDRESS, FakeEmbyServer.SECOND_ADDRESS)
+        try {
+            server.secondRequests.clear()
+            // 给得慢，断的时候一定还没读完
+            server.slowFiles = true
+            koi.play(EPISODE_1)
+            koi.waitForHint(koi.string(PlayerR.string.player_stall_server, "").substringBefore('('))
+            assertEquals(emptyList<String>(), server.secondRequests)
+
+            server.slowFiles = false
+            server.loseFirstAddress()
+            koi.waitForPicture()
+            assertTrue("GET /Videos/$EPISODE_1/stream" in server.secondRequests)
+            leave(EPISODE_1)
+            assertEquals(
+                "报告没有发到第二个地址",
+                "POST /Sessions/Playing/Stopped",
+                server.secondRequests.last { "/Playing" in it },
+            )
+        } finally {
+            server.comeBack()
+            koi.useAddresses(FakeEmbyServer.ADDRESS)
+        }
+    }
+
     /** 在播放页的 [panel] 里选 [name]，要换一个播放器：从原来的位置接着播，[paused] 时还停着。 */
     private fun switchSource(@StringRes panel: Int, name: String, paused: Boolean) {
         val before = server.reports.size

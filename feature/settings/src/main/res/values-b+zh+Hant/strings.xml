@@ -648,8 +648,8 @@
     <string name="settings_local_network_allowed">已允許</string>
     <string name="settings_server_addresses_detail">為「%1$s」設定區域網路和外部網路位址，開啟 Koi 時自動選用</string>
     <string name="server_addresses_title">伺服器位址</string>
-    <string name="server_addresses_intro">開啟 Koi 時從上到下依序嘗試「%1$s」的位址，使用第一個能連線的。區域網路位址應放在最上面。</string>
-    <string name="server_addresses_intro_fastest">開啟 Koi 時，如果「%1$s」的區域網路位址能連線就使用它，否則使用其他位址中最快的。</string>
+    <string name="server_addresses_intro">開啟 Koi 時從上到下依序嘗試「%1$s」的位址，使用第一個能連線的。區域網路位址應放在最上面。使用中斷線時自動改用其他位址。</string>
+    <string name="server_addresses_intro_fastest">開啟 Koi 時，如果「%1$s」的區域網路位址能連線就使用它，否則使用其他位址中最快的。使用中斷線時自動改用其他位址。</string>
     <string name="server_addresses_automatic">自動使用最快的位址</string>
     <string name="server_addresses_automatic_detail">每天在背景測試一次，每個位址約 2 秒。區域網路位址能連線時仍然優先</string>
     <string name="server_addresses_test">測速</string>

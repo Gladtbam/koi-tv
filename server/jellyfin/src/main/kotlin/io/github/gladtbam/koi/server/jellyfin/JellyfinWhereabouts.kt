@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
+import io.github.gladtbam.koi.server.common.PUBLIC_INFO
 import io.github.gladtbam.koi.server.common.ServerAt
 import io.github.gladtbam.koi.server.common.answer
 import io.github.gladtbam.koi.server.common.forServer
@@ -36,7 +37,7 @@ internal class JellyfinWhereabouts(private val http: OkHttpClient) {
     constructor(tls: ServerTls, routes: ServerRoutes) : this(OkHttpClient.Builder().forServer(tls, routes).build())
 
     suspend fun ask(baseUrl: String): ServerResult<ServerAt> = withContext(Dispatchers.IO) {
-        val url = (baseUrl.trimEnd('/') + PATH).toHttpUrlOrNull()
+        val url = (baseUrl.trimEnd('/') + PUBLIC_INFO).toHttpUrlOrNull()
             ?: return@withContext ServerResult.Failure(ServerError.INVALID_ADDRESS)
         try {
             http.newCall(Request.Builder().url(url).build()).answer { response ->
@@ -52,7 +53,7 @@ internal class JellyfinWhereabouts(private val http: OkHttpClient) {
                 val address = if (response.request.url == url) {
                     baseUrl
                 } else {
-                    redirectedBase(baseUrl, response.request.url.toString(), PATH)
+                    redirectedBase(baseUrl, response.request.url.toString(), PUBLIC_INFO)
                 }
                 ServerResult.Success(ServerAt(info.id, address))
             }
@@ -74,7 +75,6 @@ internal class JellyfinWhereabouts(private val http: OkHttpClient) {
 
     private companion object {
         const val TAG = "JellyfinWhereabouts"
-        const val PATH = "/System/Info/Public"
         val JSON = Json { ignoreUnknownKeys = true }
     }
 }

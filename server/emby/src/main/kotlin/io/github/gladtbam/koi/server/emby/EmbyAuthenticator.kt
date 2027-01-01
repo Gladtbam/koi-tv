@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.losesEncryption
+import io.github.gladtbam.koi.server.common.PUBLIC_INFO
 import io.github.gladtbam.koi.server.common.ServerAt
 import io.github.gladtbam.koi.server.common.broadcastAddresses
 import io.github.gladtbam.koi.server.common.checkCandidates
@@ -113,7 +114,7 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
     private suspend fun probe(baseUrl: String): ServerResult<ServerInfo> =
         callEmby(TAG, notFound = ServerError.NOT_A_SERVER) {
             val (finalUrl, body) = try {
-                http.getFollowing(baseUrl, EmbyHttp.PUBLIC_INFO)
+                http.publicInfo(baseUrl)
             } catch (e: EmbyStatusException) {
                 if (!isRefusedBeforeServer(e.status)) throw e
                 return@callEmby ServerResult.Failure(ServerError.NOT_A_SERVER)
@@ -125,7 +126,7 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
                 return@callEmby ServerResult.Failure(ServerError.NOT_A_SERVER)
             }
             // 从 http:// 转到 https:// 这类：以后直接用转过去的地址，不然密码和令牌每次都先用明文发一遍
-            checkServerInfo(info, redirectedBase(baseUrl, finalUrl, EmbyHttp.PUBLIC_INFO))
+            checkServerInfo(info, redirectedBase(baseUrl, finalUrl, PUBLIC_INFO))
         }
 
     override suspend fun authenticateByName(
