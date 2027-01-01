@@ -44,6 +44,7 @@ internal class LibraryHomeRow(
     private val parentId: String,
     private val kind: BrowseKind,
     private val facet: TitleFacet?,
+    private val inFolders: Boolean,
     view: Flow<LibraryView>,
 ) {
     /** 现在列的这些在不在首页上。 */
@@ -68,6 +69,7 @@ internal class LibraryHomeRow(
                     facet,
                     view.forHome,
                     listName.takeIf { view.forHome != null },
+                    inFolders,
                 )
             homeLayouts.update(session.key) {
                 if (it.hasCustomRow(row.key)) it.withoutCustomRow(row.key) else it.withCustomRow(row)

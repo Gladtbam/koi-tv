@@ -22,7 +22,7 @@ class HanReadingTest {
         val pinyin = NamePinyin()
         assertEquals("bing hai zhan ji", pinyin.of("冰海战记"))
         assertEquals("nu shen yi wen lu 5", pinyin.of("女神异闻录5"))
-        assertEquals("jin ji de ju ren the final season", pinyin.of("进击的巨人 The Final Season"))
+        assertEquals("jin ji de ju ren the|final|season", pinyin.of("进击的巨人 The Final Season"))
         assertEquals("zang song de fu li lian", pinyin.of("葬送的芙莉莲！"))
         assertEquals("", pinyin.of("ポケモン"))
     }

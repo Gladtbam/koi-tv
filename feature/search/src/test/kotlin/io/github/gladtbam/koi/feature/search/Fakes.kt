@@ -119,6 +119,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         limit: Int,
         details: Boolean,
         reversed: Boolean,
+        foldersFirst: Boolean,
     ): ServerResult<ItemPage> = error("搜索页用不到")
 
     override suspend fun latestItems(
@@ -132,7 +133,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 
 /** 直接在当前线程算缩写和拼音，测试里不切线程。名称用拉丁字母写，一个词当作一个字。 */
 class DirectIndexBuilder : PinyinIndexBuilder() {
-    override suspend fun build(names: List<SearchName>): List<IndexedName> = index(names)
+    override suspend fun build(names: List<SearchName>): List<IndexedName> = index(names) { it.lowercase() }
 }
 
 /** 按账号记下搜过的词，最近的在前。 */

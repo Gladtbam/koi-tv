@@ -23,12 +23,22 @@ class NamePinyin {
         if (isAvailable) runCatching { hanReader() }.getOrNull() else null
     }
 
-    /** 小写的拼音和词，用空格隔开：一个汉字一段，一个拉丁单词或数字一段，其他文字和符号去掉。 */
+    /**
+     * 小写的拼音和词：一个汉字一段，一个拉丁单词或数字一段，其他文字和符号去掉。用空格隔开；两个拉丁单词之间
+     * 是竖线，搜索词不能跨过它：不然“them”会对上“The Matrix”。
+     */
     fun of(name: String): String {
-        val words = mutableListOf<String>()
+        val words = StringBuilder()
         val word = StringBuilder()
+        var afterLatin = false
+        fun add(text: String, latin: Boolean) {
+            if (text.isEmpty()) return
+            if (words.isNotEmpty()) words.append(if (latin && afterLatin) PinyinMatch.WORD_BREAK else ' ')
+            words.append(text)
+            afterLatin = latin
+        }
         fun endWord() {
-            if (word.isNotEmpty()) words += word.toString()
+            add(word.toString(), latin = true)
             word.clear()
         }
         var i = 0
@@ -37,14 +47,14 @@ class NamePinyin {
             i += Character.charCount(codePoint)
             if (Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN) {
                 endWord()
-                readings.getOrPut(codePoint) { read(codePoint) }.takeIf { it.isNotEmpty() }?.let(words::add)
+                add(readings.getOrPut(codePoint) { read(codePoint) }, latin = false)
                 continue
             }
             val plain = String(Character.toChars(codePoint)).plainLetters()
             if (plain.isEmpty()) endWord() else word.append(plain)
         }
         endWord()
-        return words.joinToString(" ")
+        return words.toString()
     }
 
     private fun read(codePoint: Int): String =
@@ -74,6 +84,9 @@ enum class PinyinMatch {
     ;
 
     companion object {
+        /** 隔开两个拉丁单词，见 [NamePinyin.of]。 */
+        internal const val WORD_BREAK = '|'
+
         /**
          * [query]（小写，不含空格）是不是 [pinyin]（见 [NamePinyin.of]）里从某个字开始的一段，最后一个字可以没打完。
          * 输入法里 ü 打作 v，“nv”和“lv”也对得上。
@@ -84,7 +97,7 @@ enum class PinyinMatch {
             fun at(start: Int) = pinyin.hasAt(start, query) || (spelled != query && pinyin.hasAt(start, spelled))
             return when {
                 at(0) -> START
-                pinyin.indices.any { pinyin[it] == ' ' && at(it + 1) } -> INSIDE
+                pinyin.indices.any { (pinyin[it] == ' ' || pinyin[it] == WORD_BREAK) && at(it + 1) } -> INSIDE
                 else -> null
             }
         }

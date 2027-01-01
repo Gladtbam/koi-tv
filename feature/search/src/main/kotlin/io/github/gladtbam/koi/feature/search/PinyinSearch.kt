@@ -59,8 +59,6 @@ open class PinyinIndexBuilder @Inject constructor() {
     open suspend fun build(names: List<SearchName>): List<IndexedName> =
         withContext(Dispatchers.Default) { index(names) }
 
-    protected fun index(names: List<SearchName>): List<IndexedName> {
-        val pinyin = NamePinyin()
-        return names.map { IndexedName(it.id, it.category, NameInitials.abbreviationOf(it.name), pinyin.of(it.name)) }
-    }
+    protected fun index(names: List<SearchName>, pinyin: (String) -> String = NamePinyin()::of): List<IndexedName> =
+        names.map { IndexedName(it.id, it.category, NameInitials.abbreviationOf(it.name), pinyin(it.name)) }
 }

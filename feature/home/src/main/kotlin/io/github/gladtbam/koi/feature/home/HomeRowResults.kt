@@ -15,8 +15,17 @@ internal suspend fun MediaLibraryService.itemsOf(
     session: Session,
     row: CustomHomeRow,
     limit: Int,
-): ServerResult<ItemPage> =
-    browse(session, row.parentId, row.kind, row.sort, row.filter, 0, limit, reversed = row.reversed)
+): ServerResult<ItemPage> = browse(
+    session,
+    row.parentId,
+    row.kind,
+    row.sort,
+    row.filter,
+    0,
+    limit,
+    reversed = row.reversed,
+    foldersFirst = row.inFolders,
+)
 
 /** [result] 为 null 表示这一行不显示，没有向服务器要；这次没读到时用 [fallback] 里原来的那一行。 */
 internal fun MutableMap<String, HomeRow>.putItemsRow(

@@ -170,6 +170,8 @@ data class LibraryKey(
     val opened: HomeRowView? = null,
     /** 从首页的一行打开时，没选排序和筛选的那一页的名字。 */
     val listName: String? = null,
+    /** 从按文件夹浏览的那一页点进来的，文件夹接着排在前面。 */
+    val inFolders: Boolean = false,
 ) : NavKey
 
 /** 观看历史。 */

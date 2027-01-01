@@ -9,8 +9,8 @@ class NamePinyinTest {
 
     @Test
     fun `拉丁单词和数字各算一段，去掉重音和符号`() {
-        assertEquals("code geass", NamePinyin().of("Code Geass"))
-        assertEquals("re zero 2", NamePinyin().of("Re:Zero - 2"))
+        assertEquals("code|geass", NamePinyin().of("Code Geass"))
+        assertEquals("re|zero|2", NamePinyin().of("Re:Zero - 2"))
         assertEquals("amelie", NamePinyin().of("Amélie"))
         assertEquals("", NamePinyin().of("ポケモン！"))
     }
@@ -27,6 +27,14 @@ class NamePinyinTest {
         assertNull(PinyinMatch.find(pinyin, "binghaizhanjia"))
         assertNull(PinyinMatch.find("", "bing"))
         assertNull(PinyinMatch.find(pinyin, ""))
+    }
+
+    @Test
+    fun `不从一个拉丁单词跨到下一个，汉字和单词之间可以`() {
+        assertNull(PinyinMatch.find("the|matrix", "them"))
+        assertEquals(PinyinMatch.START, PinyinMatch.find("the|matrix", "the"))
+        assertEquals(PinyinMatch.INSIDE, PinyinMatch.find("the|matrix", "mat"))
+        assertEquals(PinyinMatch.INSIDE, PinyinMatch.find("jin ji de ju ren the|final|season", "jurenthe"))
     }
 
     @Test

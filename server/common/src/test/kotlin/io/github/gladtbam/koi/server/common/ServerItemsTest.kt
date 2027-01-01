@@ -21,16 +21,31 @@ class ServerItemsTest {
         rating: Float? = null,
         partCount: Int? = null,
         status: String? = null,
+        played: Boolean? = null,
+        episodes: Int? = 24,
+        unplayed: Int? = 5,
     ): MediaItem = mediaItem(
         id = "id", type = type, name = "译名", originalTitle = originalTitle, seriesId = "series", seriesName = null,
         seasonId = "season",
         indexNumber = 3, indexNumberEnd = lastNumber, parentIndexNumber = 2, productionYear = null, runTimeTicks = null,
         partCount = partCount,
         communityRating = rating,
-        recursiveItemCount = 24, status = status, overview = " ",
-        playbackPositionTicks = positionTicks, playedPercentage = playedPercentage, played = null, favorite = null,
-        unplayedItemCount = 5, screenshotPrimary = screenshotPrimary,
+        recursiveItemCount = episodes, status = status, overview = " ",
+        playbackPositionTicks = positionTicks, playedPercentage = playedPercentage, played = played, favorite = null,
+        unplayedItemCount = unplayed, screenshotPrimary = screenshotPrimary,
     ) { image -> ItemImage(image.name, blurHash = null).takeIf { image in images } }
+
+    @Test
+    fun `还有没看的、里面什么都没有的不算看过`() {
+        fun played(type: MediaType, episodes: Int?, unplayed: Int?) =
+            item(type, played = true, episodes = episodes, unplayed = unplayed).played
+        assertEquals(true, played(MediaType.SERIES, 24, 0))
+        assertEquals(true, played(MediaType.SEASON, null, null))
+        assertEquals(false, played(MediaType.SERIES, 24, 1))
+        assertEquals(false, played(MediaType.SEASON, 0, 0))
+        assertEquals(false, played(MediaType.FOLDER, 0, null))
+        assertEquals(true, played(MediaType.MOVIE, 0, null))
+    }
 
     @Test
     fun `分成几个文件的影片`() {

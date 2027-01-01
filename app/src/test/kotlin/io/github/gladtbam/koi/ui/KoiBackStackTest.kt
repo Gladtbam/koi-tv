@@ -114,8 +114,13 @@ class KoiBackStackTest {
     fun `合集进下一层列表，卡片样式跟着上一层，其他的打开详情`() {
         val folder = MediaItem(id = "c", type = MediaType.FOLDER, name = "合集")
         val from = LibraryKey("lib", "家庭视频", BrowseKind.FOLDER, landscape = true)
-        stack.openLibraryItem(from, folder)
+        stack.openLibraryItem(from, folder, inFolders = false)
         assertEquals(LibraryKey("c", "合集", BrowseKind.FOLDER, landscape = true), stack.last())
+        val inFolders = LibraryKey("d", "动画", BrowseKind.FOLDER, landscape = true, inFolders = true)
+        stack.openLibraryItem(from, folder.copy(id = "d", name = "动画"), inFolders = true)
+        assertEquals(inFolders, stack.last())
+        stack.openRow(CustomHomeRow("d", "动画", BrowseKind.FOLDER, landscape = true, inFolders = true))
+        assertEquals(inFolders, stack.last())
         stack.openMediaItem(MediaItem(id = "m", type = MediaType.MOVIE, name = "电影"))
         assertEquals(ItemDetailKey("m"), stack.last())
     }

@@ -25,7 +25,7 @@ class FileSizeTest {
         "core/data" to Limits(
             exceptions = mapOf(
                 "LanServer.kt" to 461,
-                "SyncPlay.kt" to 377,
+                "SyncPlay.kt" to 372,
                 "GitHubUpdates.kt" to 409,
                 "SettingsSync.kt" to 387,
                 "PlaybackMemoryRepository.kt" to 374,
@@ -58,7 +58,7 @@ class FileSizeTest {
             exceptions = mapOf(
                 "ItemGrid.kt" to 311,
                 "WatchHistoryScreen.kt" to 308,
-                "LibraryViewModel.kt" to 210,
+                "LibraryViewModel.kt" to 198,
             ),
         ),
         "feature/login" to Limits(
@@ -71,7 +71,7 @@ class FileSizeTest {
                 "PlayerViewModel.kt" to 790,
                 "PlayerControls.kt" to 523,
                 "PlaybackInfoPanel.kt" to 520,
-                "CastViewModel.kt" to 511,
+                "CastViewModel.kt" to 510,
                 "PlayerUiState.kt" to 460,
                 "PlayerScreen.kt" to 444,
                 "OsdRows.kt" to 357,

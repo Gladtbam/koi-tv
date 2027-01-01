@@ -67,9 +67,10 @@ class LibraryViewModelTest {
         facet: TitleFacet? = null,
         parentId: String = "lib-1",
         opened: HomeRowView? = null,
+        inFolders: Boolean = false,
     ) = LibraryViewModel(
-        parentId, kind, facet, opened, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts,
-        libraryViews, posterSize,
+        parentId, kind, facet, opened, inFolders, sessions, service, playbackEvents, DirectJumpIndexBuilder(),
+        homeLayouts, libraryViews, posterSize,
     )
         .also { showing(it.uiState) }
 
@@ -203,6 +204,16 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `按文件夹浏览时点进来的文件夹，加到首页后文件夹也在前`() = runTest {
+        viewModel(BrowseKind.FOLDER, parentId = "folder", inFolders = true)
+            .toggleHomeRow("动画", "动画", landscape = false)
+        assertEquals(
+            listOf(CustomHomeRow("folder", "动画", BrowseKind.FOLDER, inFolders = true)),
+            homeLayout.value.customRows,
+        )
+    }
+
+    @Test
     fun `看同类时每次都带上这一类，另外选的条件加在上面`() = runTest {
         service.items = movies(150)
         val viewModel = viewModel(BrowseKind.ALL_TITLES, TitleFacet(TitleFacet.Kind.STUDIO, "7", "某公司"))
@@ -216,7 +227,7 @@ class LibraryViewModelTest {
         val base = BrowseFilter(studioIds = setOf("7"))
         val narrowed = base.copy(played = PlayedFilter.UNPLAYED)
         assertEquals(listOf(base, narrowed, narrowed, base), service.requests.map { it.filter })
-        assertEquals(listOf(base, narrowed, base), service.nameRequests.map { it.second })
+        assertEquals(listOf(base, narrowed, base), service.nameRequests.map { it.filter })
         assertEquals(0, service.optionRequests)
     }
 
@@ -279,7 +290,7 @@ class LibraryViewModelTest {
         viewModel.selectFolders(true)
         val unplayed = BrowseFilter(PlayedFilter.UNPLAYED)
         assertEquals(
-            BrowseRequest("lib-1", BrowseKind.FOLDER, BrowseSort.NAME, 0, 60, unplayed),
+            BrowseRequest("lib-1", BrowseKind.FOLDER, BrowseSort.NAME, 0, 60, unplayed, foldersFirst = true),
             service.requests.last(),
         )
 
@@ -288,6 +299,21 @@ class LibraryViewModelTest {
         assertTrue(again.uiState.value.view.folders)
         again.selectFolders(false)
         assertEquals(BrowseKind.MOVIES, service.requests.last().kind)
+    }
+
+    @Test
+    fun `文件夹只在按文件夹浏览时排在前面，合集里不分先后，字母跳转的名单也一样`() = runTest {
+        service.items = movies(3)
+        viewModel(BrowseKind.FOLDER).selectSort(BrowseSort.YEAR)
+        assertEquals(listOf(false, false), service.requests.map { it.foldersFirst })
+        assertEquals(NameRequest(BrowseSort.NAME, BrowseFilter()), service.nameRequests.single())
+
+        viewModel(BrowseKind.FOLDER, parentId = "folder", inFolders = true).selectSort(BrowseSort.NAME)
+        assertEquals(listOf(true, true), service.requests.drop(2).map { it.foldersFirst })
+        assertEquals(
+            NameRequest(BrowseSort.NAME, BrowseFilter(), reversed = true, foldersFirst = true),
+            service.nameRequests.last(),
+        )
     }
 
     @Test
@@ -547,7 +573,7 @@ class LibraryViewModelTest {
         assertNotNull(index)
         assertEquals(listOf('A', 'B', 'C'), index!!.targets.keys.toList())
         assertEquals(JumpTarget("B1", 50), index.targets['B'])
-        assertEquals(listOf(BrowseSort.NAME to BrowseFilter()), service.nameRequests)
+        assertEquals(listOf(NameRequest(BrowseSort.NAME, BrowseFilter())), service.nameRequests)
 
         viewModel.selectSort(BrowseSort.YEAR)
         assertNull(viewModel.uiState.value.jumpIndex)

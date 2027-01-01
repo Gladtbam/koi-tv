@@ -27,6 +27,13 @@ fun item(id: String, type: MediaType = MediaType.MOVIE, name: String = "条目 $
     MediaItem(id = id, type = type, name = name)
 
 /** 一次 browse 请求的参数。 */
+data class NameRequest(
+    val sort: BrowseSort,
+    val filter: BrowseFilter,
+    val reversed: Boolean = false,
+    val foldersFirst: Boolean = false,
+)
+
 data class BrowseRequest(
     val parentId: String,
     val kind: BrowseKind,
@@ -36,6 +43,7 @@ data class BrowseRequest(
     val filter: BrowseFilter = BrowseFilter(),
     val details: Boolean = false,
     val reversed: Boolean = false,
+    val foldersFirst: Boolean = false,
 )
 
 /** 测试里的首字母：拉丁字母取大写，其他都归到 #，不用 ICU。 */
@@ -64,7 +72,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     /** 不为 null 时 [browseNames] 返回它代替 [items] 的名称，模拟名单和内容对不上。 */
     var names: List<BrowseName>? = null
     var namesFailure: ServerError? = null
-    val nameRequests = mutableListOf<Pair<BrowseSort, BrowseFilter>>()
+    val nameRequests = mutableListOf<NameRequest>()
 
     var options = FilterOptions()
     var upcoming: ServerResult<List<UpcomingEpisode>> = ServerResult.Success(emptyList())
@@ -83,8 +91,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         limit: Int,
         details: Boolean,
         reversed: Boolean,
+        foldersFirst: Boolean,
     ): ServerResult<ItemPage> {
-        requests += BrowseRequest(parentId, kind, sort, startIndex, limit, filter, details, reversed)
+        requests += BrowseRequest(parentId, kind, sort, startIndex, limit, filter, details, reversed, foldersFirst)
         hold?.await()
         failures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
         val source = itemsFor(filter)
@@ -99,8 +108,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         sort: BrowseSort,
         filter: BrowseFilter,
         reversed: Boolean,
+        foldersFirst: Boolean,
     ): ServerResult<List<BrowseName>> {
-        nameRequests += sort to filter
+        nameRequests += NameRequest(sort, filter, reversed, foldersFirst)
         namesFailure?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(
             names ?: itemsFor(filter).map { BrowseName(it.id, it.type, it.name, sortName = null) },

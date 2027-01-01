@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.home
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeRowKeys
+import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.LibraryVisit
 import io.github.gladtbam.koi.core.data.MediaLibraries
@@ -193,6 +194,23 @@ class HomeViewModelTest {
         )
         assertEquals(Triple("", BrowseSort.DATE_ADDED, BrowseFilter(genreIds = setOf("7"))), service.browsed.first())
         assertEquals(Triple("box", BrowseSort.NAME, BrowseFilter()), service.browsed[1])
+    }
+
+    @Test
+    fun `自己加的行照着加的时候的方向排，按文件夹浏览时加的文件夹在前`() = runTest {
+        val view = HomeRowView(BrowseSort.YEAR, reversed = true)
+        listOf("old", "box", "folder").forEach {
+            service.pages[it] = ServerResult.Success(ItemPage(listOf(item("in-$it")), totalCount = 1))
+        }
+        homeLayouts.update(testSession.key) {
+            it.withCustomRow(CustomHomeRow("old", "老片", BrowseKind.MOVIES, view = view))
+                .withCustomRow(CustomHomeRow("box", "合集", BrowseKind.FOLDER))
+                .withCustomRow(CustomHomeRow("folder", "动画", BrowseKind.FOLDER, inFolders = true))
+        }
+        viewModel().rows()
+        assertEquals(setOf("old", "box", "folder"), service.browsed.map { it.first }.toSet())
+        assertEquals(listOf("folder"), service.browsedFoldersFirst)
+        assertEquals(listOf("old"), service.browsedReversed)
     }
 
     @Test

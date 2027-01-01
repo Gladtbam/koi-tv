@@ -73,8 +73,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
         limit: Int,
         details: Boolean,
         reversed: Boolean,
-    ): ServerResult<ItemPage> =
-        of(session).browse(session, parentId, kind, sort, filter, startIndex, limit, details, reversed)
+        foldersFirst: Boolean,
+    ): ServerResult<ItemPage> = of(session)
+        .browse(session, parentId, kind, sort, filter, startIndex, limit, details, reversed, foldersFirst)
 
     override suspend fun browseNames(
         session: Session,
@@ -83,7 +84,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
         sort: BrowseSort,
         filter: BrowseFilter,
         reversed: Boolean,
-    ): ServerResult<List<BrowseName>> = of(session).browseNames(session, parentId, kind, sort, filter, reversed)
+        foldersFirst: Boolean,
+    ): ServerResult<List<BrowseName>> =
+        of(session).browseNames(session, parentId, kind, sort, filter, reversed, foldersFirst)
 
     override suspend fun filterOptions(
         session: Session,

@@ -55,7 +55,7 @@ fun LibraryScreen(
     kind: BrowseKind,
     title: String,
     landscape: Boolean,
-    onItemClick: (MediaItem) -> Unit,
+    onItemClick: (item: MediaItem, inFolders: Boolean) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
     onOpenUpcoming: () -> Unit,
     onOpenFacets: () -> Unit,
@@ -65,11 +65,12 @@ fun LibraryScreen(
     facet: TitleFacet? = null,
     /** 从首页的一行打开时，那一行的排序和筛选。 */
     opened: HomeRowView? = null,
+    inFolders: Boolean = false,
     /** 没选筛选和排序时这一页的名字；从首页的一行打开时，[title] 是那一行的标题。 */
     listName: String = title,
     canAddToHome: Boolean = false,
     viewModel: LibraryViewModel = hiltViewModel<LibraryViewModel, LibraryViewModel.Factory>(
-        creationCallback = { factory -> factory.create(parentId, kind, facet, opened) },
+        creationCallback = { factory -> factory.create(parentId, kind, facet, opened, inFolders) },
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -82,7 +83,7 @@ fun LibraryScreen(
     val toggleHomeRow by rememberUpdatedState(homeRowButton.press)
     val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onSearch, onOpenFacets) {
         LibraryActions(
-            onItemClick = onItemClick,
+            onItemClick = { onItemClick(it, viewModel.uiState.value.view.foldersFirst(inFolders)) },
             onItemMenu = onItemMenu,
             onOpenUpcoming = onOpenUpcoming,
             onSearch = onSearch,

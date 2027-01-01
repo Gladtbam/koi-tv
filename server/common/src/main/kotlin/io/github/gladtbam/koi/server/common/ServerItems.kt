@@ -82,7 +82,7 @@ fun mediaItem(
         overview = overview?.takeIf { it.isNotBlank() },
         progress = playedPercentage?.takeIf { position > 0 }?.let { (it / 100).toFloat().coerceIn(0f, 1f) },
         resumePositionMillis = (position / TICKS_PER_MILLISECOND).takeIf { it > 0 },
-        played = played == true,
+        played = played == true && !(type.holdsOthers && ((unplayedItemCount ?: 0) > 0 || recursiveItemCount == 0)),
         favorite = favorite == true,
         unplayedCount = unplayedItemCount?.takeIf { type == MediaType.SERIES || type == MediaType.SEASON },
         poster = when (type) {
@@ -105,6 +105,10 @@ fun mediaItem(
         },
     )
 }
+
+/** 一集都没有的季和文件夹，服务器也标着看过。 */
+private val MediaType.holdsOthers: Boolean
+    get() = this == MediaType.SERIES || this == MediaType.SEASON || this == MediaType.FOLDER
 
 /** 背景图：自己的，没有时用上级（剧集）的。 */
 fun backdropOf(image: (CardImage) -> ItemImage?): ItemImage? =

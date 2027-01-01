@@ -155,6 +155,8 @@ data class CustomHomeRow(
     val view: HomeRowView? = null,
     /** 有 [view] 时，没选排序和筛选的那一页叫什么：打开以后改了筛选，要用它另外写标题。 */
     val listName: String? = null,
+    /** 从按文件夹浏览的那一页加来的，文件夹排在影片前面。 */
+    val inFolders: Boolean = false,
 ) {
     val key: String get() = HomeRowKeys.custom(parentId, facet, view)
 

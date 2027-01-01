@@ -71,6 +71,7 @@ internal fun MutableList<NavKey>.openRow(row: CustomHomeRow) {
             facet = row.facet,
             opened = row.view,
             listName = listName,
+            inFolders = row.inFolders,
         ),
     )
 }
@@ -127,10 +128,12 @@ internal fun MutableList<NavKey>.openAfterPlay(finished: FinishedTitle) {
     openOnce(AfterPlayKey(finished.id, finished.name))
 }
 
-/** 媒体库页里点了一项：合集和文件夹进下一层媒体库页，卡片样式跟着上一层；其他的打开详情。 */
-internal fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaItem) {
+/** 媒体库页里点了一项：合集和文件夹进下一层媒体库页，卡片样式、是不是按文件夹浏览（[inFolders]）跟着上一层；其他的打开详情。 */
+internal fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaItem, inFolders: Boolean) {
     if (item.type == MediaType.FOLDER) {
-        openOnce(LibraryKey(item.id, item.name, BrowseKind.FOLDER, landscape = from.landscape))
+        openOnce(
+            LibraryKey(item.id, item.name, BrowseKind.FOLDER, landscape = from.landscape, inFolders = inFolders),
+        )
     } else {
         openItem(item.id)
     }

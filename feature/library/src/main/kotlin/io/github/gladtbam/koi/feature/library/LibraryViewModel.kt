@@ -36,12 +36,13 @@ import kotlinx.coroutines.launch
  */
 @HiltViewModel(assistedFactory = LibraryViewModel.Factory::class)
 class LibraryViewModel @AssistedInject constructor(
-    @Assisted private val parentId: String,
-    @Assisted private val kind: BrowseKind,
-    @Assisted private val facet: TitleFacet?,
+    @Assisted parentId: String,
+    @Assisted kind: BrowseKind,
+    @Assisted facet: TitleFacet?,
     @Assisted opened: HomeRowView?,
+    @Assisted inFolders: Boolean,
     private val sessionRepository: SessionRepository,
-    private val libraryService: MediaLibraryService,
+    libraryService: MediaLibraryService,
     playbackEvents: PlaybackEvents,
     jumpIndexBuilder: JumpIndexBuilder,
     homeLayouts: HomeLayoutRepository,
@@ -53,9 +54,15 @@ class LibraryViewModel @AssistedInject constructor(
     interface Factory {
         /**
          * [facet] 不为 null 时只列这一类，用户另外选的筛选条件加在它上面。
-         * [opened] 是从首页的一行打开时，那一行的排序和筛选。
+         * [opened] 是从首页的一行打开时，那一行的排序和筛选。[inFolders] 见 [foldersFirst]。
          */
-        fun create(parentId: String, kind: BrowseKind, facet: TitleFacet?, opened: HomeRowView?): LibraryViewModel
+        fun create(
+            parentId: String,
+            kind: BrowseKind,
+            facet: TitleFacet?,
+            opened: HomeRowView?,
+            inFolders: Boolean,
+        ): LibraryViewModel
     }
 
     private val _uiState = MutableStateFlow(LibraryUiState())
@@ -63,38 +70,33 @@ class LibraryViewModel @AssistedInject constructor(
 
     val posterSize: StateFlow<PosterSize> = posterSizeSetting.size
 
-    private val homeRow =
-        LibraryHomeRow(viewModelScope, sessionRepository, homeLayouts, parentId, kind, facet, _uiState.map { it.view })
+    private val homeRow = LibraryHomeRow(
+        viewModelScope,
+        sessionRepository,
+        homeLayouts,
+        parentId,
+        kind,
+        facet,
+        inFolders,
+        _uiState.map { it.view },
+    )
     private val viewMemory = LibraryViewMemory(sessionRepository, libraryViews, parentId, facet, opened)
+
+    private val listing = LibraryListing(libraryService, parentId, kind, facet, inFolders)
 
     /** 读内容的，见 [LibraryPages]。 */
     private val pages = LibraryPages(
         scope = viewModelScope,
         sessions = sessionRepository,
         uiState = _uiState,
-        browse = { session, view, start, limit ->
-            libraryService.browse(
-                session,
-                parentId,
-                view.kindOf(kind),
-                view.sort,
-                view.filter.withFacet(),
-                start,
-                limit,
-                details = view.layout == LibraryLayout.LIST,
-                reversed = view.reversed,
-            )
-        },
+        browse = listing::items,
         onNamesChanged = { names.load(sessionRepository) },
     )
 
     /** 现在列的这些在不在首页上，见 [toggleHomeRow]。 */
     val onHome: StateFlow<Boolean> get() = homeRow.onHome
 
-    private val names = LibraryNames(kind, viewModelScope, jumpIndexBuilder, _uiState) { session, view ->
-        val shown = view.kindOf(kind)
-        libraryService.browseNames(session, parentId, shown, view.sort, view.filter.withFacet(), view.reversed)
-    }
+    private val names = LibraryNames(inFolders, viewModelScope, jumpIndexBuilder, _uiState, listing::names)
 
     private val filterOptions = LibraryFilterOptions(
         viewModelScope,
@@ -190,8 +192,6 @@ class LibraryViewModel @AssistedInject constructor(
         // 大的媒体库名称有几千个，先让第一屏出来
         names.load(sessionRepository, after = pages.open())
     }
-
-    private fun BrowseFilter.withFacet(): BrowseFilter = facet?.narrow(this) ?: this
 
     /** 打开筛选面板时调用，见 [LibraryFilterOptions.load]。 */
     fun loadFilterOptions() = filterOptions.load()

@@ -9,6 +9,12 @@ import io.github.gladtbam.koi.core.model.BrowseSort
 internal fun LibraryView.kindOf(library: BrowseKind): BrowseKind = if (folders) BrowseKind.FOLDER else library
 
 /**
+ * 这一页列的是不是服务器的文件夹：选了按文件夹看，或者从那里一层层点进来的（[inFolders]）。
+ * 文件夹排在影片前面；平时打开的合集、家庭视频库里不分先后。
+ */
+internal fun LibraryView.foldersFirst(inFolders: Boolean): Boolean = folders || inFolders
+
+/**
  * 换成按文件夹看。文件夹里能用的筛选只有看没看过和收藏，其他的去掉，不然什么都列不出来、筛选面板里也没有它；
  * 不能按片长排。
  */

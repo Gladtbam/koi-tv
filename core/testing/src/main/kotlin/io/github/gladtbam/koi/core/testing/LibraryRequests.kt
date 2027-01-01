@@ -94,6 +94,21 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         add("browse 所有作品" to { browse(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browse 收藏" to { browse(session, "", BrowseKind.FAVORITES, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browse 文件夹" to { browse(session, id(1), BrowseKind.FOLDER, BrowseSort.NAME, BrowseFilter(), 0, 60) })
+        add(
+            "browse 文件夹在前" to {
+                browse(
+                    session,
+                    id(1),
+                    BrowseKind.FOLDER,
+                    BrowseSort.YEAR,
+                    BrowseFilter(),
+                    0,
+                    60,
+                    reversed = true,
+                    foldersFirst = true,
+                )
+            },
+        )
         add("browse 合集" to { browse(session, id(1), BrowseKind.COLLECTIONS, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browseNames 电影 全部筛选" to { browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, everything) })
         add(
@@ -104,6 +119,11 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         add(
             "browseNames 反过来" to {
                 browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, BrowseFilter(), reversed = true)
+            },
+        )
+        add(
+            "browseNames 文件夹在前" to {
+                browseNames(session, id(1), BrowseKind.FOLDER, BrowseSort.NAME, BrowseFilter(), foldersFirst = true)
             },
         )
         add("filterOptions" to { filterOptions(session, id(1), BrowseKind.TV_SHOWS) })

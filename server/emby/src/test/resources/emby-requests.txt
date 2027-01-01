@@ -77,7 +77,10 @@ browse 收藏
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&Filters=IsFavorite&ImageTypeLimit=1&IncludeItemTypes=Movie,Series,Episode,Video,MusicVideo,BoxSet&Limit=60&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
 
 browse 文件夹
-GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&Limit=60&ParentId=1&Recursive=false&SortBy=IsFolder,SortName&SortOrder=Ascending,Ascending&StartIndex=0
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&Limit=60&ParentId=1&Recursive=false&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+
+browse 文件夹在前
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&Limit=60&ParentId=1&Recursive=false&SortBy=IsFolder,ProductionYear,SortName&SortOrder=Ascending,Ascending,Ascending&StartIndex=0
 
 browse 合集
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=BoxSet&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
@@ -90,6 +93,9 @@ GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableU
 
 browseNames 反过来
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Descending
+
+browseNames 文件夹在前
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&ParentId=1&Recursive=false&SortBy=IsFolder,SortName&SortOrder=Ascending,Ascending
 
 filterOptions
 GET /emby/Genres EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99

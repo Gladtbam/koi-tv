@@ -77,7 +77,10 @@ browse 收藏
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&filters=IsFavorite&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&limit=60&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 文件夹
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=IsFolder&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+
+browse 文件夹在前
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=IsFolder&sortBy=ProductionYear&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 合集
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=BoxSet&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
@@ -90,6 +93,9 @@ GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&
 
 browseNames 反过来
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&includeItemTypes=Movie&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Descending&userId=00000000-0000-0000-0000-000000000099
+
+browseNames 文件夹在前
+GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=IsFolder&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 
 filterOptions
 GET /Genres enableImages=false&enableTotalRecordCount=false&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099

@@ -86,9 +86,10 @@ internal fun EntryProviderScope<NavKey>.browseEntries(
                 landscape = key.landscape,
                 facet = key.facet,
                 opened = key.opened,
+                inFolders = key.inFolders,
                 listName = key.listName ?: libraries().nameOf(key),
                 canAddToHome = !key.topLevel,
-                onItemClick = { backStack.openLibraryItem(key, it) },
+                onItemClick = { item, inFolders -> backStack.openLibraryItem(key, item, inFolders) },
                 onItemMenu = { menu.open(it) },
                 onSearch = if (key.topLevel) {
                     { backStack.openOnce(LibrarySearchKey(key.parentId, libraries().nameOf(key))) }

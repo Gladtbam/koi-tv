@@ -82,8 +82,11 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         limit: Int,
         details: Boolean,
         reversed: Boolean,
+        foldersFirst: Boolean,
     ): ServerResult<ItemPage> {
         browsed += Triple(parentId, sort, filter)
+        if (reversed) browsedReversed += parentId
+        if (foldersFirst) browsedFoldersFirst += parentId
         browseGates[parentId]?.await()
         return pages[parentId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
     }
@@ -91,6 +94,8 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     /** 自己加的行：每个合集（同类的是空字符串）里的内容，和请求过的。 */
     val pages = mutableMapOf<String, ServerResult<ItemPage>>()
     val browsed = mutableListOf<Triple<String, BrowseSort, BrowseFilter>>()
+    val browsedReversed = mutableListOf<String>()
+    val browsedFoldersFirst = mutableListOf<String>()
 
     /** 有的话等它完成才返回，模拟服务器读得慢。 */
     val browseGates = mutableMapOf<String, CompletableDeferred<Unit>>()

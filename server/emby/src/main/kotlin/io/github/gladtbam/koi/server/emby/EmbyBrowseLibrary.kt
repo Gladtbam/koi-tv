@@ -37,11 +37,12 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         limit: Int,
         details: Boolean,
         reversed: Boolean,
+        foldersFirst: Boolean,
     ): ServerResult<ItemPage> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val result = items(
             session,
             "/Users/${urlEncode(session.userId)}/Items",
-            CARD_QUERY + browseQuery(parentId, kind, sort, filter, reversed) + mapOf(
+            CARD_QUERY + browseQuery(parentId, kind, filter, sortFields(kind, sort, reversed, foldersFirst)) + mapOf(
                 "StartIndex" to startIndex,
                 "Limit" to limit,
                 "Fields" to if (details) "$WORK_FIELDS,Overview" else WORK_FIELDS,
@@ -62,11 +63,12 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         sort: BrowseSort,
         filter: BrowseFilter,
         reversed: Boolean,
+        foldersFirst: Boolean,
     ): ServerResult<List<BrowseName>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val result = items(
             session,
             "/Users/${urlEncode(session.userId)}/Items",
-            browseQuery(parentId, kind, sort, filter, reversed) + mapOf(
+            browseQuery(parentId, kind, filter, sortFields(kind, sort, reversed, foldersFirst)) + mapOf(
                 "Fields" to "SortName",
                 "EnableImages" to false,
                 "EnableUserData" to false,
@@ -114,13 +116,12 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
     private fun browseQuery(
         parentId: String,
         kind: BrowseKind,
-        sort: BrowseSort,
         filter: BrowseFilter,
-        reversed: Boolean,
+        order: Pair<String, String>,
     ): Map<String, Any?> {
         // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
         val itemTypes = kind.itemTypes()
-        val (sortBy, sortOrder) = sortFields(kind, sort, reversed)
+        val (sortBy, sortOrder) = order
         return mapOf(
             "ParentId" to parentId.takeUnless { kind.wholeServer },
             "Recursive" to (itemTypes != null),
@@ -157,8 +158,13 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
     /** 符合其中任意一个的都列出来。用竖线隔开：标签里可能有逗号。 */
     private fun Set<String>.anyOf(): String? = joinToString("|").ifEmpty { null }
 
-    /** 排序字段和各自的方向。数值相同或者没有数值时按名称排，翻页时顺序才稳定。文件夹里总是文件夹在前。 */
-    private fun sortFields(kind: BrowseKind, sort: BrowseSort, reversed: Boolean): Pair<String, String> {
+    /** 排序字段和各自的方向。数值相同或者没有数值时按名称排，翻页时顺序才稳定。 */
+    private fun sortFields(
+        kind: BrowseKind,
+        sort: BrowseSort,
+        reversed: Boolean,
+        foldersFirst: Boolean,
+    ): Pair<String, String> {
         val direction = if (sort.ascending != reversed) "Ascending" else "Descending"
         val field = when (sort) {
             BrowseSort.NAME -> null
@@ -169,7 +175,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
             BrowseSort.LAST_PLAYED -> if (kind == BrowseKind.TV_SHOWS) "SeriesDatePlayed" else "DatePlayed"
             BrowseSort.RUNTIME -> "Runtime"
         }
-        val folders = if (kind == BrowseKind.FOLDER) "IsFolder" else null
+        val folders = if (foldersFirst) "IsFolder" else null
         return listOfNotNull(folders, field, "SortName").joinToString(",") to
             listOfNotNull(folders?.let { "Ascending" }, direction, field?.let { "Ascending" }).joinToString(",")
     }
