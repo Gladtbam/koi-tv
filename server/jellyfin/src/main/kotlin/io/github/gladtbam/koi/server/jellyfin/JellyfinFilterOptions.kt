@@ -7,12 +7,16 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
+import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.core.model.browseKind
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.client.extensions.filterApi
+import org.jellyfin.sdk.api.client.extensions.userViewApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.QueryFiltersLegacy
@@ -45,9 +49,42 @@ internal class JellyfinFilterOptions(clients: JellyfinClients) : JellyfinLibrary
             }
         }
 
+    /** 给搜索用的类型、制作公司和标签，见 [io.github.gladtbam.koi.core.model.SearchLibrary.searchFacets]。 */
+    suspend fun searchFacets(session: Session, libraryId: String?, kind: BrowseKind): ServerResult<List<TitleFacet>> =
+        coroutineScope {
+            val studios = async { studios(session, libraryId, kind).orNull() }
+            val tags = async { tags(session, libraryId, kind) }
+            when (val genres = genres(session, libraryId, kind)) {
+                is ServerResult.Failure -> genres
+                is ServerResult.Success ->
+                    ServerResult.Success(TitleFacet.of(genres.value, studios.await().orEmpty(), tags.await()))
+            }
+        }
+
+    /** 标签要一个媒体库一个媒体库地问：不说是哪个库，服务器什么也不给。 */
+    private suspend fun tags(session: Session, libraryId: String?, kind: BrowseKind): List<String> = coroutineScope {
+        val libraries = if (libraryId != null) listOf(libraryId to kind) else titleLibraries(session)
+        libraries
+            .map { (id, kind) -> async { filterValues(session, id, kind).orNull()?.tags.orEmpty() } }
+            .awaitAll()
+            .flatten()
+            .distinct()
+    }
+
+    /** 放电影和剧集的媒体库，和各自列的是哪一种。 */
+    private suspend fun titleLibraries(session: Session): List<Pair<String, BrowseKind>> {
+        val views = call(session) { api ->
+            ServerResult.Success(api.userViewApi.getUserViews(session.userUuid, includeHidden = false).content)
+        }
+        return views.orNull()?.items.orEmpty()
+            .map { it.toMediaLibrary(session.server.baseUrl) }
+            .mapNotNull { library -> library.type.browseKind?.let { library.id to it } }
+            .filter { (_, kind) -> kind == BrowseKind.MOVIES || kind == BrowseKind.TV_SHOWS }
+    }
+
     private fun <T> ServerResult<T>.orNull(): T? = (this as? ServerResult.Success)?.value
 
-    private suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
+    private suspend fun genres(session: Session, parentId: String?, kind: BrowseKind): ServerResult<List<Genre>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
             val result = api.cards(
                 session,
@@ -80,7 +117,7 @@ internal class JellyfinFilterOptions(clients: JellyfinClients) : JellyfinLibrary
         ServerResult.Success(values)
     }
 
-    private suspend fun studios(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Studio>> =
+    private suspend fun studios(session: Session, parentId: String?, kind: BrowseKind): ServerResult<List<Studio>> =
         call(session) { api ->
             val result =
                 api.cards(

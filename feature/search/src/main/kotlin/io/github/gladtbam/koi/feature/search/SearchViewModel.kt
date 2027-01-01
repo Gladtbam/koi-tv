@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.search.PhoneQuery
 import io.github.gladtbam.koi.core.data.search.SearchInputServer
+import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -50,6 +51,8 @@ import kotlinx.coroutines.launch
 class SearchViewModel @AssistedInject constructor(
     /** 只搜这个媒体库；为 null 时搜全部。 */
     @Assisted private val libraryId: String?,
+    /** 那个媒体库列的是什么；搜全部时是所有电影和剧集。 */
+    @Assisted private val kind: BrowseKind,
     private val sessionRepository: SessionRepository,
     libraryService: MediaLibraryService,
     indexBuilder: PinyinIndexBuilder,
@@ -62,7 +65,7 @@ class SearchViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(libraryId: String?): SearchViewModel
+        fun create(libraryId: String?, kind: BrowseKind): SearchViewModel
     }
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -89,6 +92,7 @@ class SearchViewModel @AssistedInject constructor(
 
     private val run = SearchRun(
         AccountSearch(viewModelScope, libraryService, indexBuilder, libraryId),
+        FacetSearch(viewModelScope, libraryService, indexBuilder, libraryId, kind),
         sessionRepository,
         otherAccounts.takeIf { libraryId == null },
         _uiState,

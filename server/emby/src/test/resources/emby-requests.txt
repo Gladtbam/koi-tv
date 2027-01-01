@@ -193,6 +193,16 @@ GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableU
 searchNames 一个媒体库
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&IncludeItemTypes=Movie,Series,Video,MusicVideo,BoxSet&ParentId=1&Recursive=true&SortBy=SortName
 
+searchFacets
+GET /emby/Genres EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/Studios EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/Tags EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+
+searchFacets 一个媒体库
+GET /emby/Genres EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/Studios EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+GET /emby/Tags EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
+
 itemsByIds
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&Ids=6,7&ImageTypeLimit=1
 

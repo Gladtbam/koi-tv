@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
@@ -9,6 +10,7 @@ import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TitleFacet
 import java.util.UUID
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -20,6 +22,8 @@ import org.jellyfin.sdk.model.api.SortOrder
 internal class JellyfinSearchLibrary(clients: JellyfinClients) :
     JellyfinLibraryPart(clients),
     SearchLibrary {
+
+    private val filters = JellyfinFilterOptions(clients)
 
     override suspend fun search(
         session: Session,
@@ -86,6 +90,12 @@ internal class JellyfinSearchLibrary(clients: JellyfinClients) :
                 },
             )
         }
+
+    override suspend fun searchFacets(
+        session: Session,
+        libraryId: String?,
+        kind: BrowseKind,
+    ): ServerResult<List<TitleFacet>> = filters.searchFacets(session, libraryId, kind)
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
         if (ids.isEmpty()) return ServerResult.Success(emptyList())

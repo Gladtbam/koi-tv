@@ -46,7 +46,12 @@ data object SearchKey : NavKey
 
 /** 只在一个媒体库里搜索，从媒体库页打开。 */
 @Serializable
-data class LibrarySearchKey(val libraryId: String, val libraryName: String) : NavKey
+data class LibrarySearchKey(
+    val libraryId: String,
+    val libraryName: String,
+    /** 这个媒体库列的是什么；家庭视频这类库没有类型和制作公司可搜。 */
+    val kind: BrowseKind = BrowseKind.FOLDER,
+) : NavKey
 
 @Serializable
 data object SettingsKey : NavKey

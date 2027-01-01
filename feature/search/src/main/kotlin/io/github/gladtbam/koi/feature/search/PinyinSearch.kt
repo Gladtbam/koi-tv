@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.text.NamePinyin
 import io.github.gladtbam.koi.core.data.text.PinyinMatch
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
+import io.github.gladtbam.koi.core.model.TitleFacet
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,24 +31,35 @@ internal object PinyinSearch {
 
     /** 每一类最多 [limitPerCategory] 个匹配的条目 id，没有匹配的分类不列。 */
     fun match(index: List<IndexedName>, query: String, limitPerCategory: Int): Map<SearchCategory, List<String>> {
-        val letters = query.withoutSpaces().uppercase()
-        val spelling = letters.lowercase()
+        val spelling = Spelling(query)
         return index
-            .mapNotNull { name -> rank(name, letters, spelling)?.let { it to name } }
+            .mapNotNull { name -> spelling.rank(name.abbreviation, name.pinyin)?.let { it to name } }
             .sortedBy { (rank, _) -> rank }
             .groupBy({ (_, name) -> name.category }, { (_, name) -> name.id })
             .mapValues { (_, ids) -> ids.take(limitPerCategory) }
     }
 
-    private fun rank(name: IndexedName, letters: String, spelling: String): Int? {
-        if (name.abbreviation.startsWith(letters)) return 0
-        val pinyin = PinyinMatch.find(name.pinyin, spelling)
-        return when {
-            pinyin == PinyinMatch.START -> 1
-            letters.length < MIN_CONTAINS_LENGTH -> null
-            letters in name.abbreviation -> 2
-            pinyin == PinyinMatch.INSIDE -> 3
-            else -> null
+    /** 当作拼音的搜索词。 */
+    class Spelling(query: String) {
+        private val letters = query.withoutSpaces().uppercase()
+        private val spelling = letters.lowercase()
+
+        /** 名称的缩写 [abbreviation] 和拼音 [pinyin] 对上了没有，越小越靠前；没对上为 null。 */
+        fun rank(abbreviation: String, pinyin: String): Int? {
+            if (abbreviation.startsWith(letters)) return 0
+            val match = PinyinMatch.find(pinyin, spelling)
+            return when {
+                match == PinyinMatch.START -> 1
+                letters.length < MIN_CONTAINS_LENGTH -> null
+                letters in abbreviation -> 2
+                match == PinyinMatch.INSIDE -> 3
+                else -> null
+            }
+        }
+
+        companion object {
+            /** [query] 不像拼音时为 null，见 [accepts]。 */
+            fun of(query: String): Spelling? = if (accepts(query)) Spelling(query) else null
         }
     }
 
@@ -59,6 +71,14 @@ open class PinyinIndexBuilder @Inject constructor() {
     open suspend fun build(names: List<SearchName>): List<IndexedName> =
         withContext(Dispatchers.Default) { index(names) }
 
+    open suspend fun buildFacets(facets: List<TitleFacet>): List<IndexedFacet> =
+        withContext(Dispatchers.Default) { indexFacets(facets) }
+
     protected fun index(names: List<SearchName>, pinyin: (String) -> String = NamePinyin()::of): List<IndexedName> =
         names.map { IndexedName(it.id, it.category, NameInitials.abbreviationOf(it.name), pinyin(it.name)) }
+
+    protected fun indexFacets(
+        facets: List<TitleFacet>,
+        pinyin: (String) -> String = NamePinyin()::of,
+    ): List<IndexedFacet> = facets.map { IndexedFacet(it, NameInitials.abbreviationOf(it.name), pinyin(it.name)) }
 }

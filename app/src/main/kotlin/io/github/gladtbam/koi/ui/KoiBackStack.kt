@@ -20,7 +20,6 @@ import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
 import io.github.gladtbam.koi.navigation.DownloadMirrorKey
 import io.github.gladtbam.koi.navigation.EncryptedDnsKey
-import io.github.gladtbam.koi.navigation.FacetsKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeLayoutKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
@@ -56,9 +55,16 @@ internal fun MutableList<NavKey>.openPerson(personId: String) = openOnce(PersonK
 internal fun MutableList<NavKey>.openFacet(facet: TitleFacet) =
     openOnce(LibraryKey(parentId = "", name = facet.name, kind = BrowseKind.ALL_TITLES, facet = facet))
 
-/** 从总览 [from] 里选了一类：只列这个媒体库里的。[title] 要带上媒体库的名字，加到首页后才分得清是哪个库的。 */
-internal fun MutableList<NavKey>.openLibraryFacet(from: FacetsKey, facet: TitleFacet, title: String) =
-    openOnce(LibraryKey(from.libraryId, title, from.kind, facet = facet))
+/**
+ * 从总览或者媒体库自己的搜索里选了一类：只列媒体库 [libraryId] 里的。
+ * [title] 要带上媒体库的名字，加到首页后才分得清是哪个库的。
+ */
+internal fun MutableList<NavKey>.openLibraryFacet(
+    libraryId: String,
+    kind: BrowseKind,
+    facet: TitleFacet,
+    title: String,
+) = openOnce(LibraryKey(libraryId, title, kind, facet = facet))
 
 /** 首页上自己加的行：打开它的完整列表。没选筛选和排序的，行的名字就是那一页的名字，不用另外写。 */
 internal fun MutableList<NavKey>.openRow(row: CustomHomeRow) {

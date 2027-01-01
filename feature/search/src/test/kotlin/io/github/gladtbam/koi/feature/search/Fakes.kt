@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.search
 
 import io.github.gladtbam.koi.core.data.OtherAccounts
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
+import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -14,6 +15,7 @@ import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.delay
@@ -71,6 +73,21 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         return ServerResult.Success(names)
     }
 
+    /** 类型、制作公司和标签；为 null 时读取失败，过 [facetsAfterMillis] 才读到。 */
+    var facets: List<TitleFacet>? = emptyList()
+    var facetsAfterMillis = 0L
+    val facetRequests = mutableListOf<Pair<String?, BrowseKind>>()
+
+    override suspend fun searchFacets(
+        session: Session,
+        libraryId: String?,
+        kind: BrowseKind,
+    ): ServerResult<List<TitleFacet>> {
+        facetRequests += libraryId to kind
+        delay(facetsAfterMillis)
+        return facets?.let { ServerResult.Success(it) } ?: ServerResult.Failure(ServerError.UNREACHABLE)
+    }
+
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
         idRequests += ids
         return ServerResult.Success(ids.mapNotNull(itemsById::get))
@@ -126,6 +143,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 /** 直接在当前线程算缩写和拼音，测试里不切线程。名称用拉丁字母写，一个词当作一个字。 */
 class DirectIndexBuilder : PinyinIndexBuilder() {
     override suspend fun build(names: List<SearchName>): List<IndexedName> = index(names) { it.lowercase() }
+
+    override suspend fun buildFacets(facets: List<TitleFacet>): List<IndexedFacet> =
+        indexFacets(facets) { it.lowercase() }
 }
 
 /** 按账号记下搜过的词，最近的在前。 */

@@ -154,6 +154,17 @@ interface SearchLibrary {
      */
     suspend fun searchNames(session: Session, libraryId: String? = null): ServerResult<List<SearchName>>
 
+    /**
+     * 服务器上的电影和剧集有哪些类型、制作公司和标签，依次列出，由 Koi 自己按名字和拼音匹配。
+     * [libraryId] 不为 null 时只要这个媒体库里的，[kind] 是它列的是电影还是剧集。
+     * 制作公司和标签读不到时当作没有。
+     */
+    suspend fun searchFacets(
+        session: Session,
+        libraryId: String? = null,
+        kind: BrowseKind = BrowseKind.ALL_TITLES,
+    ): ServerResult<List<TitleFacet>>
+
     /** [ids] 对应的条目，带卡片要用的图片和观看状态，按 [ids] 的顺序；服务器上找不到的跳过。 */
     suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>>
 

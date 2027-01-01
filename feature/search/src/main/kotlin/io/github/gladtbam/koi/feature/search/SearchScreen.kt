@@ -27,7 +27,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -37,11 +36,9 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import io.github.gladtbam.koi.core.data.search.PhoneQuery
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
-import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.Person
-import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.LetterKeyboard
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.announced
@@ -77,12 +74,14 @@ fun SearchScreen(
     onItemMenu: (MediaItem) -> Unit,
     onOtherItemClick: (account: String, item: MediaItem) -> Unit,
     onOpenPerson: (personId: String) -> Unit,
+    onOpenFacet: (TitleFacet) -> Unit,
     modifier: Modifier = Modifier,
-    /** 只搜这个媒体库，为 null 时搜全部。[libraryName] 是它的名称。 */
+    /** 只搜这个媒体库，为 null 时搜全部。[libraryName] 是它的名称，[kind] 是它列的是什么。 */
     libraryId: String? = null,
     libraryName: String? = null,
+    kind: BrowseKind = BrowseKind.ALL_TITLES,
     viewModel: SearchViewModel = hiltViewModel<SearchViewModel, SearchViewModel.Factory>(
-        creationCallback = { factory -> factory.create(libraryId) },
+        creationCallback = { factory -> factory.create(libraryId, kind) },
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -123,6 +122,10 @@ fun SearchScreen(
             viewModel.onResultOpened()
             onOpenPerson(it)
         },
+        onOpenFacet = {
+            viewModel.onResultOpened()
+            onOpenFacet(it)
+        },
         history = history,
         onHistoryClick = { query ->
             textState.setTextAndPlaceCursorAtEnd(query)
@@ -148,6 +151,7 @@ internal fun SearchContent(
     libraryName: String? = null,
     onOtherItemClick: (account: String, item: MediaItem) -> Unit = { _, _ -> },
     onOpenPerson: (personId: String) -> Unit = {},
+    onOpenFacet: (TitleFacet) -> Unit = {},
     history: List<String> = emptyList(),
     onHistoryClick: (String) -> Unit = {},
     onClearHistory: () -> Unit = {},
@@ -161,7 +165,8 @@ internal fun SearchContent(
     var inResults by remember { mutableStateOf(false) }
     val found = (uiState.content as? SearchContent.Results)?.let { results ->
         val people = stringResource(R.string.search_row_people).takeIf { results.people.isNotEmpty() }
-        results.rows.map { it.category.title() } + listOfNotNull(people)
+        val facets = stringResource(R.string.search_row_facets).takeIf { results.facets.isNotEmpty() }
+        results.rows.map { it.category.title() } + listOfNotNull(facets, people)
     }
 
     /** 焦点所在的控件会因为 [action] 消失，先把焦点交给左边，免得丢掉。 */
@@ -244,47 +249,11 @@ internal fun SearchContent(
                     onItemMenu = onItemMenu,
                     onOtherItemClick = onOtherItemClick,
                     onOpenPerson = onOpenPerson,
+                    onOpenFacet = onOpenFacet,
                     onHistoryClick = { fromInputArea { onHistoryClick(it) } },
                     onClearHistory = { fromInputArea(onClearHistory) },
                 )
             }
         }
-    }
-}
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun SearchResultsPreview() {
-    val rows = listOf(
-        SearchRow(
-            SearchCategory.SERIES,
-            listOf(MediaItem(id = "1", type = MediaType.SERIES, name = "冰海战记", productionYear = 2019)),
-        ),
-        SearchRow(
-            SearchCategory.EPISODES,
-            listOf(
-                MediaItem(
-                    id = "2",
-                    type = MediaType.EPISODE,
-                    name = "这里以外的另一个地方",
-                    seriesName = "冰海战记",
-                    seasonNumber = 1,
-                    episodeNumber = 1,
-                ),
-            ),
-        ),
-    )
-    KoiTheme {
-        SearchContent(
-            uiState = SearchUiState(
-                query = "冰海",
-                content = SearchContent.Results(rows, listOf(Person("3", "冰海 某", image = null))),
-            ),
-            textState = rememberTextFieldState("冰海"),
-            onSubmit = {},
-            onRetry = {},
-            onItemClick = {},
-            onItemMenu = {},
-        )
     }
 }

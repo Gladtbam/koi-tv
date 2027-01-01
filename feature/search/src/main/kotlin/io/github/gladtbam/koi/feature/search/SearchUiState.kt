@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.TitleFacet
 
 data class SearchUiState(
     /** [content] 对应的搜索词，已去掉首尾空白。 */
@@ -25,8 +26,15 @@ sealed interface SearchContent {
 
     data class Error(val error: ServerError) : SearchContent
 
-    /** 有结果的分类，按 [SearchCategory] 的顺序，没有结果的分类不列。[people] 是名字匹配的演职人员，排在最后一行。 */
-    data class Results(val rows: List<SearchRow>, val people: List<Person> = emptyList()) : SearchContent
+    /**
+     * 有结果的分类，按 [SearchCategory] 的顺序，没有结果的分类不列。
+     * 后面是名字匹配的类型、制作公司和标签 [facets]，最后一行是演职人员 [people]。
+     */
+    data class Results(
+        val rows: List<SearchRow>,
+        val people: List<Person> = emptyList(),
+        val facets: List<TitleFacet> = emptyList(),
+    ) : SearchContent
 }
 
 data class SearchRow(val category: SearchCategory, val items: List<MediaItem>)

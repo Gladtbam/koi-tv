@@ -56,17 +56,24 @@ internal fun EntryProviderScope<NavKey>.browseEntries(
                 onItemMenu = { menu.open(it) },
                 onOtherItemClick = onOtherItemClick,
                 onOpenPerson = { backStack.openPerson(it) },
+                onOpenFacet = { backStack.openFacet(it) },
             )
         }
     }
     entry<LibrarySearchKey> { key ->
+        val resources = LocalResources.current
         SearchScreen(
             libraryId = key.libraryId,
             libraryName = key.libraryName,
+            kind = key.kind,
             onItemClick = { backStack.openMediaItem(it) },
             onItemMenu = { menu.open(it) },
             onOtherItemClick = onOtherItemClick,
             onOpenPerson = { backStack.openPerson(it) },
+            onOpenFacet = {
+                val title = resources.joinWithDot(listOf(it.name, key.libraryName))
+                backStack.openLibraryFacet(key.libraryId, key.kind, it, title)
+            },
         )
     }
     entry<WatchHistoryKey> {
@@ -92,7 +99,7 @@ internal fun EntryProviderScope<NavKey>.browseEntries(
                 onItemClick = { item, inFolders -> backStack.openLibraryItem(key, item, inFolders) },
                 onItemMenu = { menu.open(it) },
                 onSearch = if (key.topLevel) {
-                    { backStack.openOnce(LibrarySearchKey(key.parentId, libraries().nameOf(key))) }
+                    { backStack.openOnce(LibrarySearchKey(key.parentId, libraries().nameOf(key), key.kind)) }
                 } else {
                     null
                 },
@@ -109,7 +116,8 @@ internal fun EntryProviderScope<NavKey>.browseEntries(
             libraryName = key.libraryName,
             kind = key.kind,
             onOpenFacet = {
-                backStack.openLibraryFacet(key, it, resources.joinWithDot(listOf(it.name, key.libraryName)))
+                val title = resources.joinWithDot(listOf(it.name, key.libraryName))
+                backStack.openLibraryFacet(key.libraryId, key.kind, it, title)
             },
         )
     }

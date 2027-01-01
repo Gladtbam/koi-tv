@@ -8,10 +8,8 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -23,13 +21,14 @@ import kotlinx.coroutines.flow.map
  * [libraryId] 不为 null 时只搜这个媒体库。
  */
 internal class AccountSearch(
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val libraryService: MediaLibraryService,
     private val indexBuilder: PinyinIndexBuilder,
     private val libraryId: String? = null,
 ) {
-    /** 各账号的名称表，键是会话的 key。放在 [scope] 里读，搜索词变了、这次搜索作废时也不中断。 */
-    private val nameIndexes = mutableMapOf<String, Pair<Session, Deferred<List<IndexedName>?>>>()
+    private val names = AccountTable(scope) { session ->
+        (libraryService.searchNames(session, libraryId) as? ServerResult.Success)?.let { indexBuilder.build(it.value) }
+    }
 
     /**
      * 名字匹配的演职人员。只是多出来的一行，搜不到、出错时都当作没有；令牌真的失效时，同时搜的各个分类也会报。
@@ -62,27 +61,13 @@ internal class AccountSearch(
 
     /** 按拼音找到的条目，按分类；没有找到或者出错时为空。 */
     private suspend fun pinyinMatches(session: Session, query: String): Map<SearchCategory, List<MediaItem>> {
-        val index = nameIndex(session) ?: return emptyMap()
+        val index = names.of(session) ?: return emptyMap()
         val ids = PinyinSearch.match(index, query, LIMIT)
         if (ids.isEmpty()) return emptyMap()
         val items = (libraryService.itemsByIds(session, ids.values.flatten()) as? ServerResult.Success)?.value
             ?: return emptyMap()
         val byId = items.associateBy { it.id }
         return ids.mapValues { (_, categoryIds) -> categoryIds.mapNotNull(byId::get) }
-    }
-
-    private suspend fun nameIndex(session: Session): List<IndexedName>? {
-        val loading = nameIndexes[session.key]?.takeIf { it.first == session }?.second
-            ?: scope.async {
-                when (val result = libraryService.searchNames(session, libraryId)) {
-                    is ServerResult.Success -> indexBuilder.build(result.value)
-                    is ServerResult.Failure -> null
-                }
-            }.also { nameIndexes[session.key] = session to it }
-        val index = loading.await()
-        // 读失败了，下次搜索再读
-        if (index == null && nameIndexes[session.key]?.second === loading) nameIndexes -= session.key
-        return index
     }
 
     companion object {

@@ -17,14 +17,13 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.text.NamePinyin
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.LOADING_SPEECH_DELAY_MS
 import io.github.gladtbam.koi.core.ui.OtherServerItems
-import io.github.gladtbam.koi.core.ui.PersonCard
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RetryWhenReconnected
@@ -46,6 +45,7 @@ internal fun LazyListScope.searchResults(
     onItemMenu: (MediaItem) -> Unit,
     onOtherItemClick: (account: String, item: MediaItem) -> Unit,
     onOpenPerson: (personId: String) -> Unit,
+    onOpenFacet: (TitleFacet) -> Unit,
     onHistoryClick: (String) -> Unit,
     onClearHistory: () -> Unit,
 ) {
@@ -71,6 +71,9 @@ internal fun LazyListScope.searchResults(
         is SearchContent.Results -> {
             items(content.rows, key = { it.category.name }) { row ->
                 ResultRow(row, row.category.title(), focusMemory, focusKeyPrefix = "", onItemClick, onItemMenu)
+            }
+            if (content.facets.isNotEmpty()) {
+                item(key = FACETS_KEY) { FacetsRow(content.facets, focusMemory, onOpenFacet) }
             }
             if (content.people.isNotEmpty()) {
                 item(key = PEOPLE_KEY) { PeopleRow(content.people, focusMemory, onOpenPerson) }
@@ -128,22 +131,6 @@ private fun ResultRow(
             } else {
                 PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = onLongClick)
             }
-        }
-    }
-}
-
-/** 名字匹配的演职人员，卡片和详情页的“演职人员”一样。 */
-@Composable
-private fun PeopleRow(people: List<Person>, focusMemory: FocusMemory, onOpenPerson: (personId: String) -> Unit) {
-    CardRow(title = stringResource(R.string.search_row_people), startPadding = ResultsStartPadding) {
-        items(people, key = { it.id }) { person ->
-            PersonCard(
-                name = person.name,
-                subtitle = null,
-                image = person.image,
-                onClick = { onOpenPerson(person.id) },
-                modifier = Modifier.restorableFocus(focusMemory, key = personKey(person)),
-            )
         }
     }
 }

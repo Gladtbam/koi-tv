@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import java.time.LocalDate
@@ -149,6 +150,12 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun searchNames(session: Session, libraryId: String?): ServerResult<List<SearchName>> =
         of(session).searchNames(session, libraryId)
+
+    override suspend fun searchFacets(
+        session: Session,
+        libraryId: String?,
+        kind: BrowseKind,
+    ): ServerResult<List<TitleFacet>> = of(session).searchFacets(session, libraryId, kind)
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
         of(session).itemsByIds(session, ids)

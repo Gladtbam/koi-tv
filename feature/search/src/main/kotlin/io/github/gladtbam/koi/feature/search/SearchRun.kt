@@ -4,12 +4,15 @@ import io.github.gladtbam.koi.core.data.OtherAccounts
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -24,13 +27,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal class SearchRun(
     private val accounts: AccountSearch,
+    private val facets: FacetSearch,
     private val sessionRepository: SessionRepository,
     private val otherAccounts: OtherAccounts?,
     private val uiState: MutableStateFlow<SearchUiState>,
 ) {
     /**
      * 在后台重新搜一次现在的词，结果卡片上的进度和看过标记跟着更新；搜不到或出错时保留现在的结果。
-     * 和 [search] 分开：别的服务器还没搜完时不能打断它。变的是当前账号的观看记录，别的服务器上的和人物不用重新搜。
+     * 和 [search] 分开：别的服务器还没搜完时不能打断它。变的是当前账号的观看记录，别的服务器上的、人物和类型不用重新搜。
      */
     suspend fun refresh() {
         val before = uiState.value
@@ -41,7 +45,7 @@ internal class SearchRun(
             sessionRepository.expire(session)
         } else if (found.rows.isNotEmpty() || found.failure == null) {
             // 搜到的都刚从服务器上删掉了，就一个也没有
-            val nothing = found.rows.isEmpty() && shown.people.isEmpty()
+            val nothing = found.rows.isEmpty() && shown.people.isEmpty() && shown.facets.isEmpty()
             val content = if (nothing) SearchContent.NoResults else shown.copy(rows = found.rows)
             uiState.update { if (it.query == before.query) it.copy(content = content) else it }
         }
@@ -57,17 +61,20 @@ internal class SearchRun(
         coroutineScope {
             launch { searchOthers(session, query) }
             val matchingPeople = async { if (otherAccounts == null) emptyList() else accounts.people(session, query) }
+            val matchingFacets = async { facets.find(session, query) }
             val found = accounts.search(session, query)
             if (found.failure == ServerError.SESSION_EXPIRED) {
                 sessionRepository.expire(session)
                 coroutineContext.cancelChildren()
                 return@coroutineScope
             }
-            // 只是多出来的一行，不为它一直等。之后再补上会把别的服务器的结果往下推
-            val people = withTimeoutOrNull(PEOPLE_WAIT_MS) { matchingPeople.await() }.orEmpty()
-            matchingPeople.cancel()
+            // 只是多出来的两行，不为它们一直等。之后再补上会把别的服务器的结果往下推
+            withTimeoutOrNull(EXTRAS_WAIT_MS) { joinAll(matchingPeople, matchingFacets) }
+            val people = matchingPeople.soFar()
+            val extras = matchingFacets.soFar()
             val content = when {
-                found.rows.isNotEmpty() || people.isNotEmpty() -> SearchContent.Results(found.rows, people)
+                found.rows.isNotEmpty() || people.isNotEmpty() || extras.isNotEmpty() ->
+                    SearchContent.Results(found.rows, people, extras)
                 found.failure != null -> SearchContent.Error(found.failure)
                 else -> SearchContent.NoResults
             }
@@ -88,8 +95,13 @@ internal class SearchRun(
         }
     }
 
+    /** 已经找到的；还没找完就不等了，当作没有。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> Deferred<List<T>>.soFar(): List<T> =
+        if (isCompleted) getCompleted() else emptyList<T>().also { cancel() }
+
     private companion object {
-        /** 别的都搜好了还没搜到演职人员时，再等这么久。平时一两百毫秒就有。 */
-        const val PEOPLE_WAIT_MS = 1_500L
+        /** 别的都搜好了还没搜到演职人员和类型时，再等这么久。平时一两百毫秒就有，第一次找类型要读一份名单。 */
+        const val EXTRAS_WAIT_MS = 1_500L
     }
 }

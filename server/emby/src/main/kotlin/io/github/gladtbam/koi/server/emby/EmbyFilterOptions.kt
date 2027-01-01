@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
+import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -41,11 +42,30 @@ internal class EmbyFilterOptions(http: EmbyHttp) : EmbyLibraryPart(http) {
             }
         }
 
+    /** 给搜索用的类型、制作公司和标签，见 [io.github.gladtbam.koi.core.model.SearchLibrary.searchFacets]。 */
+    suspend fun searchFacets(session: Session, libraryId: String?, kind: BrowseKind): ServerResult<List<TitleFacet>> =
+        coroutineScope {
+            fun optional(path: String) =
+                async { (filterValues(session, path, libraryId, kind) as? ServerResult.Success)?.value.orEmpty() }
+            val studios = optional("/Studios")
+            val tags = optional("/Tags")
+            when (val genres = filterValues(session, "/Genres", libraryId, kind)) {
+                is ServerResult.Failure -> genres
+                is ServerResult.Success -> ServerResult.Success(
+                    TitleFacet.of(
+                        genres = genres.value.map { (id, name) -> Genre(id, name) },
+                        studios = studios.await().map { (id, name) -> Studio(id, name) },
+                        tags = tags.await().map { (_, name) -> name },
+                    ),
+                )
+            }
+        }
+
     /** 类型、年份、标签、制作公司和分级的接口都一样，返回 ID 和名称，按名称排序。 */
     private suspend fun filterValues(
         session: Session,
         path: String,
-        parentId: String,
+        parentId: String?,
         kind: BrowseKind,
         extra: Map<String, Any?> = emptyMap(),
     ): ServerResult<List<Pair<String, String>>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {

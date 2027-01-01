@@ -116,9 +116,11 @@ The search page has a keyboard with letters and digits on the left. Choose keys 
 
 You can also find people such as actors and directors. They are listed in a row of their own, and selecting one opens that person's page.
 
+Genres, studios and tags can be found too: type "drama" or the name of a studio, for example. They have their own row, which says what each one is, and selecting one lists all of its titles. The first search has to read the list of names from the server. If the server is very slow, this row may only appear when you search again.
+
 While the search box is empty, a QR code is shown on the right. Scan it with a phone on the same local network (or open the address next to it in a browser) to type on your phone. Results appear on the TV as you type. The web page stops working when you leave the search page, and you can go on using it when you come back.
 
-**Search** to the right of a library's title finds only what is in that library. Other libraries, other servers and people are left out.
+**Search** to the right of a library's title finds only what is in that library. Other libraries, other servers and people are left out, and genres, studios and tags list only the titles in this library.
 
 If you are signed in to several servers, Koi searches all of them. Results from other servers come last, and each row shows the server's name. When you select one, Koi switches to the account on that server and opens it. Accounts with a PIN are left out. If you have several accounts on the same server, only the current one is searched.
 

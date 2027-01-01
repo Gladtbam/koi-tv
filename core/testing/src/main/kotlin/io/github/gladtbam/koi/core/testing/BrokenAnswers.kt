@@ -52,6 +52,7 @@ class BrokenAnswers(
         "search" to { library.search(session, "某", SearchCategory.entries.first(), 20) },
         "searchPeople" to { library.searchPeople(session, "某", 20) },
         "searchNames" to { library.searchNames(session) },
+        "searchFacets" to { library.searchFacets(session) },
         "person" to { library.person(session, ID) },
         "personItems" to { library.personItems(session, ID, 100) },
         "collections" to { library.collections(session) },

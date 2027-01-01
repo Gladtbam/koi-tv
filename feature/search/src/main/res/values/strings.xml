@@ -24,4 +24,8 @@
     <string name="search_row_videos">Videos</string>
     <string name="search_row_collections">Collections</string>
     <string name="search_row_people">People</string>
+    <string name="search_row_facets">Genres, studios &amp; tags</string>
+    <string name="search_facet_genre">Genre</string>
+    <string name="search_facet_studio">Studio</string>
+    <string name="search_facet_tag">Tag</string>
 </resources>

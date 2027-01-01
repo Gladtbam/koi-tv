@@ -2,12 +2,14 @@ package io.github.gladtbam.koi.feature.search
 
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.search.SearchInputServer
+import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
@@ -40,8 +42,9 @@ class SearchViewModelTest {
     private val history = FakeSearchHistoryRepository()
     private val others = FakeOtherAccounts()
 
-    private fun viewModel(libraryId: String? = null) = SearchViewModel(
+    private fun viewModel(libraryId: String? = null, kind: BrowseKind = BrowseKind.ALL_TITLES) = SearchViewModel(
         libraryId,
+        kind,
         sessions,
         service,
         DirectIndexBuilder(),
@@ -523,5 +526,62 @@ class SearchViewModelTest {
         assertEquals(emptyList<OtherServerResults>(), viewModel.uiState.value.others)
         assertEquals(emptyList<Pair<String, String>>(), service.peopleRequests)
         assertEquals(setOf<String?>("lib"), service.libraries)
+    }
+
+    private val suspense = TitleFacet(TitleFacet.Kind.GENRE, "7", "Suspense")
+
+    private fun SearchViewModel.facets() = (uiState.value.content as SearchContent.Results).facets.map { it.name }
+
+    @Test
+    fun `名字里有这个词的类型、制作公司和标签单独列出，名单只读一次`() = runTest {
+        service.facets = listOf(suspense, TitleFacet(TitleFacet.Kind.STUDIO, "9", "Studio Bones"))
+        val viewModel = viewModel()
+
+        viewModel.submit("sus")
+        runCurrent()
+        assertEquals("没有片名对得上也算搜到了", listOf("Suspense"), viewModel.facets())
+        assertEquals(listOf("sus"), viewModel.history.value)
+
+        viewModel.submit("bones")
+        runCurrent()
+        assertEquals(listOf("Studio Bones"), viewModel.facets())
+        assertEquals(listOf(null to BrowseKind.ALL_TITLES), service.facetRequests)
+    }
+
+    @Test
+    fun `名单没读到或者太慢时照常显示别的，读到以后再搜就有`() = runTest {
+        service.facets = null
+        service.results["Suspense" to SearchCategory.MOVIES] = listOf(item("a"))
+        val viewModel = viewModel()
+        viewModel.submit("Suspense")
+        runCurrent()
+        assertEquals(emptyList<String>(), viewModel.facets())
+
+        service.facets = listOf(suspense)
+        service.facetsAfterMillis = 5_000
+        viewModel.submit("Suspense")
+        advanceTimeBy(1_600)
+        runCurrent()
+        assertEquals(emptyList<String>(), viewModel.facets())
+        advanceTimeBy(4_000)
+        viewModel.submit("Suspense")
+        runCurrent()
+        assertEquals(listOf("Suspense"), viewModel.facets())
+        assertEquals("慢的那次没有白读", 2, service.facetRequests.size)
+    }
+
+    @Test
+    fun `只搜一个媒体库时只找这个库里的，不是电影和剧集的库没有`() = runTest {
+        service.facets = listOf(suspense)
+        val shows = viewModel("lib", BrowseKind.TV_SHOWS)
+        shows.submit("Suspense")
+        runCurrent()
+        assertEquals(listOf("Suspense"), shows.facets())
+
+        val videos = viewModel("home", BrowseKind.FOLDER)
+        videos.submit("Suspense")
+        runCurrent()
+        assertEquals(SearchContent.NoResults, videos.uiState.value.content)
+        assertEquals(listOf("lib" to BrowseKind.TV_SHOWS), service.facetRequests)
     }
 }
