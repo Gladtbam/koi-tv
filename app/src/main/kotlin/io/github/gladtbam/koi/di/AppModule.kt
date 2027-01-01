@@ -23,6 +23,8 @@ import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.server.common.DnsOverHttpsCheck
 import io.github.gladtbam.koi.server.common.KoiConnections
+import io.github.gladtbam.koi.server.common.NetworkReturns
+import io.github.gladtbam.koi.server.common.SystemNetworkReturns
 import io.github.gladtbam.koi.server.common.UdpWakeOnLan
 import io.github.gladtbam.koi.server.emby.EmbyClientInfo
 import io.github.gladtbam.koi.server.jellyfin.KoiJellyfin
@@ -45,6 +47,9 @@ object AppModule {
 
     @Provides
     fun wakeOnLan(): WakeOnLan = UdpWakeOnLan()
+
+    @Provides
+    fun networkReturns(@ApplicationContext context: Context): NetworkReturns = SystemNetworkReturns(context)
 
     @Provides
     @Singleton

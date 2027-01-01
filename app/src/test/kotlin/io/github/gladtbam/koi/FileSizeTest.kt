@@ -109,7 +109,7 @@ class FileSizeTest {
                 "EmbyMappers.kt" to 467,
                 "EmbyPlaybackService.kt" to 429,
                 "EmbyDtos.kt" to 365,
-                "EmbyRemoteControl.kt" to 307,
+                "EmbyRemoteControl.kt" to 287,
                 "EmbyHttp.kt" to 305,
             ),
         ),

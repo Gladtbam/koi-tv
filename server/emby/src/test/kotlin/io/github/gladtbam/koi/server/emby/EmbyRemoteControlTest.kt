@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -155,7 +156,8 @@ class EmbyRemoteControlTest {
                 .body("".toResponseBody())
                 .build()
         }.build()
-        val remote = EmbyRemoteControl(EmbyHttp(client, EmbyClientInfo("Koi", "0.1.0", "dev1", "TV")))
+        val http = EmbyHttp(client, EmbyClientInfo("Koi", "0.1.0", "dev1", "TV"))
+        val remote = EmbyRemoteControl(http) { emptyFlow() }
         val session =
             Session(ServerInfo("server", "家里", "4.10", ServerType.EMBY, "http://nas/emby"), me, "koi", "token")
         val play =

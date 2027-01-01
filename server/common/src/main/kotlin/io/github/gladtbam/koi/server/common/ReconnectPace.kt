@@ -26,6 +26,12 @@ class ReconnectPace(
         quickUntil = nowMillis() + QUICK_MS
     }
 
+    /** 电视的网络刚恢复，马上就会再连。这次还没连上的话（域名可能还解析不了），几分钟里也很快再连。 */
+    fun onNetworkBack() {
+        next = minMillis
+        droppedUntil = nowMillis() + QUICK_MS
+    }
+
     /** 没连上或者断开了，隔这么多毫秒再连。 */
     fun nextDelay(): Long {
         val now = nowMillis()

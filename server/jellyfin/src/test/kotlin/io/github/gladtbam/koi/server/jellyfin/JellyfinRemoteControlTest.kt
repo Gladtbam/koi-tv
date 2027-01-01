@@ -21,6 +21,7 @@ import java.util.UUID
 import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.jellyfin.sdk.api.client.util.ApiSerializer
 import org.jellyfin.sdk.model.api.GeneralCommand
@@ -199,7 +200,7 @@ class JellyfinRemoteControlTest {
             override val trustManager = trust
             override val hostnameVerifier = HostnameVerifier { _, _ -> false }
         }
-        val socket = JellyfinSocket(api.clients, tls, KnownServerRoutes(emptyList()))
+        val socket = JellyfinSocket(api.clients, tls, KnownServerRoutes(emptyList())) { emptyFlow() }
         val session =
             Session(
                 ServerInfo("server", "家里", "12.4.0", ServerType.JELLYFIN, "http://nas"),

@@ -7,7 +7,9 @@ import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.serverUrl
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
+import io.github.gladtbam.koi.server.common.NetworkReturns
 import io.github.gladtbam.koi.server.common.ReconnectPace
+import io.github.gladtbam.koi.server.common.ReconnectWait
 import io.github.gladtbam.koi.server.common.forServerSocket
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -55,13 +57,14 @@ internal sealed interface JellyfinSocketEvent {
  * 组的状态和指令都是同时发来的，丢一条组就乱了。这里每条消息按收到的顺序放进不限长度的队列。
  *
  * 有人收集时才连接，最后一个收集者走后过一会儿断开。断了等一会儿重连；令牌失效（401）时不再重连。
- * 一直连不上时越等越久。服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive。
+ * 一直连不上时越等越久，电视的网络恢复时不等，马上重连（[ReconnectWait]）。服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive。
  */
 @Singleton
 internal class JellyfinSocket @Inject constructor(
     private val clients: JellyfinClients,
     tls: ServerTls,
     private val routes: ServerRoutes,
+    private val network: NetworkReturns,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -98,11 +101,11 @@ internal class JellyfinSocket @Inject constructor(
     }
 
     private fun connection(session: Session): Flow<JellyfinSocketEvent> = channelFlow {
-        val pace = ReconnectPace(RETRY_MIN_MS)
+        val reconnect = ReconnectWait(ReconnectPace(RETRY_MIN_MS), network, this)
         while (isActive) {
             val closed = CompletableDeferred<Int?>()
             var keepAlive: Job? = null
-            pace.onConnecting()
+            reconnect.onConnecting()
             val request = Request.Builder()
                 .url(clients.client(session).createUrl(SOCKET_PATH))
                 // 和 HTTP 请求一样的登录请求头：服务器按它把这条连接算到 Koi 的会话上
@@ -138,7 +141,7 @@ internal class JellyfinSocket @Inject constructor(
                             is OutboundKeepAliveMessage -> Unit
                             else -> {
                                 if (message is ServerRestartingMessage || message is ServerShuttingDownMessage) {
-                                    pace.onGoingDown()
+                                    reconnect.onGoingDown()
                                 }
                                 // 队列不限长度，放得进去
                                 trySend(JellyfinSocketEvent.Message(message))
@@ -161,12 +164,15 @@ internal class JellyfinSocket @Inject constructor(
                 },
             )
             try {
-                if (closed.await() == HTTP_UNAUTHORIZED && !clients.refusedBeforeServer(session)) return@channelFlow
+                if (closed.await() == HTTP_UNAUTHORIZED && !clients.refusedBeforeServer(session)) {
+                    reconnect.stop()
+                    return@channelFlow
+                }
             } finally {
                 keepAlive?.cancel()
                 socket.cancel()
             }
-            delay(pace.nextDelay())
+            reconnect.await()
         }
     }.buffer(Channel.UNLIMITED)
 

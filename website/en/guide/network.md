@@ -6,6 +6,8 @@ If the network drops during playback, the part that is already buffered plays on
 
 If the server can't be reached when you stop playing, your position is first stored on the TV and sent once the connection is back. If the server already has newer progress (for example, because you watched on your phone afterward), it isn't overwritten.
 
+Phone remote control, watching together and automatic page updates use a permanent connection to the server. When the TV's own network comes back, Koi reconnects right away. If only the server can't be reached, it tries again every few seconds, up to once a minute.
+
 When playback stops to buffer for more than 1 second, the middle of the screen shows the progress and the network speed, for example "Buffering 60% · 3.2 MB/s". If the speed stays at 0, the server or the network is most likely down.
 
 If it is still stuck after 10 seconds, or stops three times within two minutes, Koi measures the network once with the server's speed test and shows the reason below:

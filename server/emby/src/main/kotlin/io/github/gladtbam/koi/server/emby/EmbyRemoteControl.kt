@@ -16,7 +16,9 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.ActiveSessions
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
 import io.github.gladtbam.koi.server.common.InterfaceCommands
+import io.github.gladtbam.koi.server.common.NetworkReturns
 import io.github.gladtbam.koi.server.common.ReconnectPace
+import io.github.gladtbam.koi.server.common.ReconnectWait
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,20 +34,13 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
 private const val TAG = "EmbyRemote"
-
-/** 手机上能用的通用指令。音量由电视自己管，不声明。 */
-internal val EMBY_SUPPORTED_COMMANDS =
-    listOf("DisplayMessage", "SetAudioStreamIndex", "SetSubtitleStreamIndex") + InterfaceCommands.NAMES
 
 /** WebSocket 上收到的一条消息里 Koi 关心的部分。 */
 internal sealed interface EmbySocketMessage {
@@ -58,23 +53,30 @@ internal sealed interface EmbySocketMessage {
 
 /**
  * Emby 的遥控和内容变了的通知：先声明能力（`POST /Sessions/Capabilities/Full`），再连 `/embywebsocket`（令牌要放在地址里）。
- * 服务器不让声明时照样连着收通知。服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive；连接断了等一会儿重连，一直连不上时越等越久。
+ * 服务器不让声明时照样连着收通知。服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive；连接断了等一会儿重连，一直连不上时越等越久；
+ * 电视的网络恢复时不等，马上重连（[ReconnectWait]）。
  */
 @Singleton
-internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp) : RemoteControlService {
+internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp, private val network: NetworkReturns) :
+    RemoteControlService {
+
+    private val capabilities = EmbyCapabilities(http)
 
     override fun messages(session: Session): Flow<ServerMessage> = channelFlow {
-        val pace = ReconnectPace(RETRY_MIN_MS)
+        val reconnect = ReconnectWait(ReconnectPace(RETRY_MIN_MS), network, this)
         while (isActive) {
-            pace.onConnecting()
-            val refused = declare(session)
-            if (refused == ServerError.SESSION_EXPIRED) return@channelFlow
+            reconnect.onConnecting()
+            val refused = capabilities.declare(session)
+            if (refused == ServerError.SESSION_EXPIRED) {
+                reconnect.stop()
+                return@channelFlow
+            }
             // 根本没连上服务器，长连接也不用试
             if (refused != null && (refused.isUnreachable || refused == ServerError.SECURE_CONNECTION_FAILED)) {
-                delay(pace.nextDelay())
+                reconnect.await()
                 continue
             }
-            val declaring = if (refused == null) null else launch { declareLater(session) }
+            val declaring = if (refused == null) null else launch { capabilities.declareLater(session) }
             val closed = CompletableDeferred<Int?>()
             var keepAlive: Job? = null
             val socket = http.webSocket(
@@ -94,7 +96,7 @@ internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp)
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         when (val message = parseEmbySocketMessage(text, session.userId)) {
                             is EmbySocketMessage.Received -> {
-                                if (message.message is ServerChange.GoingDown) pace.onGoingDown()
+                                if (message.message is ServerChange.GoingDown) reconnect.onGoingDown()
                                 trySend(message.message)
                             }
                             is EmbySocketMessage.ForceKeepAlive -> {
@@ -129,13 +131,16 @@ internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp)
             )
             try {
                 val status = closed.await()
-                if (status == HTTP_UNAUTHORIZED && !http.refusedBeforeServer(session.server.baseUrl)) return@channelFlow
+                if (status == HTTP_UNAUTHORIZED && !http.refusedBeforeServer(session.server.baseUrl)) {
+                    reconnect.stop()
+                    return@channelFlow
+                }
             } finally {
                 declaring?.cancel()
                 keepAlive?.cancel()
                 socket.cancel()
             }
-            delay(pace.nextDelay())
+            reconnect.await()
         }
     }
 
@@ -181,33 +186,8 @@ internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp)
             ServerResult.Success(Unit)
         }
 
-    /** 告诉服务器 Koi 能被遥控；没成时返回原因。 */
-    private suspend fun declare(session: Session): ServerError? = (
-        callEmby(TAG) {
-            http.post(session.server.baseUrl, "/Sessions/Capabilities/Full", session.accessToken, capabilitiesJson())
-            ServerResult.Success(Unit)
-        } as? ServerResult.Failure
-        )?.error
-
-    /** 服务器这次没让声明（比如正在启动）：连着的时候隔一会儿再声明，手机上才能遥控。 */
-    private suspend fun declareLater(session: Session) {
-        var retryDelay = RETRY_MIN_MS
-        do {
-            delay(retryDelay)
-            retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
-        } while (declare(session) !in setOf(null, ServerError.SESSION_EXPIRED))
-    }
-
-    private fun capabilitiesJson(): String = buildJsonObject {
-        putJsonArray("PlayableMediaTypes") { add(JsonPrimitive("Video")) }
-        putJsonArray("SupportedCommands") { EMBY_SUPPORTED_COMMANDS.forEach { add(JsonPrimitive(it)) } }
-        put("SupportsMediaControl", true)
-        put("SupportsPersistentIdentifier", true)
-    }.toString()
-
     private companion object {
         const val RETRY_MIN_MS = 5_000L
-        const val RETRY_MAX_MS = 60_000L
         const val KEEP_ALIVE_MIN_MS = 5_000L
         const val PING_INTERVAL_SECONDS = 30L
         const val NORMAL_CLOSURE = 1000
