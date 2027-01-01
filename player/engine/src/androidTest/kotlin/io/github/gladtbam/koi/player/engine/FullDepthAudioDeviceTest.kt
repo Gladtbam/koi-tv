@@ -71,6 +71,7 @@ class FullDepthAudioDeviceTest {
                     SubtitleResolution.entries.first(),
                     BufferSize.entries.first(),
                     bufferToStorage = false,
+                    bufferVolumeId = null,
                     PcmChannels.AUTO,
                     AudioPassthrough(),
                     dolbyDigital = false,

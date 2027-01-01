@@ -30,6 +30,8 @@ internal fun PlaybackSettingsPage(
     device: DeviceOptionsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val internalBytes by device.storageBufferBytes.collectAsStateWithLifecycle()
+    val volumes by device.bufferPlaces.volumes.collectAsStateWithLifecycle()
     SettingsPage(stringResource(R.string.settings_playback), focusMemory, modifier) {
         item {
             SwitchSettingRow(
@@ -235,20 +237,34 @@ internal fun PlaybackSettingsPage(
             }
         }
         item {
-            val bytes by device.storageBufferBytes.collectAsStateWithLifecycle()
             SwitchSettingRow(
                 title = stringResource(R.string.settings_buffer_to_storage),
-                detail = when (val size = bytes) {
-                    0L -> stringResource(R.string.settings_buffer_to_storage_no_space)
+                detail = when {
+                    // 放在 U 盘上时能用多少，写在“缓冲位置”里
+                    uiState.playback.bufferVolume != null ->
+                        stringResource(R.string.settings_buffer_to_storage_detail_volume)
+                    internalBytes == 0L -> stringResource(R.string.settings_buffer_to_storage_no_space)
                     else -> stringResource(
                         R.string.settings_buffer_to_storage_detail,
-                        size?.let { Formatter.formatShortFileSize(LocalContext.current, it) } ?: "…",
+                        internalBytes?.let { Formatter.formatShortFileSize(LocalContext.current, it) } ?: "…",
                     )
                 },
                 checked = uiState.playback.bufferToStorage,
                 onChange = { enabled -> viewModel.updatePlayback { it.copy(bufferToStorage = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "bufferToStorage"),
             )
+        }
+        if (uiState.playback.bufferToStorage && offersBufferPlaces(volumes, uiState.playback.bufferVolume)) {
+            item {
+                BufferPlaceRow(
+                    places = device.bufferPlaces,
+                    connected = volumes.orEmpty(),
+                    selected = uiState.playback.bufferVolume,
+                    internalBytes = internalBytes,
+                    onSave = { volume -> viewModel.updatePlayback { it.copy(bufferVolume = volume) } },
+                    modifier = Modifier.settingRow(focusMemory, "bufferVolume"),
+                )
+            }
         }
         item {
             // 账号不能转码视频时交给服务器这一项不起作用，当作自动

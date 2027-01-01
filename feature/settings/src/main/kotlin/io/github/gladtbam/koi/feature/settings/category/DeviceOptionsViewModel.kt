@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.SubtitleResolution
+import io.github.gladtbam.koi.player.engine.BufferVolumes
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.autoSubtitleResolution
 import io.github.gladtbam.koi.player.engine.bufferSizes
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 
 /** 随设备不同的播放设置在这台设备上能选哪些，以及选自动时实际是多少。 */
 @HiltViewModel
@@ -36,6 +38,13 @@ class DeviceOptionsViewModel @Inject constructor(@ApplicationContext context: Co
     internal val storageBufferBytes: StateFlow<Long?> = flow { emit(storageBufferBytes(context)) }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    /** 视频缓冲放在哪，插拔 U 盘时跟着变。 */
+    internal val bufferPlaces = BufferPlaces(
+        viewModelScope,
+        BufferVolumes.changes(context).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
+        measure = { id -> withContext(Dispatchers.IO) { BufferVolumes.measureWrite(context, id) } },
+    )
 
     /** 设备报告的 PCM 声道数，问到之前为 null。每次打开设置都重新问：可能刚换了电视或功放。 */
     internal val maxPcmChannels: StateFlow<Int?> = flow { emit(maxPcmChannels(context)) }

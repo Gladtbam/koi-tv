@@ -66,6 +66,7 @@ import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsCategory
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 import io.github.gladtbam.koi.feature.settings.category.DeviceOptionsViewModel
+import io.github.gladtbam.koi.feature.settings.category.offersBufferPlaces
 import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalViewModel
 import io.github.gladtbam.koi.feature.settings.titleRes
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +101,7 @@ private fun settingsShown(
     val updates by viewModel.updateState.collectAsStateWithLifecycle()
     val localNetworkBlocked by viewModel.localNetworkBlocked.collectAsStateWithLifecycle()
     val quickConnectAvailable by quickConnect.available.collectAsStateWithLifecycle()
+    val volumes by device.bufferPlaces.volumes.collectAsStateWithLifecycle()
     return SettingsShown(
         playback = uiState.playback,
         themeMode = KoiThemeSetting.get(LocalContext.current).mode,
@@ -108,6 +110,8 @@ private fun settingsShown(
         quickConnect = quickConnectAvailable == true,
         localNetworkBlocked = localNetworkBlocked,
         bufferSizes = device.bufferSizes.size > 1,
+        bufferPlaces = uiState.playback.bufferToStorage &&
+            offersBufferPlaces(volumes, uiState.playback.bufferVolume),
         updates = updates.status != UpdateStatus.Unavailable,
         errorReports = uiState.errorReportsAvailable,
     )

@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
+import io.github.gladtbam.koi.core.model.BufferVolume
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.LeadingSilence
@@ -27,6 +28,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     lowerQualityOnSlowNetwork = false,
     bufferSize = BufferSize.MAX,
     bufferToStorage = true,
+    bufferVolume = BufferVolume("3B36-190C", "U 盘"),
     secondarySubtitlePosition = SecondarySubtitlePosition.entries.last { it != SecondarySubtitlePosition.AVOID },
     textSubtitleStyle = TextSubtitleStyle(size = TextSubtitleSize.LARGE),
     subtitleLook = SubtitleLook(assSizePercent = 120),

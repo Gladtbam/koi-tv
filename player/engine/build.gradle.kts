@@ -30,6 +30,7 @@ dependencies {
     // 公开接口里用到字形类型
     api(projects.core.fonts)
     api(libs.media3.exoplayer)
+    implementation(libs.androidx.core.ktx)
     // 服务器转码出来的是 HLS 流；DefaultMediaSourceFactory 发现有这个模块就能播
     implementation(libs.media3.exoplayer.hls)
     implementation(projects.player.ffmpeg)

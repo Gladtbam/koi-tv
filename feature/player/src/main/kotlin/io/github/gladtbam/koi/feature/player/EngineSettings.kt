@@ -11,6 +11,7 @@ internal fun PlaybackSettings.toTuning() = PlaybackTuning(
     subtitleResolution = subtitleResolution,
     bufferSize = bufferSize,
     bufferToStorage = bufferToStorage,
+    bufferVolumeId = bufferVolume?.id,
     pcmChannels = pcmChannels,
     passthrough = audioPassthrough,
     dolbyDigital = dolbyDigitalOutput,

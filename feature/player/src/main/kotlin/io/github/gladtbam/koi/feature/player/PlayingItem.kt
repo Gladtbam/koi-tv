@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.player.engine.DecodeFailure
+import io.github.gladtbam.koi.player.engine.PlaybackTuning
 import io.github.gladtbam.koi.player.engine.VideoLoading
 import kotlinx.coroutines.Job
 
@@ -96,9 +97,12 @@ internal class PlayingItem(
     /** 跟不上时能不能用几个连接读视频；服务器拒绝过以后，这一集里不再试。 */
     var parallelLoading = session.server.parallelLoading
 
-    /** 按播放方式 [method] 怎么读视频，[toStorage] 是设置里开没开。 */
-    fun loading(method: PlayMethod, toStorage: Boolean): VideoLoading =
-        if (method == PlayMethod.DIRECT_PLAY) VideoLoading(parallelLoading, toStorage) else VideoLoading()
+    /** 按播放方式 [method] 和设置怎么读视频。 */
+    fun loading(method: PlayMethod, tuning: PlaybackTuning): VideoLoading = if (method == PlayMethod.DIRECT_PLAY) {
+        VideoLoading(parallelLoading, tuning.bufferToStorage, tuning.bufferVolumeId)
+    } else {
+        VideoLoading()
+    }
 
     /** 已经提示过本机解码吃力。 */
     var slowDecodingNoticed = false

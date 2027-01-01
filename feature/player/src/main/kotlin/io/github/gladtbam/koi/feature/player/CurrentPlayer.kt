@@ -87,7 +87,7 @@ internal class CurrentPlayer(
             convertHdr = convertHdr,
             softwareVideo = softwareVideo,
             preloaded = preloaded,
-            loading = playing.loading(source.method, toStorage = tuning.bufferToStorage),
+            loading = playing.loading(source.method, tuning),
         )
         host.onCreated(playback, playing, source)
         playback.secondarySubtitlePosition = settings.secondarySubtitlePosition

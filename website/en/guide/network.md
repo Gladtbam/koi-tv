@@ -35,6 +35,13 @@ The buffer in memory holds only a few dozen MB, which lasts just a few seconds i
 - It is cleared as soon as you stop playing. It adds to the writes on the storage chip, so leave it off if your network is fast enough.
 - The playback info shows how much more is in storage.
 
+If a USB drive or memory card is connected, turning this on also shows **Buffer location**, where you can keep these videos on that drive. That leaves the built-in storage free and saves it from extra writing. Koi uses up to 4 GB and needs about 300 MB free on the drive.
+
+- Koi first writes a small amount to test the speed. Drives slower than 5 MB/s are too slow and aren't used. If writing turns out to be slower than downloading and playback can't keep up, Koi only buffers in memory for the rest of that video.
+- Unplugging the drive doesn't interrupt playback. Koi then only buffers in memory. The same goes when the drive isn't connected: Koi doesn't switch to the built-in storage. After you plug it back in, Koi uses it again from the next video.
+- The files are removed as soon as playback ends. If you unplug the drive during playback, what couldn't be removed stays on it until Koi uses it for buffering again.
+- Koi only keeps temporary files in the folder the system gives it. It doesn't read other files on the drive and needs no permission. Some boxes don't let apps use USB drives. The setting doesn't appear there.
+
 ## Loading over several connections
 
 When the server is on the internet, one connection often can't use the full bandwidth, and 4K videos with a high bitrate stop to buffer. With **Settings → Accounts → Load with several connections** on, Koi reads the same video over several connections at once when the download can't keep up with playback. It uses up to 4 (3 on weaker devices) and goes back to one when enough is buffered. It only applies to the server you are using now, and it is off by default.

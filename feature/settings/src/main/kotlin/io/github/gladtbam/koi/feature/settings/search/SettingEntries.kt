@@ -35,6 +35,7 @@ internal data class SettingsShown(
     val quickConnect: Boolean = false,
     val localNetworkBlocked: Boolean = false,
     val bufferSizes: Boolean = false,
+    val bufferPlaces: Boolean = false,
     val updates: Boolean = false,
     val errorReports: Boolean = false,
 )
@@ -319,6 +320,14 @@ private fun playbackEntries(): List<SettingEntry> {
             { it.bufferSizes },
         ),
         SettingEntry(SettingsCategory.PLAYBACK, "bufferToStorage", R.string.settings_buffer_to_storage),
+        SettingEntry(
+            SettingsCategory.PLAYBACK,
+            "bufferVolume",
+            R.string.settings_buffer_place,
+            R.string.settings_buffer_place_detail,
+            shown = { it.bufferPlaces },
+            controlledBy = "bufferToStorage",
+        ),
         SettingEntry(
             SettingsCategory.PLAYBACK,
             "hdrVideo",

@@ -1,7 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
-import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.DataReader
 import androidx.media3.datasource.DataSpec
@@ -204,7 +204,7 @@ internal class ServerFontDownload(private val sources: ServerHttpDataSource.Fact
         val source = sources.createDataSource(partialOnly = false)
         active += source
         try {
-            val length = source.open(DataSpec(Uri.parse(url)))
+            val length = source.open(DataSpec(url.toUri()))
             if (length > limit) throw IOException("$length 字节，太大")
             val known = length.takeIf { it != C.LENGTH_UNSET.toLong() }?.toInt()
             reserve(known)

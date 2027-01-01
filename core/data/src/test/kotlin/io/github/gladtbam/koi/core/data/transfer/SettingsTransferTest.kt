@@ -24,6 +24,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.BufferSize
+import io.github.gladtbam.koi.core.model.BufferVolume
 import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PlayingClock
@@ -132,6 +133,7 @@ class SettingsTransferTest {
                 subtitleResolution = SubtitleResolution.P2160,
                 bufferSize = BufferSize.MAX,
                 bufferToStorage = true,
+                bufferVolume = BufferVolume("3B36-190C", "U 盘"),
                 pictureBrightnessPercent = 60,
                 pcmChannels = PcmChannels.STEREO,
                 leadingSilence = LeadingSilence.ONE_SECOND,

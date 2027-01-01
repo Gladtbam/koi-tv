@@ -73,6 +73,7 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "lowerQualityOnSlowNetwork" to SettingsGroup.PLAYBACK,
     "bufferSize" to SettingsGroup.PLAYBACK,
     "bufferToStorage" to SettingsGroup.PLAYBACK,
+    "bufferVolume" to SettingsGroup.PLAYBACK,
     "hdrVideo" to SettingsGroup.PLAYBACK,
     "castReceiver" to SettingsGroup.PLAYBACK,
     "pictureBrightnessPercent" to SettingsGroup.PLAYBACK,

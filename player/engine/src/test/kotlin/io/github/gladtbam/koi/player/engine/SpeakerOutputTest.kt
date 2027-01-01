@@ -22,6 +22,7 @@ class SpeakerOutputTest {
             SubtitleResolution.entries.first(),
             BufferSize.entries.first(),
             bufferToStorage = false,
+            bufferVolumeId = null,
             channels,
             passthrough,
             dolbyDigital,

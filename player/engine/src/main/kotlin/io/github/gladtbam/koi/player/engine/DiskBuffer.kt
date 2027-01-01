@@ -3,10 +3,8 @@ package io.github.gladtbam.koi.player.engine
 import androidx.media3.common.C
 import androidx.media3.common.DataReader
 import java.io.Closeable
-import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
-import java.io.RandomAccessFile
 import java.util.TreeMap
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -41,6 +39,7 @@ internal class DiskBuffer(
     private val retryDelay: (
         errors: Int,
     ) -> Long = { errors -> (1_000L shl errors.coerceAtMost(5)).coerceAtMost(30_000) },
+    private val nanoTime: () -> Long = System::nanoTime,
 ) : Closeable {
     private val lock = ReentrantLock()
 
@@ -128,6 +127,15 @@ internal class DiskBuffer(
         downloader = null
         changed.signalAll()
         executor.execute { lock.withLock { closeStorageWhenIdle() } }
+    }
+
+    /**
+     * 存储空间马上要拿走了（拔 U 盘）：马上关掉文件，播放器改为自己去读。不等正在读写的线程，它们会得到一个错误；
+     * 下载的线程可能正卡在网络上，等它就来不及了。
+     */
+    fun abandon() {
+        lock.withLock { giveUp() }
+        storage.close()
     }
 
     private fun giveUp() {
@@ -247,6 +255,7 @@ internal class DiskBuffer(
         var cancelled = false
         private val buffer = ByteArray(READ_BYTES)
         private var piece: Piece? = null
+        private val pace = StoragePace()
 
         override fun run() {
             try {
@@ -315,10 +324,13 @@ internal class DiskBuffer(
                         minOf((storage.slotBytes - target.filled).toLong(), next - position, buffer.size.toLong())
                             .toInt()
                 }
+                val started = nanoTime()
                 val read = source.read(buffer, 0, room)
+                val received = nanoTime()
                 if (read == C.RESULT_END_OF_INPUT) throw IOException("下载提前结束")
                 try {
                     storage.write(target.slot, target.filled, buffer, read)
+                    pace.add(read, network = received - started, storage = nanoTime() - received)
                 } catch (e: IOException) {
                     throw StorageException(e)
                 }
@@ -328,6 +340,8 @@ internal class DiskBuffer(
                     target.filled += read
                     position += read
                     changed.signalAll()
+                    // 播放器在等，慢的却是写入：直接从服务器读还快些
+                    if (waiting && pace.storageIsSlow) throw StorageException(IOException("存储空间写得太慢"))
                 }
             }
         }
@@ -399,67 +413,5 @@ internal class DiskBuffer(
         /** 存满以后，空出这么多块再接着下载。 */
         const val RESUME_SLOTS = 8
         const val MIN_SLOTS = 8
-    }
-}
-
-/**
- * 存放下载到的视频的临时文件，分成 [slots] 个格子，每个 [slotBytes]。
- *
- * 打开后马上从文件夹里删掉：关掉以后系统就收回空间，应用被强行结束时也不会留下几 GB 的文件。
- * 不用 FileChannel：加载线程随时会被中断，中断时它会把整个文件关掉。
- */
-internal class BufferStorage(
-    directory: File,
-    val slots: Int,
-    val slotBytes: Int = SLOT_BYTES,
-    /** 存储空间还能用多少字节。 */
-    private val availableBytes: () -> Long,
-) : Closeable {
-    private val writer: RandomAccessFile
-    private val reader: RandomAccessFile
-
-    init {
-        directory.mkdirs()
-        val file = File.createTempFile("video", null, directory)
-        try {
-            writer = RandomAccessFile(file, "rw")
-            reader = RandomAccessFile(file, "r")
-        } finally {
-            file.delete()
-        }
-    }
-
-    /** 播放途中别的应用也在用存储空间，剩得太少时不再占更多。 */
-    fun hasRoom(): Boolean = availableBytes() >= RESERVED_BYTES + slotBytes
-
-    fun write(slot: Int, at: Int, bytes: ByteArray, count: Int): Unit = synchronized(writer) {
-        writer.seek(slot.toLong() * slotBytes + at)
-        writer.write(bytes, 0, count)
-    }
-
-    fun read(slot: Int, at: Int, bytes: ByteArray, offset: Int, count: Int): Unit = synchronized(reader) {
-        reader.seek(slot.toLong() * slotBytes + at)
-        reader.readFully(bytes, offset, count)
-    }
-
-    override fun close() {
-        synchronized(writer) { writer.close() }
-        synchronized(reader) { reader.close() }
-    }
-
-    companion object {
-        private const val MIB = 1024L * 1024
-        const val SLOT_BYTES = 4 * 1024 * 1024
-
-        /** 给系统和别的应用留着，系统在剩几百 MB 时就会报存储空间不足。 */
-        private const val RESERVED_BYTES = 1024 * MIB
-        private const val MAX_BYTES = 4096 * MIB
-
-        /** 比这还少就不值得了，和内存里的差不多。 */
-        private const val MIN_BYTES = 256 * MIB
-
-        /** 还有 [availableBytes] 可用时拿多少来缓冲：留出 1 GB 后的一半，最多 4 GB。太少时返回 0。 */
-        fun capacity(availableBytes: Long): Long =
-            minOf((availableBytes - RESERVED_BYTES) / 2, MAX_BYTES).takeIf { it >= MIN_BYTES } ?: 0
     }
 }

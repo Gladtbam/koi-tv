@@ -19,6 +19,8 @@ data class VideoLoading(
     val parallel: Boolean = false,
     /** 提前下载到存储空间里，见 [DiskBuffer]。 */
     val toStorage: Boolean = false,
+    /** 放在哪个 U 盘或存储卡上，见 [BufferVolumes]；为 null 时放在自带的存储空间里。 */
+    val volumeId: String? = null,
 )
 
 /**

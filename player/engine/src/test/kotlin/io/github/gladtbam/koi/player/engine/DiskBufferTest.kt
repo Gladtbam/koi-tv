@@ -8,10 +8,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -328,12 +330,83 @@ class DiskBufferTest {
     }
 
     @Test
+    fun `拔掉 U 盘时马上关掉文件，等着的播放器改为自己去读`() {
+        val buffer = buffer()
+        buffer.check(0, 10)
+        // 下载的线程卡在网络上，播放器等着它
+        stall = CountDownLatch(1)
+        buffer.open(90_000)
+        val result = threads.submit<Int?> { buffer.read(ByteArray(10), 0, 10) }
+        waitUntil("没有卡住") { stalled.get() > 0 }
+        buffer.abandon()
+        assertNull(result.get(2, TimeUnit.SECONDS))
+        // 网络还卡着，文件已经关了
+        assertThrows(IOException::class.java) { storage.write(0, 0, ByteArray(1), 1) }
+        assertNull(buffer.open(0))
+        stall?.countDown()
+    }
+
+    @Test
+    fun `写得比下载还慢、播放器在等时，不再用存储空间`() {
+        val size = 12L * 1024 * 1024
+        val consumed = AtomicLong()
+
+        // 播放器读完前面的、开始等了才给下一段
+        class Starved(private var position: Long) : VideoDownload {
+            override fun open() = size
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                while (consumed.get() < position) Thread.yield()
+                Thread.sleep(1)
+                position += length
+                return length
+            }
+
+            override fun close() = Unit
+        }
+        // 每一段看三次时间：开始下载、下载完、写完。只有写入花时间，64 KB 要 300 毫秒
+        val looks = AtomicInteger()
+        val clock = AtomicLong()
+        storage = BufferStorage(folder.root, 200, slotBytes = 64 * 1024) { available }
+        val buffer = DiskBuffer(storage, ::Starved, threads, nanoTime = {
+            if (looks.incrementAndGet() % 3 == 0) clock.addAndGet(300_000_000) else clock.get()
+        }).also { opened += it }
+        buffer.open(0)
+        val bytes = ByteArray(64 * 1024)
+        while (true) consumed.addAndGet((buffer.read(bytes, 0, bytes.size) ?: break).toLong())
+        assertTrue("读了 $consumed 字节", consumed.get() in 1 until size)
+    }
+
+    @Test
+    fun `U 盘上的文件用完才删，拔盘留下的下次清掉`() {
+        val left = folder.newFile("video-left.tmp")
+        fun files() = folder.root.listFiles().orEmpty().toList()
+        val first = BufferStorage(folder.root, 2, slotBytes = 1000, removable = true) { available }
+        assertEquals(1, files().size)
+        assertFalse(left.exists())
+        // 另一个视频同时在用的不能删
+        val second = BufferStorage(folder.root, 2, slotBytes = 1000, removable = true) { available }
+        assertEquals(2, files().size)
+        val bytes = byteArrayOf(1, 2, 3)
+        first.write(1, 5, bytes, 3)
+        assertArrayEquals(bytes, ByteArray(3).also { first.read(1, 5, it, 0, 3) })
+        first.close()
+        assertEquals(1, files().size)
+        second.close()
+        assertEquals(0, files().size)
+    }
+
+    @Test
     fun `按可用空间定占多少`() {
         val gib = 1024L * 1024 * 1024
-        assertEquals(4 * gib, BufferStorage.capacity(100 * gib))
+        assertEquals(4 * gib - BufferStorage.SLOT_BYTES, BufferStorage.capacity(100 * gib))
         assertEquals(gib, BufferStorage.capacity(3 * gib))
         assertEquals(0L, BufferStorage.capacity(gib + gib / 4))
         assertEquals(0L, BufferStorage.capacity(0))
+        // U 盘不用给系统留地方，空着的都能用
+        assertEquals(gib - 32L * 1024 * 1024, BufferStorage.capacity(gib, removable = true))
+        assertEquals(4 * gib - BufferStorage.SLOT_BYTES, BufferStorage.capacity(100 * gib, removable = true))
+        assertEquals(0L, BufferStorage.capacity(200L * 1024 * 1024, removable = true))
     }
 
     private companion object {

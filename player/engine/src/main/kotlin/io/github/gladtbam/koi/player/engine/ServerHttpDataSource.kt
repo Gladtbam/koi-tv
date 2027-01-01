@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.player.engine
 
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
@@ -271,7 +272,7 @@ internal class ServerHttpDataSource(
     }
 
     /** 跳转之后是最后那个地址，HLS 按它算分段的地址。 */
-    override fun getUri(): Uri? = connection?.let { Uri.parse(it.url.toString()) } ?: dataSpec?.uri
+    override fun getUri(): Uri? = connection?.let { it.url.toString().toUri() } ?: dataSpec?.uri
 
     override fun getResponseCode(): Int = connection?.responseCode ?: -1
 
@@ -336,10 +337,7 @@ internal class ServerHttpDataSource(
 
         override fun setDefaultRequestProperties(
             defaultRequestProperties: Map<String, String>,
-        ): HttpDataSource.Factory {
-            extraHeaders = defaultRequestProperties
-            return this
-        }
+        ): HttpDataSource.Factory = apply { extraHeaders = defaultRequestProperties }
     }
 
     private companion object {

@@ -18,6 +18,8 @@ data class PlaybackTuning(
     val bufferSize: BufferSize,
     /** 直接播放时把视频提前下载到存储空间里，见 [VideoLoading.toStorage]。 */
     val bufferToStorage: Boolean,
+    /** 放在哪个 U 盘或存储卡上，见 [VideoLoading.volumeId]。 */
+    val bufferVolumeId: String?,
     /** 解码后的声音最多输出几个声道，直通和编成 AC-3 的不受影响。 */
     val pcmChannels: PcmChannels,
     /** 让哪些音频直通。 */

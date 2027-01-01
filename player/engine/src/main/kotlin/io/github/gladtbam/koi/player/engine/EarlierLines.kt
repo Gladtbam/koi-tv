@@ -1,7 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
-import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.source.MediaPeriod
@@ -289,7 +289,7 @@ internal class LineFinder(private val reader: PieceReader) {
 
 /** 从服务器读，每段一个连接。 */
 internal class HttpPieceReader(private val sources: ServerHttpDataSource.Factory, url: String) : PieceReader {
-    private val uri = Uri.parse(url)
+    private val uri = url.toUri()
     private var source: ServerHttpDataSource? = null
     private var cancelled = false
 

@@ -5,6 +5,7 @@ import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
+import io.github.gladtbam.koi.core.model.BufferVolume
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.LeadingSilence
@@ -44,6 +45,8 @@ data class PlaybackSettings(
     val bufferSize: BufferSize = BufferSize.AUTO,
     /** 直接播放时，把视频提前下载到存储空间里，退出播放后清除。 */
     val bufferToStorage: Boolean = false,
+    /** 上面那些放在哪个 U 盘或存储卡上；为 null 时放在自带的存储空间里。 */
+    val bufferVolume: BufferVolume? = null,
     /** 同时显示两条字幕时，第二条放在哪。 */
     val secondarySubtitlePosition: SecondarySubtitlePosition = SecondarySubtitlePosition.AVOID,
     /** SRT 等文字字幕的样式。 */
