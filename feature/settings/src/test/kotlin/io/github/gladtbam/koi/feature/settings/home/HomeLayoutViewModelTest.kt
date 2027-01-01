@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
@@ -64,6 +65,23 @@ class HomeLayoutViewModelTest {
     )
 
     private fun HomeLayoutViewModel.ready() = uiState.value as HomeLayoutUiState.Ready
+
+    @Test
+    fun `选打开 Koi 时进入哪个媒体库，服务器上没有了就当首页`() {
+        val viewModel = viewModel()
+        assertEquals(null, viewModel.ready().startLibraryId)
+        viewModel.setStartLibrary("anime")
+        assertEquals("anime", viewModel.ready().startLibraryId)
+        val stored = layouts.value.getValue(xiaoming.key)
+        assertEquals(StartLibrary("anime", "动画", BrowseKind.TV_SHOWS), stored.startLibrary)
+        // 各个账号分开
+        assertEquals(null, layouts.value[xiaohong.key])
+
+        answer = ServerResult.Success(listOf(movies))
+        assertEquals(null, viewModel().ready().startLibraryId)
+        viewModel.setStartLibrary(null)
+        assertEquals(null, layouts.value.getValue(xiaoming.key).startLibrary)
+    }
 
     @Test
     fun `列出默认的行和侧栏里的媒体库，音乐库都不在里面`() {

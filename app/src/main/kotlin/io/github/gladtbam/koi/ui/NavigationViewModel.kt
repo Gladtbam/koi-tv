@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -98,6 +100,12 @@ class NavigationViewModel @Inject constructor(
     init {
         // 播放时攒着的变化，放完后和自己引起的刷新一起做，所以两种原因都看。没有变化时用的是缓存，不会真的请求
         viewModelScope.launch { playbackEvents.refreshes.collect { reloads.update { it + 1 } } }
+    }
+
+    /** 服务器上没有 [id] 这个媒体库了。读不到列表时不算，可能只是一时连不上。 */
+    suspend fun isLibraryGone(id: String): Boolean {
+        val loaded = mediaLibraries.get(readySession.session.filterNotNull().first())
+        return loaded is ServerResult.Success && loaded.value.none { it.id == id }
     }
 
     /** 打开导航时：上次没读到就再读一次。 */

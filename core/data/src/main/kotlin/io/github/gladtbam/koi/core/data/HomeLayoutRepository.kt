@@ -7,13 +7,14 @@ import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.core.model.browseKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 /**
- * 每个账号自己的首页和左侧导航：首页各行的顺序、哪些行不显示，导航里不显示哪些媒体库。
+ * 每个账号自己的首页和左侧导航：首页各行的顺序、哪些行不显示，导航里不显示哪些媒体库，打开 Koi 时进入哪一页。
  *
  * 账号用 [io.github.gladtbam.koi.core.model.Session.key] 区分；没改过的账号是默认布局。
  */
@@ -42,6 +43,8 @@ data class HomeLayout(
     val mergeNextUp: Boolean = false,
     /** 屏保不用哪些媒体库的图。记不用的，后来新加的媒体库默认就用上。 */
     val screensaverExcluded: Set<String> = emptySet(),
+    /** 打开 Koi 时进入哪个媒体库；为 null 时是首页。 */
+    val startLibrary: StartLibrary? = null,
 ) {
 
     /** 首页上有哪些行，按默认顺序。 */
@@ -99,7 +102,7 @@ data class HomeLayout(
     fun withoutCustomRow(key: String): HomeLayout =
         copy(customRows = customRows.filter { it.key != key }, rowOrder = rowOrder - key, hiddenRows = hiddenRows - key)
 
-    /** 各行的顺序和显示、侧栏的媒体库都恢复默认，自己加的行和屏保的留着。 */
+    /** 各行的顺序和显示、侧栏的媒体库、打开时进入哪一页都恢复默认，自己加的行和屏保的留着。 */
     fun reset(): HomeLayout = HomeLayout(customRows = customRows, screensaverExcluded = screensaverExcluded)
 
     /** 导入的文件可能被改过：去掉重复的行，自己加的行也不能多得离谱。 */
@@ -109,6 +112,18 @@ data class HomeLayout(
 
     fun withLibraryShown(id: String, shown: Boolean): HomeLayout =
         copy(hiddenLibraries = if (shown) hiddenLibraries - id else hiddenLibraries + id)
+}
+
+/** 打开 Koi 时进入的媒体库。要在读到媒体库列表之前打开，所以打开它要用的都存着。 */
+@Serializable
+data class StartLibrary(val id: String, val name: String, val kind: BrowseKind, val landscape: Boolean = false) {
+
+    companion object {
+        /** Koi 浏览不了的媒体库（音乐、图书）返回 null。 */
+        fun of(library: MediaLibrary): StartLibrary? = library.type.browseKind?.let {
+            StartLibrary(library.id, library.name, it, library.type.prefersLandscapeCards)
+        }
+    }
 }
 
 /** 每一行打开首页时都要请求一次服务器。自己一行一行加的到不了这么多，不用另外限制。 */

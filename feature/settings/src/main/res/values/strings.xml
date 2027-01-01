@@ -602,6 +602,9 @@
     <string name="home_layout_intro">Choose which rows the home page shows and in what order, and which libraries appear in the sidebar. To add a row, open a collection, a genre, tag or studio page, or a filtered or sorted library, and choose \"Add to home\". These settings apply to the current account only.</string>
     <string name="home_layout_rows">Home rows</string>
     <string name="home_layout_sidebar">Sidebar libraries</string>
+    <string name="home_layout_start">Page shown when Koi opens</string>
+    <string name="home_layout_start_home">Home</string>
+    <string name="home_layout_start_detail">Press Back there to go to the home page</string>
     <string name="home_layout_row_continue_watching">Continue watching</string>
     <string name="home_layout_row_next_up">Next up</string>
     <string name="home_layout_row_favorites">Favorites</string>
@@ -620,7 +623,7 @@
     <string name="home_layout_action_bottom">Move to bottom</string>
     <string name="home_layout_action_remove">Remove from home</string>
     <string name="home_layout_reset">Reset to default</string>
-    <string name="home_layout_reset_detail">Show every row and library in the default order</string>
+    <string name="home_layout_reset_detail">Show every row and library in the default order, and open Koi on the home page</string>
     <string name="home_layout_loading">Loading libraries…</string>
     <string name="home_layout_failed">Couldn\'t load the libraries from the server</string>
     <string name="home_layout_retry">Press OK to try again</string>

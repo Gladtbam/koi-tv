@@ -32,6 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -106,6 +108,16 @@ class NavigationViewModelTest {
         active.value = koi.copy(permissions = PlaybackPermissions.ALL)
         assertEquals(listOf(movies), viewModel.libraries.value)
         assertEquals(1, calls)
+    }
+
+    @Test
+    fun `服务器上没有了的媒体库认得出来，读不到列表时不算`() = runTest {
+        val viewModel = viewModel()
+        assertFalse(viewModel.isLibraryGone("movies"))
+        assertTrue(viewModel.isLibraryGone("deleted"))
+
+        answer = ServerResult.Failure(ServerError.UNREACHABLE)
+        assertFalse(viewModel().isLibraryGone("movies"))
     }
 
     @Test

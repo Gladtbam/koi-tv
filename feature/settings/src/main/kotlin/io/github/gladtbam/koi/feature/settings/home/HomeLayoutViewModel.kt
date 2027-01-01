@@ -8,9 +8,9 @@ import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.ServerResult
-import io.github.gladtbam.koi.core.model.browseKind
 import io.github.gladtbam.koi.feature.settings.cleanName
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,7 +40,10 @@ internal data class HomeRowItem(
 internal enum class HomeRowKind { CONTINUE_WATCHING, NEXT_UP, FAVORITES, SUGGESTIONS, LATEST, CUSTOM }
 
 /** 左侧导航里的一个媒体库。 */
-internal data class SidebarLibraryItem(val id: String, val name: String, val shown: Boolean)
+internal data class SidebarLibraryItem(val start: StartLibrary, val shown: Boolean) {
+    val id: String get() = start.id
+    val name: String get() = start.name
+}
 
 /** 在设置里对首页一行能做的事。[RENAME]、[REMOVE] 只有自己加的行才有。 */
 internal enum class HomeRowAction { TOGGLE, MOVE_UP, MOVE_DOWN, MOVE_TOP, MOVE_BOTTOM, RENAME, REMOVE }
@@ -66,6 +69,8 @@ internal sealed interface HomeLayoutUiState {
         val defaultKeys: List<String>,
         /** “继续观看”和“接下来”合成了一行，[rows] 里没有“接下来”。 */
         val nextUpMerged: Boolean = false,
+        /** 打开 Koi 时进入 [libraries] 里的哪个；为 null 时是首页。 */
+        val startLibraryId: String? = null,
     ) : HomeLayoutUiState
 }
 
@@ -135,6 +140,13 @@ class HomeLayoutViewModel @Inject constructor(
         update(ready.accountKey) { it.withLibraryShown(id, shown) }
     }
 
+    /** 打开 Koi 时进入 [id] 这个媒体库，为 null 时是首页。 */
+    internal fun setStartLibrary(id: String?) {
+        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        val start = ready.libraries.firstOrNull { it.id == id }?.start
+        update(ready.accountKey) { it.copy(startLibrary = start) }
+    }
+
     /** 首页和侧栏都恢复默认，自己加的行留着。 */
     fun reset() {
         val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
@@ -162,10 +174,11 @@ class HomeLayoutViewModel @Inject constructor(
                 else -> HomeRowItem(key, HomeRowKind.LATEST, latest.getValue(key), shown)
             }
         }
-        val sidebar = libraries.filter { it.type.browseKind != null }.map {
-            SidebarLibraryItem(it.id, it.name, layout.isLibraryShown(it.id))
-        }
-        return HomeLayoutUiState.Ready(rows, sidebar, accountKey, defaultKeys, layout.mergeNextUp)
+        val sidebar =
+            libraries.mapNotNull(StartLibrary::of).map { SidebarLibraryItem(it, layout.isLibraryShown(it.id)) }
+        // 服务器上已经没有的，打开时会回到首页
+        val start = layout.startLibrary?.id?.takeIf { id -> sidebar.any { it.id == id } }
+        return HomeLayoutUiState.Ready(rows, sidebar, accountKey, defaultKeys, layout.mergeNextUp, start)
     }
 
     private companion object {

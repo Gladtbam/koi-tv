@@ -63,6 +63,7 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
         ) {
             KoiNavigation(
                 root = root,
+                startLibrary = (authState as? AuthState.LoggedIn)?.startLibrary,
                 onReconnected = { reconnections++ },
                 promptsSuppressed = askingLocalNetwork,
             )

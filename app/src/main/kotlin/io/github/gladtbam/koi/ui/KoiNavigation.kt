@@ -2,15 +2,6 @@ package io.github.gladtbam.koi.ui
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -20,22 +11,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import io.github.gladtbam.koi.R
+import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlayState
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.PlaybackRequest
@@ -84,12 +72,15 @@ import kotlinx.coroutines.delay
 /** 换账号最多等这么久。 */
 private const val SWITCH_ACCOUNT_TIMEOUT_MS = 10_000L
 
-/** 低端设备上过渡动画越短越好，只用淡入淡出。 */
-private const val TRANSITION_MILLIS = 150
-
 @Composable
-internal fun KoiNavigation(root: NavKey, onReconnected: () -> Unit, promptsSuppressed: Boolean) {
-    val backStack = rememberNavBackStack(root)
+internal fun KoiNavigation(
+    root: NavKey,
+    startLibrary: StartLibrary?,
+    onReconnected: () -> Unit,
+    promptsSuppressed: Boolean,
+) {
+    val startPage = startLibrary?.libraryKey()
+    val backStack = rememberNavBackStack(*listOfNotNull(root, startPage).toTypedArray())
     val context = LocalContext.current
     val currentRoot by rememberUpdatedState(root)
 
@@ -188,7 +179,8 @@ internal fun KoiNavigation(root: NavKey, onReconnected: () -> Unit, promptsSuppr
             Snapshot.withMutableSnapshot {
                 backStack.clear()
                 backStack.add(root)
-                pendingItem?.let { (account, item) -> if (root == HomeKey(account)) backStack.openMediaItem(item) }
+                val item = pendingItem?.takeIf { (account, _) -> root == HomeKey(account) }?.second
+                if (item != null) backStack.openMediaItem(item) else startPage?.let(backStack::add)
                 pendingItem = null
             }
         }
@@ -197,10 +189,11 @@ internal fun KoiNavigation(root: NavKey, onReconnected: () -> Unit, promptsSuppr
     ResumeOnOpenEffect(root, page = { backStack.lastOrNull() }) { request ->
         // 在一起看的组里时不自己开始播，不然整个组都跟着换
         if (inGroup == null) {
-            backStack.openTopLevel(null)
+            backStack.openTopLevel(startPage)
             play(request)
         }
     }
+    StartPageGoneEffect(startPage, backStack, navigationViewModel)
     // 不是用户在这里按出来的换页，开着的面板先收起
     fun closePanels() {
         syncPlayPanelOpen = false
@@ -384,21 +377,4 @@ internal fun KoiNavigation(root: NavKey, onReconnected: () -> Unit, promptsSuppr
         suppressed = backStack.any { it is AccountChooserKey || it is ServerSelectKey },
         onFollowed = reconnected,
     )
-}
-
-private fun pageTransition(animations: Boolean): ContentTransform = if (animations) {
-    fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS))
-} else {
-    EnterTransition.None togetherWith ExitTransition.None
-}
-
-/**
- * 换页时新旧两页同时在屏幕上淡入淡出，旧的那页一开始离开就不给读屏看到。不然新页面的标题出现后旧页面才消失，
- * TalkBack 以为标题没了，改念应用的名字。
- */
-private fun leavingPageHiddenFromScreenReader() = NavEntryDecorator<NavKey> { entry ->
-    val leaving = LocalNavAnimatedContentScope.current.transition.targetState == EnterExitState.PostExit
-    Box(modifier = if (leaving) Modifier.clearAndSetSemantics {} else Modifier, propagateMinConstraints = true) {
-        entry.Content()
-    }
 }

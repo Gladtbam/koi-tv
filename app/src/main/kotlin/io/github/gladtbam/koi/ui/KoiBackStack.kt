@@ -4,12 +4,12 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.navigation3.runtime.NavKey
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.FinishedTitle
+import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.TitleFacet
-import io.github.gladtbam.koi.core.model.browseKind
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.navigation.AccountNamesKey
@@ -86,9 +86,11 @@ internal fun MutableList<NavKey>.openOnce(key: NavKey) {
  * Koi 浏览不了的媒体库不会列出来，这里再防一次。
  */
 internal fun MutableList<NavKey>.openLibrary(library: MediaLibrary) {
-    val kind = library.type.browseKind ?: return
-    openTopLevel(LibraryKey(library.id, library.name, kind, library.type.prefersLandscapeCards, topLevel = true))
+    openTopLevel(StartLibrary.of(library)?.libraryKey() ?: return)
 }
+
+/** 从导航里打开、或者一打开 Koi 就进入的媒体库页。 */
+internal fun StartLibrary.libraryKey() = LibraryKey(id, name, kind, landscape, topLevel = true)
 
 /** 退回到起点（首页），再打开 [key]；[key] 为 null 时就停在首页。 */
 internal fun MutableList<NavKey>.openTopLevel(key: NavKey?) {

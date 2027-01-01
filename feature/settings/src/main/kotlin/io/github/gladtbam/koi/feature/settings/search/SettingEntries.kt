@@ -162,6 +162,7 @@ private fun interfaceEntries(): List<SettingEntry> {
             "homeLayout",
             R.string.settings_home_layout,
             R.string.settings_home_layout_detail,
+            words = "启动 打开 进入 開啟 進入 start open launch",
         ),
         SettingEntry(
             SettingsCategory.INTERFACE,

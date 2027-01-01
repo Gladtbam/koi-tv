@@ -22,9 +22,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoicePanel
+import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.SwitchListItem
@@ -50,6 +53,7 @@ fun HomeLayoutScreen(modifier: Modifier = Modifier, viewModel: HomeLayoutViewMod
         onRenameRow = viewModel::rename,
         onNextUpMergedChange = viewModel::setNextUpMerged,
         onLibraryShownChange = viewModel::setLibraryShown,
+        onStartLibraryChange = viewModel::setStartLibrary,
         onReset = viewModel::reset,
         onRetry = viewModel::retry,
         modifier = modifier,
@@ -63,6 +67,7 @@ internal fun HomeLayoutContent(
     onRenameRow: (key: String, name: String) -> Unit,
     onNextUpMergedChange: (Boolean) -> Unit,
     onLibraryShownChange: (String, Boolean) -> Unit,
+    onStartLibraryChange: (id: String?) -> Unit,
     onReset: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -126,6 +131,7 @@ internal fun HomeLayoutContent(
                 onEdit = { editing = it },
                 onNextUpMergedChange = onNextUpMergedChange,
                 onLibraryShownChange = onLibraryShownChange,
+                onStartLibraryChange = onStartLibraryChange,
                 onReset = onReset,
                 rowModifier = { if (it == focusAfterRemoval) Modifier.focusRequester(removalFocus) else Modifier },
             )
@@ -185,6 +191,7 @@ private fun LazyListScope.readyItems(
     onEdit: (String) -> Unit,
     onNextUpMergedChange: (Boolean) -> Unit,
     onLibraryShownChange: (String, Boolean) -> Unit,
+    onStartLibraryChange: (id: String?) -> Unit,
     onReset: () -> Unit,
     rowModifier: (key: String) -> Modifier,
 ) {
@@ -217,6 +224,23 @@ private fun LazyListScope.readyItems(
                 onClick = { onLibraryShownChange(library.id, !library.shown) },
                 modifier = Modifier.restorableFocus(focusMemory, key = "library/" + library.id),
                 headlineContent = { Text(library.name) },
+            )
+        }
+    }
+    if (state.libraries.isNotEmpty()) {
+        item(key = "start") {
+            val home = stringResource(R.string.home_layout_start_home)
+            ChoiceSettingRow(
+                title = stringResource(R.string.home_layout_start),
+                detail = stringResource(R.string.home_layout_start_detail).takeIf { state.startLibraryId != null },
+                value = state.libraries.firstOrNull { it.id == state.startLibraryId }?.name ?: home,
+                options = listOf(null) + state.libraries,
+                isSelected = { it?.id == state.startLibraryId },
+                label = { it?.name ?: home },
+                onSelect = { onStartLibraryChange(it?.id) },
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .restorableFocus(focusMemory, key = "start"),
             )
         }
     }
@@ -270,8 +294,8 @@ private fun HomeLayoutPreview() {
                     HomeRowItem("custom-genre-1", HomeRowKind.CUSTOM, "悬疑"),
                 ),
                 libraries = listOf(
-                    SidebarLibraryItem("1", "动画", shown = true),
-                    SidebarLibraryItem("2", "电影", shown = false),
+                    SidebarLibraryItem(StartLibrary("1", "动画", BrowseKind.TV_SHOWS), shown = true),
+                    SidebarLibraryItem(StartLibrary("2", "电影", BrowseKind.MOVIES), shown = false),
                 ),
                 accountKey = "s/1",
                 defaultKeys = emptyList(),
@@ -280,6 +304,7 @@ private fun HomeLayoutPreview() {
             onRenameRow = { _, _ -> },
             onNextUpMergedChange = {},
             onLibraryShownChange = { _, _ -> },
+            onStartLibraryChange = {},
             onReset = {},
             onRetry = {},
         )
