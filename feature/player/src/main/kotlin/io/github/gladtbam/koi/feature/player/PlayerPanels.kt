@@ -129,7 +129,7 @@ internal fun BoxScope.PlayerPanels(
             onSelectDecoding = actions.sources::selectDecoding,
             modifier = end,
         )
-        SidePanel.Speed -> SpeedPanel(speed = state.playbackSpeed, onSelect = actions.speed::set, modifier = end)
+        SidePanel.Speed -> SpeedPanel(speed = state.playbackSpeed, actions = actions.speed, modifier = end)
         SidePanel.SleepTimer -> SleepTimerPanel(
             timer = state.sleepTimer,
             isEpisode = state.item.type == MediaType.EPISODE,

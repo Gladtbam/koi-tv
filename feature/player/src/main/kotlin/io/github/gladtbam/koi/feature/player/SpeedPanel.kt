@@ -9,7 +9,7 @@ import androidx.compose.ui.res.stringResource
 
 /** 右侧的播放速度面板：左右键每次调 0.1 倍，确认键恢复正常速度。 */
 @Composable
-internal fun SpeedPanel(speed: Float, onSelect: (Float) -> Unit, modifier: Modifier = Modifier) {
+internal fun SpeedPanel(speed: Float, actions: SpeedActions, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     FocusOnOpen(focus)
     val title = stringResource(R.string.player_speed)
@@ -22,11 +22,8 @@ internal fun SpeedPanel(speed: Float, onSelect: (Float) -> Unit, modifier: Modif
                     if (speed == 1f) R.string.player_speed_hint else R.string.player_speed_hint_reset,
                 ),
                 value = speedText(speed),
-                onAdjust = { direction, _ ->
-                    val next = PlaybackSpeeds.stepped(speed, direction)
-                    if (next != speed) onSelect(next)
-                },
-                onReset = { onSelect(1f) },
+                onAdjust = { direction, _ -> actions.step(direction) },
+                onReset = { actions.set(1f) },
                 modifier = Modifier.focusRequester(focus),
             )
         }

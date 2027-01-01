@@ -11,6 +11,9 @@ interface SpeedActions {
     /** 改成 [speed]，1 是正常速度。 */
     fun set(speed: Float)
 
+    /** 在选的速度上快一档（[direction] 为 1）或慢一档（-1），到头了不变。 */
+    fun step(direction: Int)
+
     /** 按住键（[held]）时加速，松开恢复原来的速度。 */
     fun holdFast(held: Boolean)
 }
@@ -73,6 +76,12 @@ internal class SpeedControl(
             settling = null
             use(speed)
         }
+    }
+
+    // 不从界面上写的速度算：连着按时播放器的报告晚到，界面会退回之前的速度一下，那样就漏掉一档
+    override fun step(direction: Int) {
+        val next = PlaybackSpeeds.stepped(chosen, direction)
+        if (next != chosen) set(next)
     }
 
     override fun holdFast(held: Boolean) {

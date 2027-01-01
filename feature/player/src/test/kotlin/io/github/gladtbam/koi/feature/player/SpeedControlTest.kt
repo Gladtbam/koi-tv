@@ -70,6 +70,21 @@ class SpeedControlTest {
     }
 
     @Test
+    fun `连着按时播放器晚报了之前的速度，也不漏掉一档`() {
+        speed.set(1.1f)
+        settle()
+        for (late in listOf(1.1f, 1.2f, 1.3f)) {
+            speed.step(1)
+            speed.onReported(late)
+        }
+        assertEquals(1.4f, speed.chosen)
+        speed.onReported(1.4f)
+        assertEquals(1.4f, stage.ready?.playbackSpeed)
+        repeat(40) { speed.step(1) }
+        assertEquals("最快 3 倍", 3f, speed.chosen)
+    }
+
+    @Test
     fun `等按键停下来时，播放器报告的是之前的速度，不显示它`() {
         speed.set(1.3f)
         speed.onReported(1f)
