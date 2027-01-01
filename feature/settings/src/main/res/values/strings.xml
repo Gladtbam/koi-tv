@@ -568,7 +568,7 @@
     <string name="settings_reset_confirm">Restore the defaults for \"%1$s\"?</string>
     <string name="settings_reset_confirm_all">Restore all default settings?</string>
     <string name="settings_reset_interface">Theme, interface and poster size, titles, animations, simple interface, screen saver, start at boot, and this account\'s home rows and sidebar.</string>
-    <string name="settings_reset_playback">Frame rate, autoplay, skipping, quality, buffering, HDR, picture brightness, night adjustments, clock and casting.</string>
+    <string name="settings_reset_playback">Frame rate, autoplay, skipping, quality, buffering, HDR, picture brightness, night adjustments, clock, network speed display, control bar and casting.</string>
     <string name="settings_reset_audio">Preferred audio language, passthrough, output channels, silence before sound starts, dialogue boost, volume leveling, night mode and audio sync.</string>
     <string name="settings_reset_subtitles">Preferred subtitle language, position, size, text style, resolution and font substitution rules.</string>
     <string name="settings_reset_remote">Key bindings and skip lengths.</string>
@@ -737,7 +737,7 @@
 
     <!-- 设备能力页 -->
     <string name="settings_sync">Sync settings</string>
-    <string name="settings_sync_detail">TVs signed in to this account share playback settings, subtitle style, remote keys, home layout, font substitution rules, theme, screen saver, title display and poster size. They are stored on \"%1$s\" under the account. Quality, picture, audio output and casting settings stay on each TV.</string>
+    <string name="settings_sync_detail">TVs signed in to this account share playback settings, subtitle style, remote keys, home and sidebar layout, font substitution rules, theme, screen saver, title display and poster size. They are stored on \"%1$s\" under the account. Quality, picture, audio output and casting settings stay on each TV.</string>
     <string name="settings_sync_turning_on">Checking for settings on the server…</string>
     <string name="settings_sync_failing">On, but the last sync didn\'t work. Koi will keep trying.</string>
     <string name="settings_sync_unreachable">Not turned on: couldn\'t reach the server.</string>

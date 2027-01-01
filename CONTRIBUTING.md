@@ -22,7 +22,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew testDebugUnitTest lintDebug
 ```
 
-触摸、鼠标和焦点的界面测试，还有损坏的视频和字幕文件的测试（`player:engine`），都在 `src/androidTest` 里，要在模拟器或电视上跑。CI 的“模拟器测试（各模块）”任务会开一台 Android 12 的电视模拟器跑一遍（`scripts/start-test-emulator.sh`），还会打开一次压缩过的正式版，看它能不能显示第一页（`scripts/smoke-test-release.sh`）。“模拟器测试（整个应用）”和“模拟器测试（真的 Jellyfin）”任务同时在另外两台模拟器上跑下面整个应用的测试。签名和更新测试版不等它们；失败时先看上传的报告，像是模拟器出问题就单独重跑那一个任务。改了这些地方，提交前自己也连上一台跑：
+触摸、鼠标和焦点的界面测试，还有损坏的视频和字幕文件的测试（`player:engine`），都在 `src/androidTest` 里，要在模拟器或电视上跑。CI 的“模拟器测试（各模块）”任务会开一台 Android 12 的电视模拟器跑一遍（`scripts/start-test-emulator.sh`），还会打开一次压缩过的正式版，看它能不能显示第一页（`scripts/smoke-test-release.sh`）。“模拟器测试（整个应用）”“模拟器测试（真的 Jellyfin）”和“模拟器测试（真的 Emby）”任务同时在另外三台模拟器上跑下面整个应用的测试。签名和更新测试版不等它们；失败时先看上传的报告，像是模拟器出问题就单独重跑那一个任务。改了这些地方，提交前自己也连上一台跑：
 
 ```bash
 ./gradlew connectedDebugAndroidTest --no-parallel
@@ -113,7 +113,7 @@ docker rm --force koi-jellyfin
 - **加一个窗口**：对话框用 `KoiDialog`，Activity 的内容包在 `PointerRoot` 里（`PointerRootTest` 检查），不然鼠标、触摸和手机应用的遥控页面都没有反应；Activity 还要用 `ProvideInterfaceEffects` 把动画和背景图两个开关传下去。
 - **加动画或背景图**：自己写的动画用 `unlessDisabled()`，跟着焦点换的背景图用 `FollowingBackdrop`，用户关掉后才会停。这一条没有测试提醒。
 - **改焦点和点击的规则**（`FocusMemory`、`PointerRoot`、盖在页面上的面板）：在模拟器上跑一遍界面测试。测试名里不能有空格，Android 8.0 的安装包格式不支持。列表不要拖过头，回弹时测试库会一直等下去。
-- **文件的行数上限**：每个模块的每个文件都有上限，一般是 300 行，还没拆的大文件（`PlayerViewModel`、`PlayerControls` 等）单独定，都写在 `app` 的 `FileSizeTest` 里，只往下调。新功能单独成类并写测试。界面按内容分文件（比如详情页的 `PlayableContent`、`SeriesContent`、`InfoSection`、`RelatedSections`，媒体库的 `LibraryHeader`、`ItemGrid`）。
+- **文件的行数上限**：每个模块的每个文件都有上限，一般是 300 行，还没拆的大文件（`PlayerViewModel`、`PlayerScreen` 等）单独定，都写在 `app` 的 `FileSizeTest` 里，只往下调。新功能单独成类并写测试。界面按内容分文件（比如详情页的 `PlayableContent`、`SeriesContent`、`InfoSection`、`RelatedSections`，媒体库的 `LibraryHeader`、`ItemGrid`）。
 
 ## 计划和问题
 
@@ -176,7 +176,7 @@ VitePress 1.x 自带的 Vite 5 有已知漏洞，`package.json` 的 `overrides` 
 
 错误报告发往的 GlitchTip 项目 DSN 先找环境变量 `KOI_TELEMETRY_DSN`，再找 `local.properties` 里的 `koi.telemetry.dsn`。没有时标准版也不发报告、不询问用户，本机开发一般不用配。CI 和发版从仓库变量 `KOI_TELEMETRY_DSN` 读取（Settings → Secrets and variables → Actions → Variables）。DSN 本身会写进安装包，不是机密。
 
-GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/legal/privacy.zh.md)一致。改了错误报告收集的内容，要同时改隐私政策（中英两份）和第一次打开时的说明文字。
+GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/legal/privacy.zh.md)一致。改了错误报告收集的内容，要同时改隐私政策（英文、简体中文和繁体中文三份）和第一次打开时的说明文字。
 
 ## 版本号和安装包
 

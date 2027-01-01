@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.BufferSize
+import io.github.gladtbam.koi.core.model.ControlBarLayout
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
@@ -157,6 +158,7 @@ class SyncedSettingsCodecTest {
         val other = customized.copy(
             playback = customized.playback.copy(
                 languages = customized.playback.languages.copy(understood = setOf("en", "zh")),
+                controlBar = ControlBarLayout(tucked = setOf("SPEED", "INFO")),
             ),
             home = customized.home.copy(
                 hiddenRows = setOf("favorites", "suggestions"),
@@ -165,7 +167,8 @@ class SyncedSettingsCodecTest {
                 hiddenSidebar = setOf("syncplay", "history"),
             ),
         )
-        assertEquals(codec.encode(customized), codec.encode(other))
+        val tucked = customized.playback.copy(controlBar = ControlBarLayout(tucked = setOf("INFO", "SPEED")))
+        assertEquals(codec.encode(customized.copy(playback = tucked)), codec.encode(other))
     }
 
     @Test

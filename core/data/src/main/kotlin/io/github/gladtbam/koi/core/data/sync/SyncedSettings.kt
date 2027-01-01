@@ -47,8 +47,12 @@ internal class SyncedSettingsCodec(
 
     fun encode(settings: SyncedSettings): JsonObject {
         val languages = settings.playback.languages
+        val controlBar = settings.playback.controlBar
         // 集合按固定的顺序写，内容一样时比出来就一样
-        val sorted = settings.playback.copy(languages = languages.copy(understood = languages.understood.toSortedSet()))
+        val sorted = settings.playback.copy(
+            languages = languages.copy(understood = languages.understood.toSortedSet()),
+            controlBar = controlBar.copy(tucked = controlBar.tucked.toSortedSet()),
+        )
         val playback = SyncJson.encodeToJsonElement(PlaybackSettings.serializer(), sorted).jsonObject
         val sections = PLAYBACK_SECTIONS.mapValues { (_, fields) -> JsonObject(playback.filterKeys { it in fields }) }
         return JsonObject(

@@ -11,7 +11,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 - The names you give your accounts and the order they are listed in: only shown on this TV and never sent to the server. Deleted when you sign out of the account; kept if a sign-in expires, so you can sign in again.
 - The name you give this TV: used instead of the name in the TV's system when Koi connects to a server or receives DLNA casts. It is not exported or synced to other TVs.
 - Any PIN you set for an account or the settings lock: only a salted hash is stored, never the PIN itself, and it is never sent to the server. An account's PIN is deleted when you sign out of it or sign in to it again, the settings lock's when you sign out of the last account.
-- Playback settings, remote key settings and subtitle timing, including which external subtitles you no longer want alignment prompts for; the names of Bluetooth and USB audio devices you adjusted audio sync for; the audio and subtitle tracks, subtitle drift correction, version, picture size, volume boost, left or right channel and video decoding remembered for each series; the home and sidebar layout of each account, and the sorting, filters and view (posters or list) last used in each library.
+- Playback settings, remote key settings and subtitle timing, including which external subtitles you no longer want alignment prompts for; the names of Bluetooth and USB audio devices you adjusted audio sync for; the audio and subtitle tracks, subtitle drift correction, version, picture size, volume boost, left or right channel and video decoding remembered for each series; the home and sidebar layout of each account, and the sorting, filters and view (posters, landscape pictures or list, and whether movies are grouped by collection) last used in each library.
 - The posters and other images Koi has shown, kept as a cache. You can clear it in Settings → About → Storage.
 - Up to 10 recent searches for each account. You can clear them on the search page, and they are deleted when you sign out of the account.
 - Watch progress that could not be reported while the server was unreachable: sent and deleted automatically once it can be reached again, kept for at most 30 days, and deleted when you sign out.
@@ -32,7 +32,7 @@ Except for settings sync, described below, this data stays on your TV. It is exc
 
 ## Settings sync
 
-If you turn on "Sync settings", your playback settings, subtitle style, remote keys, home layout, font substitution rules, theme, screen saver, poster size and title display are also stored on your Jellyfin or Emby server under your account, so that other TVs signed in to that account can use them. This is off by default. Passwords, tokens, PINs, server addresses and search history are never included. "Clear settings on the server" deletes the copy; signing out or uninstalling Koi does not.
+If you turn on "Sync settings", your playback settings, subtitle style, remote keys, home and sidebar layout, font substitution rules, theme, screen saver, poster size and title display are also stored on your Jellyfin or Emby server under your account, so that other TVs signed in to that account can use them. This is off by default. Passwords, tokens, PINs, server addresses and search history are never included. "Clear settings on the server" deletes the copy; signing out or uninstalling Koi does not.
 
 ## What Koi connects to
 

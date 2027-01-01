@@ -98,7 +98,7 @@
     <string name="player_speed_normal">正常</string>
     <string name="player_speed_value">%1$s×</string>
     <string name="player_speed_hint">按左、右鍵每次調 0.1 倍</string>
-    <string name="player_speed_hint_reset">按左、右鍵每次調 0.1 倍，確認鍵恢復正常</string>
+    <string name="player_speed_hint_reset">按左、右鍵每次調 0.1 倍，確定鍵恢復正常</string>
     <string name="player_speed_note">這次觀看內有效。變速時，原本直接交給擴大機的杜比、DTS 音訊改由本機解碼。</string>
     <string name="player_speed_locked">一起看時不能改變播放速度</string>
     <string name="player_output">聲音輸出</string>

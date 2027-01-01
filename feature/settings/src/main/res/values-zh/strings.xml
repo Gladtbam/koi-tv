@@ -558,7 +558,7 @@
     <string name="settings_reset_confirm">将“%1$s”恢复为默认设置？</string>
     <string name="settings_reset_confirm_all">将全部设置恢复为默认？</string>
     <string name="settings_reset_interface">包括主题、界面和海报大小、片名、动画、简洁界面、屏保、开机自动打开，以及当前账号的首页和侧栏。</string>
-    <string name="settings_reset_playback">包括帧率、自动播放、跳过片头片尾、画质、缓冲、HDR、画面亮度、夜间自动调整、时钟和投屏。</string>
+    <string name="settings_reset_playback">包括帧率、自动播放、跳过片头片尾、画质、缓冲、HDR、画面亮度、夜间自动调整、时钟、网速显示、控制栏和投屏。</string>
     <string name="settings_reset_audio">包括首选音轨语言、直通、输出声道、开头的静音、对白增强、统一各片音量、夜间模式和音画同步。</string>
     <string name="settings_reset_subtitles">包括首选字幕语言、位置、大小、文字字幕样式、渲染分辨率和字体替代规则。</string>
     <string name="settings_reset_remote">包括按键对应的操作和快进快退的秒数。</string>
@@ -725,7 +725,7 @@
 
     <!-- 设备能力页 -->
     <string name="settings_sync">同步设置</string>
-    <string name="settings_sync_detail">登录此账号的电视共用播放设置、字幕样式、遥控器按键、首页布局、字体替代规则、主题、屏保、片名显示方式和海报大小，保存在“%1$s”的账号下。画质、画面、声音输出和投屏的设置不同步。</string>
+    <string name="settings_sync_detail">登录此账号的电视共用播放设置、字幕样式、遥控器按键、首页和侧栏布局、字体替代规则、主题、屏保、片名显示方式和海报大小，保存在“%1$s”的账号下。画质、画面、声音输出和投屏的设置不同步。</string>
     <string name="settings_sync_turning_on">正在读取服务器上的设置…</string>
     <string name="settings_sync_failing">已开启，但上次同步未成功，Koi 会自动重试。</string>
     <string name="settings_sync_unreachable">未开启：无法连接服务器。</string>

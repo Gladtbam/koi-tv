@@ -93,7 +93,7 @@
     <string name="detail_extras">預告片和花絮</string>
     <string name="detail_refresh">重新整理資料</string>
     <string name="detail_remembered">記住的選擇</string>
-    <string name="detail_remembered_hint">按確認鍵清除一項，之後播放時重新按設定選。</string>
+    <string name="detail_remembered_hint">按確定鍵清除一項，之後播放時重新按設定選。</string>
     <string name="detail_remembered_done">已清除：%1$s</string>
     <string name="detail_remembered_cleared">已清除</string>
     <string name="detail_remembered_clear_all">全部清除</string>

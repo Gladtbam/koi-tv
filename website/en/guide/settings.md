@@ -38,7 +38,7 @@ The file contains playback settings, the text subtitle style, remote keys, the h
 
 ## Sync settings between TVs
 
-If several TVs at home are signed in to the same account, turn on **Settings → Accounts → Sync settings** on each of them. Playback settings, subtitle style, remote keys, home page layout, font substitution rules, theme, screen saver, how titles are shown and poster size then stay the same everywhere. When you change something on one TV, the others follow. Off by default.
+If several TVs at home are signed in to the same account, turn on **Settings → Accounts → Sync settings** on each of them. Playback settings, subtitle style, remote keys, home page and sidebar layout, font substitution rules, theme, screen saver, how titles are shown and poster size then stay the same everywhere. When you change something on one TV, the others follow. Off by default.
 
 - The settings are stored on the server under this account, and the server administrator can see them. They don't include passwords, tokens, PINs, server addresses or search history.
 - Settings that depend on the device are not synced, and each TV uses its own. Examples are quality, picture, sound output, buffer size, interface size and casting.
