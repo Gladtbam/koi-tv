@@ -4,7 +4,7 @@
 
 ## Search settings
 
-In **Search settings** on the first page of settings, type a few letters to list matching settings. Press OK to go straight to one, and Back to return to the results. You can type words from the name or the description. When the interface is in Chinese, you can also type pinyin initials, for example "yjms" for 夜间模式 (night mode).
+In **Search settings** on the first page of settings, type a few letters to list matching settings. Press OK to go straight to one, and Back to return to the results. You can type words from the name or the description. When the interface is in Chinese, you can also type pinyin initials or the full pinyin of the name, for example "yjms" or "yejian" for 夜间模式 (night mode).
 
 ## Type on your phone
 

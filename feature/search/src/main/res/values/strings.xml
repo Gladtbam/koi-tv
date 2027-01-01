@@ -2,7 +2,15 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="search_label">Search</string>
     <string name="search_placeholder">Title</string>
-    <string name="search_hint">Type with the keyboard on the left. Searches every library. Chinese titles can also be found by pinyin initials, like bhzj for \"冰海战记\". To use the system keyboard, move up to the search box and press OK.</string>
+    <!-- %1$s is the name of a library. -->
+    <string name="search_label_library">Search in \"%1$s\"</string>
+    <string name="search_hint_everywhere">Type with the keyboard on the left. Searches every library.</string>
+    <!-- %1$s is the name of a library. -->
+    <string name="search_hint_library">Type with the keyboard on the left. Searches only \"%1$s\".</string>
+    <string name="search_hint_pinyin">Chinese titles can also be found by pinyin or its initials, like binghai or bhzj for \"冰海战记\".</string>
+    <!-- The same on devices before Android 10, which have no full pinyin. -->
+    <string name="search_hint_initials">Chinese titles can also be found by pinyin initials, like bhzj for \"冰海战记\".</string>
+    <string name="search_hint_system_keyboard">To use the system keyboard, move up to the search box and press OK.</string>
     <string name="search_phone">Or scan this code to type on your phone:</string>
     <string name="search_voice">Voice search</string>
     <string name="search_voice_prompt">Say what to search for</string>

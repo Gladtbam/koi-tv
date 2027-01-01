@@ -76,6 +76,7 @@ class PageLoadingFocusTest {
         onItemClick = {},
         onItemMenu = {},
         onOpenUpcoming = {},
+        onSearch = null,
         onOpenFacets = {},
         onToggleHomeRow = {},
         onSelectSort = {},

@@ -60,6 +60,8 @@ fun LibraryScreen(
     onOpenUpcoming: () -> Unit,
     onOpenFacets: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 只在这个媒体库里搜索；为 null 时没有这个按钮。 */
+    onSearch: (() -> Unit)? = null,
     facet: TitleFacet? = null,
     /** 从首页的一行打开时，那一行的排序和筛选。 */
     opened: HomeRowView? = null,
@@ -78,11 +80,12 @@ fun LibraryScreen(
             viewModel.toggleHomeRow(it, listName, landscape)
         }
     val toggleHomeRow by rememberUpdatedState(homeRowButton.press)
-    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onOpenFacets) {
+    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onSearch, onOpenFacets) {
         LibraryActions(
             onItemClick = onItemClick,
             onItemMenu = onItemMenu,
             onOpenUpcoming = onOpenUpcoming,
+            onSearch = onSearch,
             onOpenFacets = onOpenFacets,
             onToggleHomeRow = { toggleHomeRow() },
             onSelectSort = viewModel::selectSort,

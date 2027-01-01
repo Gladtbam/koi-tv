@@ -2,14 +2,10 @@ package io.github.gladtbam.koi.feature.search
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -23,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -32,14 +27,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.SurfaceDefaults
 import io.github.gladtbam.koi.core.data.search.PhoneQuery
-import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -48,13 +44,12 @@ import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.ui.LetterKeyboard
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.letterKeyOf
-import io.github.gladtbam.koi.core.ui.letterKeyboardWidth
 import io.github.gladtbam.koi.core.ui.press
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
-import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import io.github.gladtbam.koi.core.ui.returnFocusToLast
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -83,7 +78,12 @@ fun SearchScreen(
     onOtherItemClick: (account: String, item: MediaItem) -> Unit,
     onOpenPerson: (personId: String) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SearchViewModel = hiltViewModel(),
+    /** 只搜这个媒体库，为 null 时搜全部。[libraryName] 是它的名称。 */
+    libraryId: String? = null,
+    libraryName: String? = null,
+    viewModel: SearchViewModel = hiltViewModel<SearchViewModel, SearchViewModel.Factory>(
+        creationCallback = { factory -> factory.create(libraryId) },
+    ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
@@ -106,6 +106,7 @@ fun SearchScreen(
     SearchContent(
         uiState = uiState,
         textState = textState,
+        libraryName = libraryName,
         onSubmit = { viewModel.submit(textState.text.toString()) },
         onRetry = viewModel::retry,
         onItemMenu = onItemMenu,
@@ -144,6 +145,7 @@ internal fun SearchContent(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    libraryName: String? = null,
     onOtherItemClick: (account: String, item: MediaItem) -> Unit = { _, _ -> },
     onOpenPerson: (personId: String) -> Unit = {},
     history: List<String> = emptyList(),
@@ -180,93 +182,74 @@ internal fun SearchContent(
         }
     }
 
-    Row(
-        // 从左侧导航回来时回到原来的控件
-        modifier = modifier
-            .fillMaxSize()
-            .focusMemoryContainer(focusMemory)
-            .returnFocusOnEnter(focusMemory)
-            .focusGroup()
-            .onKeyEvent { event ->
-                val key = letterKeyOf(event) ?: return@onKeyEvent false
-                // 焦点在结果上时，文字一变结果就换掉了
-                if (inResults) fromInputArea { textState.press(key) } else textState.press(key)
-                true
-            },
+    val label = libraryName?.let { stringResource(R.string.search_label_library, it) }
+        ?: stringResource(R.string.search_label)
+    // 只搜一个媒体库时是单独的一页，没有侧栏给它底色和文字颜色；进来时读屏先念搜的是哪个库
+    Surface(
+        modifier = modifier.fillMaxSize().announced(libraryName?.let { label }),
+        // 键盘上没有焦点的键是 surface 色，底色也用它就看不出来了
+        colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
     ) {
-        Column(
+        Row(
+            // 从左侧导航回来时回到原来的控件
             modifier = Modifier
-                .padding(start = KoiDimens.SafeAreaHorizontal, top = KoiDimens.SafeAreaVertical)
-                .width(letterKeyboardWidth())
-                .focusRequester(inputArea)
-                // 从结果回来时焦点在上次按的键上
-                .returnFocusToLast(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .fillMaxSize()
+                .focusMemoryContainer(focusMemory)
+                .returnFocusOnEnter(focusMemory)
+                .focusGroup()
+                .onKeyEvent { event ->
+                    val key = letterKeyOf(event) ?: return@onKeyEvent false
+                    // 焦点在结果上时，文字一变结果就换掉了
+                    if (inResults) fromInputArea { textState.press(key) } else textState.press(key)
+                    true
+                },
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                // 按钮和输入框的框对齐，不和上面的标题对齐
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                KoiTextField(
-                    state = textState,
-                    label = stringResource(R.string.search_label),
-                    placeholder = stringResource(R.string.search_placeholder),
-                    imeAction = ImeAction.Search,
-                    onImeAction = onSubmit,
-                    modifier = Modifier
-                        .weight(1f)
-                        .restorableFocus(focusMemory, key = FIELD_KEY),
-                )
-                if (onVoiceSearch != null) {
-                    VoiceButton(
-                        onClick = onVoiceSearch,
-                        modifier = Modifier.restorableFocus(focusMemory, key = VOICE_KEY),
-                    )
-                }
-            }
-            LetterKeyboard(onKey = textState::press, focusMemory = focusMemory)
-            SpokenQuery(textState)
-        }
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                // 刚打完字就移过来，旧的结果马上会换成新的：右边还没有能停的地方时回到左边
-                .refocusWhenGone(
-                    memory = focusMemory,
-                    replacement = { gone -> gone.takeIf { it !in uiState.focusKeys(history) } },
-                    onEmpty = { inputArea.tryRequestFocus() },
-                )
-                .onFocusChanged { inResults = it.hasFocus }
-                .spokenNow(found?.let { spokenList(*it.toTypedArray()) })
-                // 在第一行上按上键时留在原处，不跳到左上角的输入框或语音按钮
-                .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up) cancelFocusChange() } }
-                .returnFocusToLast(),
-            contentPadding = PaddingValues(vertical = KoiDimens.SafeAreaVertical),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            searchResults(
-                uiState = uiState,
+            SearchInput(
+                textState = textState,
+                label = label,
                 focusMemory = focusMemory,
-                history = history,
-                phoneUrls = phoneUrls,
-                onRetry = { if (it || inResults) fromInputArea { onRetry(it) } else onRetry(false) },
-                onItemClick = onItemClick,
-                onItemMenu = onItemMenu,
-                onOtherItemClick = onOtherItemClick,
-                onOpenPerson = onOpenPerson,
-                onHistoryClick = { fromInputArea { onHistoryClick(it) } },
-                onClearHistory = { fromInputArea(onClearHistory) },
+                onSubmit = onSubmit,
+                onVoiceSearch = onVoiceSearch,
+                // 从结果回来时焦点在上次按的键上
+                modifier = Modifier.focusRequester(inputArea).returnFocusToLast(),
             )
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    // 刚打完字就移过来，旧的结果马上会换成新的：右边还没有能停的地方时回到左边
+                    .refocusWhenGone(
+                        memory = focusMemory,
+                        replacement = { gone -> gone.takeIf { it !in uiState.focusKeys(history) } },
+                        onEmpty = { inputArea.tryRequestFocus() },
+                    )
+                    .onFocusChanged { inResults = it.hasFocus }
+                    .spokenNow(found?.let { spokenList(*it.toTypedArray()) })
+                    // 在第一行上按上键时留在原处，不跳到左上角的输入框或语音按钮
+                    .focusProperties {
+                        onExit = { if (requestedFocusDirection == FocusDirection.Up) cancelFocusChange() }
+                    }
+                    .returnFocusToLast(),
+                contentPadding = PaddingValues(vertical = KoiDimens.SafeAreaVertical),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                searchResults(
+                    uiState = uiState,
+                    libraryName = libraryName,
+                    focusMemory = focusMemory,
+                    history = history,
+                    phoneUrls = phoneUrls,
+                    onRetry = { if (it || inResults) fromInputArea { onRetry(it) } else onRetry(false) },
+                    onItemClick = onItemClick,
+                    onItemMenu = onItemMenu,
+                    onOtherItemClick = onOtherItemClick,
+                    onOpenPerson = onOpenPerson,
+                    onHistoryClick = { fromInputArea { onHistoryClick(it) } },
+                    onClearHistory = { fromInputArea(onClearHistory) },
+                )
+            }
         }
     }
-}
-
-/** 焦点在键盘上，读屏不念输入框里的字：每按一个键念一遍输入的内容。单独一个函数，打字时不用重组整个页面。 */
-@Composable
-private fun SpokenQuery(textState: TextFieldState) {
-    Spacer(Modifier.spokenNow(textState.text.toString().ifEmpty { null }))
 }
 
 @Preview(device = "id:tv_1080p")

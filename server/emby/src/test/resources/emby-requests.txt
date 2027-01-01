@@ -163,11 +163,17 @@ GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=
 search COLLECTIONS
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=BoxSet&Limit=20&Recursive=true&SearchTerm=小书痴 & 1
 
+search 一个媒体库
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Series&Limit=20&ParentId=1&Recursive=true&SearchTerm=小书痴 & 1
+
 searchPeople
 GET /emby/Persons EnableImageTypes=Primary&EnableUserData=false&ImageTypeLimit=1&Limit=20&SearchTerm=小书痴 & 1&UserId=99
 
 searchNames
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&IncludeItemTypes=Movie,Series,Video,MusicVideo,BoxSet&Recursive=true&SortBy=SortName
+
+searchNames 一个媒体库
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&IncludeItemTypes=Movie,Series,Video,MusicVideo,BoxSet&ParentId=1&Recursive=true&SortBy=SortName
 
 itemsByIds
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&Ids=6,7&ImageTypeLimit=1

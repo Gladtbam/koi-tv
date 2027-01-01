@@ -17,13 +17,16 @@ import kotlinx.coroutines.flow.map
 /**
  * 在一个账号上搜索：各分类同时查询。
  *
- * 搜索词像拼音首字母时（见 [InitialsSearch]），同时用名称表按首字母找，找到的排在服务器结果前面。
- * 名称表第一次用到时才读，之后在这个页面里一直用；读失败时只是没有首字母的结果，下次搜索再读。
+ * 搜索词像拼音时（见 [PinyinSearch]），同时用名称表按拼音找，找到的排在服务器结果前面。
+ * 名称表第一次用到时才读，之后在这个页面里一直用；读失败时只是没有拼音的结果，下次搜索再读。
+ *
+ * [libraryId] 不为 null 时只搜这个媒体库。
  */
 internal class AccountSearch(
     private val scope: CoroutineScope,
     private val libraryService: MediaLibraryService,
-    private val indexBuilder: InitialsIndexBuilder,
+    private val indexBuilder: PinyinIndexBuilder,
+    private val libraryId: String? = null,
 ) {
     /** 各账号的名称表，键是会话的 key。放在 [scope] 里读，搜索词变了、这次搜索作废时也不中断。 */
     private val nameIndexes = mutableMapOf<String, Pair<Session, Deferred<List<IndexedName>?>>>()
@@ -41,13 +44,13 @@ internal class AccountSearch(
     class Found(val rows: List<SearchRow>, val failure: ServerError?)
 
     suspend fun search(session: Session, query: String): Found = coroutineScope {
-        val initials = if (InitialsSearch.accepts(query)) async { initialsMatches(session, query) } else null
+        val pinyin = if (PinyinSearch.accepts(query)) async { pinyinMatches(session, query) } else null
         val fromServer = SearchCategory.entries
-            .map { category -> category to async { libraryService.search(session, query, category, LIMIT) } }
+            .map { category -> category to async { libraryService.search(session, query, category, LIMIT, libraryId) } }
             .map { (category, call) -> category to call.await() }
-        val byInitials = initials?.await().orEmpty()
+        val byPinyin = pinyin?.await().orEmpty()
         val rows = fromServer.mapNotNull { (category, result) ->
-            (byInitials[category].orEmpty() + (result as? ServerResult.Success)?.value.orEmpty())
+            (byPinyin[category].orEmpty() + (result as? ServerResult.Success)?.value.orEmpty())
                 .distinctBy { it.id }
                 .take(LIMIT)
                 .takeIf { it.isNotEmpty() }
@@ -57,10 +60,10 @@ internal class AccountSearch(
         Found(rows, errors.firstOrNull { it == ServerError.SESSION_EXPIRED } ?: errors.firstOrNull())
     }
 
-    /** 按首字母找到的条目，按分类；没有找到或者出错时为空。 */
-    private suspend fun initialsMatches(session: Session, query: String): Map<SearchCategory, List<MediaItem>> {
+    /** 按拼音找到的条目，按分类；没有找到或者出错时为空。 */
+    private suspend fun pinyinMatches(session: Session, query: String): Map<SearchCategory, List<MediaItem>> {
         val index = nameIndex(session) ?: return emptyMap()
-        val ids = InitialsSearch.match(index, query, LIMIT)
+        val ids = PinyinSearch.match(index, query, LIMIT)
         if (ids.isEmpty()) return emptyMap()
         val items = (libraryService.itemsByIds(session, ids.values.flatten()) as? ServerResult.Success)?.value
             ?: return emptyMap()
@@ -71,7 +74,7 @@ internal class AccountSearch(
     private suspend fun nameIndex(session: Session): List<IndexedName>? {
         val loading = nameIndexes[session.key]?.takeIf { it.first == session }?.second
             ?: scope.async {
-                when (val result = libraryService.searchNames(session)) {
+                when (val result = libraryService.searchNames(session, libraryId)) {
                     is ServerResult.Success -> indexBuilder.build(result.value)
                     is ServerResult.Failure -> null
                 }

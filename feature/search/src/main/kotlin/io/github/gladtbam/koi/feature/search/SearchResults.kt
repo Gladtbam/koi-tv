@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.text.NamePinyin
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.Person
@@ -36,6 +37,7 @@ import io.github.gladtbam.koi.core.ui.spokenNow
 /** 键盘右边的内容：搜索结果，或者最近搜过的词。 */
 internal fun LazyListScope.searchResults(
     uiState: SearchUiState,
+    libraryName: String?,
     focusMemory: FocusMemory,
     history: List<String>,
     phoneUrls: List<String>,
@@ -51,7 +53,7 @@ internal fun LazyListScope.searchResults(
         SearchContent.Idle -> {
             item(key = STATUS_KEY) {
                 Column(modifier = Modifier.padding(ResultsPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    StatusText(stringResource(R.string.search_hint))
+                    SearchHint(libraryName)
                     if (phoneUrls.isNotEmpty()) PhoneInput(phoneUrls)
                 }
             }
@@ -91,6 +93,19 @@ internal fun LazyListScope.searchResults(
                 )
             }
         }
+    }
+}
+
+/** 还没输入时的说明：搜哪里，能怎么输入。 */
+@Composable
+private fun SearchHint(libraryName: String?) {
+    val where = libraryName?.let { stringResource(R.string.search_hint_library, it) }
+        ?: stringResource(R.string.search_hint_everywhere)
+    val pinyin = if (NamePinyin.isAvailable) R.string.search_hint_pinyin else R.string.search_hint_initials
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        StatusText(where)
+        StatusText(stringResource(pinyin))
+        StatusText(stringResource(R.string.search_hint_system_keyboard))
     }
 }
 

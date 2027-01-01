@@ -152,13 +152,14 @@ internal class RoutingMediaLibraryService @Inject constructor(
         query: String,
         category: SearchCategory,
         limit: Int,
-    ): ServerResult<List<MediaItem>> = of(session).search(session, query, category, limit)
+        libraryId: String?,
+    ): ServerResult<List<MediaItem>> = of(session).search(session, query, category, limit, libraryId)
 
     override suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>> =
         of(session).searchPeople(session, query, limit)
 
-    override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> =
-        of(session).searchNames(session)
+    override suspend fun searchNames(session: Session, libraryId: String?): ServerResult<List<SearchName>> =
+        of(session).searchNames(session, libraryId)
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
         of(session).itemsByIds(session, ids)

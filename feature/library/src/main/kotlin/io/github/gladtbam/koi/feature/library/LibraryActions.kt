@@ -12,6 +12,8 @@ internal class LibraryActions(
     val onItemClick: (MediaItem) -> Unit,
     val onItemMenu: (MediaItem) -> Unit,
     val onOpenUpcoming: () -> Unit,
+    /** 只在这个媒体库里搜索；为 null 时没有这个按钮。 */
+    val onSearch: (() -> Unit)?,
     val onOpenFacets: () -> Unit,
     val onToggleHomeRow: () -> Unit,
     val onSelectSort: (BrowseSort) -> Unit,
@@ -35,6 +37,7 @@ internal class LibraryActions(
             onItemClick = {},
             onItemMenu = {},
             onOpenUpcoming = {},
+            onSearch = null,
             onOpenFacets = {},
             onToggleHomeRow = {},
             onSelectSort = {},

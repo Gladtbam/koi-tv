@@ -128,8 +128,12 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         SearchCategory.entries.forEach { category ->
             add("search $category" to { search(session, "小书痴 & 1", category, 20) })
         }
+        add(
+            "search 一个媒体库" to { search(session, "小书痴 & 1", SearchCategory.SERIES, 20, libraryId = id(1)) },
+        )
         add("searchPeople" to { searchPeople(session, "小书痴 & 1", 20) })
         add("searchNames" to { searchNames(session) })
+        add("searchNames 一个媒体库" to { searchNames(session, libraryId = id(1)) })
         add("itemsByIds" to { itemsByIds(session, listOf(id(6), id(7))) })
         add("person" to { person(session, id(9)) })
         add("personItems" to { personItems(session, id(9), 100) })

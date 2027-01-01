@@ -44,6 +44,10 @@ data class HomeKey(val account: String) : NavKey
 @Serializable
 data object SearchKey : NavKey
 
+/** 只在一个媒体库里搜索，从媒体库页打开。 */
+@Serializable
+data class LibrarySearchKey(val libraryId: String, val libraryName: String) : NavKey
+
 @Serializable
 data object SettingsKey : NavKey
 

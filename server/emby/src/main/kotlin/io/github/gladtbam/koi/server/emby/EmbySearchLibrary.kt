@@ -21,6 +21,7 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
         query: String,
         category: SearchCategory,
         limit: Int,
+        libraryId: String?,
     ): ServerResult<List<MediaItem>> = call(session) {
         val itemTypes = when (category) {
             SearchCategory.MOVIES -> "Movie"
@@ -35,6 +36,7 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
             "/Users/${urlEncode(session.userId)}/Items",
             CARD_QUERY + mapOf(
                 "SearchTerm" to query,
+                "ParentId" to libraryId,
                 "IncludeItemTypes" to itemTypes,
                 "Recursive" to true,
                 "Limit" to limit,
@@ -61,25 +63,27 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
             ServerResult.Success(result.items.mapNotNull { it.toPerson(session.server.baseUrl) })
         }
 
-    override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = call(session) {
-        val result = items(
-            session,
-            "/Users/${urlEncode(session.userId)}/Items",
-            mapOf(
-                "IncludeItemTypes" to "Movie,Series,Video,MusicVideo,BoxSet",
-                "Recursive" to true,
-                "SortBy" to "SortName",
-                "EnableImages" to false,
-                "EnableUserData" to false,
-                "EnableTotalRecordCount" to false,
-            ),
-        )
-        ServerResult.Success(
-            result.items.mapNotNull { item ->
-                item.type.toSearchCategory()?.let { SearchName(item.id, item.name.orEmpty(), it) }
-            },
-        )
-    }
+    override suspend fun searchNames(session: Session, libraryId: String?): ServerResult<List<SearchName>> =
+        call(session) {
+            val result = items(
+                session,
+                "/Users/${urlEncode(session.userId)}/Items",
+                mapOf(
+                    "ParentId" to libraryId,
+                    "IncludeItemTypes" to "Movie,Series,Video,MusicVideo,BoxSet",
+                    "Recursive" to true,
+                    "SortBy" to "SortName",
+                    "EnableImages" to false,
+                    "EnableUserData" to false,
+                    "EnableTotalRecordCount" to false,
+                ),
+            )
+            ServerResult.Success(
+                result.items.mapNotNull { item ->
+                    item.type.toSearchCategory()?.let { SearchName(item.id, item.name.orEmpty(), it) }
+                },
+            )
+        }
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
         if (ids.isEmpty()) return ServerResult.Success(emptyList())

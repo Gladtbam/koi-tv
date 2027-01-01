@@ -83,8 +83,7 @@ class FileSizeTest {
         "feature/search" to Limits(
             limit = 200,
             exceptions = mapOf(
-                "SearchScreen.kt" to 307,
-                "SearchViewModel.kt" to 224,
+                "SearchScreen.kt" to 290,
             ),
         ),
         "feature/settings" to Limits(

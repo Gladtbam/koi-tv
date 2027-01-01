@@ -29,6 +29,7 @@
     <string name="library_order_shortest">Shortest first</string>
     <string name="library_order_longest">Longest first</string>
     <string name="library_folders">Folders</string>
+    <string name="library_search">Search</string>
 
     <!-- Filters -->
     <string name="library_filter">Filter</string>

@@ -38,6 +38,7 @@ class BackToTopTest {
         onItemClick = {},
         onItemMenu = {},
         onOpenUpcoming = {},
+        onSearch = null,
         onOpenFacets = {},
         onToggleHomeRow = {},
         onSelectSort = {},

@@ -54,6 +54,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     val failuresBySession = mutableMapOf<String, ServerError>()
     val requests = mutableListOf<Pair<String, SearchCategory>>()
 
+    /** 搜过、读过名称表的媒体库，null 是全部。 */
+    val libraries = mutableSetOf<String?>()
+
     val people = mutableMapOf<String, List<Person>>()
     var peopleFailure: ServerError? = null
     val peopleRequests = mutableListOf<Pair<String, String>>()
@@ -64,8 +67,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     val itemsById = mutableMapOf<String, MediaItem>()
     val idRequests = mutableListOf<List<String>>()
 
-    override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> {
+    override suspend fun searchNames(session: Session, libraryId: String?): ServerResult<List<SearchName>> {
         nameRequests++
+        libraries += libraryId
         namesFailure?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(names)
     }
@@ -86,7 +90,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         query: String,
         category: SearchCategory,
         limit: Int,
+        libraryId: String?,
     ): ServerResult<List<MediaItem>> {
+        libraries += libraryId
         if (session.key != testSession.key) {
             failuresBySession[session.key]?.let { return ServerResult.Failure(it) }
             return ServerResult.Success(resultsBySession[session.key]?.get(query to category).orEmpty())
@@ -124,10 +130,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("搜索页用不到")
 }
 
-/** 直接在当前线程算缩写，测试里不切线程。名称用拉丁字母写，缩写取每个词的首字母。 */
-class DirectIndexBuilder : InitialsIndexBuilder() {
-    override suspend fun build(names: List<SearchName>): List<IndexedName> =
-        names.map { IndexedName(it.id, it.category, NameInitials.abbreviationOf(it.name)) }
+/** 直接在当前线程算缩写和拼音，测试里不切线程。名称用拉丁字母写，一个词当作一个字。 */
+class DirectIndexBuilder : PinyinIndexBuilder() {
+    override suspend fun build(names: List<SearchName>): List<IndexedName> = index(names)
 }
 
 /** 按账号记下搜过的词，最近的在前。 */

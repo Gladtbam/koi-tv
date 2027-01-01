@@ -102,11 +102,13 @@ In **Upcoming**, those marked **In library** can be watched already, and selecti
 
 ## Search
 
-The search page has a keyboard with letters and digits on the left. Choose keys with the arrow buttons, and results appear on the right as you type. Chinese titles of movies and series can be found by their pinyin initials, for example "ygrj". To type Chinese characters, move to the search box above the keyboard and press OK to open the system keyboard. The number buttons on the remote and an external keyboard can type directly.
+The search page has a keyboard with letters and digits on the left. Choose keys with the arrow buttons, and results appear on the right as you type. Chinese titles of movies and series can be found by their pinyin initials or full pinyin, for example "ygrj" or "yiguo" for 异国日记. You don't have to finish the full pinyin. A character with several readings may be listed under another one. Systems older than Android 10 only support initials. To type Chinese characters, move to the search box above the keyboard and press OK to open the system keyboard. The number buttons on the remote and an external keyboard can type directly.
 
 You can also find people such as actors and directors. They are listed in a row of their own, and selecting one opens that person's page.
 
 While the search box is empty, a QR code is shown on the right. Scan it with a phone on the same local network (or open the address next to it in a browser) to type on your phone. Results appear on the TV as you type. The web page stops working when you leave the search page, and you can go on using it when you come back.
+
+**Search** to the right of a library's title finds only what is in that library. Other libraries, other servers and people are left out.
 
 If you are signed in to several servers, Koi searches all of them. Results from other servers come last, and each row shows the server's name. When you select one, Koi switches to the account on that server and opens it. Accounts with a PIN are left out. If you have several accounts on the same server, only the current one is searched.
 

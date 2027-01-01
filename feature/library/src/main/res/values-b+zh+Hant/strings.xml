@@ -27,6 +27,7 @@
     <string name="library_order_shortest">短的在前</string>
     <string name="library_order_longest">長的在前</string>
     <string name="library_folders">資料夾</string>
+    <string name="library_search">搜尋</string>
 
     <!-- 篩選 -->
     <string name="library_filter">篩選</string>

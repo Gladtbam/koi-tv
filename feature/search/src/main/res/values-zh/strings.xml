@@ -2,7 +2,12 @@
 <resources>
     <string name="search_label">搜索</string>
     <string name="search_placeholder">片名</string>
-    <string name="search_hint">用左边的键盘输入，将搜索所有媒体库。也可以输入拼音首字母，例如 bhzj 可找到“冰海战记”。需要输入汉字时，移到上面的输入框按确认键，打开系统输入法。</string>
+    <string name="search_label_library">在“%1$s”中搜索</string>
+    <string name="search_hint_everywhere">用左边的键盘输入，将搜索所有媒体库。</string>
+    <string name="search_hint_library">用左边的键盘输入，只搜索“%1$s”里的内容。</string>
+    <string name="search_hint_pinyin">也可以输入拼音或首字母，例如 binghai、bhzj 都能找到“冰海战记”。</string>
+    <string name="search_hint_initials">也可以输入拼音首字母，例如 bhzj 可找到“冰海战记”。</string>
+    <string name="search_hint_system_keyboard">需要输入汉字时，移到上面的输入框按确认键，打开系统输入法。</string>
     <string name="search_phone">也可以扫描二维码，在手机上输入：</string>
     <string name="search_voice">语音搜索</string>
     <string name="search_voice_prompt">说出要搜索的名称</string>

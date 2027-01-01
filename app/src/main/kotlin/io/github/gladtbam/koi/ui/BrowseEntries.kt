@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.navigation.FacetsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LibraryKey
+import io.github.gladtbam.koi.navigation.LibrarySearchKey
 import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.UpcomingKey
@@ -58,6 +59,16 @@ internal fun EntryProviderScope<NavKey>.browseEntries(
             )
         }
     }
+    entry<LibrarySearchKey> { key ->
+        SearchScreen(
+            libraryId = key.libraryId,
+            libraryName = key.libraryName,
+            onItemClick = { backStack.openMediaItem(it) },
+            onItemMenu = { menu.open(it) },
+            onOtherItemClick = onOtherItemClick,
+            onOpenPerson = { backStack.openPerson(it) },
+        )
+    }
     entry<WatchHistoryKey> {
         side.Page(TopLevel.History) {
             WatchHistoryScreen(
@@ -79,6 +90,11 @@ internal fun EntryProviderScope<NavKey>.browseEntries(
                 canAddToHome = !key.topLevel,
                 onItemClick = { backStack.openLibraryItem(key, it) },
                 onItemMenu = { menu.open(it) },
+                onSearch = if (key.topLevel) {
+                    { backStack.openOnce(LibrarySearchKey(key.parentId, libraries().nameOf(key))) }
+                } else {
+                    null
+                },
                 onOpenUpcoming = { backStack.openOnce(UpcomingKey(key.parentId, key.name)) },
                 onOpenFacets = { backStack.openOnce(FacetsKey(key.parentId, key.name, key.kind)) },
             )

@@ -41,6 +41,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
+import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
@@ -142,7 +143,11 @@ internal fun SettingsSearchContent(
     }
     val inputArea = remember { FocusRequester() }
     var inResults by remember { mutableStateOf(false) }
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.settings_search))) {
+    Surface(
+        modifier = modifier.fillMaxSize().announced(stringResource(R.string.settings_search)),
+        // 键盘上没有焦点的键是 surface 色，底色也用它就看不出来了
+        colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+    ) {
         Row(
             modifier = Modifier
                 .focusMemoryContainer(focusMemory)

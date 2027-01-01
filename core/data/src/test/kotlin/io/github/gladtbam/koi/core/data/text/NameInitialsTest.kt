@@ -3,7 +3,7 @@ package io.github.gladtbam.koi.core.data.text
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 汉字要用系统的 ICU，单元测试里没有，只测不经过它的部分；汉字在设备上验证。 */
+/** 汉字要用系统的 ICU，单元测试里没有，只测不经过它的部分；汉字见 feature:library 的设备测试 HanReadingTest。 */
 class NameInitialsTest {
 
     @Test

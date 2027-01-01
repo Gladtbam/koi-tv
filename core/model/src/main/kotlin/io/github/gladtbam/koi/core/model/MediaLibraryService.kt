@@ -145,22 +145,26 @@ interface SeriesLibrary {
 /** 搜索、按 ID 读取和人物。 */
 interface SearchLibrary {
 
-    /** 所有媒体库里名称和 [query] 匹配的 [category] 条目，最多 [limit] 项，按服务器给的顺序。 */
+    /**
+     * 名称和 [query] 匹配的 [category] 条目，最多 [limit] 项，按服务器给的顺序。
+     * [libraryId] 不为 null 时只找这个媒体库里的，不然找所有媒体库。
+     */
     suspend fun search(
         session: Session,
         query: String,
         category: SearchCategory,
         limit: Int,
+        libraryId: String? = null,
     ): ServerResult<List<MediaItem>>
 
     /** 名字和 [query] 匹配的演职人员（演员、配音、导演等），最多 [limit] 位，按服务器给的顺序。 */
     suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>>
 
     /**
-     * 所有媒体库里电影、剧集、视频和合集的名称（见 [SearchName]），给拼音首字母搜索用：
-     * 服务器不支持按拼音首字母搜，由 Koi 自己匹配。只有名称，不带图片和观看状态，按服务器的名称排序。
+     * 所有媒体库（或者只是 [libraryId]）里电影、剧集、视频和合集的名称（见 [SearchName]），给拼音搜索用：
+     * 服务器不支持按拼音搜，由 Koi 自己匹配。只有名称，不带图片和观看状态，按服务器的名称排序。
      */
-    suspend fun searchNames(session: Session): ServerResult<List<SearchName>>
+    suspend fun searchNames(session: Session, libraryId: String? = null): ServerResult<List<SearchName>>
 
     /** [ids] 对应的条目，带卡片要用的图片和观看状态，按 [ids] 的顺序；服务器上找不到的跳过。 */
     suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>>

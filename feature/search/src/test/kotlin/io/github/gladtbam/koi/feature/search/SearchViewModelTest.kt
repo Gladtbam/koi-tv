@@ -40,7 +40,8 @@ class SearchViewModelTest {
     private val history = FakeSearchHistoryRepository()
     private val others = FakeOtherAccounts()
 
-    private fun viewModel() = SearchViewModel(
+    private fun viewModel(libraryId: String? = null) = SearchViewModel(
+        libraryId,
         sessions,
         service,
         DirectIndexBuilder(),
@@ -66,7 +67,7 @@ class SearchViewModelTest {
         }
 
     @Test
-    fun `拼音首字母找到的排在服务器结果前面，重复的只列一次`() = runTest {
+    fun `拼音找到的排在服务器结果前面，重复的只列一次`() = runTest {
         withNames(name("vinland", "Bing Hai Zhan Ji"), name("other", "Xin Shi Ji"))
         service.results["bhzj" to SearchCategory.SERIES] = listOf(item("server-1"), item("vinland"))
         val viewModel = viewModel()
@@ -115,7 +116,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `首字母的结果按分类放进各自的行`() = runTest {
+    fun `拼音的结果按分类放进各自的行`() = runTest {
         withNames(
             name("movie", "Bai Huo", SearchCategory.MOVIES),
             name("series", "Bai Hua Lu", SearchCategory.SERIES),
@@ -137,11 +138,11 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `不像首字母的搜索词不读名称表`() = runTest {
+    fun `不像拼音的搜索词不读名称表`() = runTest {
         withNames(name("a", "Ba Ba"))
         val viewModel = viewModel()
 
-        for (query in listOf("冰海", "b", "86", "bh zj", "bh-zj")) {
+        for (query in listOf("冰海", "b", "86", "b ", "bh-zj")) {
             viewModel.submit(query)
             runCurrent()
         }
@@ -185,7 +186,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `首字母找到但服务器上已经没有的条目不列`() = runTest {
+    fun `拼音找到但服务器上已经没有的条目不列`() = runTest {
         withNames(name("gone", "Bing Hai"), name("here", "Bing Hu"))
         service.itemsById.remove("gone")
         val viewModel = viewModel()
@@ -497,5 +498,30 @@ class SearchViewModelTest {
         viewModel.submit("没有这部")
         runCurrent()
         assertEquals(emptyList<OtherServerResults>(), viewModel.uiState.value.others)
+    }
+
+    @Test
+    fun `全拼不用打完也找得到`() = runTest {
+        withNames(name("vinland", "Bing Hai Zhan Ji"), name("other", "Xin Shi Ji"))
+        val viewModel = viewModel()
+        viewModel.submit("bing ha")
+        runCurrent()
+        assertEquals(mapOf(SearchCategory.SERIES to listOf("vinland")), viewModel.rows())
+    }
+
+    @Test
+    fun `只在一个媒体库里搜时，不搜别的服务器和人物`() = runTest {
+        withNames(name("vinland", "Bing Hai Zhan Ji"))
+        others.sessions = listOf(emby)
+        service.resultsBySession[emby.key] = mapOf(("bhzj" to SearchCategory.SERIES) to listOf(item("x")))
+        service.people["bhzj"] = listOf(Person("p", "某人", image = null))
+        val viewModel = viewModel(libraryId = "lib")
+        viewModel.submit("bhzj")
+        runCurrent()
+
+        assertEquals(mapOf(SearchCategory.SERIES to listOf("vinland")), viewModel.rows())
+        assertEquals(emptyList<OtherServerResults>(), viewModel.uiState.value.others)
+        assertEquals(emptyList<Pair<String, String>>(), service.peopleRequests)
+        assertEquals(setOf<String?>("lib"), service.libraries)
     }
 }

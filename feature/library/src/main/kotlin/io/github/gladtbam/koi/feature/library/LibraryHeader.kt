@@ -97,6 +97,12 @@ internal fun LibraryHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (actions.onSearch != null) {
+                AssistChip(
+                    onClick = actions.onSearch,
+                    modifier = Modifier.staysInView().restorableFocus(memory = focusMemory, key = "search"),
+                ) { Text(stringResource(R.string.library_search)) }
+            }
             // 播出日历只有剧集才有
             if (wholeLibrary && kind == BrowseKind.TV_SHOWS) {
                 AssistChip(
