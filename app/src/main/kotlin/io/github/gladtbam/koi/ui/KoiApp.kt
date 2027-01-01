@@ -29,6 +29,7 @@ import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.designsystem.blocksPointer
 import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
+import io.github.gladtbam.koi.core.ui.LocalPhoneInput
 import io.github.gladtbam.koi.core.ui.LocalReconnections
 import io.github.gladtbam.koi.core.ui.LocalServerDown
 import io.github.gladtbam.koi.core.ui.PromptDialog
@@ -38,7 +39,7 @@ import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 
 @Composable
-fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
+fun KoiApp(viewModel: MainViewModel = hiltViewModel(), phoneInput: PhoneInputViewModel = hiltViewModel()) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val localNetworkState by viewModel.localNetwork.state.collectAsStateWithLifecycle()
     val askingLocalNetwork = localNetworkState == LocalNetworkState.ASKING
@@ -60,6 +61,7 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
         CompositionLocalProvider(
             LocalReconnections provides reconnections + connections,
             LocalServerDown provides down,
+            LocalPhoneInput provides phoneInput,
         ) {
             KoiNavigation(
                 root = root,

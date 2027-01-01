@@ -9,6 +9,8 @@ import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -21,12 +23,14 @@ import io.github.gladtbam.koi.core.designsystem.PointerRoot
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.UiScale
+import io.github.gladtbam.koi.core.ui.LocalPhoneInput
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.feature.detail.R as DetailR
 import io.github.gladtbam.koi.feature.login.R as LoginR
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.settings.R as SettingsR
+import io.github.gladtbam.koi.ui.PhoneInputViewModel
 import java.io.File
 import kotlinx.coroutines.runBlocking
 
@@ -168,7 +172,12 @@ internal class KoiUnderTest {
     /** 不经过首页，直接显示 [page]，要先 [open]。 */
     fun show(page: @Composable () -> Unit) {
         checkNotNull(scenario).onActivity { activity ->
-            activity.setContent { KoiTheme { PointerRoot { page() } } }
+            activity.setContent {
+                val phoneInput: PhoneInputViewModel = hiltViewModel()
+                KoiTheme {
+                    CompositionLocalProvider(LocalPhoneInput provides phoneInput) { PointerRoot { page() } }
+                }
+            }
         }
         viewer.waitUntil("页面") { viewer.labels().isNotEmpty() }
     }

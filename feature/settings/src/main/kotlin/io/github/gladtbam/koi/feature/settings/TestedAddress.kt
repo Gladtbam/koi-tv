@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
+import io.github.gladtbam.koi.core.model.PhoneField
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +74,7 @@ internal fun TestedAddressPage(
     viewModel: TestedAddressViewModel,
     labels: SavedTextLabels,
     textOf: (AddressResult) -> Int,
+    phoneField: PhoneField,
     modifier: Modifier = Modifier,
 ) {
     val address by viewModel.address.collectAsStateWithLifecycle()
@@ -86,6 +88,7 @@ internal fun TestedAddressPage(
         },
         onSave = viewModel::save,
         onRemove = viewModel::remove,
+        phoneField = phoneField,
         modifier = modifier,
     )
 }

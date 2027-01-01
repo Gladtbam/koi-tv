@@ -1,9 +1,9 @@
 package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +15,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -41,6 +44,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.HeaderProblem
 import io.github.gladtbam.koi.core.model.HeaderRules
+import io.github.gladtbam.koi.core.model.PhoneField
 
 data class CustomHeadersUiState(
     /** 填好的请求头的名称，还没读出来时为 null。值等同于密码，存下以后不再拿到界面上来。 */
@@ -84,6 +88,7 @@ fun CustomHeadersPage(
         }
     }
     val add = { onAdd(name.text.toString(), value.text.toString()) }
+    val addButton = remember { FocusRequester() }
 
     val title = stringResource(R.string.ui_headers_title)
     Surface(modifier = modifier.fillMaxSize().announced(title)) {
@@ -148,10 +153,23 @@ fun CustomHeadersPage(
                 }
                 item(key = "add") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.focusLine()) {
-                            Button(onClick = add, modifier = Modifier.restorableFocus(focusMemory, key = "add")) {
+                        Row(Modifier.focusLine(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Button(
+                                onClick = add,
+                                modifier = Modifier.focusRequester(addButton).restorableFocus(focusMemory, key = "add"),
+                            ) {
                                 Text(stringResource(R.string.ui_headers_add))
                             }
+                            PhoneInputButton(
+                                form = {
+                                    mapOf(PhoneField.HEADER_NAME to name.text.toString(), PhoneField.HEADER_VALUE to "")
+                                },
+                                onFilled = { filled ->
+                                    filled[PhoneField.HEADER_NAME]?.let(name::setTextAndPlaceCursorAtEnd)
+                                    filled[PhoneField.HEADER_VALUE]?.let(value::setTextAndPlaceCursorAtEnd)
+                                    addButton.tryRequestFocus()
+                                },
+                            )
                         }
                         // 和按钮放在同一项里：单独一项时，界面调大后它在屏幕外，列表根本不会排它
                         state.result?.let { ResultText(it) }

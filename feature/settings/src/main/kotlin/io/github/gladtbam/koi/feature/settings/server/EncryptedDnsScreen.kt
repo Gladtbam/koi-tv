@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
+import io.github.gladtbam.koi.core.model.PhoneField
 import io.github.gladtbam.koi.feature.settings.AddressResult
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SavedTextLabels
@@ -26,6 +27,7 @@ fun EncryptedDnsScreen(modifier: Modifier = Modifier, viewModel: EncryptedDnsVie
             remove = stringResource(R.string.dns_remove),
         ),
         textOf = ::textOf,
+        phoneField = PhoneField.DNS_ADDRESS,
         modifier = modifier,
     )
 }

@@ -11,6 +11,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.SubtitleKeywords
+import io.github.gladtbam.koi.core.model.PhoneField
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SubtitleResolution
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
@@ -209,6 +210,7 @@ private fun SubtitleKeywordsRow(words: List<String>, onChange: (List<String>) ->
             text = text,
             placeholder = stringResource(R.string.settings_subtitle_keywords_placeholder),
             description = stringResource(R.string.settings_subtitle_keywords_hint),
+            phoneField = PhoneField.KEYWORDS,
             onSave = {
                 onChange(SubtitleKeywords.parse(it))
                 open = false

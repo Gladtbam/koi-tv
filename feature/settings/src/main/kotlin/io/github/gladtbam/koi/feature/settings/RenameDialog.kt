@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,7 +21,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
+import io.github.gladtbam.koi.core.model.PhoneField
+import io.github.gladtbam.koi.core.ui.PhoneInputButton
 import io.github.gladtbam.koi.core.ui.PromptDialog
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /** 给 [name] 改名：账号、首页上自己加的行都用它。[placeholder] 是清空后显示的。 */
 @Composable
@@ -45,6 +49,7 @@ internal fun TextDialog(
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
     description: String? = null,
+    phoneField: PhoneField = PhoneField.NAME,
 ) {
     val input = rememberTextFieldState(text)
     val save = remember { FocusRequester() }
@@ -66,6 +71,13 @@ internal fun TextDialog(
                 onSave(input.text.toString())
             }, modifier = Modifier.focusRequester(save)) { Text(stringResource(R.string.account_names_save)) }
             OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.account_names_cancel)) }
+            PhoneInputButton(
+                form = { mapOf(phoneField to input.text.toString()) },
+                onFilled = { filled ->
+                    filled[phoneField]?.let(input::setTextAndPlaceCursorAtEnd)
+                    save.tryRequestFocus()
+                },
+            )
         }
     }
 }

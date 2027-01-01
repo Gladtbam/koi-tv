@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.gladtbam.koi.core.model.PhoneField
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SavedTextLabels
 import io.github.gladtbam.koi.feature.settings.SavedTextPage
@@ -32,6 +33,7 @@ fun ServerWakeScreen(modifier: Modifier = Modifier, viewModel: ServerWakeViewMod
         },
         onSave = viewModel::save,
         onRemove = viewModel::remove,
+        phoneField = PhoneField.MAC_ADDRESS,
         modifier = modifier,
         keyboardType = KeyboardType.Ascii,
         ready = state.serverName.isNotEmpty(),

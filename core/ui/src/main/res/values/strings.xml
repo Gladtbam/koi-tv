@@ -147,6 +147,8 @@
     <string name="ui_local_network_later">Not now</string>
     <string name="ui_local_network_open_settings">Open system settings</string>
     <string name="ui_lan_open">Scan the code with a phone, or open this in a browser on the same network:</string>
+    <string name="ui_phone_input">Type on your phone</string>
+    <string name="ui_phone_input_hint">What you send from your phone is filled in here. It takes effect only after you save it on the TV. The connection isn\'t encrypted.</string>
 
     <!-- 遥控器的键和播放时的操作 -->
     <string name="ui_remote_key_digits">Number buttons 0–9</string>

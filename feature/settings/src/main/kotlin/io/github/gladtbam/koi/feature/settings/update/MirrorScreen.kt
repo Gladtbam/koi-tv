@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import io.github.gladtbam.koi.core.model.PhoneField
 import io.github.gladtbam.koi.feature.settings.AddressResult
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SavedTextLabels
@@ -24,6 +25,7 @@ fun MirrorScreen(modifier: Modifier = Modifier, viewModel: MirrorViewModel = hil
             remove = stringResource(R.string.mirror_remove),
         ),
         textOf = ::textOf,
+        phoneField = PhoneField.MIRROR_ADDRESS,
         modifier = modifier,
     )
 }

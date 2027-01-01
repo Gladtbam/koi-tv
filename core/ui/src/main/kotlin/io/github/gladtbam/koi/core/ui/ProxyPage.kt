@@ -39,6 +39,7 @@ import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.PhoneField
 import io.github.gladtbam.koi.core.model.ProxyType
 import io.github.gladtbam.koi.core.model.ServerProxy
 
@@ -215,6 +216,21 @@ fun ProxyPage(
                                     },
                                 ) { Text(stringResource(R.string.ui_proxy_remove)) }
                             }
+                            PhoneInputButton(
+                                form = {
+                                    mapOf(
+                                        PhoneField.PROXY_ADDRESS to "",
+                                        PhoneField.PROXY_USER to user.text.toString(),
+                                        PhoneField.PROXY_PASSWORD to "",
+                                    )
+                                },
+                                onFilled = { filled ->
+                                    filled[PhoneField.PROXY_ADDRESS]?.let(address::setTextAndPlaceCursorAtEnd)
+                                    filled[PhoneField.PROXY_USER]?.let(user::setTextAndPlaceCursorAtEnd)
+                                    filled[PhoneField.PROXY_PASSWORD]?.let(password::setTextAndPlaceCursorAtEnd)
+                                    saveButton.tryRequestFocus()
+                                },
+                            )
                         }
                         // 和按钮放在同一项里：单独一项时，界面调大后它在屏幕外，列表根本不会排它
                         state.result?.let { ResultText(it) }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,11 +39,13 @@ import io.github.gladtbam.koi.core.data.AddressSpeed
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.PhoneField
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.MediaNumbers
+import io.github.gladtbam.koi.core.ui.PhoneInputButton
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.connectionText
 import io.github.gladtbam.koi.core.ui.focusLine
@@ -188,6 +191,13 @@ internal fun ServerAddressesContent(
                             },
                         ) { Text(stringResource(R.string.server_addresses_add_anyway)) }
                     }
+                    PhoneInputButton(
+                        form = { mapOf(PhoneField.SERVER_ADDRESS to input.text.toString()) },
+                        onFilled = { filled ->
+                            filled[PhoneField.SERVER_ADDRESS]?.let(input::setTextAndPlaceCursorAtEnd)
+                            addButton.tryRequestFocus()
+                        },
+                    )
                 }
                 // 和按钮放在同一项里：单独一项时在屏幕外，列表根本不会排它
                 if (result != null) ResultText(result, added = state.result == AddAddressResult.Added)

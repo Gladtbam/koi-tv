@@ -141,6 +141,8 @@
     <string name="ui_local_network_later">以后再说</string>
     <string name="ui_local_network_open_settings">前往系统设置</string>
     <string name="ui_lan_open">用手机扫描二维码，或在同一局域网的设备上用浏览器打开：</string>
+    <string name="ui_phone_input">用手机输入</string>
+    <string name="ui_phone_input_hint">手机上发送的内容会填到电视上，在电视上保存后才生效。传输不加密。</string>
 
     <!-- 遥控器的键和播放时的操作 -->
     <string name="ui_remote_key_digits">数字键 0–9</string>

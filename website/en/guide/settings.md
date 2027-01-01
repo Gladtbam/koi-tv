@@ -6,6 +6,14 @@
 
 In **Search settings** on the first page of settings, type a few letters to list matching settings. Press OK to go straight to one, and Back to return to the results. You can type words from the name or the description. When the interface is in Chinese, you can also type pinyin initials, for example "yjms" for 夜间模式 (night mode).
 
+## Type on your phone
+
+Every text field in settings has **Type on your phone** next to it: server addresses, the proxy, encrypted DNS, custom request headers, waking the server, the download mirror, subtitle keywords, and the names of the TV, accounts and home page rows. Choose it, scan the QR code with a phone on the same local network, type on the web page and send. The text is filled in on the TV, and takes effect only after you check it and choose **Save** or **Add**. The pages for request headers and the proxy while adding a server work the same way.
+
+- The web page only works while the panel is open, and closes after it receives something once.
+- Anyone on the same local network can open the page. If you didn't enter what is filled in, don't save it.
+- What you send from your phone to the TV isn't encrypted. Only enter header values and proxy passwords this way on your own network.
+
 ## Restore default settings
 
 In **Settings → About → Restore default settings** you can restore one category (**Interface**, **Playback**, **Audio**, **Subtitles** or **Remote**) or **Everything**. Koi asks you to confirm first, and you can only confirm with the TV's remote, not with a phone remote.

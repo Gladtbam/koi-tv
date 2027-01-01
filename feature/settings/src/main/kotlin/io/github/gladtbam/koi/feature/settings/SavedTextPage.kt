@@ -22,6 +22,8 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.PhoneField
+import io.github.gladtbam.koi.core.ui.PhoneInputButton
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.focusLine
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -43,7 +45,7 @@ internal data class SavedTextLabels(
 internal data class SavedTextResult(val text: String, val failed: Boolean, val attempt: Int = 0)
 
 /**
- * 只填一样东西的设置页：一个输入框、“保存”和“清除”，下面是结果。加密 DNS、下载镜像和唤醒服务器都用它。
+ * 只填一样东西的设置页：一个输入框、“保存”“清除”和“用手机输入”，下面是结果。加密 DNS、下载镜像和唤醒服务器都用它。
  *
  * [saved] 是保存着的，没填过时为 null。[ready] 为 false 时页面的内容还没读好，先不放焦点。
  */
@@ -54,6 +56,7 @@ internal fun SavedTextPage(
     result: SavedTextResult?,
     onSave: (String) -> Unit,
     onRemove: () -> Unit,
+    phoneField: PhoneField,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Uri,
     ready: Boolean = true,
@@ -95,6 +98,13 @@ internal fun SavedTextPage(
                         },
                     ) { Text(labels.remove) }
                 }
+                PhoneInputButton(
+                    form = { mapOf(phoneField to input.text.toString()) },
+                    onFilled = { filled ->
+                        filled[phoneField]?.let(input::setTextAndPlaceCursorAtEnd)
+                        saveButton.tryRequestFocus()
+                    },
+                )
             }
         }
         result?.let {
@@ -127,6 +137,7 @@ private fun SavedTextPreview() {
             result = SavedTextResult("可以使用", failed = false),
             onSave = {},
             onRemove = {},
+            phoneField = PhoneField.DNS_ADDRESS,
         )
     }
 }
