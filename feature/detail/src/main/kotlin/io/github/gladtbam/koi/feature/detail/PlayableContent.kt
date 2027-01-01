@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.audioFormatLabel
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.channelsLabel
@@ -182,8 +183,10 @@ private fun LazyListScope.trackRows(
         }
     }
     item(key = "subtitles") {
-        val off = stringResource(R.string.detail_subtitles_off)
-        val noSubtitles = stringResource(R.string.detail_no_subtitles).takeIf { version.subtitleTracks.isEmpty() }
+        // 一条字幕都没有时没有什么可关的，写“无”
+        val none = version.subtitleTracks.isEmpty()
+        val off = stringResource(if (none) UiR.string.ui_no_subtitles else R.string.detail_subtitles_off)
+        val noSubtitles = stringResource(R.string.detail_no_subtitles).takeIf { none }
         val selected = version.subtitleTracks.firstOrNull { it.index == state.subtitleIndex }
         ChoiceSettingRow(
             title = stringResource(R.string.detail_subtitles),

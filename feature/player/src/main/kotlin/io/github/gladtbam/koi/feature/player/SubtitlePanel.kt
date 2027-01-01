@@ -10,6 +10,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.res.stringResource
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTiming
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.isBitmapSubtitle
 import io.github.gladtbam.koi.core.ui.isStyledSubtitle
@@ -78,7 +79,10 @@ internal fun SubtitlePanel(
         item(key = "subtitle-off") {
             val selected = state.selectedSubtitle == null
             TrackListItem(
-                headline = stringResource(R.string.player_subtitles_off),
+                headline = stringResource(
+                    // 一条字幕都没有时没有什么可关的
+                    if (state.subtitleOptions.isEmpty()) UiR.string.ui_no_subtitles else R.string.player_subtitles_off,
+                ),
                 supporting = null,
                 selected = selected,
                 onClick = { onSelectSubtitle(null) },

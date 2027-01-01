@@ -36,6 +36,7 @@ import io.github.gladtbam.koi.core.designsystem.onPointerActivity
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.joinWithDot
@@ -270,7 +271,9 @@ private fun BoxScope.TrackPanels(state: CastUiState, panel: SidePanel?, actions:
                 onSelect = { actions.selectSubtitle(it.option?.track?.index) },
                 headline = { item ->
                     item.option?.let { subtitleTrackText(it.track).headline }
-                        ?: stringResource(R.string.player_subtitles_off)
+                        ?: stringResource(
+                            if (items.size == 1) UiR.string.ui_no_subtitles else R.string.player_subtitles_off,
+                        )
                 },
                 supporting = { item -> item.option?.let { supporting(subtitleTrackText(it.track), it.available) } },
                 isEnabled = { it.option?.available != false },

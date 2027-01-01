@@ -2,7 +2,7 @@
 
 ![The subtitle panel during playback](/screenshots/en/subtitles.jpg)
 
-Choose subtitles or turn them off in the **Subtitles** panel on the player controls. Koi remembers your choice for each series and selects it the next time you play that series. If the server has no suitable subtitles, you can [add them from a phone](#add-subtitles-from-a-phone). If your account is allowed to manage subtitles, you can also search online in the panel, and the server downloads them.
+Choose subtitles or turn them off in the **Subtitles** panel on the player controls. Koi remembers your choice for each series and selects it the next time you play that series. If the server has no suitable subtitles, you can [add them from a phone](#add-subtitles-from-a-phone). If your account is allowed to manage subtitles, you can also search online in the panel, and the server downloads them. If a video has no subtitles at all, the details page and the panel show **None**.
 
 For what happens when a font is missing, see [Subtitle fonts](./fonts.md).
 
