@@ -32,7 +32,7 @@ internal class RebufferPatience(private val now: () -> Long = SystemClock::elaps
 
     /**
      * 攒了 [aheadMillis]，可以接着放了：够了，等了 [MAX_WAIT_MS]，或者再等也不会更多。[isLoading] 是播放器还在往内存里读；
-     * 内存占满了就不读了，[toStorage] 时后面的还在下载到存储空间里。
+     * 内存占满了就不读了，[toStorage] 时后面的还在下载到存储空间里，那里满了或者下完了时为 false。
      */
     fun isEnough(aheadMillis: Long, isLoading: Boolean, toStorage: Boolean): Boolean {
         val time = now()
@@ -41,7 +41,7 @@ internal class RebufferPatience(private val now: () -> Long = SystemClock::elaps
             grewAt = time
         }
         return aheadMillis >= neededMillis || time - since >= MAX_WAIT_MS ||
-            (!isLoading && (!toStorage || time - grewAt >= STORAGE_FULL_MS))
+            (!isLoading && (!toStorage || time - grewAt >= STORAGE_STUCK_MS))
     }
 
     /** 离接着放还差多少，0 到 99。等到 [MAX_WAIT_MS] 也会接着放，所以收得很慢时按等了多久算。 */
@@ -59,13 +59,20 @@ internal class RebufferPatience(private val now: () -> Long = SystemClock::elaps
         const val RECENT_MS = 10 * 60_000L
         const val MAX_WAIT_MS = 60_000L
 
-        /** 存储空间里这么久没有变多，就是也满了。 */
-        const val STORAGE_FULL_MS = 3_000L
+        /** 还在往存储空间里下载，却这么久没有变多：连接断了，等也没有用。 */
+        const val STORAGE_STUCK_MS = 3_000L
     }
 }
 
-/** 先不让播放器接着放：打开时视频渲染器说自己还没准备好。主线程上改，播放线程上读。 */
+/** 先不让播放器接着放：打开时视频渲染器说自己还没准备好。主线程上打开，播放线程上读。 */
 internal class PlaybackHold {
     @Volatile
     var isOn = false
+
+    /** 已经攒够了平时接着放要的，只是还想再多攒一些。 */
+    @Volatile
+    var isPlayable = false
+
+    /** 再攒也没有用了：攒够平时要的就先放，返回是不是这样。可以在别的线程上调用。 */
+    fun giveUp(): Boolean = (isOn && isPlayable).also { if (it) isOn = false }
 }

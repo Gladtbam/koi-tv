@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.ControlButton
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.SeekSeconds
@@ -629,6 +630,48 @@ class PlayerKeysTest {
         assertEquals(0, exits)
         back()
         assertEquals(1, exits)
+    }
+
+    @Test
+    fun `从更多里打开的面板，按返回键先回到更多`() {
+        overlays.openPanel(SidePanel.More)
+        overlays.openFromMore(ControlButton.SUBTITLES)
+        overlays.panel = SidePanel.SubtitleSearch
+        back()
+        assertEquals(SidePanel.Subtitles, overlays.panel)
+        back()
+        assertEquals(SidePanel.More, overlays.panel)
+        assertEquals(ControlButton.SUBTITLES, overlays.fromMore)
+        back()
+        assertNull(overlays.panel)
+
+        overlays.openPanel(SidePanel.More)
+        overlays.openFromMore(ControlButton.INFO)
+        assertTrue(overlays.info)
+        back()
+        assertFalse(overlays.info)
+        assertEquals(SidePanel.More, overlays.panel)
+
+        // 章节在控制栏下面，不是面板
+        overlays.openFromMore(ControlButton.CHAPTERS)
+        back()
+        assertTrue(overlays.controls)
+        assertNull(overlays.panel)
+
+        // 直接打开的收起就好
+        overlays.openPanel(SidePanel.More)
+        overlays.openFromMore(ControlButton.AUDIO)
+        overlays.openPanel(SidePanel.Speed)
+        back()
+        assertNull(overlays.panel)
+    }
+
+    @Test
+    fun `控制栏停留多久，读屏开着时至少 20 秒`() {
+        assertEquals(3_000L, controlsTimeoutMillis(3, spoken = false))
+        assertEquals(20_000L, controlsTimeoutMillis(10, spoken = true))
+        assertNull(controlsTimeoutMillis(0, spoken = false))
+        assertNull(controlsTimeoutMillis(0, spoken = true))
     }
 
     @Test

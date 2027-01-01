@@ -244,7 +244,7 @@ class KoiPlayerFactory(
             trackSelector.reselect()
         }
         outputFollower.start()
-        video.recovery.attach(player)
+        video.recovery.attach(player, frameAdvancer.hold)
         AssTrackRelay(player, assHandler, trackSelector, assParserFactory).start()
         if (isDebuggable) player.addAnalyticsListener(DecoderLogger)
         if (preloaded != null) {

@@ -39,6 +39,6 @@ internal class VideoSources(
         downloadSpeed,
         RebufferPatience().takeIf { longerRebuffer },
         hold,
-        storedMillis = storage?.let { storage -> { storage.millisAhead(player.duration.coerceAtLeast(0)) } },
+        storage?.let { StorageAhead({ it.millisAhead(player.duration.coerceAtLeast(0)) }, it::isFilling) },
     )
 }

@@ -152,6 +152,21 @@ class DiskBufferTest {
     }
 
     @Test
+    fun `存满了、下完了都不算还在下载`() {
+        val released = CountDownLatch(1)
+        stall = released
+        val buffer = buffer(slots = 40)
+        buffer.open(0)
+        assertTrue(buffer.isFilling)
+        released.countDown()
+        waitUntil("存满了还说在下载") { !buffer.isFilling }
+        assertTrue(buffer.bytesAhead() >= 29_000)
+        buffer.checkNext(0, file.size - 20_000)
+        waitUntil("下完了还说在下载") { !buffer.isFilling }
+        assertEquals(20_000, buffer.bytesAhead().toInt())
+    }
+
+    @Test
     fun `退回播过的地方不用重新下载`() {
         val buffer = buffer(slots = 40)
         buffer.check(0, 50_000)

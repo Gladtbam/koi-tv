@@ -17,6 +17,40 @@ internal interface PieceReader {
     fun cancel()
 }
 
+/** 要读的几处离得近时一次读来：每读一次都要重新连接服务器。[positions] 是一共要从哪里读起，大致就行。 */
+internal class NearbyPieceReader(private val reader: PieceReader, positions: List<Long>) : PieceReader {
+    /** 还没读到的几处。 */
+    private val left = positions.toMutableSet()
+    private var start = 0L
+    private var piece = ByteArray(0)
+
+    /** [piece] 到了文件末尾，后面没有了。 */
+    private var ended = false
+
+    override fun read(position: Long, length: Int): ByteArray {
+        val skip = position - start
+        if (skip !in 0..piece.size || (skip + length > piece.size && !ended)) {
+            val farthest = left.filter { it in position..position + REACH }.maxOrNull()
+            val size = if (farthest == null) length else (farthest - position).toInt() + CLUSTER_HEADER + length
+            piece = reader.read(position, size)
+            ended = piece.size < size
+            start = position
+            left.removeAll { it in position - CLUSTER_HEADER..(farthest ?: position) }
+        }
+        val from = (position - start).toInt()
+        return piece.copyOfRange(from, minOf(from + length, piece.size))
+    }
+
+    override fun cancel() = reader.cancel()
+
+    companion object {
+        const val REACH = 128 * 1024
+
+        /** [positions] 里没有算的那几个字节。 */
+        private const val CLUSTER_HEADER = 12
+    }
+}
+
 /** 单独读来的一句字幕，和 [KoiMatroskaExtractor] 边播边读时遇到的一样，由它交给播放器。 */
 internal class LineBlock(
     /** 所在的 Cluster 的时间，[block] 里的时间从它算起。 */

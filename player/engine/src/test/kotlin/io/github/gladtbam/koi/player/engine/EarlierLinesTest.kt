@@ -51,9 +51,54 @@ class EarlierLinesTest {
     }
 
     @Test
-    fun `同时有很多句时只要最晚开始的几句`() {
-        val index = index(*Array(100) { line(it, 1_000, cluster = 100) })
-        assertEquals(listOf(99, 98, 97, 96), index.at(200, readFrom = 300))
+    fun `同时有很多句、分在各处时只要最晚开始的几处`() {
+        val index = index(*Array(100) { line(it, 1_000, cluster = it * 100_000L) })
+        assertEquals(listOf(99, 98, 97, 96), index.at(200, readFrom = Long.MAX_VALUE))
+    }
+
+    @Test
+    fun `紧挨着的很多句都要，一次读来`() {
+        val (file, offset) = file(List(50) { group(3, "第 $it 句") }.reduce(ByteArray::plus))
+        val sizes = List(50) { group(3, "第 $it 句").size }
+        val readers = mutableListOf<Bytes>()
+        val lines = EarlierLines(connect = { Bytes(file).also(readers::add) }, run = Runnable::run)
+        lines.start("https://nas.example.com/video.mkv")
+        lines.onSeekMap(seekMap)
+        lines.onIndex(index(*Array(50) { SubtitleLine(3, 9_800, 5_000, 37, offset + sizes.take(it).sum()) }))
+        lines.select(listOf(3), 12_000_000, nothingLoaded = true)
+        lines.onRestarted(12_000_000)
+        val texts = generateSequence(lines::take).map { String(it.block, 4, it.block.size - 4) }.toList()
+        assertEquals(List(50) { "第 $it 句" }, texts)
+        assertEquals(1, readers.single().reads)
+    }
+
+    @Test
+    fun `离得近的一起读，离得远的分开，往回读时不把读过的再读一遍`() {
+        val file = ByteArray(1_000_000) { (it / 1_000).toByte() }
+        val asked = mutableListOf<Pair<Long, Int>>()
+        val reader = NearbyPieceReader(
+            object : PieceReader {
+                override fun read(position: Long, length: Int): ByteArray {
+                    asked += position to length
+                    return file.copyOfRange(position.toInt(), minOf(position.toInt() + length, file.size))
+                }
+                override fun cancel() = Unit
+            },
+            listOf(500_000, 510_000, 620_000, 100_000, 999_000),
+        )
+        fun check(position: Long, length: Int = 1_000) = assertArrayEquals(
+            file.copyOfRange(position.toInt(), minOf(position.toInt() + length, file.size)),
+            reader.read(position, length),
+        )
+        check(500_005)
+        check(510_005)
+        check(620_004)
+        assertEquals(listOf(500_005L to 121_007), asked)
+        check(480_000)
+        assertEquals(480_000L to 1_000, asked.last())
+        check(100_005)
+        check(999_500)
+        assertEquals(4, asked.size)
     }
 
     @Test
@@ -402,8 +447,8 @@ class EarlierLinesTest {
         point(9_500, track = 3, offset = 90, duration = null)
         reader.end(MatroskaIds.CUES)
         val shown = checkNotNull(index).shownAt(3, 10_000_000, 10_000_000, readFrom = 151)
-        assertEquals(listOf(9_500L to null, 8_000L to 9_000L), shown.map { it.time to it.duration })
+        assertEquals(listOf(8_000L to 9_000L, 9_500L to null), shown.map { it.time to it.duration })
         assertEquals(listOf(150L, 150L), shown.map { it.cluster })
-        assertEquals(listOf(90L, 70L), shown.map { it.offset })
+        assertEquals(listOf(70L, 90L), shown.map { it.offset })
     }
 }

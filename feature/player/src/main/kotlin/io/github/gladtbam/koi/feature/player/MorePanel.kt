@@ -35,7 +35,7 @@ import io.github.gladtbam.koi.core.ui.spokenNow
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-/** 右侧的“更多”面板：不常用、不值得在控制栏上各占一个按钮的几项。[from] 是刚从哪一页返回，焦点回到打开它的那一行。 */
+/** 右侧的“更多”面板：不常用、不值得在控制栏上各占一个按钮的几项。[from] 或 [fromButton] 是刚从哪一页返回，焦点回到打开它的那一行。 */
 @Composable
 internal fun MorePanel(
     item: MediaItem,
@@ -46,6 +46,7 @@ internal fun MorePanel(
     buttons: List<ControlButton>,
     onOpen: (ControlButton) -> Unit,
     from: SidePanel?,
+    fromButton: ControlButton?,
     onOpenAbout: () -> Unit,
     onOpenHandover: () -> Unit,
     onFrameStep: () -> Unit,
@@ -60,15 +61,20 @@ internal fun MorePanel(
     val initialFocus = remember { FocusRequester() }
     val firstFocus = remember { FocusRequester() }
     FocusOnOpen(initialFocus, firstFocus)
-    val opener = from?.takeIf { it in OPENED_FROM_MORE }
-    fun focusedAfter(panel: SidePanel?) = if (panel == opener) Modifier.focusRequester(initialFocus) else Modifier
+    // 两个都有时先看按钮；那个按钮现在没有了（比如没有画质可选了），就当作刚打开
+    val button = buttons.indexOf(fromButton)
+    val opener = from?.takeIf { it in OPENED_FROM_MORE && button < 0 }
+    fun focusedAfter(panel: SidePanel?) =
+        if (panel == opener && button < 0) Modifier.focusRequester(initialFocus) else Modifier
     val title = stringResource(R.string.player_more)
-    PanelColumn(title, modifier, rememberPanelListState(rowOf(opener, item.seriesId != null, buttons.size))) {
+    val row = if (button < 0) rowOf(opener, item.seriesId != null, buttons.size) else 1 + button
+    PanelColumn(title, modifier, rememberPanelListState(row)) {
         item(key = "title") { SectionTitle(title) }
         val first = focusedAfter(null).focusRequester(firstFocus)
-        for (button in buttons) {
-            val modifier = if (button == buttons.first()) first else Modifier
-            actionItem("button/${button.name}", controlButtonText(button), { onOpen(button) }, modifier)
+        buttons.forEachIndexed { index, it ->
+            val modifier = (if (index == 0) first else Modifier)
+                .then(if (index == button) Modifier.focusRequester(initialFocus) else Modifier)
+            actionItem("button/${it.name}", controlButtonText(it), { onOpen(it) }, modifier)
         }
         val about = focusedAfter(SidePanel.About).then(if (buttons.isEmpty()) first else Modifier)
         actionItem("about", R.string.player_about, onOpenAbout, about) {

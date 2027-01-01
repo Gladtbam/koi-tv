@@ -1,12 +1,16 @@
 package io.github.gladtbam.koi.feature.player
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import io.github.gladtbam.koi.core.model.ControlButton
 import io.github.gladtbam.koi.core.model.MediaSegment
+import io.github.gladtbam.koi.player.engine.KoiPlayback
 
 /** 播放页右侧的面板。[parent] 是按返回键回到的面板，null 表示收起。 */
 internal enum class SidePanel {
@@ -69,6 +73,9 @@ internal class PlayerOverlays {
     /** 右侧面板，同时只开一个。 */
     var panel by mutableStateOf<SidePanel?>(null)
 
+    /** 从“更多”里打开了哪个按钮的面板：按返回键先回到“更多”，焦点在它上面。 */
+    var fromMore by mutableStateOf<ControlButton?>(null)
+
     /** 播放信息。 */
     var info by mutableStateOf(false)
 
@@ -108,12 +115,14 @@ internal class PlayerOverlays {
 
     /** 收起面板和播放信息，打开控制栏。 */
     fun openControls() {
+        fromMore = null
         panel = null
         info = false
         controls = true
     }
 
     fun openPanel(target: SidePanel) {
+        fromMore = null
         controls = false
         info = false
         typedTime = ""
@@ -121,9 +130,23 @@ internal class PlayerOverlays {
     }
 
     fun openInfo() {
+        fromMore = null
         controls = false
         panel = null
         info = true
+    }
+
+    /** 打开收在“更多”里的 [button]。 */
+    fun openFromMore(button: ControlButton) {
+        open(button)
+        if (!controls) fromMore = button
+    }
+
+    /** 从面板或播放信息里按了返回键：回到打开它的那一页，没有就收起。 */
+    fun closePanel() {
+        val more = SidePanel.More.takeIf { fromMore != null && panel != SidePanel.More }
+        panel = panel?.parent ?: more
+        info = false
     }
 
     /** 打开控制栏，焦点直接到 [target] 那一排。 */
@@ -155,6 +178,18 @@ internal class PlayerOverlays {
     fun clearSegment() {
         skipPrompt = null
         segment = null
+    }
+}
+
+/** 每个播放器一份。[keepsControls]：控制栏设成了一直显示，换播放器时也开着。 */
+@Composable
+internal fun rememberOverlays(playback: KoiPlayback?, keepsControls: Boolean): PlayerOverlays {
+    val last = remember { arrayOfNulls<PlayerOverlays>(1) }
+    return remember(playback) {
+        PlayerOverlays().also {
+            it.controls = keepsControls && last[0]?.controls == true
+            last[0] = it
+        }
     }
 }
 

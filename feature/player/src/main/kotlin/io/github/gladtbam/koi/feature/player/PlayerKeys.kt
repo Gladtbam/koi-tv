@@ -85,8 +85,7 @@ internal class PlayerKeys(
             state.sleepPromptSeconds != null -> actions.sleep.dismissPrompt()
             overlays.keyHelp -> closeKeyHelp()
             overlays.pauseInfo -> overlays.pauseInfo = false
-            overlays.panel != null -> overlays.panel = overlays.panel?.parent
-            overlays.info -> overlays.info = false
+            overlays.panel != null || overlays.info -> overlays.closePanel()
             overlays.frameStep -> overlays.frameStep = false
             scrubber.target != null -> scrubber.cancel()
             overlays.controls && overlays.row != null -> overlays.row = null

@@ -54,12 +54,19 @@ internal class NetworkRecovery(
     /** 连接断了、正在重试。缓冲够的时候画面还在播，界面只在停下来等时提示。 */
     val reconnecting: StateFlow<Boolean> = _reconnecting.asStateFlow()
 
-    fun attach(player: Player) = player.addListener(
-        object : Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) =
-                onPlayerState(player.playbackState, player.playWhenReady)
-        },
-    )
+    /** 连着卡过几次、特意多攒一些时拦着播放器的那个，见 [BufferingMeter]。 */
+    @Volatile
+    var hold: PlaybackHold? = null
+
+    fun attach(player: Player, hold: PlaybackHold) {
+        this.hold = hold
+        player.addListener(
+            object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) =
+                    onPlayerState(player.playbackState, player.playWhenReady)
+            },
+        )
+    }
 
     fun onPlayerState(playbackState: Int, playWhenReady: Boolean) {
         if (playbackState == Player.STATE_READY) started = true
@@ -100,7 +107,8 @@ internal class NetworkRecovery(
                 DEFAULT_MIN_LOADABLE_RETRY_COUNT
             }
             val errors = errorCount - (lostAt[taskId] ?: 0)
-            return if (starving && errors > retries) C.TIME_UNSET else defaultDelay
+            // 特意多攒一些时也停着：攒好的先放，放的时候接着试，还不行再报错
+            return if (starving && errors > retries && hold?.giveUp() != true) C.TIME_UNSET else defaultDelay
         }
         lostAt[taskId] = errorCount
         val waited = stalledSince?.let { now() - it } ?: 0

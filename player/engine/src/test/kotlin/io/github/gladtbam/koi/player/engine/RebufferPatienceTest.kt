@@ -69,7 +69,7 @@ class RebufferPatienceTest {
         time += 2_900
         assertFalse(isEnough(12_000, isLoading = false, toStorage = true))
         time += 200
-        assertTrue("存储空间也满了", isEnough(12_000, isLoading = false, toStorage = true))
+        assertTrue("连接断了", isEnough(12_000, isLoading = false, toStorage = true))
     }
 
     @Test

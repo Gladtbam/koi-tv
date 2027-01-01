@@ -2,7 +2,6 @@ package io.github.gladtbam.koi.player.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DownloadSpeedTest {
@@ -49,6 +48,19 @@ class DownloadSpeedTest {
         assertEquals(5_000L, speed.average())
     }
 
+    @Test
+    fun `一开始读到的就是攒下的时，量到以前不写速度`() {
+        speed.restart()
+        speed.onWanted(false)
+        time += 5_000
+        speed.onWanted(true)
+        time += 5
+        speed.add(4_000_000)
+        assertNull(speed.whileDownloading())
+        download(1_000, bytes = 10_000)
+        assertEquals(1_000_000.0, checkNotNull(speed.whileDownloading()).toDouble(), 50_000.0)
+    }
+
     /** 每 10 毫秒收到 [bytes]，共 [millis] 毫秒。 */
     private fun download(millis: Long, bytes: Int = 100_000) {
         repeat((millis / 10).toInt()) {
@@ -58,18 +70,28 @@ class DownloadSpeedTest {
     }
 
     @Test
-    fun `缓冲满了以后偶尔下载一小段，写的是下载时的速度`() {
-        // 每 2 秒下载 100 毫秒，下载时每秒 10 MB
-        repeat(5) {
-            speed.onWanted(true)
-            download(100)
+    fun `缓冲满了以后每次读到的是停着时攒下的，不拿它算`() {
+        speed.onWanted(true)
+        download(10_000, bytes = 25_000)
+        assertEquals(2_500_000.0, checkNotNull(speed.whileDownloading()).toDouble(), 50_000.0)
+        // 每 2 秒要 1 MB，系统早就收好了，几毫秒就读完
+        fun topUp() {
             speed.onWanted(false)
-            time += 1_900
+            time += 2_000
+            speed.onWanted(true)
+            repeat(4) {
+                time += 1
+                speed.add(250_000)
+            }
         }
-        assertEquals(10_000_000.0, checkNotNull(speed.whileDownloading()).toDouble(), 500_000.0)
-        assertTrue("按整段时间平均的慢得多", speed.bytesPerSecond() < 1_000_000)
-        time += DownloadSpeed.RECENT_MS
-        assertNull("很久没有下载", speed.whileDownloading())
+        repeat(300) {
+            topUp()
+            assertEquals(2_500_000.0, checkNotNull(speed.whileDownloading()).toDouble(), 50_000.0)
+        }
+
+        // 网速慢下来，缓冲填不满了：攒下的读完以后就是现在的速度
+        download(4_000, bytes = 2_000)
+        assertEquals(200_000.0, checkNotNull(speed.whileDownloading()).toDouble(), 20_000.0)
     }
 
     @Test

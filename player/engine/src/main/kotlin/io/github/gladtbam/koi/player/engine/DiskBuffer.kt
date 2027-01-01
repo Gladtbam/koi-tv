@@ -49,7 +49,7 @@ internal class DiskBuffer(
     private val changed = lock.newCondition()
 
     /** 存着的各块，按在视频里的位置排，互不重叠。 */
-    private val pieces = TreeMap<Long, Piece>()
+    private val pieces = TreeMap<Long, StoredPiece>()
     private val freeSlots = ArrayDeque<Int>()
     private var usedSlots = 0
 
@@ -126,6 +126,9 @@ internal class DiskBuffer(
             if (unusable || total == 0L) 0.0 else (missingFrom(position) - position) / total.toDouble()
         }
 
+    /** 还在下载；存满了、要等播放器读掉一些时不算。 */
+    val isFilling: Boolean get() = lock.withLock { downloader?.waitsForRoom == false }
+
     /** 可以在主线程上调用。 */
     override fun close() = lock.withLock {
         closed = true
@@ -195,7 +198,7 @@ internal class DiskBuffer(
         changed.signalAll()
     }
 
-    private fun pieceAt(position: Long): Piece? = pieces.floorEntry(position)?.value?.takeIf { position < it.end }
+    private fun pieceAt(position: Long): StoredPiece? = pieces.floorEntry(position)?.value?.takeIf { position < it.end }
 
     /** [position] 起第一个还没下载的位置。 */
     private fun missingFrom(position: Long): Long {
@@ -231,25 +234,21 @@ internal class DiskBuffer(
     }
 
     /** 下载 [start] 开始的一块时可以丢掉的：播过的，或者更靠后的。 */
-    private fun replaceable(start: Long): List<Piece> =
+    private fun replaceable(start: Long): List<StoredPiece> =
         pieces.values.filter { it.readers == 0 && !it.writing && (it.end <= position || it.start > start) }
 
     private fun hasSlot(start: Long): Boolean =
         freeSlots.isNotEmpty() || usedSlots < maxSlots || replaceable(start).isNotEmpty()
 
-    /** 存着视频从 [start] 起的一段。 */
-    private class Piece(val start: Long, val slot: Int) {
-        var filled = 0
-        var writing = true
-        var readers = 0
-        val end: Long get() = start + filled
-    }
-
     /** 从 [position] 往后下载，直到下完、碰到已经有的，或者作废。 */
     private inner class Downloader(var position: Long) : Runnable {
         var cancelled = false
+
+        /** 存满了，在等地方。 */
+        var waitsForRoom = false
+            private set
         private val buffer = ByteArray(READ_BYTES)
-        private var piece: Piece? = null
+        private var piece: StoredPiece? = null
         private val pace = StoragePace(neededBytesPerSecond)
 
         override fun run() {
@@ -263,7 +262,7 @@ internal class DiskBuffer(
                     } catch (e: StorageException) {
                         lock.withLock { if (!cancelled) giveUp() }
                         return
-                    } catch (_: OutOfRoom) {
+                    } catch (_: OutOfRoomException) {
                         // 存满了：断开连接，不占着服务器，等播放器读掉一些再连
                         errors = 0
                         continue
@@ -309,7 +308,7 @@ internal class DiskBuffer(
                     val unfinished = piece?.takeIf { it.filled < storage.slotBytes }
                     // 正好接上已经有的一块：跳回以前跳过的章节时，每一块都从同样的位置开始
                     if (unfinished == null && pieceAt(position) != null) return
-                    val target = unfinished ?: newPiece() ?: throw OutOfRoom()
+                    val target = unfinished ?: newPiece() ?: throw OutOfRoomException()
                     // 后面已经有了的不再下载
                     val next = pieces.higherKey(target.start) ?: Long.MAX_VALUE
                     if (position == next) return
@@ -339,10 +338,10 @@ internal class DiskBuffer(
             }
         }
 
-        private fun newPiece(): Piece? {
+        private fun newPiece(): StoredPiece? {
             finishPiece()
             val slot = takeSlot(position) ?: return null
-            return Piece(position, slot).also {
+            return StoredPiece(position, slot).also {
                 piece = it
                 pieces[position] = it
             }
@@ -363,8 +362,10 @@ internal class DiskBuffer(
                     hasRoomAhead(position, minOf(RESUME_SLOTS, maxSlots / KEPT_SHARE)) && hasSlot(position)
                     )
             ) {
+                waitsForRoom = true
                 awaitQuietly(null)
             }
+            waitsForRoom = false
             !cancelled
         }
 
@@ -392,10 +393,6 @@ internal class DiskBuffer(
             0
         }
     }
-
-    private class OutOfRoom : IOException()
-
-    private class StorageException(cause: IOException) : IOException(cause)
 
     private companion object {
         const val READ_BYTES = 64 * 1024

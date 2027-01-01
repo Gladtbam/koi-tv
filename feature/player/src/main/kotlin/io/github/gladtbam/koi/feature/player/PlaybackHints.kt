@@ -90,9 +90,9 @@ internal fun HideControls(
     val screenReaderOn = isScreenReaderOn()
     // 焦点在下方的章节、剧集里时不自动收起，等选好或者按返回键
     LaunchedEffect(overlays.controls, status.isPlaying, scrubber.target, interactions, overlays.row) {
-        val hides = seconds > 0 && overlays.controls && status.isPlaying
-        if (hides && scrubber.target == null && overlays.row == null) {
-            delay((seconds * 1000L).coerceAtLeast(if (screenReaderOn) SPOKEN_CONTROLS_TIMEOUT_MS else 0))
+        val timeout = controlsTimeoutMillis(seconds, screenReaderOn) ?: return@LaunchedEffect
+        if (overlays.controls && status.isPlaying && scrubber.target == null && overlays.row == null) {
+            delay(timeout)
             overlays.controls = false
         }
     }
@@ -103,6 +103,10 @@ internal fun HideControls(
         }
     }
 }
+
+/** 没按键多久以后收起控制栏，设置的是 [seconds] 秒；null 是一直不收起。读屏开着时（[spoken]）要来得及念完。 */
+internal fun controlsTimeoutMillis(seconds: Int, spoken: Boolean): Long? =
+    if (seconds <= 0) null else maxOf(seconds * 1000L, if (spoken) SPOKEN_CONTROLS_TIMEOUT_MS else 0)
 
 /**
  * 音轨都解不了码时播放器照样播放画面，只是没有声音，要告诉用户：该提示时返回 true。

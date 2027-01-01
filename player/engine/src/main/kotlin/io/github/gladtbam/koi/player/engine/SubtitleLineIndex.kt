@@ -1,10 +1,15 @@
 package io.github.gladtbam.koi.player.engine
 
+import kotlin.math.abs
+
 /**
  * MKV 索引（Cues）里列的一句字幕：在第 [track] 条轨道，从 [time] 开始显示 [duration]，没写多久时为 null，
  * 单位都是文件自己的刻度。内容在文件第 [cluster] 字节开始的那个 Cluster 里，从它的内容算起第 [offset] 字节。
  */
-internal class SubtitleLine(val track: Int, val time: Long, val duration: Long?, val cluster: Long, val offset: Long)
+internal class SubtitleLine(val track: Int, val time: Long, val duration: Long?, val cluster: Long, val offset: Long) {
+    /** 大约在文件的哪里，Cluster 开头的几个字节没有算。 */
+    val position: Long get() = cluster + offset
+}
 
 /**
  * 索引里列的所有字幕。多的有几万句，所以放在数组里，不一句一个对象。
@@ -32,9 +37,9 @@ internal class SubtitleLineIndex(private val scaleNs: Long) {
     }
 
     /**
-     * 在文件的 [readFrom] 之前、自己读不到的几句：先是 [fromUs] 时在显示的，晚开始的在前，最多 [MAX_SHOWN] 句
-     * （特效字幕一下有几十上百句，一句句读要很久）；再是之后到 [positionUs] 开始的，字幕往后挪了才有，按先后，
-     * 最多 [MAX_NEXT] 句。
+     * 在文件的 [readFrom] 之前、自己读不到的几句：先是 [fromUs] 时在显示的，晚开始的在前，最多在 [MAX_PLACES] 处。
+     * 特效字幕一下有几十上百句，多半紧挨着，一处的一次就能读来，见 [NearbyPieceReader]；处数多了要读很久。
+     * 再是之后到 [positionUs] 开始的，字幕往后挪了才有，按先后，最多 [MAX_NEXT] 句。
      *
      * 没写显示多久的（图形字幕多半没写）只看 [fromUs] 前最近的一句，太久以前的多半已经不显示了。
      */
@@ -55,8 +60,21 @@ internal class SubtitleLineIndex(private val scaleNs: Long) {
                     latest = lines.at(track, start)
             }
         }
-        return (shown + listOfNotNull(latest)).sortedByDescending { it.time }.take(MAX_SHOWN) +
+        return nearby((shown + listOfNotNull(latest)).sortedByDescending { it.time }) +
             next.sortedBy { it.time }.take(MAX_NEXT)
+    }
+
+    /** [lines] 里最前面 [MAX_PLACES] 处的，同一处的排在一起，按在文件里的先后。 */
+    private fun nearby(lines: List<SubtitleLine>): List<SubtitleLine> {
+        val places = ArrayList<MutableList<SubtitleLine>>()
+        for (line in lines) {
+            val place = places.firstOrNull { abs(it.first().position - line.position) <= NearbyPieceReader.REACH / 2 }
+            when {
+                place != null -> place += line
+                places.size < MAX_PLACES -> places += mutableListOf(line)
+            }
+        }
+        return places.flatMap { place -> place.sortedBy { it.position } }.take(MAX_SHOWN)
     }
 
     /** 同一条轨道里紧挨着 [line] 的前一句。 */
@@ -83,7 +101,8 @@ internal class SubtitleLineIndex(private val scaleNs: Long) {
 
         /** 一句占 32 字节。 */
         private const val MAX_LINES = 60_000
-        const val MAX_SHOWN = 4
+        const val MAX_PLACES = 4
+        const val MAX_SHOWN = 200
         const val MAX_NEXT = 8
         private const val MAX_UNKNOWN_US = 10_000_000L
     }

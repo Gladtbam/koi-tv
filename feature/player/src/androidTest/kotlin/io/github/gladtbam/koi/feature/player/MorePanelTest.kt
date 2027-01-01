@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.controlButtonText
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -24,31 +25,48 @@ class MorePanelTest {
 
     private val opened = mutableListOf<ControlButton>()
 
-    private fun show(from: SidePanel?, seriesId: String? = "series", buttons: List<ControlButton> = emptyList()) =
-        screen.show {
-            val density = LocalDensity.current
-            // 界面大小调到最大时，一屏放不下这么多行
-            CompositionLocalProvider(LocalDensity provides Density(density.density * 1.3f, density.fontScale)) {
-                MorePanel(
-                    item = MediaItem(id = "e1", type = MediaType.EPISODE, name = "第一集", seriesId = seriesId),
-                    favorites = FavoriteMarks(item = false, series = false),
-                    onFavoriteChange = { _, _ -> },
-                    screenshots = ScreenshotsState(),
-                    buttons = buttons,
-                    onOpen = { opened += it },
-                    from = from,
-                    onOpenAbout = {},
-                    onOpenHandover = {},
-                    onFrameStep = {},
-                    onScreenshot = {},
-                    onScreenshotSubtitlesChange = {},
-                    onChildLock = {},
-                    onOpenScreenshots = {},
-                    loadingDisplay = LoadingDisplay.OFF,
-                    onOpenLoadingDisplay = {},
-                )
-            }
+    private fun show(
+        from: SidePanel?,
+        seriesId: String? = "series",
+        buttons: List<ControlButton> = emptyList(),
+        fromButton: ControlButton? = null,
+    ) = screen.show {
+        val density = LocalDensity.current
+        // 界面大小调到最大时，一屏放不下这么多行
+        CompositionLocalProvider(LocalDensity provides Density(density.density * 1.3f, density.fontScale)) {
+            MorePanel(
+                item = MediaItem(id = "e1", type = MediaType.EPISODE, name = "第一集", seriesId = seriesId),
+                favorites = FavoriteMarks(item = false, series = false),
+                onFavoriteChange = { _, _ -> },
+                screenshots = ScreenshotsState(),
+                buttons = buttons,
+                onOpen = { opened += it },
+                from = from,
+                fromButton = fromButton,
+                onOpenAbout = {},
+                onOpenHandover = {},
+                onFrameStep = {},
+                onScreenshot = {},
+                onScreenshotSubtitlesChange = {},
+                onChildLock = {},
+                onOpenScreenshots = {},
+                loadingDisplay = LoadingDisplay.OFF,
+                onOpenLoadingDisplay = {},
+            )
         }
+    }
+
+    @Test
+    fun 从收进来的按钮返回_焦点在那个按钮上() {
+        show(from = null, buttons = ControlButton.entries, fromButton = ControlButton.SLEEP_TIMER)
+        screen.assertFocused(string(controlButtonText(ControlButton.SLEEP_TIMER)))
+    }
+
+    @Test
+    fun 那个按钮已经没有了_焦点在第一行() {
+        show(from = null, buttons = listOf(ControlButton.SUBTITLES), fromButton = ControlButton.QUALITY)
+        screen.assertFocused(string(controlButtonText(ControlButton.SUBTITLES)))
+    }
 
     @Test
     fun 从查看截图返回_焦点在打开它的那一行() {

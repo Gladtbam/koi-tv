@@ -138,6 +138,10 @@ internal class StorageBuffering(
     @Synchronized
     fun millisAhead(durationMillis: Long): Long = buffer?.let { (it.shareAhead * durationMillis).toLong() } ?: 0
 
+    /** 还在往存储空间里下载；存满了、下完了都不算。 */
+    @Synchronized
+    fun isFilling(): Boolean = buffer?.isFilling == true
+
     override fun close() {
         synchronized(this) { closed = true }
         leave()

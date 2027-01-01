@@ -18,11 +18,14 @@ internal class DownloadSpeed(private val now: () -> Long = SystemClock::elapsedR
     /** 播放器现在要不要数据：缓冲满了就不要，放掉一些再要。 */
     private var wanted = true
 
-    /** 正在下载的这一段和以前的几段，新的在后面。 */
+    /** 正在下载的这一段和以前量到过的几段，新的在后面。 */
     private var stretch = Stretch(startedAt)
     private val earlier = ArrayDeque<Stretch>()
 
-    /** 连着下载的一段时间。 */
+    /** 最近一次收到数据是什么时候。 */
+    private var lastAt = startedAt
+
+    /** 连着下载的一段时间，从 [from] 开始量。 */
     private class Stretch(val from: Long) {
         var to = from
         var bytes = 0L
@@ -35,39 +38,43 @@ internal class DownloadSpeed(private val now: () -> Long = SystemClock::elapsedR
         this.wanted = wanted
     }
 
+    /** 停过以后接着下载：停着的时候系统还在收，攒下的一读就有，比网速快得多，所以过 [SETTLE_MS] 才开始量。 */
     private fun begin(time: Long) {
         if (stretch.bytes > 0) earlier += stretch
-        stretch = Stretch(time)
+        stretch = Stretch(time + SETTLE_MS)
         while (earlier.size > MAX_STRETCHES) earlier.removeFirst()
     }
 
     /**
-     * 下载时有多快。缓冲满了以后每隔一会儿才下载一小段，按整段时间平均只会得到影片的码率，看起来像是网速很慢。
-     * 很久没有下载时为 null。
+     * 下载时有多快。缓冲满了以后每隔一会儿才下载一小段，按整段时间平均只会得到影片的码率，看起来像是网速很慢；
+     * 那一小段又多半是停着时攒下的，量不出来，这时是最近一次量到的：网速慢到填不满缓冲时，就又量得到了。还没量到过时为 null。
      */
     @Synchronized
     fun whileDownloading(): Long? {
         val time = now()
         // 要数据却没有收到，也是慢
-        if (wanted) stretch.to = time
+        if (wanted) stretch.to = maxOf(time, stretch.from)
         if (stretch.millis >= WINDOW_MS && time - stretch.to < SLOT_MS) return bytesPerSecond()
         var bytes = 0L
         var millis = 0L
         for (one in listOf(stretch) + earlier.reversed()) {
-            if (millis >= WINDOW_MS || time - one.to > RECENT_MS) break
+            if (millis >= WINDOW_MS) break
             bytes += one.bytes
             millis += one.millis
         }
-        return if (bytes == 0L && millis < SLOT_MS) null else bytes * 1000 / millis.coerceAtLeast(1)
+        return if (millis < SLOT_MS) null else bytes * 1000 / millis
     }
 
     @Synchronized
     fun add(count: Int) {
         val time = now()
         // 播放器不要了还在下载的，是往存储空间里攒
-        if (!wanted && time - stretch.to > SLOT_MS) begin(time)
-        stretch.bytes += count
-        stretch.to = time
+        if (!wanted && time - lastAt > SLOT_MS) begin(time)
+        lastAt = time
+        if (time >= stretch.from) {
+            stretch.bytes += count
+            stretch.to = time
+        }
         val slot = time / SLOT_MS
         val index = (slot % SLOTS).toInt()
         if (slots[index] != slot) {
@@ -107,10 +114,8 @@ internal class DownloadSpeed(private val now: () -> Long = SystemClock::elapsedR
         private const val SLOTS = 12
         const val WINDOW_MS = SLOT_MS * SLOTS
 
-        /** 更早下载的不能说明现在的网速。 */
-        const val RECENT_MS = 30_000L
-
-        /** 一小段不到 1 毫秒也有，留这么多段够凑出 [WINDOW_MS] 里的大部分。 */
-        const val MAX_STRETCHES = 40
+        /** 系统攒着的最多几 MB，弱一些的盒子也来得及读完。 */
+        private const val SETTLE_MS = 500L
+        private const val MAX_STRETCHES = 40
     }
 }

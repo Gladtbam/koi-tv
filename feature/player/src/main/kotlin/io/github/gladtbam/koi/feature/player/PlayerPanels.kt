@@ -56,6 +56,7 @@ internal fun BoxScope.PlayerPanels(
     // 从里面一层返回时，焦点回到打开它的那一行；面板收起后重新算
     var returningFrom by remember(overlays.panel == null) { mutableStateOf<SidePanel?>(null) }
     fun openInner(panel: SidePanel) {
+        overlays.fromMore = null
         returningFrom = panel
         overlays.panel = panel
     }
@@ -147,8 +148,9 @@ internal fun BoxScope.PlayerPanels(
             onFavoriteChange = actions.favorites::set,
             screenshots = screenshots,
             buttons = settings.controlBar.available(state, onBar = false),
-            onOpen = overlays::open,
+            onOpen = overlays::openFromMore,
             from = returningFrom,
+            fromButton = overlays.fromMore,
             onOpenAbout = { openInner(SidePanel.About) },
             onOpenHandover = { if (actions.handover.open()) openInner(SidePanel.Handover) },
             onFrameStep = { if (actions.frames.open()) overlays.openFrameStep() },

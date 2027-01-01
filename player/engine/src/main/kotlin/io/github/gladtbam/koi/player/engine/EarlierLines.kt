@@ -104,7 +104,9 @@ internal class EarlierLines(
         for (track in tracks) {
             val fromUs = positionUs - delayUs(track, positionUs).coerceAtLeast(0)
             val lines = index.shownAt(track, fromUs, positionUs, readFrom)
-            if (lines.isNotEmpty()) requests += Request(loadUs, track, lines, index, connect(url)).also(run)
+            if (lines.isEmpty()) continue
+            val reader = NearbyPieceReader(connect(url), lines.map { it.position })
+            requests += Request(loadUs, track, lines, index, reader).also(run)
         }
     }
 

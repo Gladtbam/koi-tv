@@ -60,8 +60,8 @@ On the left, in order: previous episode, back, play/pause, stop, forward, next e
 
 You can change the controls in **Settings → Playback → Control bar**:
 
-- **Hide after**: while a video plays, the controls close 5 seconds after the last key press. You can choose 3 or 10 seconds, or keep them open until you press Back. With a screen reader on, they stay open for at least 20 seconds.
-- **Buttons on the right**: change their order and put away the ones you rarely use. They move to the top of **More**, under the same names. **More** itself always stays.
+- **Hide after**: while a video plays, the controls close 5 seconds after the last key press. You can choose 3 or 10 seconds, or keep them open until you press Back. If you keep them open, they still close when a prompt such as Skip intro has to appear in the bottom right corner and you haven't pressed a key for a few seconds. With a screen reader on, they stay open for at least 20 seconds.
+- **Buttons on the right**: change their order and put away the ones you rarely use. They move to the top of **More**, under the same names, and Back takes you to **More** first. **More** itself always stays.
 
 Press Down on the row of buttons and the controls move up to show two more rows below (as in Emby for Android TV):
 

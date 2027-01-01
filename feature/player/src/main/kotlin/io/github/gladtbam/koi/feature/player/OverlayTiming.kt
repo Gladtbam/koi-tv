@@ -3,10 +3,13 @@ package io.github.gladtbam.koi.feature.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -34,11 +37,13 @@ internal fun HideOverlays(
         if (!state.canPickQuality && overlays.panel == SidePanel.Quality) overlays.panel = null
     }
     HideControls(state, overlays, scrubber, controlBarSeconds, interactions)
+    val stays = controlBarSeconds == 0
+    if (stays) MakeRoomForPrompts(state, overlays, interactions)
     val screenReaderOn = isScreenReaderOn()
     // 开着面板、在选章节或剧集、在拖动进度时不打扰；读屏开着时也不收起控制栏，念到一半焦点会被拿走
     val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && overlays.panel == null &&
         !overlays.info && !overlays.keyHelp && !overlays.frameStep && !overlays.locked && overlays.row == null &&
-        scrubber.target == null
+        scrubber.target == null && !(stays && overlays.controls)
     LaunchedEffect(idlePaused, interactions) {
         overlays.pauseInfo = false
         if (idlePaused) {
@@ -49,6 +54,28 @@ internal fun HideOverlays(
     }
     LaunchedEffect(overlays.controls) {
         if (!overlays.controls) overlays.row = null
+    }
+}
+
+/**
+ * 控制栏设成一直显示、正开着时，右下角的提示（跳过片头、已经跳过了、对齐字幕）显示不出来：等没在按键了就收起来让它显示。
+ * 每个提示只收起一次，用户再打开就不动了。
+ */
+@Composable
+private fun MakeRoomForPrompts(state: PlayerUiState.Ready, overlays: PlayerOverlays, interactions: Int) {
+    val prompt: Any? = state.autoSkipped ?: overlays.segment ?: state.subtitleOffer
+    val spoken = isScreenReaderOn()
+    var idle by remember { mutableStateOf(false) }
+    LaunchedEffect(interactions, spoken) {
+        idle = false
+        delay(controlsTimeoutMillis(PlaybackSettings().controlBarSeconds, spoken) ?: return@LaunchedEffect)
+        idle = true
+    }
+    var seen by remember(prompt) { mutableStateOf(prompt == null || !overlays.controls) }
+    LaunchedEffect(prompt, idle, state.isPlaying, overlays.row) {
+        if (seen || !idle || !state.isPlaying || overlays.row != null) return@LaunchedEffect
+        seen = true
+        overlays.controls = false
     }
 }
 

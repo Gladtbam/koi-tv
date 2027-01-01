@@ -62,6 +62,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val simple = LocalInterfaceEffects.current.simple
     val keyBindings = rememberKeyBindings(settings, simple)
+    val overlays = rememberOverlays(playback, keepsControls = settings.controlBarSeconds == 0)
     val subtitlePage by viewModel.subtitlePageState.collectAsStateWithLifecycle()
     val screenshots by viewModel.screenshotsState.collectAsStateWithLifecycle()
     val locked by viewModel.childLock.active.collectAsStateWithLifecycle()
@@ -125,6 +126,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
                             subtitlePage = subtitlePage,
                             screenshots = screenshots,
                             videoViews = videoViews,
+                            overlays = overlays,
                             onControlsTopChange = { controlsTop = it },
                             onExit = onExit,
                             childLock = viewModel.childLock,
@@ -154,14 +156,6 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
     }
 }
 
-/** 设置里给播放页的按键定的操作；简洁界面里只用一部分。投屏的播放页也用它。 */
-@Composable
-internal fun rememberKeyBindings(settings: PlaybackSettings, simple: Boolean): KeyBindings =
-    remember(settings.remoteKeyBindings, settings.remoteLongPressBindings, simple) {
-        RemoteKeyBindings.resolveAll(settings.remoteKeyBindings, settings.remoteLongPressBindings)
-            .let { if (simple) it.simple() else it }
-    }
-
 /** 盖在画面上的一切：控制栏、面板、提示，还有按键。 */
 @Composable
 private fun PlaybackContent(
@@ -175,6 +169,7 @@ private fun PlaybackContent(
     subtitlePage: LanPageState,
     screenshots: ScreenshotsState,
     videoViews: VideoViews,
+    overlays: PlayerOverlays,
     onControlsTopChange: (Float?) -> Unit,
     onExit: () -> Unit,
     childLock: ChildLock,
@@ -183,7 +178,6 @@ private fun PlaybackContent(
     reconnecting: Boolean,
 ) {
     val player = playback.player
-    val overlays = remember { PlayerOverlays() }
     val scrubber = remember { Scrubber(player, actions) }
     val rootFocus = remember { FocusRequester() }
     val seekBarFocus = remember { FocusRequester() }
