@@ -111,15 +111,16 @@ class HomeLayoutViewModel @Inject constructor(
 
     internal fun onRowAction(key: String, action: RowAction) {
         val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
-        val index = ready.rows.indexOfFirst { it.key == key }
-        if (index < 0) return
         update(ready.accountKey) { layout ->
+            // 连着按时界面还没跟上，位置要照刚存的算
+            val index = layout.order(ready.defaultKeys).indexOf(key)
             when (action) {
                 RowAction.TOGGLE -> layout.withRowShown(key, !layout.isRowShown(key))
                 RowAction.REMOVE -> layout.withoutCustomRow(key)
                 // 要先输入名字，见 [rename]
                 RowAction.RENAME -> layout
-                else -> layout.withRowMoved(key, ready.defaultKeys, action.target(index) ?: index)
+                else -> action.target(index)?.takeIf { index >= 0 }
+                    ?.let { layout.withRowMoved(key, ready.defaultKeys, it) } ?: layout
             }
         }
     }
@@ -138,14 +139,13 @@ class HomeLayoutViewModel @Inject constructor(
 
     internal fun onSidebarAction(key: String, action: RowAction) {
         val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
-        val index = ready.sidebar.indexOfFirst { it.key == key }
-        if (index < 0) return
         update(ready.accountKey) { layout ->
+            val index = layout.sidebarKeys(ready.sidebarDefaults).indexOf(key)
             val target = action.target(index)
-            if (target == null) {
-                layout.withSidebarShown(key, !layout.isSidebarShown(key))
-            } else {
-                layout.withSidebarMoved(key, ready.sidebarDefaults, target)
+            when {
+                index < 0 -> layout
+                target == null -> layout.withSidebarShown(key, !layout.isSidebarShown(key))
+                else -> layout.withSidebarMoved(key, ready.sidebarDefaults, target)
             }
         }
     }

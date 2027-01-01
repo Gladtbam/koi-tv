@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.feature.settings.arrange.RowAction
 import io.github.gladtbam.koi.feature.settings.xiaohong
 import io.github.gladtbam.koi.feature.settings.xiaoming
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -42,10 +43,14 @@ class HomeLayoutViewModelTest {
 
     /** 存在内存里的首页布局。 */
     private val layouts = MutableStateFlow<Map<String, HomeLayout>>(emptyMap())
+
+    /** 不为 null 时存得慢，等它完成才存。 */
+    private var saving: CompletableDeferred<Unit>? = null
     private val homeLayouts = object : HomeLayoutRepository {
         override fun layout(accountKey: String): Flow<HomeLayout> = layouts.map { it[accountKey] ?: HomeLayout() }
 
         override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) {
+            saving?.await()
             layouts.value += accountKey to transform(layouts.value[accountKey] ?: HomeLayout())
         }
     }
@@ -123,6 +128,18 @@ class HomeLayoutViewModelTest {
 
         viewModel.reset()
         assertEquals(HomeLayout(), layouts.value[xiaoming.key])
+    }
+
+    @Test
+    fun `连着按几下，还没存好时也一下都不少`() {
+        val viewModel = viewModel()
+        val save = CompletableDeferred<Unit>()
+        saving = save
+        repeat(3) { viewModel.onRowAction("resume", RowAction.MOVE_DOWN) }
+        repeat(2) { viewModel.onSidebarAction("search", RowAction.MOVE_DOWN) }
+        save.complete(Unit)
+        assertEquals(3, viewModel.ready().rows.indexOfFirst { it.key == "resume" })
+        assertEquals(2, viewModel.ready().sidebar.indexOfFirst { it.key == "search" })
     }
 
     @Test

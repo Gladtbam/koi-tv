@@ -50,6 +50,7 @@ internal class SideNavigation(
             onSwitchAccount = { accountPanelOpen = true },
             syncPlayLabel = syncPlayLabel(),
             inSyncPlayGroup = group is SyncPlayState.InGroup,
+            syncPlayPanelOpen = syncPlayPanelOpen,
             onOpenSyncPlay = { syncPlayPanelOpen = true },
         )
     }

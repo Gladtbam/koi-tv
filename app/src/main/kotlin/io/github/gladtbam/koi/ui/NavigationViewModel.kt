@@ -79,13 +79,18 @@ class NavigationViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val allLibraries: Flow<List<MediaLibrary>> =
-        combine(readySession.session, reloads) { session, _ -> session }
-            .transformLatest { session ->
+        combine(readySession.session, sessionRepository.activeSession, reloads) { session, active, _ ->
+            session to (session ?: active)?.key
+        }
+            .distinctUntilChanged { old, new -> old.first == null && old == new }
+            .transformLatest { (session, account) ->
+                // 换账号时先清空，不要在新账号的页面上显示上一个账号的媒体库；新账号的服务器可能一直连不上
+                if (account != null && account != shownAccount) {
+                    shownAccount = account
+                    emit(emptyList())
+                }
                 // 还没选账号，或者正在重新核对服务器的地址：页面还在，列表先留着
                 if (session == null) return@transformLatest
-                // 换账号时先清空，不要在新账号的页面上显示上一个账号的媒体库
-                if (session.key != shownAccount) emit(emptyList())
-                shownAccount = session.key
                 failed = false
                 when (val loaded = mediaLibraries.get(session)) {
                     is ServerResult.Success -> emit(loaded.value.filter { it.type.browseKind != null })
@@ -108,9 +113,9 @@ class NavigationViewModel @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** 导航里列出的媒体库。 */
+    /** 这个账号的媒体库，设成了在导航里不显示的也在里面。 */
     val libraries: StateFlow<List<MediaLibrary>> = sideItems
-        .map { items -> items.mapNotNull { item -> item.library.takeIf { item.shown } } }
+        .map { items -> items.mapNotNull { it.library } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {

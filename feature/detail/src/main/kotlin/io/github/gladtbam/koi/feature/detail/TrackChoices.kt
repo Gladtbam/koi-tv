@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.TrackOrders
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.VersionChooser
+import io.github.gladtbam.koi.core.data.VersionTraits
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
@@ -48,6 +49,9 @@ internal class TrackChoices(
     /** 正在存这一页选的音轨和字幕。 */
     private var saving: Job? = null
 
+    /** 为这部剧记下的版本，没选过时为 null。 */
+    private var rememberedVersion: VersionTraits? = null
+
     /** 用户在这一页自己选过版本。 */
     private var versionPicked = false
 
@@ -55,6 +59,7 @@ internal class TrackChoices(
     suspend fun show(session: Session, detail: ItemDetail) {
         val (shown, localIndex) = detail.withLocalSubtitles(session)
         localSubtitleIndex = localIndex
+        rememberedVersion = playbackMemory.version(session, detail.item.trackPreferenceGroup)
         val version = versionChooser.choose(session, detail)
         trackPreference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
         settings = playbackSettings.settings.first()
@@ -135,22 +140,32 @@ internal class TrackChoices(
     }
 
     /**
-     * 刚才播放时换了音轨或字幕、传了或者删了字幕：照新的重新选，不然再播放时又变回原来的。没换过的不动。
+     * 刚才播放时换了音轨或字幕、传了或者删了字幕，或者在上面一页改了、清除了为这部剧记住的版本：
+     * 照新的重新选，不然再播放时又变回原来的。没换过的不动。
      * [fresh] 是从服务器新读到的详情，为 null 时还是现在的。
      */
     suspend fun reselect(session: Session, fresh: ItemDetail? = null) {
-        val item = (fresh ?: page.playable?.detail)?.item ?: return
+        val latest = fresh ?: page.playable?.detail ?: return
+        val item = latest.item
         val local = localSubtitles.load(SubtitleItem(session.server.id, item.id))
         saving?.join()
         val preference = playbackMemory.trackPreference(session, item.trackPreferenceGroup)
         val changed = preference != trackPreference || local.selected?.trackIndex != localSubtitleIndex
         trackPreference = preference
         localSubtitleIndex = local.selected?.trackIndex
-        val chosen = fresh?.let { versionChooser.choose(session, it) }
+        val version = playbackMemory.version(session, item.trackPreferenceGroup)
+        val versionChanged = version != rememberedVersion
+        rememberedVersion = version
+        val chosen = if (fresh != null || versionChanged) versionChooser.choose(session, latest) else null
         page.updatePlayable { state ->
             val detail = (fresh ?: state.detail).withLocalSubtitles(local.files)
             val updated = state.withDetail(detail, chosen)
-            if (changed) updated.withVersion(detail, updated.version) else updated
+            val other = chosen?.takeIf { versionChanged && it.id != updated.version?.id }
+            when {
+                other != null -> state.withVersion(detail, other)
+                changed -> updated.withVersion(detail, updated.version)
+                else -> updated
+            }
         }
     }
 
@@ -159,6 +174,7 @@ internal class TrackChoices(
         val detail = page.playable?.detail ?: return
         saving?.join()
         versionPicked = false
+        rememberedVersion = playbackMemory.version(session, detail.item.trackPreferenceGroup)
         trackPreference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
         val version = versionChooser.choose(session, detail)
         page.updatePlayable { it.withVersion(it.detail, version) }

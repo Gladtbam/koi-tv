@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusDirection
@@ -87,6 +91,8 @@ fun KoiDrawerScaffold(
     syncPlayLabel: String? = null,
     /** 在一起看的组里时为 true，图标用填充的。 */
     inSyncPlayGroup: Boolean = false,
+    /** 一起看的面板开着，盖在导航上。 */
+    syncPlayPanelOpen: Boolean = false,
     onOpenSyncPlay: () -> Unit = {},
 ) {
     // 简洁界面留着设置：要在那里才能关掉它
@@ -97,17 +103,12 @@ fun KoiDrawerScaffold(
     val select: (TopLevel) -> Unit = { target ->
         if (target == selected) focusManager.moveFocus(FocusDirection.Right) else onSelect(target)
     }
-    val shown = items.filter { item ->
-        when (item.key) {
-            // 在组里时要能离开，设成不显示的也显示出来
-            SidebarKeys.SYNC_PLAY -> syncPlayLabel != null && (inSyncPlayGroup || (item.shown && !simple))
-            SidebarKeys.SEARCH, SidebarKeys.HOME -> item.shown
-            else -> item.shown && !simple
-        }
-    }
-    // 焦点移进来时先到哪一项：现在这一页的；它设成了不显示时是第一项，为 null 时是设置
-    val entrance = shown.firstOrNull { it.target == selected }
-        ?: shown.firstOrNull().takeIf { selected != TopLevel.Settings }
+    // 刚离开组时焦点还在“一起看”上，等导航收起再去掉它
+    val inUse = drawerState.currentValue == DrawerValue.Open || syncPlayPanelOpen
+    var keepsSyncPlay by remember { mutableStateOf(false) }
+    LaunchedEffect(inSyncPlayGroup, inUse) { if (inSyncPlayGroup || !inUse) keepsSyncPlay = inSyncPlayGroup }
+    val shown = items.listed(simple, canSyncPlay = syncPlayLabel != null, inSyncPlayGroup || keepsSyncPlay)
+    val entrance = shown.entrance(selected)
     // 收起时导航那一列露出的是这里的背景，和页面一样
     Surface(modifier = Modifier.fillMaxSize()) {
         ModalNavigationDrawer(
@@ -170,6 +171,20 @@ fun KoiDrawerScaffold(
         }
     }
 }
+
+/** 导航里列出哪几项。[keepsSyncPlay]：在一起看的组里时要能离开，设成不显示的也显示出来。简洁界面只有搜索和首页。 */
+internal fun List<SideItem>.listed(simple: Boolean, canSyncPlay: Boolean, keepsSyncPlay: Boolean): List<SideItem> =
+    filter { item ->
+        when (item.key) {
+            SidebarKeys.SYNC_PLAY -> canSyncPlay && (keepsSyncPlay || (item.shown && !simple))
+            SidebarKeys.SEARCH, SidebarKeys.HOME -> item.shown
+            else -> item.shown && !simple
+        }
+    }
+
+/** 焦点移进来时先到哪一项：现在这一页（[selected]）的；它设成了不显示时是第一项，为 null 时是设置。 */
+internal fun List<SideItem>.entrance(selected: TopLevel): SideItem? =
+    firstOrNull { it.target == selected } ?: firstOrNull().takeIf { selected != TopLevel.Settings }
 
 /** 按下这一项去哪里；一起看打开的是面板，为 null。 */
 private val SideItem.target: TopLevel?

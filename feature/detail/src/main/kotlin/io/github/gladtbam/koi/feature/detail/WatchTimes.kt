@@ -17,7 +17,7 @@ import java.util.Date
 @Composable
 internal fun watchTimesText(detail: ItemDetail): String? {
     val item = detail.item
-    // 分段影片的片长和位置都只是第一段的；没有能播放的文件时看不了
+    // 没有能播放的文件时看不了
     val remaining = item.remainingMillis.takeIf { detail.partCount <= 1 && detail.versions.isNotEmpty() }
     val ends = remaining?.let {
         val resumes = item.resumePositionMillis != null
@@ -51,9 +51,9 @@ private fun lastWatchedText(detail: ItemDetail): String? {
     }
 }
 
-/** 从头或者从上次的位置看，还要多久；不知道片长时为 null。 */
+/** 从头或者从上次的位置看，还要多久；不知道片长，或者分成几段、片长和位置都只是第一段的时为 null。 */
 internal val MediaItem.remainingMillis: Long?
-    get() = runTimeMillis?.let { it - (resumePositionMillis ?: 0) }?.takeIf { it > 0 }
+    get() = runTimeMillis?.takeUnless { inParts }?.let { it - (resumePositionMillis ?: 0) }?.takeIf { it > 0 }
 
 /** 上次观看的时间。标为没看过以后，服务器可能还留着以前的日期，不算。 */
 internal val ItemDetail.lastWatched: Instant?

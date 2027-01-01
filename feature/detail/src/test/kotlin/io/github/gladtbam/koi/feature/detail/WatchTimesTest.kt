@@ -18,6 +18,7 @@ class WatchTimesTest {
         assertEquals(1_000_000L, film.copy(resumePositionMillis = 5_000_000).remainingMillis)
         assertNull(film.copy(resumePositionMillis = 6_000_001).remainingMillis)
         assertNull(film.copy(runTimeMillis = null).remainingMillis)
+        assertNull("只知道第一段的", film.copy(inParts = true).remainingMillis)
     }
 
     @Test

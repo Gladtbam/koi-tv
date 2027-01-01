@@ -126,10 +126,12 @@ class NavigationViewModelTest {
         answer = ServerResult.Success(listOf(movies, shows))
         homeLayouts.layouts.value = mapOf(koi.key to HomeLayout(hiddenLibraries = setOf("movies")))
         val viewModel = viewModel()
-        assertEquals(listOf(shows), viewModel.libraries.value)
+        fun shown() = viewModel.sideItems.value.filter { it.shown }.mapNotNull { it.library }
+        assertEquals(listOf(shows), shown())
+        assertEquals("页面的标题还要用它的名字", listOf(movies, shows), viewModel.libraries.value)
 
         homeLayouts.layouts.value = emptyMap()
-        assertEquals(listOf(movies, shows), viewModel.libraries.value)
+        assertEquals(listOf(movies, shows), shown())
         assertEquals(1, calls)
     }
 
@@ -149,7 +151,6 @@ class NavigationViewModelTest {
 
         gate?.complete(Unit)
         assertEquals(listOf("library/shows", "home", "search", "syncplay"), shown())
-        assertEquals(listOf(shows), viewModel.libraries.value)
         assertEquals("不显示的也在里面，在组里时要用", 6, viewModel.sideItems.value.size)
     }
 
@@ -190,6 +191,19 @@ class NavigationViewModelTest {
         gateState.value = AccountGateState.Entered(koi.key)
         assertEquals(listOf(movies), viewModel.libraries.value)
         gateState.value = AccountGateState.Choosing
+        assertEquals(listOf(movies), viewModel.libraries.value)
+    }
+
+    @Test
+    fun `换到服务器连不上的账号时，不列上一个账号的媒体库`() {
+        val viewModel = viewModel()
+        assertEquals(listOf(movies), viewModel.libraries.value)
+        // 地址还在核对，[gateState] 里进的还是原来的账号
+        active.value = koi.copy(userId = "user-2", accessToken = "token-2")
+        assertEquals(emptyList<MediaLibrary>(), viewModel.libraries.value)
+        assertEquals(1, calls)
+        // 又换回来
+        active.value = koi
         assertEquals(listOf(movies), viewModel.libraries.value)
     }
 

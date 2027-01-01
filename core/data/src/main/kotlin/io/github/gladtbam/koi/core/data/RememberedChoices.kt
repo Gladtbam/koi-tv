@@ -53,8 +53,9 @@ internal class DataStoreRememberedChoices(private val dataStore: DataStore<Playb
 
     override suspend fun forget(session: Session, item: MediaItem, choice: RememberedChoice?) {
         dataStore.updateData { memory ->
-            val gone = if (choice == null) memory.choices(session, item) else listOf(choice)
-            gone.fold(memory) { left, one -> left.without(one, session, item) }
+            if (choice != null) return@updateData memory.without(choice, session, item)
+            memory.choices(session, item).fold(memory) { left, one -> left.without(one, session, item) }
+                .withoutAlignments(session, item)
         }
     }
 
@@ -63,7 +64,8 @@ internal class DataStoreRememberedChoices(private val dataStore: DataStore<Playb
         val files = fileKeys(session, item)
         val preference = tracks[key]?.preference
         val delay = subtitleDelays.entries.firstOrNull { it.key.startsWith(files) }?.value?.delayMillis ?: 0
-        val aligned = alignedSubtitles.keys.any { it.startsWith(files) }
+        // 提示了对不上、用户说不要对齐的也记在里面，没有单独的时间，不算对齐过
+        val aligned = alignedSubtitles.any { (key, value) -> key.startsWith(files) && value.delayMillis != null }
         return listOfNotNull(
             versions[key]?.let { RememberedChoice.Version(it.version) },
             preference?.audio?.let { RememberedChoice.Audio(it) },
@@ -92,14 +94,19 @@ internal class DataStoreRememberedChoices(private val dataStore: DataStore<Playb
             is RememberedChoice.SecondarySubtitle -> withTracks(key) { it.copy(secondarySubtitle = null) }
             is RememberedChoice.SubtitleTime -> copy(
                 subtitleDelays = subtitleDelays.filterKeys { !it.startsWith(files) },
-                alignedSubtitles = alignedSubtitles.filterKeys { !it.startsWith(files) },
-            )
+            ).withoutAlignments(session, item)
             RememberedChoice.SubtitleDrift -> copy(subtitleDrifts = subtitleDrifts - key)
             is RememberedChoice.Picture -> copy(pictureSizes = pictureSizes - key)
             is RememberedChoice.Decoding -> copy(videoDecodings = videoDecodings - key)
             is RememberedChoice.Boost -> copy(volumeBoosts = volumeBoosts - key)
             is RememberedChoice.Side -> copy(stereoSides = stereoSides - key)
         }
+    }
+
+    /** 外挂字幕对齐过、不要对齐的都忘掉，以后对不上时再提示。 */
+    private fun PlaybackMemory.withoutAlignments(session: Session, item: MediaItem): PlaybackMemory {
+        val files = fileKeys(session, item)
+        return copy(alignedSubtitles = alignedSubtitles.filterKeys { !it.startsWith(files) })
     }
 
     /** 什么都没剩时整条删掉。 */

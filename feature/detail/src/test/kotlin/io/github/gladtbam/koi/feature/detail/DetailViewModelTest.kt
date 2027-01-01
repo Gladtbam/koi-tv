@@ -167,6 +167,24 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun `在上面一页清除了记住的版本，回来后重新挑，没清除过的不动`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("1080p"), version("720p"))))
+        val shown = MutableStateFlow(true)
+        val viewModel = viewModel("movie", shown)
+        fun comeBack() {
+            shown.value = false
+            shown.value = true
+        }
+        viewModel.selectVersion(1)
+        comeBack()
+        assertEquals("720p", viewModel.playable().version?.id)
+
+        memory.versions.clear()
+        comeBack()
+        assertEquals("1080p", viewModel.playable().version?.id)
+    }
+
+    @Test
     fun `音轨和字幕默认用服务器选的`() = runTest {
         service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
         val state = viewModel("movie").playable()

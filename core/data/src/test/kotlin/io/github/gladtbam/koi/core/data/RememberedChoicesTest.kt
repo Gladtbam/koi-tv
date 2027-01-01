@@ -109,4 +109,22 @@ class RememberedChoicesTest {
         assertEquals(japanese, memory.trackPreference(testSession, "other")?.audio)
         assertEquals(300L, memory.subtitleDelayMillis(testSession, "e2", "v1"))
     }
+
+    @Test
+    fun `外挂字幕说过不要对齐的，不算对齐过，全部清除时也忘掉`() = runTest {
+        suspend fun remember(aligned: AlignedSubtitle) =
+            memory.rememberAlignedSubtitle(testSession, "e1", "v1", "chi", aligned)
+        remember(AlignedSubtitle(timing = null, settled = true))
+        assertEquals(emptyList<RememberedChoice>(), of(episode))
+        memory.rememberSubtitleDelay(testSession, "e1", "v1", 500)
+        assertEquals(listOf(RememberedChoice.SubtitleTime(500, aligned = false)), of(episode))
+
+        remember(AlignedSubtitle(SubtitleTiming(200, 0)))
+        assertEquals(listOf(RememberedChoice.SubtitleTime(500, aligned = true)), of(episode))
+        remember(AlignedSubtitle(timing = null, settled = true))
+        memory.rememberSubtitleDelay(testSession, "e1", "v1", 0)
+        memory.rememberVolumeBoost(testSession, "series", 6)
+        remembered.forget(testSession, episode, null)
+        assertEquals(PlaybackMemory(), store.data.value)
+    }
 }
