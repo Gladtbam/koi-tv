@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.tv.material3.Button
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.canMarkPlayedUpTo
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -26,7 +25,7 @@ internal fun FavoriteButton(
     isDefault: Boolean = false,
 ) {
     val state = stringResource(if (favorite) R.string.detail_favorited else R.string.detail_unfavorited)
-    Button(
+    DetailButton(
         onClick = onToggle,
         modifier = Modifier.restorableFocus(focusMemory, "favorite", isDefault = isDefault).spokenToggle(state),
     ) {
@@ -47,7 +46,7 @@ internal fun PlayedButton(
     val markText = stringResource(if (item.played) R.string.detail_mark_unplayed else R.string.detail_mark_played)
     val upToText = stringResource(R.string.detail_mark_played_up_to)
     var open by remember { mutableStateOf(false) }
-    Button(
+    DetailButton(
         onClick = { if (item.canMarkPlayedUpTo) open = true else onTogglePlayed() },
         modifier = Modifier.restorableFocus(focusMemory, "played")
             .spokenToggle(stringResource(if (item.played) UiR.string.ui_played else UiR.string.ui_not_played)),
@@ -75,7 +74,7 @@ internal fun MarkPlayedButton(
     focusMemory: FocusMemory,
 ) {
     var open by remember { mutableStateOf(false) }
-    Button(onClick = { open = true }, modifier = Modifier.restorableFocus(focusMemory, "played")) {
+    DetailButton(onClick = { open = true }, modifier = Modifier.restorableFocus(focusMemory, "played")) {
         Text(stringResource(R.string.detail_watched_status))
     }
     if (!open) return

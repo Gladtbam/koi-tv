@@ -57,6 +57,7 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "strongFocus" to SettingsGroup.INTERFACE,
     "headerClock" to SettingsGroup.INTERFACE,
     "backdropFollowsFocus" to SettingsGroup.INTERFACE,
+    "posterColors" to SettingsGroup.INTERFACE,
     "autoFrameRate" to SettingsGroup.PLAYBACK,
     "matchResolution" to SettingsGroup.PLAYBACK,
     "autoPlayNext" to SettingsGroup.PLAYBACK,

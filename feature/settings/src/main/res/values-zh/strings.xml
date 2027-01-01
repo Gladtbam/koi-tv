@@ -113,6 +113,8 @@
     <string name="settings_animations_detail">关闭后切换页面、打开面板、显示图片时没有过渡</string>
     <string name="settings_backdrop">浏览时显示背景图</string>
     <string name="settings_backdrop_detail">首页、媒体库等页面的背景图跟着选中的内容变化</string>
+    <string name="settings_poster_colors">详情页的颜色跟着海报</string>
+    <string name="settings_poster_colors_detail">按钮和进度条用这部作品海报里的颜色</string>
     <string name="settings_missing_episodes">显示缺失的单集</string>
     <string name="settings_missing_episodes_detail">在剧集页列出没有文件和还没播出的单集</string>
     <string name="theme_blue">蓝色</string>

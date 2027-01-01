@@ -13,7 +13,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.Text
@@ -85,7 +84,7 @@ internal fun PlayableContent(
                     if (version != null) {
                         // 播放回来后这里会从“播放”变成“从 X 继续”。用同一个按钮只换文字，焦点才会留在这个按钮上
                         val resume = item.resumePositionMillis
-                        Button(
+                        DetailButton(
                             onClick = { onPlay(resume == null) },
                             modifier = Modifier
                                 .focusRequester(playFocus)
@@ -101,7 +100,7 @@ internal fun PlayableContent(
                             )
                         }
                         if (resume != null) {
-                            Button(
+                            DetailButton(
                                 onClick = { onPlay(true) },
                                 modifier = Modifier.restorableFocus(focusMemory, "restart"),
                             ) { Text(stringResource(R.string.detail_restart)) }
@@ -109,7 +108,7 @@ internal fun PlayableContent(
                     }
                     val seriesId = item.seriesId
                     if (item.type == MediaType.EPISODE && seriesId != null) {
-                        Button(
+                        DetailButton(
                             onClick = { onOpenItem(seriesId) },
                             modifier = Modifier.restorableFocus(focusMemory, "series", isDefault = version == null),
                         ) { Text(stringResource(R.string.detail_go_to_series)) }
@@ -122,7 +121,7 @@ internal fun PlayableContent(
                     if (!simple) {
                         PlayedButton(item, onTogglePlayed, onMarkPlayedUpTo, focusMemory)
                         if (version != null) {
-                            Button(
+                            DetailButton(
                                 onClick = onPlayUnrecorded,
                                 modifier = Modifier.restorableFocus(focusMemory, "unrecorded"),
                             ) { Text(stringResource(R.string.detail_play_unrecorded)) }

@@ -114,6 +114,8 @@
     <string name="settings_animations_detail">When off, pages, panels and pictures appear without a transition</string>
     <string name="settings_backdrop">Background pictures while browsing</string>
     <string name="settings_backdrop_detail">On Home, library and similar pages, the background follows the selected title</string>
+    <string name="settings_poster_colors">Match details pages to the poster</string>
+    <string name="settings_poster_colors_detail">Buttons and progress bars on a details page use a color from the poster</string>
     <string name="settings_missing_episodes">Show missing episodes</string>
     <string name="settings_missing_episodes_detail">List episodes with no file, and ones that haven\'t aired, on a show\'s page</string>
     <string name="theme_blue">Blue</string>

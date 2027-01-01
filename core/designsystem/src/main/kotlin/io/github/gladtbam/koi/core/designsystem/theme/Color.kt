@@ -52,6 +52,9 @@ internal data class ThemePalette(
     /** 获得焦点的一行反过来以后，上面的强调色。浅色主题的强调色深，在深色的一行上看不清，要换一个浅的。 */
     val primaryOnFocused: Color = primary,
     val text: TextPalette = DarkText,
+    /** 获得焦点的按钮和列表项：整个反过来，深色主题里是浅色底配深色字，浅色主题里相反。 */
+    val focused: Color = text.primary,
+    val onFocused: Color = if (text === LightText) surface else background,
 ) {
     val isLight: Boolean get() = text === LightText
 }

@@ -9,6 +9,7 @@ import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.tv.material3.ColorScheme
 import androidx.tv.material3.MaterialTheme
@@ -75,9 +76,8 @@ private fun darkScheme(palette: ThemePalette): ColorScheme = darkColorScheme(
     onSurface = palette.text.primary,
     surfaceVariant = palette.panel,
     onSurfaceVariant = palette.text.secondary,
-    // 按钮、列表项获得焦点时整体反色：浅色底配深色字
-    inverseSurface = palette.text.primary,
-    inverseOnSurface = palette.background,
+    inverseSurface = palette.focused,
+    inverseOnSurface = palette.onFocused,
     error = palette.text.error,
     onError = palette.background,
     border = palette.border,
@@ -89,7 +89,7 @@ private fun lightScheme(palette: ThemePalette): ColorScheme = lightColorScheme(
     onPrimary = palette.onPrimary,
     inversePrimary = palette.primaryOnFocused,
     // 选中的导航项、标签：强调色淡淡地染在面板上
-    secondaryContainer = palette.primary.copy(alpha = 0.18f).compositeOver(palette.panel),
+    secondaryContainer = palette.selected,
     onSecondaryContainer = palette.text.primary,
     background = palette.background,
     onBackground = palette.text.primary,
@@ -97,9 +97,8 @@ private fun lightScheme(palette: ThemePalette): ColorScheme = lightColorScheme(
     onSurface = palette.text.primary,
     surfaceVariant = palette.panel,
     onSurfaceVariant = palette.text.secondary,
-    // 获得焦点时反过来：深色底配浅色字
-    inverseSurface = palette.text.primary,
-    inverseOnSurface = palette.surface,
+    inverseSurface = palette.focused,
+    inverseOnSurface = palette.onFocused,
     error = palette.text.error,
     onError = palette.surface,
     border = palette.border,
@@ -128,6 +127,35 @@ fun KoiTheme(style: KoiThemeStyle = KoiThemeStyle.BLUE, content: @Composable () 
         }
     }
 }
+
+/**
+ * 里面的页面把强调色换成 [tint]，见 [tinted]；为 null 时就是原来的主题。
+ *
+ * 颜色多半在页面显示出来以后才取到，所以不像 [KoiTheme] 那样重新建一层，焦点不会丢。开关和单选圈的默认颜色因此不跟着变，
+ * 页面里用到时要自己写明颜色。
+ */
+@Composable
+fun TintedTheme(tint: ImageTint?, content: @Composable () -> Unit) {
+    val base = LocalKoiThemeStyle.current.palette
+    val palette = remember(base, tint) { if (tint == null) base else base.tinted(tint) }
+    val scheme = remember(palette) {
+        val scheme = colorScheme(palette)
+        if (tint ==
+            null
+        ) {
+            scheme
+        } else {
+            scheme.copy(secondaryContainer = palette.selected, onSecondaryContainer = palette.text.primary)
+        }
+    }
+    val colors = remember(palette) { koiColors(palette) }
+    CompositionLocalProvider(LocalKoiColors provides colors) {
+        MaterialTheme(colorScheme = scheme, typography = KoiTypography, content = content)
+    }
+}
+
+/** 选中的导航项、标签：强调色淡淡地染在面板上。 */
+private val ThemePalette.selected: Color get() = primary.copy(alpha = 0.18f).compositeOver(panel)
 
 private val LocalKoiThemeStyle = staticCompositionLocalOf { KoiThemeStyle.BLUE }
 

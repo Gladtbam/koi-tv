@@ -9,7 +9,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
@@ -28,7 +27,9 @@ internal fun RefreshMetadataButton(
     val available by viewModel.available.collectAsStateWithLifecycle()
     if (!available || item.type !in REFRESHABLE) return
     val step by viewModel.step.collectAsStateWithLifecycle()
-    OutlinedButton(onClick = viewModel::ask, modifier = modifier) { Text(stringResource(R.string.detail_refresh)) }
+    DetailOutlinedButton(onClick = viewModel::ask, modifier = modifier) {
+        Text(stringResource(R.string.detail_refresh))
+    }
 
     val context = LocalContext.current
     val acceptedText = stringResource(R.string.detail_refresh_accepted)

@@ -27,9 +27,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.AssistChip
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -209,7 +206,6 @@ internal fun EpisodeRow(
 
 private fun focusKey(episode: MediaItem) = "episode/${episode.id}"
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun EpisodeRangeRow(
     ranges: List<EpisodeRange>,
@@ -235,14 +231,14 @@ private fun EpisodeRangeRow(
         lastFocused = lastFocused,
     ) {
         item(key = "type") {
-            AssistChip(
+            DetailAssistChip(
                 onClick = onType,
                 modifier = Modifier.restorableFocus(focusMemory, "episodeNumber"),
             ) { Text(stringResource(R.string.detail_episode_number)) }
         }
         items(ranges, key = { it.first }) { range ->
             val single = range.first == range.last
-            FilterChip(
+            DetailFilterChip(
                 selected = range == selected,
                 onClick = { onSelect(range) },
                 modifier = Modifier

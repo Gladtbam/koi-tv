@@ -145,6 +145,15 @@ internal fun InterfaceSettingsPage(
         }
         item {
             SwitchSettingRow(
+                title = stringResource(R.string.settings_poster_colors),
+                checked = state.playback.posterColors,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(posterColors = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "posterColors"),
+                detail = stringResource(R.string.settings_poster_colors_detail),
+            )
+        }
+        item {
+            SwitchSettingRow(
                 title = stringResource(R.string.settings_missing_episodes),
                 checked = state.playback.showMissingEpisodes,
                 onChange = { shown -> viewModel.updatePlayback { it.copy(showMissingEpisodes = shown) } },

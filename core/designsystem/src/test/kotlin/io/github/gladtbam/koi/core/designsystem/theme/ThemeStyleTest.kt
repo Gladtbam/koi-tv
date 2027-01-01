@@ -9,12 +9,6 @@ import org.junit.Test
 
 class ThemeStyleTest {
 
-    /** WCAG 的对比度，1 到 21。 */
-    private fun contrast(a: Color, b: Color): Float {
-        val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (light + 0.05f) / (dark + 0.05f)
-    }
-
     private fun assertContrast(style: KoiThemeStyle, what: String, a: Color, b: Color, minimum: Float) {
         val ratio = contrast(a, b)
         assertTrue("$style $what 对比度 $ratio 低于 $minimum", ratio >= minimum)

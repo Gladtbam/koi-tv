@@ -16,9 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.model.ItemDetail
@@ -44,7 +42,7 @@ internal fun DeleteButton(
 ) {
     if (!detail.canDelete) return
     val step by viewModel.step.collectAsStateWithLifecycle()
-    OutlinedButton(onClick = {
+    DetailOutlinedButton(onClick = {
         viewModel.ask(detail.item.id)
     }, modifier = modifier) { Text(stringResource(R.string.detail_delete)) }
     LaunchedEffect(step) { if (step == DeleteStep.Deleted) onDeleted() }
@@ -123,10 +121,12 @@ internal fun ConfirmPrompt(
         if (dismissText == null) return@PromptDialog
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onDismiss, modifier = Modifier.focusRequester(initialFocus)) {
+            DetailButton(onClick = onDismiss, modifier = Modifier.focusRequester(initialFocus)) {
                 Text(stringResource(dismissText))
             }
-            confirm?.let { (text, onConfirm) -> OutlinedButton(onClick = onConfirm) { Text(stringResource(text)) } }
+            confirm?.let { (text, onConfirm) ->
+                DetailOutlinedButton(onClick = onConfirm) { Text(stringResource(text)) }
+            }
         }
     }
 }

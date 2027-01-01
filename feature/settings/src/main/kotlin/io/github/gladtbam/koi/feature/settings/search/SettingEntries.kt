@@ -153,6 +153,12 @@ private fun interfaceEntries(): List<SettingEntry> {
         ),
         SettingEntry(
             SettingsCategory.INTERFACE,
+            "posterColors",
+            R.string.settings_poster_colors,
+            R.string.settings_poster_colors_detail,
+        ),
+        SettingEntry(
+            SettingsCategory.INTERFACE,
             "missingEpisodes",
             R.string.settings_missing_episodes,
             R.string.settings_missing_episodes_detail,

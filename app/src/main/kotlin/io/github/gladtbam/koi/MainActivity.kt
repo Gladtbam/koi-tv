@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
                     it.simpleInterface,
                     it.strongFocus,
                     it.headerClock,
+                    it.posterColors,
                 )
             }
         setContent {

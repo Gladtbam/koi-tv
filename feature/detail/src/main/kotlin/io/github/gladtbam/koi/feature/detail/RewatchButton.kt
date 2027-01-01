@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.tv.material3.Button
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
@@ -52,7 +51,7 @@ internal fun RewatchButton(
             }
         }
     }
-    Button(
+    DetailButton(
         onClick = {
             if (rewatching) {
                 // 停止后这个按钮可能就没了；还在时再按一下又会从头开始，也不留在它上面

@@ -45,8 +45,9 @@ If moving around feels slow on a weaker box, you can turn these off in **Setting
 
 - **Animations**: when off, there are no transitions when you change pages, open panels or when images appear.
 - **Background pictures while browsing**: when off, the background on the home page, in libraries and on similar pages no longer changes with the selected title, and fewer large images are downloaded. Details pages still show their background picture.
+- **Match details pages to the poster**: the selected button, progress bars and badges on a details page use the most striking color of the poster, made lighter or darker where needed so that it stays easy to read. Black and white posters keep the theme's color. When off, every page uses the theme's color, and Koi doesn't load an extra small image.
 
-Both are on by default. They apply only to this device and are not synced between TVs.
+All are on by default. They apply only to this device and are not synced between TVs.
 
 ## Home page and sidebar
 

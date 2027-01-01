@@ -23,9 +23,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -41,7 +38,6 @@ import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.seasonName
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun SeriesContent(
     state: DetailUiState.Series,
@@ -100,7 +96,7 @@ internal fun SeriesContent(
                             target.resumePositionMillis != null -> stringResource(R.string.detail_resume_episode, code)
                             else -> stringResource(R.string.detail_play_episode, code)
                         }
-                        Button(
+                        DetailButton(
                             onClick = onPlay,
                             modifier = Modifier
                                 .focusRequester(playFocus)
@@ -152,7 +148,7 @@ internal fun SeriesContent(
                         spacing = 12.dp,
                     ) {
                         items(state.shownSeasons, key = { it.id }) { season ->
-                            FilterChip(
+                            DetailFilterChip(
                                 selected = season.id == state.selectedSeasonId,
                                 onClick = { onSelectSeason(season.id) },
                                 modifier = Modifier
@@ -228,7 +224,7 @@ private fun EpisodesSection(
         ) {
             Text(stringResource(R.string.detail_episodes_failed), style = MaterialTheme.typography.bodyMedium)
             // 没有播放按钮、也没有季可选时，读失败了焦点就放在这里
-            Button(
+            DetailButton(
                 onClick = onRetry,
                 modifier = Modifier.restorableFocus(focusMemory, "episodesRetry", isDefault = defaultFocusFirst),
             ) { Text(stringResource(UiR.string.ui_retry)) }

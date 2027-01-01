@@ -89,6 +89,8 @@ data class PlaybackSettings(
     val headerClock: Boolean = true,
     /** 首页、媒体库这些页面的背景图，跟着焦点所在的卡片换。 */
     val backdropFollowsFocus: Boolean = true,
+    /** 详情页的按钮和进度条用海报里的颜色。 */
+    val posterColors: Boolean = true,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
     /** 播放时右上角的小时钟什么时候显示。 */

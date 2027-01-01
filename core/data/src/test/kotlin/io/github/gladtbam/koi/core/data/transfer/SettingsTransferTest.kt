@@ -141,6 +141,7 @@ class SettingsTransferTest {
                 resumeOnOpen = true,
                 animations = false,
                 backdropFollowsFocus = false,
+                posterColors = false,
             )
         }
         layouts.update(xiaoming.key) { HomeLayout(hiddenRows = setOf("next-up")) }

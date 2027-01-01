@@ -54,6 +54,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     strongFocus = true,
     headerClock = false,
     backdropFollowsFocus = false,
+    posterColors = false,
     subtitlesInBlackBar = true,
     alignSubtitles = false,
     volumeLeveling = true,

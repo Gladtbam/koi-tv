@@ -23,6 +23,8 @@ data class InterfaceEffects(
     val strongFocus: Boolean = false,
     /** 首页和媒体库的右上角显示时间，见 [HeaderClock]。 */
     val headerClock: Boolean = true,
+    /** 详情页的强调色从海报里取，见 [rememberImageTint]。 */
+    val posterColors: Boolean = true,
 )
 
 val LocalInterfaceEffects = staticCompositionLocalOf { InterfaceEffects() }
