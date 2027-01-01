@@ -34,8 +34,14 @@ import io.github.gladtbam.koi.ui.PhoneInputViewModel
 import java.io.File
 import kotlinx.coroutines.runBlocking
 
-/** 装在设备上的整个 Koi，连着 [server]。 */
-internal class KoiUnderTest {
+/** 用来登录的账号；[film] 是首页上看得到的一部片，画面和字幕是 [FilmPicture] 认得的那种。 */
+internal class TestAccount(val address: String, val user: String, val password: String, val film: String)
+
+/** 装在设备上的整个 Koi，登录 [account]，默认是假服务器 [server] 上的。 */
+internal class KoiUnderTest(
+    private val account: TestAccount =
+        TestAccount(FakeEmbyServer.ADDRESS, FakeEmbyServer.USER, FakeEmbyServer.PASSWORD, FakeEmbyServer.FILM_NAME),
+) {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private var scenario: ActivityScenario<MainActivity>? = null
@@ -52,7 +58,7 @@ internal class KoiUnderTest {
     fun string(@StringRes id: Int, vararg arguments: Any): String =
         AppLanguageSetting.localized(context).getString(id, *arguments)
 
-    /** 打开 Koi，停在首页，设置都是默认的：前面的测试可能改过。第一次打开时先关掉说明、登录假服务器。 */
+    /** 打开 Koi，停在首页，设置都是默认的：前面的测试可能改过。第一次打开时先关掉说明、登录 [account]。 */
     fun open(language: AppLanguage = AppLanguage.SYSTEM, scale: UiScale = UiScale.STANDARD) {
         server.missing.clear()
         server.slowFiles = false
@@ -74,7 +80,7 @@ internal class KoiUnderTest {
         change { PlaybackSettings() }
         // 语言和界面大小要重新打开才换
         launch()
-        val signedIn = { viewer.labels().any { FakeEmbyServer.FILM_NAME in it } }
+        val signedIn = { viewer.labels().any { account.film in it } }
         val addressLabel = string(LoginR.string.login_address_label)
         // 登录页的焦点先在地址栏上，局域网里找到服务器后在它上面
         val onLoginPage = { viewer.focused().let { addressLabel in it || FakeEmbyServer.SERVER in it } }
@@ -196,14 +202,14 @@ internal class KoiUnderTest {
 
     private fun signIn() {
         viewer.moveTo(string(LoginR.string.login_address_label), KeyEvent.KEYCODE_DPAD_RIGHT)
-        viewer.type(FakeEmbyServer.ADDRESS)
+        viewer.type(account.address)
         viewer.moveTo(string(LoginR.string.login_connect), KeyEvent.KEYCODE_DPAD_DOWN)
         viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
         viewer.waitForFocus(string(LoginR.string.login_username_label))
-        viewer.type(FakeEmbyServer.USER)
+        viewer.type(account.user)
         viewer.press(KeyEvent.KEYCODE_DPAD_DOWN)
         viewer.waitForFocus(string(LoginR.string.login_password_label))
-        viewer.type(FakeEmbyServer.PASSWORD)
+        viewer.type(account.password)
         viewer.moveTo(string(LoginR.string.login_sign_in), KeyEvent.KEYCODE_DPAD_DOWN)
         viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
     }

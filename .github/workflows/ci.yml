@@ -104,7 +104,7 @@ jobs:
           retention-days: 1
 
   # 触摸、焦点、损坏文件的测试，还有连着假服务器把整个应用走一遍的测试，都要在真的安卓系统上跑：
-  # 开一个 Android 12 的电视模拟器，跑 androidTest。各模块的和整个应用的分成两个任务，各开一个模拟器同时跑。
+  # 开一个 Android 12 的电视模拟器，跑 androidTest。各模块的、整个应用的和连着真的 Jellyfin 的分成三个任务，各开一个模拟器同时跑。
   # 模拟器偶尔会出问题，所以签名和更新测试版都不等它；失败时先看报告，像是模拟器的问题就单独重跑这一个任务
   device-tests:
     name: 模拟器测试（${{ matrix.part.name }}）
@@ -121,6 +121,14 @@ jobs:
             id: app
             build: ":app:assembleE2e :app:assembleE2eAndroidTest"
             test: ":app:connectedE2eAndroidTest"
+          # 别的都连假服务器；这里开一个真的，登录、播放、删除、重启和一起看各走一遍
+          - name: 真的 Jellyfin
+            id: jellyfin
+            build: ":app:assembleE2e :app:assembleE2eAndroidTest"
+            test: >-
+              :app:connectedE2eAndroidTest
+              -Pandroid.testInstrumentationRunnerArguments.class=io.github.gladtbam.koi.RealJellyfinTest
+              -Pandroid.testInstrumentationRunnerArguments.jellyfin=http://10.0.2.2:8096
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -143,6 +151,9 @@ jobs:
         env:
           # 谁也不收的地址：下面打开正式版时要把错误报告也打开，不能发到真的服务器上
           KOI_TELEMETRY_DSN: http://test@127.0.0.1/1
+      - name: 启动 Jellyfin
+        if: matrix.part.id == 'jellyfin'
+        run: scripts/start-test-jellyfin.sh
       # GitHub 的 Linux 运行器支持硬件虚拟化，默认只有 root 能用
       - name: 允许使用 KVM
         run: |
@@ -160,6 +171,9 @@ jobs:
       - name: 运行设备测试
         if: "!cancelled() && steps.emulator.outcome == 'success'"
         run: ./gradlew ${{ matrix.part.test }} -Pkoi.testAbi=x86 --no-parallel --continue --console=plain
+      - name: 留存 Jellyfin 的日志
+        if: failure() && matrix.part.id == 'jellyfin'
+        run: docker logs koi-jellyfin > "$RUNNER_TEMP/jellyfin.log" 2>&1
       - name: 留存测试报告
         if: failure()
         uses: actions/upload-artifact@v7
@@ -171,6 +185,7 @@ jobs:
             */build/outputs/androidTest-results/
             */*/build/outputs/androidTest-results/
             ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/jellyfin.log
           retention-days: 7
 
   # 推送到 main 时为正式版签名。标准版和无遥测版各按 32 位、64 位和通用三种 APK 分别作为构建产物发布。

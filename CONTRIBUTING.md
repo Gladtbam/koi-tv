@@ -22,7 +22,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew testDebugUnitTest lintDebug
 ```
 
-触摸、鼠标和焦点的界面测试，还有损坏的视频和字幕文件的测试（`player:engine`），都在 `src/androidTest` 里，要在模拟器或电视上跑。CI 的“模拟器测试（各模块）”任务会开一台 Android 12 的电视模拟器跑一遍（`scripts/start-test-emulator.sh`），还会打开一次压缩过的正式版，看它能不能显示第一页（`scripts/smoke-test-release.sh`）。“模拟器测试（整个应用）”任务同时在另一台模拟器上跑下面整个应用的测试。签名和更新测试版不等它们；失败时先看上传的报告，像是模拟器出问题就单独重跑那一个任务。改了这些地方，提交前自己也连上一台跑：
+触摸、鼠标和焦点的界面测试，还有损坏的视频和字幕文件的测试（`player:engine`），都在 `src/androidTest` 里，要在模拟器或电视上跑。CI 的“模拟器测试（各模块）”任务会开一台 Android 12 的电视模拟器跑一遍（`scripts/start-test-emulator.sh`），还会打开一次压缩过的正式版，看它能不能显示第一页（`scripts/smoke-test-release.sh`）。“模拟器测试（整个应用）”和“模拟器测试（真的 Jellyfin）”任务同时在另外两台模拟器上跑下面整个应用的测试。签名和更新测试版不等它们；失败时先看上传的报告，像是模拟器出问题就单独重跑那一个任务。改了这些地方，提交前自己也连上一台跑：
 
 ```bash
 ./gradlew connectedDebugAndroidTest --no-parallel
@@ -33,6 +33,16 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ```bash
 ./gradlew :app:connectedE2eAndroidTest
 ```
+
+假服务器只会按我们以为的那样回应，所以还有 `RealJellyfinTest`：连着真的 Jellyfin 登录、播放、删除影片、重启服务器、和另一个成员一起看，再到服务器上看记下了什么。没给服务器地址时它自动跳过；CI 用 `scripts/start-test-jellyfin.sh` 在容器里开一个。自己跑时要有 Docker：
+
+```bash
+scripts/start-test-jellyfin.sh
+./gradlew :app:connectedE2eAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.gladtbam.koi.RealJellyfinTest -Pandroid.testInstrumentationRunnerArguments.jellyfin=http://10.0.2.2:8096
+docker rm --force koi-jellyfin
+```
+
+没有 Docker 时，从 Jellyfin 官网下载它的程序，用空的数据目录启动，再用 `scripts/setup-test-jellyfin.py` 设置。影片会真的删掉，所以每次都要重新准备；这个脚本不能用在平时看片的服务器上。
 
 正式版开启了代码混淆和资源压缩，相关问题只在正式版构建时出现。CI 也会构建正式版，提交前可以先在本地跑一遍：
 
