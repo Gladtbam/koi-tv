@@ -63,6 +63,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     showMissingEpisodes = true,
     pauseInfo = false,
     playingClock = PlayingClock.ALWAYS,
+    screenshotSubtitles = false,
     castReceiver = true,
     resumeOnOpen = true,
     screensaver = ScreensaverSettings(slideSeconds = 60, showTitle = false, showClock = false),

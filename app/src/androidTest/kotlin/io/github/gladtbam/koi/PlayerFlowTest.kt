@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.gladtbam.koi.FakeEmbyServer.Companion.EPISODE_1
 import io.github.gladtbam.koi.FakeEmbyServer.Companion.EPISODE_2
+import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.feature.player.R as PlayerR
 import org.junit.Assert.assertEquals
@@ -96,6 +97,25 @@ class PlayerFlowTest {
 
         switchSource(panel, koi.string(UiR.string.ui_quality_auto), paused = false)
         assertTrue("${server.endedSessions}", FakeEmbyServer.TRANSCODE_SESSION in server.endedSessions)
+        leave(EPISODE_1)
+    }
+
+    @Test
+    fun 截图连同字幕_设成不带或者用不带字幕的键时只有画面() {
+        koi.open()
+        val shot = KeyEvent.KEYCODE_PROG_RED
+        val clean = KeyEvent.KEYCODE_PROG_GREEN
+        koi.change {
+            it.withRemoteKeyAction(listOf(shot), RemoteAction.SCREENSHOT)
+                .withRemoteKeyAction(listOf(clean), RemoteAction.SCREENSHOT_WITHOUT_SUBTITLES)
+        }
+        koi.play(EPISODE_1)
+        koi.waitForPicture()
+
+        koi.takeScreenshot(shot).let { assertTrue("$it", it.isComplete) }
+        koi.takeScreenshot(clean).let { assertTrue("$it", it.isVideoOnly) }
+        koi.change { it.copy(screenshotSubtitles = false) }
+        koi.takeScreenshot(shot).let { assertTrue("$it", it.isVideoOnly) }
         leave(EPISODE_1)
     }
 

@@ -172,7 +172,7 @@ private fun LazyListScope.trackRows(
             ChoiceSettingRow(
                 title = stringResource(R.string.detail_audio),
                 value = selected?.let { audioTrackText(it).oneLine }.orEmpty(),
-                options = version.audioTracks,
+                options = state.trackOrder.audio(version.audioTracks),
                 isSelected = { it.index == state.audioIndex },
                 label = { audioTrackText(it).headline },
                 optionDetail = { audioTrackText(it).supporting },
@@ -189,7 +189,7 @@ private fun LazyListScope.trackRows(
             title = stringResource(R.string.detail_subtitles),
             value = selected?.let { subtitleTrackText(it).oneLine } ?: off,
             // 第一项是关闭字幕
-            options = listOf<SubtitleTrack?>(null) + version.subtitleTracks,
+            options = listOf<SubtitleTrack?>(null) + state.trackOrder.subtitles(version.subtitleTracks),
             isSelected = { it?.index == state.subtitleIndex },
             label = { track -> track?.let { subtitleTrackText(it).headline } ?: off },
             optionDetail = { track -> if (track == null) noSubtitles else subtitleTrackText(track).supporting },

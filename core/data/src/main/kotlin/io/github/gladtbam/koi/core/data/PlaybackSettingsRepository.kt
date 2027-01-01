@@ -93,6 +93,8 @@ data class PlaybackSettings(
     val posterColors: Boolean = true,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
+    /** 播放时截的图带字幕。 */
+    val screenshotSubtitles: Boolean = true,
     /** 播放时右上角的小时钟什么时候显示。 */
     val playingClock: PlayingClock = PlayingClock.OFF,
     /** 接收手机投来的视频（DLNA），见 dlna 包的 CastReceiver。打开后局域网里的设备都能投，所以默认关着。 */

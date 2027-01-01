@@ -137,12 +137,13 @@ internal fun BoxScope.PlayerPanels(
             modifier = end,
         )
         SidePanel.More -> MorePanel(
-            screenshotCount = screenshots.count,
+            screenshots = screenshots,
             from = returningFrom,
             onOpenAbout = { openInner(SidePanel.About) },
             onOpenHandover = { if (actions.handover.open()) openInner(SidePanel.Handover) },
             onFrameStep = { if (actions.frames.open()) overlays.openFrameStep() },
             onScreenshot = onScreenshot,
+            onScreenshotSubtitlesChange = actions.screenshots::setWithSubtitles,
             onChildLock = actions::lockForChild,
             onOpenScreenshots = { openInner(SidePanel.Screenshots) },
             modifier = end,
@@ -166,9 +167,6 @@ internal fun BoxScope.PlayerPanels(
         null -> Unit
     }
 }
-
-/** 截图存着几张，给手机看的网页开好没有。 */
-internal data class ScreenshotsState(val count: Int = 0, val page: LanPageState = LanPageState.Starting)
 
 /** 当前音轨是不是直通给功放的。换音轨、插拔功放后过一会儿才变，面板开着时隔一会儿看一眼。 */
 @Composable

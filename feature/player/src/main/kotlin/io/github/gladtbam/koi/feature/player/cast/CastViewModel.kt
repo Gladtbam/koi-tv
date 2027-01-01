@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SubtitleChoice
 import io.github.gladtbam.koi.core.data.SubtitleKeywords
+import io.github.gladtbam.koi.core.data.TrackOrders
 import io.github.gladtbam.koi.core.data.dlna.CastPlayback
 import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.dlna.CastTarget
@@ -25,7 +26,6 @@ import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
-import io.github.gladtbam.koi.feature.player.AudioOption
 import io.github.gladtbam.koi.feature.player.NightTime
 import io.github.gladtbam.koi.feature.player.NoticeBoard
 import io.github.gladtbam.koi.feature.player.PlaybackActions
@@ -34,12 +34,13 @@ import io.github.gladtbam.koi.feature.player.PlayingPhase
 import io.github.gladtbam.koi.feature.player.R
 import io.github.gladtbam.koi.feature.player.SoundLoss
 import io.github.gladtbam.koi.feature.player.SoundLossPause
-import io.github.gladtbam.koi.feature.player.SubtitleOption
 import io.github.gladtbam.koi.feature.player.SystemMediaCommands
 import io.github.gladtbam.koi.feature.player.SystemMediaSession
+import io.github.gladtbam.koi.feature.player.audioOptions
 import io.github.gladtbam.koi.feature.player.hasOnlyUnsupportedVideo
 import io.github.gladtbam.koi.feature.player.playbackErrorKind
 import io.github.gladtbam.koi.feature.player.playingPhase
+import io.github.gladtbam.koi.feature.player.subtitleOptions
 import io.github.gladtbam.koi.feature.player.toAdjustments
 import io.github.gladtbam.koi.feature.player.toTuning
 import io.github.gladtbam.koi.player.engine.KoiPlayback
@@ -48,9 +49,7 @@ import io.github.gladtbam.koi.player.engine.PlayerTrack
 import io.github.gladtbam.koi.player.engine.decodeFailure
 import io.github.gladtbam.koi.player.engine.selectAudioTrack
 import io.github.gladtbam.koi.player.engine.selectSubtitleTrack
-import io.github.gladtbam.koi.player.engine.toAudioTrack
 import io.github.gladtbam.koi.player.engine.toPlayerTracks
-import io.github.gladtbam.koi.player.engine.toSubtitleTrack
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -83,6 +82,7 @@ class CastViewModel @Inject constructor(
     private val playerFactory: KoiPlayerFactory,
     private val playbackSettings: PlaybackSettingsRepository,
     private val fontRules: FontRulesRepository,
+    private val trackOrders: TrackOrders,
 ) : ViewModel(),
     PlaybackActions {
 
@@ -321,14 +321,11 @@ class CastViewModel @Inject constructor(
         val all = playback.primaryTracks(tracks).toPlayerTracks()
         audioTracks = all.filter { it.type == PlayerTrack.Type.AUDIO }
         subtitleTracks = all.filter { it.type == PlayerTrack.Type.TEXT }
+        val order = trackOrders.of(startingSettings.languages)
         _uiState.update { state ->
             state.copy(
-                audioOptions = audioTracks.mapIndexed { index, track ->
-                    AudioOption(track.toAudioTrack(index), available = track.supported)
-                },
-                subtitleOptions = subtitleTracks.mapIndexed { index, track ->
-                    SubtitleOption(track.toSubtitleTrack(index), available = track.supported)
-                },
+                audioOptions = order.audioOptions(audioTracks),
+                subtitleOptions = order.subtitleOptions(subtitleTracks),
                 selectedAudio = audioTracks.indexOfFirst { it.selected }.takeIf { it >= 0 },
                 selectedSubtitle = subtitleTracks.indexOfFirst { it.selected }.takeIf { it >= 0 },
             )

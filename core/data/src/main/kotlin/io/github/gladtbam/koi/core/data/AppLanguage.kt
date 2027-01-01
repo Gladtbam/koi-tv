@@ -38,6 +38,10 @@ object AppLanguageSetting {
 
     fun get(context: Context): AppLanguage = AppLanguage.fromStored(prefs(context).getString(KEY, null))
 
+    /** 现在的界面语言（BCP 47）。跟随系统时是电视的语言，Koi 没有翻译成这种语言时也是。 */
+    internal fun languageTag(context: Context): String =
+        get(context).languageTag ?: Resources.getSystem().configuration.locales[0].toLanguageTag()
+
     /**
      * 存下新的选择，返回是否真的变了。内存里的值马上更新，接着重建 Activity 就能读到；
      * 写文件在后台，离开页面前系统会等它写完。

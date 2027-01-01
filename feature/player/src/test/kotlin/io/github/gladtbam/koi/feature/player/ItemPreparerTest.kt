@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.player
 import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.RecentBandwidth
+import io.github.gladtbam.koi.core.data.TrackOrders
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleImport
@@ -70,6 +71,7 @@ class ItemPreparerTest {
             object : FontRulesRepository by unused() {
                 override val rules = flowOf(this@ItemPreparerTest.rules)
             },
+            TrackOrders { "zh-CN" },
         )
     }
 

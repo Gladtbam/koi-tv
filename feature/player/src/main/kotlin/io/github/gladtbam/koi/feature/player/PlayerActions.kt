@@ -97,8 +97,14 @@ interface FrameStepActions {
 
 /** 截图，由 [PlayerScreenshots] 执行。 */
 interface ScreenshotActions {
-    /** 截 [source] 现在的画面，存成图片。上一张还没存好时再按不算。 */
-    fun take(source: FrameSource)
+    /**
+     * 截 [source] 现在的画面，存成图片。上一张还没存好时再按不算。
+     * [subtitles] 为 false 时不带字幕；为 true 时看设置（[setWithSubtitles]）。
+     */
+    fun take(source: FrameSource, subtitles: Boolean = true)
+
+    /** 以后截图带不带字幕。 */
+    fun setWithSubtitles(subtitles: Boolean)
 
     /** 打开给手机看截图的局域网网页，只在“在手机上查看截图”面板显示时开着。 */
     fun openPage()

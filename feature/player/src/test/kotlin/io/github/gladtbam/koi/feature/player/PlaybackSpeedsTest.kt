@@ -15,8 +15,12 @@ class PlaybackSpeedsTest {
     }
 
     @Test
-    fun `选项从慢到快，包括正常速度`() {
-        assertTrue(1f in PlaybackSpeeds.OPTIONS)
-        assertEquals(PlaybackSpeeds.OPTIONS.sorted(), PlaybackSpeeds.OPTIONS)
+    fun `每次调 0 点 1 倍，从 0 点 5 到 3 倍，到头了不变`() {
+        val up = generateSequence(0.5f) { speed -> PlaybackSpeeds.stepped(speed, 1).takeIf { it != speed } }.toList()
+        assertEquals(List(26) { PlaybackSpeeds.number((5 + it) / 10f) }, up.map(PlaybackSpeeds::number))
+        assertEquals("3", PlaybackSpeeds.number(up.last()))
+        val down = generateSequence(3f) { speed -> PlaybackSpeeds.stepped(speed, -1).takeIf { it != speed } }.toList()
+        assertEquals(up.reversed(), down)
+        assertTrue("正常速度正好是 1，才会写成“正常”", 1f in up)
     }
 }

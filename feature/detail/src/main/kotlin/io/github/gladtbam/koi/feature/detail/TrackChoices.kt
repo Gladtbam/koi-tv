@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.AutomaticTracks
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.TrackOrders
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
@@ -29,6 +30,8 @@ internal class TrackChoices(
     private val playbackSettings: PlaybackSettingsRepository,
     private val localSubtitles: LocalSubtitles,
     private val versionChooser: VersionChooser,
+    /** 按首选语言排音轨和字幕的列表。 */
+    private val trackOrders: TrackOrders,
     private val scope: CoroutineScope,
     /** 选完马上离开页面也要存上，见 [remember]。 */
     private val applicationScope: CoroutineScope,
@@ -61,6 +64,7 @@ internal class TrackChoices(
             versionIndex = detail.versions.indexOf(version).coerceAtLeast(0),
             audioIndex = audioIndex,
             subtitleIndex = automaticSubtitle(version, audioIndex),
+            trackOrder = trackOrders.of(settings.languages),
         )
     }
 

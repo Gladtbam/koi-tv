@@ -22,7 +22,8 @@ internal class PlayerKeys(
     overlays: PlayerOverlays,
     scrubber: Scrubber,
     onExit: () -> Unit,
-    private val onScreenshot: () -> Unit,
+    /** 截图，参数为 false 时一定不带字幕。 */
+    private val onScreenshot: (subtitles: Boolean) -> Unit,
     private val onFeedback: (make: (serial: Int) -> KeyFeedback) -> Unit,
     /** 用数字键输入时间后，焦点到“跳转”按钮上。 */
     private val onTimeTyped: () -> Unit,
@@ -252,7 +253,8 @@ internal class PlayerKeys(
                 fastKey = keyCode
                 actions.speed.holdFast(true)
             }
-            RemoteAction.SCREENSHOT -> onScreenshot()
+            RemoteAction.SCREENSHOT -> onScreenshot(true)
+            RemoteAction.SCREENSHOT_WITHOUT_SUBTITLES -> onScreenshot(false)
             RemoteAction.CHILD_LOCK -> actions.lockForChild()
             // 按住会连续执行的，见 performHeld
             RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD,

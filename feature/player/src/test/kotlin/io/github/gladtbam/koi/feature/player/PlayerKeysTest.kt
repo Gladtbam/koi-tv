@@ -110,7 +110,7 @@ class PlayerKeysTest {
     private val scrubber = Scrubber(player, actions)
     private var simple = false
     private var exits = 0
-    private var screenshots = 0
+    private val screenshots = mutableListOf<String>()
     private val feedback = mutableListOf<KeyFeedback>()
     private var timeTyped = 0
     private val keys = PlayerKeys(
@@ -123,7 +123,7 @@ class PlayerKeysTest {
         overlays = overlays,
         scrubber = scrubber,
         onExit = { exits++ },
-        onScreenshot = { screenshots++ },
+        onScreenshot = { subtitles -> screenshots += if (subtitles) "照设置" else "不带字幕" },
         onFeedback = { feedback += it(1) },
         onTimeTyped = { timeTyped++ },
     )
@@ -409,9 +409,11 @@ class PlayerKeysTest {
     @Test
     fun `截图不动画面上的东西`() {
         bind(KeyEvent.KEYCODE_PROG_RED, RemoteAction.SCREENSHOT)
+        bind(KeyEvent.KEYCODE_PROG_GREEN, RemoteAction.SCREENSHOT_WITHOUT_SUBTITLES)
         overlays.openFrameStep()
         press(KeyEvent.KEYCODE_PROG_RED)
-        assertEquals(1, screenshots)
+        press(KeyEvent.KEYCODE_PROG_GREEN)
+        assertEquals(listOf("照设置", "不带字幕"), screenshots)
         assertTrue(overlays.frameStep)
     }
 

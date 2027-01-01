@@ -37,7 +37,7 @@ In **Settings → Remote → Remote buttons**, choose **Add a button**, press a 
 - Show subtitles 0.1 seconds earlier or later (same as the adjustment in the subtitle panel, remembered for each file)
 - Go to the previous or next subtitle line: if you missed something, go back to the start of that line and hear it again, or jump straight to the next line. In ASS subtitles only dialogue counts, not effects. PGS and other image subtitles work too
 - Go to the previous or next chapter or episode, jump to 10%, 20% and so on of the video (number buttons), return to before the last jump, or stop playback
-- Step frame by frame, take a screenshot, or turn on the child lock
+- Step frame by frame, take a screenshot with or without subtitles, or turn on the child lock
 
 You can change the arrow buttons and OK too, but their **Press** can't be set to **Nothing**. While a skip prompt is showing, OK still skips. A button whose action repeats while you hold it, as with Left and Right, has no long press. Back, Home, volume, power and voice belong to the system and can't be set. **Reset to default** clears all your changes.
 
@@ -68,7 +68,7 @@ Up goes back to the row above or to the buttons, and Back goes to the buttons. W
 All of these are under **More** in the player controls. You can also put them on a button in **Remote buttons**:
 
 - **Frame by frame**: pauses and lets you look at one frame at a time. Left and Right go back or forward one frame, and you can hold them to keep going. OK plays on from here, and Back closes it. Not available while watching together.
-- **Take a screenshot**: saves the current picture with its subtitles, without the player controls. Screenshots stay on the TV only and are kept for up to 7 days. To view and download them, scan the QR code under **More** with a phone on the same local network. The page stops working when you close the panel. The system doesn't allow screenshots of protected video.
+- **Take a screenshot**: saves the current picture with its subtitles, without the player controls. Turn off **Subtitles in screenshots** below it to save only the picture, or set a button to **Take a screenshot without subtitles**. Screenshots stay on the TV only and are kept for up to 7 days. To view and download them, scan the QR code under **More** with a phone on the same local network. The page stops working when you close the panel. The system doesn't allow screenshots of protected video.
 - **Child lock**: playback goes on, but the buttons on the remote do nothing. To unlock, press Up, Up, Down, Down, OK. Home and power are handled by the system and can't be locked.
 
 ## Go to time

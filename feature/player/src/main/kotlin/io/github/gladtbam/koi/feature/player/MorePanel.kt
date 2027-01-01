@@ -32,12 +32,13 @@ import kotlinx.coroutines.delay
 /** 右侧的“更多”面板：不常用、不值得在控制栏上各占一个按钮的几项。[from] 是刚从哪一页返回，焦点回到打开它的那一行。 */
 @Composable
 internal fun MorePanel(
-    screenshotCount: Int,
+    screenshots: ScreenshotsState,
     from: SidePanel?,
     onOpenAbout: () -> Unit,
     onOpenHandover: () -> Unit,
     onFrameStep: () -> Unit,
     onScreenshot: () -> Unit,
+    onScreenshotSubtitlesChange: (Boolean) -> Unit,
     onChildLock: () -> Unit,
     onOpenScreenshots: () -> Unit,
     modifier: Modifier = Modifier,
@@ -59,10 +60,24 @@ internal fun MorePanel(
             stringResource(R.string.player_frame_step_detail)
         }
         actionItem("screenshot", R.string.player_screenshot, onScreenshot) {
-            stringResource(R.string.player_screenshot_detail)
+            stringResource(
+                if (screenshots.withSubtitles) {
+                    R.string.player_screenshot_detail
+                } else {
+                    R.string.player_screenshot_detail_no_subtitles
+                },
+            )
+        }
+        item(key = "screenshot-subtitles") {
+            PanelSwitchItem(
+                checked = screenshots.withSubtitles,
+                title = stringResource(R.string.player_screenshot_subtitles),
+                hint = stringResource(R.string.player_screenshot_subtitles_hint),
+                onChange = onScreenshotSubtitlesChange,
+            )
         }
         actionItem("screenshots", R.string.player_screenshots, onOpenScreenshots, focusedAfter(SidePanel.Screenshots)) {
-            screenshotCountText(screenshotCount)
+            screenshotCountText(screenshots.count)
         }
         actionItem("child-lock", R.string.player_child_lock, onChildLock) {
             stringResource(R.string.player_child_lock_detail)

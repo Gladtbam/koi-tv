@@ -10,6 +10,8 @@ For what happens when a font is missing, see [Subtitle fonts](./fonts.md).
 
 Choose them in **Settings → Audio → Preferred audio language** and **Settings → Subtitles → Preferred subtitle language**, for example Japanese audio and Simplified Chinese subtitles. Koi uses that language when the video has it, and otherwise goes by the server's choice. What you picked for a particular series takes priority. For subtitles you can also choose **No subtitles**, or turn on **Hide subtitles in other languages**.
 
+In the lists of subtitles and audio tracks, your preferred language comes first, followed by the app language (and, for audio, the languages you understand). The rest keep the order of the file, so you don't have to scroll through dozens of subtitles.
+
 ## Languages you understand
 
 After you choose languages in **Settings → Subtitles → Languages you understand**, audio in those languages only gets forced subtitles (the kind that translate foreign dialogue and signs), or none if there are no forced ones. Audio in other languages gets subtitles as usual. Subtitles you picked for a particular series take priority.

@@ -66,8 +66,11 @@ enum class RemoteAction {
     /** 打开或关掉夜间模式。 */
     TOGGLE_NIGHT_MODE,
 
-    /** 把现在的画面连同字幕存成图片，在手机上查看。 */
+    /** 把现在的画面存成图片，在手机上查看。带不带字幕照“更多”里的设置。 */
     SCREENSHOT,
+
+    /** 同上，不带字幕，不管“更多”里怎么设的。 */
+    SCREENSHOT_WITHOUT_SUBTITLES,
 
     /** 开童锁：之后遥控器的按键都不起作用，直到依次按上、上、下、下、确认。 */
     CHILD_LOCK,

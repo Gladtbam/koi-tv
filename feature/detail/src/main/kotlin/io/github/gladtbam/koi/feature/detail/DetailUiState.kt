@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.detail
 
+import io.github.gladtbam.koi.core.data.TrackOrder
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaVersion
@@ -17,6 +18,8 @@ sealed interface DetailUiState {
         val audioIndex: Int?,
         /** 选中的字幕；null 表示关闭字幕。 */
         val subtitleIndex: Int?,
+        /** 音轨和字幕的列表怎么排。 */
+        val trackOrder: TrackOrder = TrackOrder.AS_IN_FILE,
     ) : DetailUiState {
         val version: MediaVersion? get() = detail.versions.getOrNull(versionIndex)
     }

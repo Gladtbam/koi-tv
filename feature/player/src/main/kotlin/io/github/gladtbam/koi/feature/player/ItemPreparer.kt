@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.ServerPlaybackSettings
+import io.github.gladtbam.koi.core.data.TrackOrders
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
@@ -36,6 +37,7 @@ class ItemPreparer @Inject constructor(
     private val settings: ServerPlaybackSettings,
     private val memory: PlaybackMemoryRepository,
     private val fontRules: FontRulesRepository,
+    private val trackOrders: TrackOrders,
 ) {
     /**
      * 按 [request] 播 [detail]；[plans] 决定自动选版本时按什么画质，[choices] 里刚选的轨道等存好才读。
@@ -74,6 +76,7 @@ class ItemPreparer @Inject constructor(
             item = detail.item,
             version = version,
             localSubtitles = uploaded,
+            trackOrder = trackOrders.of(settings.languages),
             automaticSubtitle = tracks.fileSubtitle,
             pictureSize = sameSeries?.pictureSize ?: memory.pictureSize(session, group),
             videoDecoding = sameSeries?.videoDecoding ?: memory.videoDecoding(session, group),

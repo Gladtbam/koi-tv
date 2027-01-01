@@ -9,6 +9,9 @@ internal class FilmPicture(private val video: Float, private val subtitle: Float
     /** 两样都看得到。 */
     val isComplete: Boolean get() = video > 0.5f && subtitle > 0.01f
 
+    /** 只有画面，一点字幕都没有。 */
+    val isVideoOnly: Boolean get() = video > 0.5f && subtitle == 0f
+
     override fun toString() = "画面占 %.1f%%，字幕占 %.1f%%".format(video * 100, subtitle * 100)
 }
 

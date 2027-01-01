@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.RecentBandwidth
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.TrackOrders
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.model.Bandwidth
@@ -127,6 +128,7 @@ class ItemLoaderTest {
                 settings,
                 memory,
                 unused(),
+                TrackOrders { null },
             ),
             PlayPlans(stage, backgroundScope, settings, memory, measured, { Bandwidth(total = 5_000_000) }, {}),
             nextItem,

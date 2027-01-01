@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import android.graphics.Bitmap
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
@@ -11,8 +12,19 @@ import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** 截图存着几张，给手机看的网页开好没有，截图带不带字幕。网页只在“在手机上查看截图”面板显示时开着。 */
+data class ScreenshotsState(
+    val count: Int = 0,
+    val page: LanPageState = LanPageState.Starting,
+    val withSubtitles: Boolean = true,
+)
 
 /** 播放页的截图：截下来存好，在局域网网页上给手机看。 */
 class PlayerScreenshots internal constructor(
@@ -21,6 +33,7 @@ class PlayerScreenshots internal constructor(
     server: ScreenshotServer,
     private val tier: DeviceTier,
     localNetwork: LocalNetworkAccess,
+    private val settings: PlaybackSettingsRepository,
     private val notify: (PlayerNotice) -> Unit,
 ) : ScreenshotActions {
     class Factory @Inject constructor(
@@ -28,18 +41,21 @@ class PlayerScreenshots internal constructor(
         private val server: ScreenshotServer,
         private val tier: DeviceTier,
         private val localNetwork: LocalNetworkAccess,
+        private val settings: PlaybackSettingsRepository,
     ) {
         fun create(scope: CoroutineScope, notify: (PlayerNotice) -> Unit) =
-            PlayerScreenshots(scope, screenshots, server, tier, localNetwork, notify)
+            PlayerScreenshots(scope, screenshots, server, tier, localNetwork, settings, notify)
     }
 
     private val page = LanPageController(server, localNetwork, scope)
 
-    /** 网页只在“在手机上查看截图”面板显示时开着。 */
-    val pageState: StateFlow<LanPageState> = page.state
-
-    /** 存着几张。 */
-    val count: StateFlow<Int> = screenshots.count
+    val state: StateFlow<ScreenshotsState> = combine(screenshots.count, page.state, settings.settings) {
+            count,
+            page,
+            settings,
+        ->
+        ScreenshotsState(count, page, settings.screenshotSubtitles)
+    }.stateIn(scope, SharingStarted.WhileSubscribed(), ScreenshotsState())
 
     private var job: Job? = null
 
@@ -47,11 +63,11 @@ class PlayerScreenshots internal constructor(
         scope.launch { screenshots.removeOld() }
     }
 
-    override fun take(source: FrameSource) {
+    override fun take(source: FrameSource, subtitles: Boolean) {
         if (job?.isActive == true) return
         job = scope.launch {
             notify(
-                when (val captured = source.capture(maxPixels(tier))) {
+                when (val captured = source.capture(maxPixels(tier), subtitles && withSubtitles())) {
                     is Captured.Picture -> if (save(captured.bitmap)) {
                         PlayerNotice.SCREENSHOT_SAVED
                     } else {
@@ -62,6 +78,12 @@ class PlayerScreenshots internal constructor(
                 },
             )
         }
+    }
+
+    private suspend fun withSubtitles() = settings.settings.first().screenshotSubtitles
+
+    override fun setWithSubtitles(subtitles: Boolean) {
+        scope.launch { settings.update { it.copy(screenshotSubtitles = subtitles) } }
     }
 
     private suspend fun save(bitmap: Bitmap): Boolean = try {

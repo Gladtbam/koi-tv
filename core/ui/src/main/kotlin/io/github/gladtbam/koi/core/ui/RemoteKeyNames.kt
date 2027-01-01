@@ -93,6 +93,7 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
     RemoteAction.PREVIOUS_SUBTITLE_LINE -> R.string.ui_remote_action_previous_subtitle_line
     RemoteAction.NEXT_SUBTITLE_LINE -> R.string.ui_remote_action_next_subtitle_line
     RemoteAction.SCREENSHOT -> R.string.ui_remote_action_screenshot
+    RemoteAction.SCREENSHOT_WITHOUT_SUBTITLES -> R.string.ui_remote_action_screenshot_without_subtitles
     RemoteAction.CHILD_LOCK -> R.string.ui_remote_action_child_lock
     RemoteAction.EXIT -> R.string.ui_remote_action_exit
     RemoteAction.NONE -> R.string.ui_remote_action_none

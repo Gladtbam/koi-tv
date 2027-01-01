@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import java.util.Locale
 import kotlinx.serialization.Serializable
 
 /**
@@ -37,6 +38,28 @@ data class LanguagePreference(
         val AUDIO_LANGUAGES = listOf("ja", CHINESE, CANTONESE, "en", "ko") + OTHERS
         val SUBTITLE_LANGUAGES = listOf(SIMPLIFIED, TRADITIONAL, "ja", "en", "ko") + OTHERS
 
+        /** 界面语言是 [interfaceLanguage] 的人多半听得懂的，写法同 [AUDIO_LANGUAGES]。香港、澳门的先列粤语。 */
+        internal fun spokenIn(interfaceLanguage: String?): List<String> {
+            val tag = interfaceLanguage?.let(Locale::forLanguageTag) ?: return emptyList()
+            return when {
+                tag.language != CHINESE -> listOf(tag.language).filter { it.isNotEmpty() }
+                tag.country in CANTONESE_REGIONS -> listOf(CANTONESE, CHINESE)
+                else -> listOf(CHINESE, CANTONESE)
+            }
+        }
+
+        /** 界面语言是 [interfaceLanguage] 的人看的字幕，写法同 [SUBTITLE_LANGUAGES]。 */
+        internal fun writtenIn(interfaceLanguage: String?): String? {
+            val tag = interfaceLanguage?.let(Locale::forLanguageTag) ?: return null
+            return when {
+                tag.language != CHINESE -> tag.language.ifEmpty { null }
+                cjkVariantOf(interfaceLanguage, title = null) in TRADITIONAL_VARIANTS -> TRADITIONAL
+                else -> SIMPLIFIED
+            }
+        }
+
+        private val CANTONESE_REGIONS = setOf("HK", "MO")
+        private val TRADITIONAL_VARIANTS = setOf(CjkVariant.TC, CjkVariant.HK)
         private val COMMENTARY = Regex("commentary|评论|評論|解说|解說|コメンタリ", RegexOption.IGNORE_CASE)
         private val CANTONESE_TITLE = Regex("粤|粵|cantonese", RegexOption.IGNORE_CASE)
     }
@@ -101,6 +124,17 @@ data class LanguagePreference(
             { !it.isHearingImpaired },
             { it.isDefault },
         )
+
+    /** 列表里排第几：是 [languages] 里的哪一种语言，越前面越小；都不是的最大。 */
+    internal fun rank(track: AudioTrack, languages: List<String>): Int =
+        languages.indexOfFirst { track.isIn(it) }.takeIf { it >= 0 } ?: Int.MAX_VALUE
+
+    /** 同上。要简体时，确定是繁体的排在简体和说不准的后面，反过来也一样。 */
+    internal fun rank(track: SubtitleTrack, languages: List<String>): Int {
+        val index = languages.indexOfFirst { track.isIn(it) }
+        if (index < 0) return Int.MAX_VALUE
+        return index * 2 + score(isOtherScript(track.cjkVariant(), scriptOf(languages[index])), 1)
+    }
 
     /** 粤语音轨配的也是中文字幕。 */
     private fun SubtitleTrack.isSameLanguageAs(audio: AudioTrack): Boolean =

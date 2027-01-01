@@ -39,6 +39,15 @@ class SubtitleGlyphsTest {
     }
 
     @Test
+    fun `标题只写地区时也知道是繁体，别的语言里的地名不算`() {
+        assertEquals(CjkVariant.HK, cjkVariantOf("chi", "Hong Kong"))
+        assertEquals(CjkVariant.TC, cjkVariantOf("zho", "Chinese (Taiwan)"))
+        assertEquals(CjkVariant.SC, cjkVariantOf("chi", "台湾版 简体"))
+        assertNull(cjkVariantOf("eng", "Hong Kong Commentary"))
+        assertNull(cjkVariantOf(null, "Hong Kong"))
+    }
+
+    @Test
     fun `双语字幕以中文为准`() {
         assertEquals(CjkVariant.SC, cjkVariantOf("zh-hans", "简日双语"))
         assertEquals(CjkVariant.TC, cjkVariantOf("zh-hant", "繁日雙語"))

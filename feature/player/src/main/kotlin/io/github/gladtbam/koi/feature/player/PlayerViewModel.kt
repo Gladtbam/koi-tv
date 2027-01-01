@@ -49,7 +49,6 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Telemetry
-import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.player.engine.PlayerTrack
@@ -160,11 +159,7 @@ class PlayerViewModel @AssistedInject constructor(
     override val screenshots: ScreenshotActions get() = screenshotTaker
     private val screenshotTaker = screenshots.create(viewModelScope, notify = notices::show)
 
-    /** 存着几张截图。 */
-    val screenshotCount: StateFlow<Int> = screenshotTaker.count
-
-    /** 给手机看截图的局域网网页，只在“在手机上查看截图”面板显示时开着。 */
-    val screenshotPageState: StateFlow<LanPageState> = screenshotTaker.pageState
+    val screenshotsState: StateFlow<ScreenshotsState> = screenshotTaker.state
 
     override val frames: FrameStepActions get() = frameSteps
     private val frameSteps = FrameSteps(

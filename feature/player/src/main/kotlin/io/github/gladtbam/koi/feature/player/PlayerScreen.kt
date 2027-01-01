@@ -70,8 +70,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
     val keyBindings = remember(allKeyBindings, simple) { if (simple) allKeyBindings.simple() else allKeyBindings }
     val seekSeconds by viewModel.seekSeconds.collectAsStateWithLifecycle()
     val subtitlePage by viewModel.subtitlePageState.collectAsStateWithLifecycle()
-    val screenshotCount by viewModel.screenshotCount.collectAsStateWithLifecycle()
-    val screenshotPage by viewModel.screenshotPageState.collectAsStateWithLifecycle()
+    val screenshots by viewModel.screenshotsState.collectAsStateWithLifecycle()
     val locked by viewModel.childLock.active.collectAsStateWithLifecycle()
     val lockHints by viewModel.childLock.hints.collectAsStateWithLifecycle()
     val groupWaiting by viewModel.groupWaiting.collectAsStateWithLifecycle()
@@ -131,7 +130,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
                                 keyFeedback = make(keyFeedbackSerial)
                             },
                             subtitlePage = subtitlePage,
-                            screenshots = ScreenshotsState(screenshotCount, screenshotPage),
+                            screenshots = screenshots,
                             videoViews = videoViews,
                             onControlsTopChange = { controlsTop = it },
                             onExit = onExit,
@@ -217,7 +216,7 @@ private fun PlaybackContent(
             overlays = overlays,
             scrubber = scrubber,
             onExit = { currentOnExit() },
-            onScreenshot = { actions.screenshots.take(capture) },
+            onScreenshot = { subtitles -> actions.screenshots.take(capture, subtitles) },
             onFeedback = { currentOnKeyFeedback(it) },
             onTimeTyped = { jumpFocus.tryRequestFocus() },
         )

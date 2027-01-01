@@ -1,15 +1,11 @@
 package io.github.gladtbam.koi.feature.player
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.ui.TrackListItem
 
 /**
@@ -58,14 +54,7 @@ internal fun <T : Any> SingleChoicePanel(
             )
         }
         if (note != null) {
-            item(key = "note") {
-                Text(
-                    text = note,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
-            }
+            item(key = "note") { PanelNote(note) }
         }
     }
 }

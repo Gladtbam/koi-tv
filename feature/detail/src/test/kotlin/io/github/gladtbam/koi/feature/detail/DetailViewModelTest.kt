@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.Rewatch
 import io.github.gladtbam.koi.core.data.Rewatches
+import io.github.gladtbam.koi.core.data.TrackOrders
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.UserDataActions
 import io.github.gladtbam.koi.core.data.VersionChooser
@@ -102,6 +103,7 @@ class DetailViewModelTest {
     private fun hidden(itemId: String) = DetailViewModel(
         itemId, sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
         RelatedTitles(service, CollectionIndex(service, scope)), localSubtitles, versionChooser, rewatches,
+        TrackOrders { "zh-CN" },
     )
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
@@ -555,6 +557,7 @@ class DetailViewModelTest {
         val viewModel = DetailViewModel(
             "movie", sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
             RelatedTitles(service, CollectionIndex(service, scope)), localSubtitles, versionChooser, rewatches,
+            TrackOrders { "zh-CN" },
         )
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
         assertTrue(viewModel.related.value.collections.isEmpty())

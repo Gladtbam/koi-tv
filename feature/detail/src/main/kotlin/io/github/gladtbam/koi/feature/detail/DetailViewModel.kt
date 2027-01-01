@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RefreshCause
 import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.TrackOrders
 import io.github.gladtbam.koi.core.data.UserDataActions
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
@@ -51,6 +52,7 @@ class DetailViewModel @AssistedInject constructor(
     localSubtitles: LocalSubtitles,
     versionChooser: VersionChooser,
     rewatches: Rewatches,
+    trackOrders: TrackOrders,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -65,6 +67,7 @@ class DetailViewModel @AssistedInject constructor(
         playbackSettings,
         localSubtitles,
         versionChooser,
+        trackOrders,
         viewModelScope,
         applicationScope,
     )

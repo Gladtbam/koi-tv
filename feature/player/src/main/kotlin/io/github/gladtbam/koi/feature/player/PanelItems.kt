@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.LocalTextStyle
@@ -26,6 +28,7 @@ import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.ui.ActionListItem
+import io.github.gladtbam.koi.core.ui.SwitchListItem
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.joinWithDot
@@ -83,6 +86,7 @@ internal fun AdjustItem(
     value: String,
     onAdjust: ((direction: Int, repeats: Int) -> Unit)?,
     onReset: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     ActionListItem(
         onClick = onReset,
@@ -109,7 +113,7 @@ internal fun AdjustItem(
                 }
             }
         },
-        modifier = Modifier.spokenState(value).onPreviewKeyEvent { event ->
+        modifier = modifier.spokenState(value).onPreviewKeyEvent { event ->
             val direction = when (event.key) {
                 Key.DirectionLeft -> -1
                 Key.DirectionRight -> 1
@@ -119,6 +123,30 @@ internal fun AdjustItem(
             // 左右键都留在这一行，不让焦点移走
             true
         },
+    )
+}
+
+/** 面板里的开关，按确认键切换，改了马上生效，也记进设置。 */
+@Composable
+internal fun PanelSwitchItem(checked: Boolean, title: String, hint: String, onChange: (Boolean) -> Unit) {
+    SwitchListItem(
+        checked = checked,
+        onClick = { onChange(!checked) },
+        headlineContent = { Text(title, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+        supportingContent = { Text(hint, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+    )
+}
+
+/** 面板最下面的一段说明。 */
+internal fun LazyListScope.noteItem(text: Int) = item(key = "note") { PanelNote(stringResource(text)) }
+
+@Composable
+internal fun PanelNote(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }
 

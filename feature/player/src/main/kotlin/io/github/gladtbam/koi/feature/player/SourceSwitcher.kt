@@ -6,7 +6,6 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerVideo
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VideoDecoding
-import io.github.gladtbam.koi.player.engine.TrackMatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -167,12 +166,7 @@ internal class SourceSwitcher(
                 videoDecoding = playing.videoDecoding,
                 quality = plans.currentQuality,
                 autoQuality = plans.loweredForBandwidth,
-                audioOptions = audioOptions(
-                    playing.version,
-                    tracks.match,
-                    stage.isServerStream,
-                    plans.canSwitchViaServer,
-                ),
+                audioOptions = playing.audioOptions(tracks.match, stage.isServerStream, plans.canSwitchViaServer),
                 qualityOptions = plans.qualityOptions(playing.version),
                 transcodeAllowed = !playing.serverRefused,
             )

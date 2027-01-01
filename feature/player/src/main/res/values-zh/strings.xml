@@ -112,6 +112,8 @@
     <string name="player_speed">播放速度</string>
     <string name="player_speed_normal">正常</string>
     <string name="player_speed_value">%1$s×</string>
+    <string name="player_speed_hint">按左、右键每次调 0.1 倍</string>
+    <string name="player_speed_hint_reset">按左、右键每次调 0.1 倍，确认键恢复正常</string>
     <string name="player_speed_note">这次观看内有效。变速时，原本直接交给功放的杜比、DTS 音频改由本机解码。</string>
     <string name="player_speed_locked">一起看时不能改变播放速度</string>
     <string name="player_output">声音输出</string>
@@ -196,6 +198,9 @@
     <string name="player_frame_step_locked">一起看时不能逐帧查看</string>
     <string name="player_screenshot">截图</string>
     <string name="player_screenshot_detail">保存当前画面和字幕</string>
+    <string name="player_screenshot_detail_no_subtitles">保存当前画面，不带字幕</string>
+    <string name="player_screenshot_subtitles">截图带字幕</string>
+    <string name="player_screenshot_subtitles_hint">关闭后只保存画面</string>
     <string name="player_screenshot_saved">已截图，可在“更多”中用手机查看</string>
     <string name="player_screenshot_refused">系统不允许截取此画面</string>
     <string name="player_screenshot_failed">截图失败</string>

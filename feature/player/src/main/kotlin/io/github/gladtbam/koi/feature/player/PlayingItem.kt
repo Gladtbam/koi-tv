@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import io.github.gladtbam.koi.core.data.TrackOrder
 import io.github.gladtbam.koi.core.data.subtitles.ItemSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
@@ -30,6 +31,8 @@ internal class PlayingItem(
     var version: MediaVersion,
     /** 从手机传来的、这一集能用的字幕。 */
     localSubtitles: ItemSubtitles = ItemSubtitles.EMPTY,
+    /** 音轨和字幕的列表怎么排。 */
+    val trackOrder: TrackOrder = TrackOrder.AS_IN_FILE,
     /** 没有为这一集单独选过时会用的字幕：删掉正在用的那条传来的字幕后换成它。 */
     val automaticSubtitle: Int? = null,
     /** 画面比例，按剧记住。 */

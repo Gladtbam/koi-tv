@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.feature.player
 
-import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.player.engine.PlayerTrack
 import io.github.gladtbam.koi.player.engine.TrackLayout
@@ -101,13 +100,13 @@ internal class SelectedTracks(
 
     /** 播放器读出了轨道，或者选中的变了。[tracks] 里第二条字幕不能标成选中。 */
     fun onTracks(tracks: List<PlayerTrack>) {
-        val version = stage.playing?.version ?: return
+        val playing = stage.playing ?: return
         val layout = if (stage.isServerStream) {
             TrackLayout.ServerStream(stage.source?.audioIndex)
         } else {
             TrackLayout.OriginalFile
         }
-        match = TrackMatcher.match(version, tracks, layout)
+        match = TrackMatcher.match(playing.version, tracks, layout)
         if (!applied) {
             applied = true
             applyAudio(wanted.audio)
@@ -117,8 +116,8 @@ internal class SelectedTracks(
         val before = stage.ready
         stage.update {
             it.copy(
-                audioOptions = audioOptions(version),
-                subtitleOptions = subtitleOptions(version, match),
+                audioOptions = audioOptions(playing),
+                subtitleOptions = playing.subtitleOptions(match),
                 selectedAudio = selectedAudio(match),
                 selectedSubtitle = selectedSubtitle(match),
             )
@@ -138,8 +137,8 @@ internal class SelectedTracks(
     private fun isAnother(before: SubtitleTrack?, after: SubtitleTrack?) =
         before != null && after != null && before != after
 
-    fun audioOptions(version: MediaVersion): List<AudioOption> =
-        audioOptions(version, match, stage.isServerStream, canSwitchViaServer())
+    fun audioOptions(playing: PlayingItem): List<AudioOption> =
+        playing.audioOptions(match, stage.isServerStream, canSwitchViaServer())
 
     /** 用户选了字幕，按剧记下。[index] 为 null 时关闭字幕。关掉字幕、或者换成了第二条那条时，第二条也关掉。 */
     fun selectSubtitle(index: Int?) {

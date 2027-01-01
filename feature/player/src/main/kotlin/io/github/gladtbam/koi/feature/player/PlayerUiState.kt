@@ -5,7 +5,6 @@ import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.AudioDelays
-import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -22,7 +21,6 @@ import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTiming
-import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.VideoDecoding
@@ -30,10 +28,6 @@ import io.github.gladtbam.koi.player.engine.DecodingAbility
 import io.github.gladtbam.koi.player.engine.PlaybackAdjustments
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TranscodeReason
-import io.github.gladtbam.koi.player.engine.playerOnlyAudio
-import io.github.gladtbam.koi.player.engine.playerOnlySubtitles
-import io.github.gladtbam.koi.player.engine.toAudioTrack
-import io.github.gladtbam.koi.player.engine.toSubtitleTrack
 import kotlinx.coroutines.CompletableDeferred
 
 sealed interface PlayerUiState {
@@ -206,12 +200,6 @@ sealed interface PlayerUiState {
 internal fun hasNoPlayableAudio(options: List<AudioOption>): Boolean =
     options.isNotEmpty() && options.none { it.available }
 
-/**
- * 轨道面板里的一条音轨。[available] 为 false 表示选不了：设备不能解码，服务器也不能转码。
- * [viaServer] 为 true 时选了要请服务器转码，从当前位置重新开始加载。
- */
-data class AudioOption(val track: AudioTrack, val available: Boolean, val viaServer: Boolean = false)
-
 /** 服务器转出来的流：[remux] 为 true 时视频和音频都原样复制、只换了容器，[reason] 是原文件为什么不能直接播放。 */
 data class ServerStreamInfo(val remux: Boolean, val reason: TranscodeReason)
 
@@ -266,8 +254,6 @@ class DisplayModeRequest internal constructor(internal val target: DisplayTarget
         this.result.complete(result)
     }
 }
-
-data class SubtitleOption(val track: SubtitleTrack, val available: Boolean)
 
 /** 当前字幕该用的地区字形；没有字幕或判断不出来时为 null。 */
 internal fun PlayerUiState.Ready.subtitleVariant(): CjkVariant? =
@@ -335,34 +321,6 @@ private val NETWORK_ERROR_CODES = setOf(
     PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
     PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED,
 )
-
-/**
- * [serverStream] 为 true 时播的是服务器转出来的流，里面只有一条音轨，换别的都要请服务器重新转。
- * 直接播放时，设备能解的直接切换；解不了的和外挂的，[viaServer] 时请服务器转。
- */
-internal fun audioOptions(
-    version: MediaVersion,
-    match: TrackMatch,
-    serverStream: Boolean,
-    viaServer: Boolean,
-): List<AudioOption> = version.audioTracks.map { track ->
-    val inStream = match.audio[track.index]?.supported == true
-    when {
-        serverStream -> AudioOption(track, available = true)
-        inStream -> AudioOption(track, available = true)
-        viaServer -> AudioOption(track, available = true, viaServer = true)
-        else -> AudioOption(track, available = false)
-    }
-} + match.playerOnlyAudio().map { (index, track) ->
-    // 服务器不知道这条音轨，没法转码
-    AudioOption(track.toAudioTrack(index), available = track.supported)
-}
-
-internal fun subtitleOptions(version: MediaVersion, match: TrackMatch): List<SubtitleOption> =
-    version.subtitleTracks.map { SubtitleOption(it, available = match.subtitles[it.index]?.supported == true) } +
-        match.playerOnlySubtitles().map { (index, track) ->
-            SubtitleOption(track.toSubtitleTrack(index), available = track.supported)
-        }
 
 /** 发给服务器的轨道序号：只有播放器读到的轨道、从手机传来的字幕服务器不认识（序号是负数），不发。 */
 internal fun Int?.forServer(): Int? = this?.takeIf { it >= 0 }

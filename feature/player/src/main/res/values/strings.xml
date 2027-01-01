@@ -113,6 +113,8 @@
     <string name="player_speed">Speed</string>
     <string name="player_speed_normal">Normal</string>
     <string name="player_speed_value">%1$s×</string>
+    <string name="player_speed_hint">Press Left or Right to change it by 0.1×</string>
+    <string name="player_speed_hint_reset">Press Left or Right to change it by 0.1×, OK for normal speed</string>
     <string name="player_speed_note">For the rest of this viewing. Dolby and DTS audio normally sent to the receiver is decoded on this device while the speed is changed.</string>
     <string name="player_speed_locked">Speed can\'t be changed while watching together</string>
     <string name="player_output">Sound output</string>
@@ -197,6 +199,9 @@
     <string name="player_frame_step_locked">Frame by frame isn\'t available while watching together</string>
     <string name="player_screenshot">Take a screenshot</string>
     <string name="player_screenshot_detail">Saves the picture with its subtitles</string>
+    <string name="player_screenshot_detail_no_subtitles">Saves the picture without subtitles</string>
+    <string name="player_screenshot_subtitles">Subtitles in screenshots</string>
+    <string name="player_screenshot_subtitles_hint">Turn off to save only the picture</string>
     <string name="player_screenshot_saved">Screenshot saved. View it on your phone from More</string>
     <string name="player_screenshot_refused">This picture can\'t be captured</string>
     <string name="player_screenshot_failed">Couldn\'t save the screenshot</string>

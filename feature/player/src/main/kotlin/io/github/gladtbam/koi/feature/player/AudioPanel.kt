@@ -10,14 +10,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.LocalTextStyle
-import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.SoundOutputKind
 import io.github.gladtbam.koi.core.model.StereoSide
-import io.github.gladtbam.koi.core.ui.SwitchListItem
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.dialogueBoostText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -89,7 +85,7 @@ internal fun AudioPanel(
             item(key = "dialogue-boost") { DialogueBoostItem(state.dialogueBoost, passthrough, onDialogueBoostChange) }
         }
         item(key = "volume-leveling") {
-            AudioSwitchItem(
+            PanelSwitchItem(
                 checked = state.volumeLeveling,
                 title = stringResource(R.string.player_volume_leveling),
                 hint = stringResource(
@@ -103,7 +99,7 @@ internal fun AudioPanel(
             )
         }
         item(key = "night-mode") {
-            AudioSwitchItem(
+            PanelSwitchItem(
                 checked = state.nightMode,
                 title = stringResource(R.string.player_night_mode),
                 hint = stringResource(
@@ -221,17 +217,6 @@ private fun stereoSideText(side: StereoSide): String = stringResource(
         StereoSide.RIGHT -> R.string.player_stereo_side_right
     },
 )
-
-/** 改声音的开关，按确认键切换，改了马上生效，也记进设置。 */
-@Composable
-private fun AudioSwitchItem(checked: Boolean, title: String, hint: String, onChange: (Boolean) -> Unit) {
-    SwitchListItem(
-        checked = checked,
-        onClick = { onChange(!checked) },
-        headlineContent = { Text(title, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
-        supportingContent = { Text(hint, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
-    )
-}
 
 /** 选输出设备时写的名字，和 [soundOutputText] 不同的是单独成词，不是句子里的一部分。 */
 @Composable

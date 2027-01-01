@@ -2,6 +2,8 @@ package io.github.gladtbam.koi
 
 import android.content.BroadcastReceiver
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
@@ -25,6 +27,7 @@ import io.github.gladtbam.koi.feature.login.R as LoginR
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.settings.R as SettingsR
+import java.io.File
 import kotlinx.coroutines.runBlocking
 
 /** 装在设备上的整个 Koi，连着 [server]。 */
@@ -85,6 +88,20 @@ internal class KoiUnderTest {
 
     /** 改设置，要先 [open]；下次 [open] 时恢复默认。 */
     fun change(transform: (PlaybackSettings) -> PlaybackSettings) = runBlocking { settings.update(transform) }
+
+    /** 按 [key] 截一张图，返回截到的。这个键要先在设置里设成截图。 */
+    fun takeScreenshot(key: Int): FilmPicture {
+        val folder = File(context.cacheDir, "screenshots")
+        folder.deleteRecursively()
+        viewer.press(key)
+        var picture: Bitmap? = null
+        // 文件先写好再改名，但刚列出来时还是可能没写完
+        viewer.waitUntil("存下一张截图") {
+            picture = folder.listFiles()?.singleOrNull()?.let { BitmapFactory.decodeFile(it.path) }
+            picture != null
+        }
+        return checkNotNull(picture).filmPicture()
+    }
 
     /**
      * 正在播放时拔掉耳机。模拟器插不了耳机，系统的这条广播也不许应用自己发，所以直接交给播放页登记的那个接收器

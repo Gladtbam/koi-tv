@@ -27,6 +27,8 @@ internal fun cjkVariantOf(language: String?, title: String?): CjkVariant? {
     val titleText = title?.lowercase().orEmpty()
     val titleTokens = titleText.split(NON_LATIN_ALNUM).filterTo(HashSet()) { it.isNotEmpty() }
     chineseVariantOfTitle(titleText, titleTokens)?.let { return it }
+    // 流媒体的片源常常只写地区。别的语言的标题里也可能有地名，只在知道是中文时看
+    if (primary in CHINESE_CODES) chineseRegionOfTitle(titleText)?.let { return it }
     when (primary) {
         "ja", "jpn" -> return CjkVariant.JP
         "ko", "kor" -> return CjkVariant.KR
@@ -65,6 +67,12 @@ private fun chineseVariantOfTitle(text: String, tokens: Set<String>): CjkVariant
         simplified && !traditional -> CjkVariant.SC
         else -> null
     }
+}
+
+private fun chineseRegionOfTitle(text: String): CjkVariant? = when {
+    "hong kong" in text || "香港" in text -> CjkVariant.HK
+    "taiwan" in text || "台湾" in text || "臺灣" in text || "台灣" in text -> CjkVariant.TC
+    else -> null
 }
 
 /** 粤语（yue）也算中文，只是后面不会带 Hans、Hant。 */

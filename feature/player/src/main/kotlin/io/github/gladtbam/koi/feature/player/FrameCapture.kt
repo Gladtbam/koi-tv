@@ -34,8 +34,8 @@ sealed interface Captured {
 
 /** 播放页上能截的画面。 */
 fun interface FrameSource {
-    /** 截现在的画面，连同字幕，不含控制栏和面板。图最大 [maxPixels] 个像素。在主线程上调用。 */
-    suspend fun capture(maxPixels: Int): Captured
+    /** 截现在的画面，要时（[subtitles]）连同字幕，不含控制栏和面板。图最大 [maxPixels] 个像素。在主线程上调用。 */
+    suspend fun capture(maxPixels: Int, subtitles: Boolean): Captured
 }
 
 /** 画面和字幕各在哪个 View 上，由 [VideoLayer] 登记。 */
@@ -108,15 +108,15 @@ internal class FrameCapture(
     private val brightnessPercent: () -> Int,
 ) : FrameSource {
 
-    override suspend fun capture(maxPixels: Int): Captured = try {
-        copy(maxPixels) ?: Captured.Refused
+    override suspend fun capture(maxPixels: Int, subtitles: Boolean): Captured = try {
+        copy(maxPixels, subtitles) ?: Captured.Refused
     } catch (e: OutOfMemoryError) {
         Log.w(TAG, "截图时内存不够", e)
         Captured.OutOfMemory
     }
 
-    private suspend fun copy(maxPixels: Int): Captured? {
-        val libass = views.libass as? SurfaceView
+    private suspend fun copy(maxPixels: Int, subtitles: Boolean): Captured? {
+        val libass = (views.libass as? SurfaceView)?.takeIf { subtitles }
         val video = root.videoSurface(views) ?: return null
         val videoBounds = video.bounds()
         val libassBounds = libass?.bounds()
@@ -126,7 +126,7 @@ internal class FrameCapture(
             video = videoBounds,
             videoWidth = videoWidth(),
             // libass 的字幕层平时和画面看得见的部分一样大，字幕放进黑边时才更高
-            wholeScreen = views.subtitlesOnWholeScreen || (
+            wholeScreen = (subtitles && views.subtitlesOnWholeScreen) || (
                 libassBounds != null && libassBounds.bottom > minOf(
                     videoBounds.bottom,
                     screen.height,
@@ -154,7 +154,7 @@ internal class FrameCapture(
                 }
             }
             if (libass != null && libassBounds != null) drawLibass(canvas, libass, layout.scaled(libassBounds))
-            drawCues(canvas, layout)
+            if (subtitles) drawCues(canvas, layout)
             done = true
             return Captured.Picture(result)
         } finally {

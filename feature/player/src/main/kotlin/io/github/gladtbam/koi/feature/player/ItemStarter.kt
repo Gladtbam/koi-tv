@@ -82,8 +82,8 @@ internal class ItemStarter(
         current.start(playing, startPosition, preloaded = item.video)
         val ready = prepared.startingState(detail, item.request).copy(
             wantsToPlay = playPause.wantsToPlay,
-            audioOptions = tracks.audioOptions(version),
-            subtitleOptions = subtitleOptions(version, tracks.match),
+            audioOptions = tracks.audioOptions(playing),
+            subtitleOptions = playing.subtitleOptions(tracks.match),
             serverStream = choice.serverStream,
             contentFrameRate = displayTarget?.frameRate,
             trickplay = extras.trickplay,
