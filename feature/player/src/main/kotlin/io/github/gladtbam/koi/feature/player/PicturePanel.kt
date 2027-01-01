@@ -18,6 +18,8 @@ import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackListItem
+import io.github.gladtbam.koi.core.ui.pictureSizeText
+import io.github.gladtbam.koi.core.ui.videoDecodingText
 import io.github.gladtbam.koi.player.engine.DecodingAbility
 import kotlin.math.roundToInt
 
@@ -37,11 +39,11 @@ internal fun PicturePanel(
     val selectedFocus = remember { FocusRequester() }
     FocusOnOpen(selectedFocus)
     PanelColumn(stringResource(UiR.string.ui_control_picture), modifier) {
-        item(key = "size-title") { SectionTitle(stringResource(R.string.player_picture_size)) }
+        item(key = "size-title") { SectionTitle(stringResource(UiR.string.ui_picture_size)) }
         items(PictureSize.entries, key = { it }) { size ->
             val selected = size == state.pictureSize
             TrackListItem(
-                headline = stringResource(size.label()),
+                headline = stringResource(pictureSizeText(size)),
                 supporting = if (size == PictureSize.TRIM && selected) {
                     blackBars.text()
                 } else {
@@ -72,10 +74,10 @@ internal fun PicturePanel(
                 onReset = { onBrightnessChange(PictureBrightness.DEFAULT_PERCENT) },
             )
         }
-        item(key = "decoding-title") { SectionTitle(stringResource(R.string.player_video_decoding)) }
+        item(key = "decoding-title") { SectionTitle(stringResource(UiR.string.ui_video_decoding)) }
         items(VideoDecoding.entries, key = { it }) { decoding ->
             TrackListItem(
-                headline = stringResource(decoding.label()),
+                headline = stringResource(videoDecodingText(decoding)),
                 supporting = stringResource(state.decodingDetail(decoding)),
                 selected = decoding == state.selectedDecoding,
                 onClick = { onSelectDecoding(decoding) },
@@ -91,14 +93,6 @@ internal fun PicturePanel(
             )
         }
     }
-}
-
-internal fun PictureSize.label(): Int = when (this) {
-    PictureSize.ORIGINAL -> R.string.player_picture_size_original
-    PictureSize.TRIM -> R.string.player_picture_size_trim
-    PictureSize.FILL -> R.string.player_picture_size_fill
-    PictureSize.ZOOM -> R.string.player_picture_size_zoom
-    PictureSize.STRETCH -> R.string.player_picture_size_stretch
 }
 
 /** 选了“去掉黑边”时，告诉用户量出来的结果。 */
@@ -122,12 +116,6 @@ private fun PictureSize.detail(): Int = when (this) {
     PictureSize.FILL -> R.string.player_picture_size_fill_detail
     PictureSize.ZOOM -> R.string.player_picture_size_zoom_detail
     PictureSize.STRETCH -> R.string.player_picture_size_stretch_detail
-}
-
-private fun VideoDecoding.label(): Int = when (this) {
-    VideoDecoding.AUTO -> R.string.player_video_decoding_auto
-    VideoDecoding.SOFTWARE -> R.string.player_video_decoding_software
-    VideoDecoding.SERVER -> R.string.player_video_decoding_server
 }
 
 internal fun PlayerUiState.Ready.canSelect(decoding: VideoDecoding): Boolean = when (decoding) {

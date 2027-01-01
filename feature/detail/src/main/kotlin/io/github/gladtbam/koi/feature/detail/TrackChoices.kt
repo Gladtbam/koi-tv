@@ -154,6 +154,16 @@ internal class TrackChoices(
         }
     }
 
+    /** “记住的选择”里清除了几样：版本、音轨和字幕都重新自动选。 */
+    suspend fun chooseAgain(session: Session) {
+        val detail = page.playable?.detail ?: return
+        saving?.join()
+        versionPicked = false
+        trackPreference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
+        val version = versionChooser.choose(session, detail)
+        page.updatePlayable { it.withVersion(it.detail, version) }
+    }
+
     /** 各个版本里加上从手机传来的字幕，以及上次用的那条的序号。 */
     private suspend fun ItemDetail.withLocalSubtitles(session: Session): Pair<ItemDetail, Int?> {
         val local = localSubtitles.load(SubtitleItem(session.server.id, item.id))

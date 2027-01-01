@@ -59,6 +59,8 @@ internal fun PlayableContent(
     onTogglePlayed: () -> Unit,
     onMarkPlayedUpTo: () -> Unit,
     onDeleted: () -> Unit,
+    /** “记住的选择”里清除了几样。 */
+    onForgotten: () -> Unit,
     actionFailed: Boolean,
     related: RelatedItems,
     onPlayExtra: (MediaItem) -> Unit,
@@ -128,6 +130,12 @@ internal fun PlayableContent(
                                 modifier = Modifier.restorableFocus(focusMemory, "unrecorded"),
                             ) { Text(stringResource(R.string.detail_play_unrecorded)) }
                         }
+                        RememberedButton(
+                            item,
+                            playFocus,
+                            onForgotten,
+                            Modifier.restorableFocus(focusMemory, "remembered"),
+                        )
                         RefreshMetadataButton(item, Modifier.restorableFocus(focusMemory, "refresh"))
                         DeleteButton(detail, onDeleted, Modifier.restorableFocus(focusMemory, "delete"))
                     }

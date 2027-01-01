@@ -151,6 +151,22 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun `清除了记住的选择以后，版本、音轨和字幕都重新自动选`() = runTest {
+        val versions = listOf(version("1080p"), version("4k", audio = listOf(audio(7), audio(8)), defaultAudio = 8))
+        service.details["movie"] = ServerResult.Success(detail(movie, versions))
+        val viewModel = viewModel("movie")
+        val automatic = viewModel.playable()
+        viewModel.selectVersion(1 - automatic.versionIndex)
+        viewModel.selectSubtitle(null)
+        assertNull(viewModel.playable().subtitleIndex)
+
+        memory.tracks.clear()
+        memory.versions.clear()
+        viewModel.chooseTracksAgain()
+        assertEquals(automatic, viewModel.playable())
+    }
+
+    @Test
     fun `音轨和字幕默认用服务器选的`() = runTest {
         service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
         val state = viewModel("movie").playable()

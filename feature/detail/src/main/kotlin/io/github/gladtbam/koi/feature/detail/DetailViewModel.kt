@@ -107,6 +107,11 @@ class DetailViewModel @AssistedInject constructor(
     /** [index] 为 null 表示关闭字幕。 */
     fun selectSubtitle(index: Int?) = tracks.selectSubtitle(index)
 
+    /** “记住的选择”里清除了几样，版本、音轨和字幕照现在还记着的重新选。 */
+    fun chooseTracksAgain() {
+        viewModelScope.launch { page.session()?.let { tracks.chooseAgain(it) } }
+    }
+
     fun toggleFavorite() = marks.toggleFavorite()
 
     fun togglePlayed() = marks.togglePlayed()

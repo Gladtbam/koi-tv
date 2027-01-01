@@ -76,10 +76,10 @@ class PlayerFlowTest {
         koi.waitForPicture()
 
         val panel = UiR.string.ui_control_picture
-        switchSource(panel, koi.string(PlayerR.string.player_video_decoding_software), paused = false)
+        switchSource(panel, koi.string(UiR.string.ui_video_decoding_software), paused = false)
         viewer.press(KeyEvent.KEYCODE_MEDIA_PAUSE)
         // 按剧记住，最后要换回自动的
-        switchSource(panel, koi.string(PlayerR.string.player_video_decoding_auto), paused = true)
+        switchSource(panel, koi.string(UiR.string.ui_video_decoding_auto), paused = true)
         leave(EPISODE_1)
     }
 

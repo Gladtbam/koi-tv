@@ -269,10 +269,16 @@ internal object DataModule {
 
     @Provides
     @Singleton
-    fun playbackMemoryRepository(@ApplicationContext context: Context): PlaybackMemoryRepository =
-        DataStorePlaybackMemoryRepository(
-            MemoryFallbackDataStore(context.jsonStore("playback_memory.json", PlaybackMemorySerializer)),
-        )
+    fun playbackMemoryStore(@ApplicationContext context: Context): DataStore<PlaybackMemory> =
+        MemoryFallbackDataStore(context.jsonStore("playback_memory.json", PlaybackMemorySerializer))
+
+    @Provides
+    @Singleton
+    fun playbackMemoryRepository(store: DataStore<PlaybackMemory>): PlaybackMemoryRepository =
+        DataStorePlaybackMemoryRepository(store)
+
+    @Provides
+    fun rememberedChoices(store: DataStore<PlaybackMemory>): RememberedChoices = DataStoreRememberedChoices(store)
 }
 
 /**

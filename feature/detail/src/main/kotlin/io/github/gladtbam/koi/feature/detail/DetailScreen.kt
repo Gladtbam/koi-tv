@@ -94,6 +94,7 @@ fun DetailScreen(
                         onTogglePlayed = viewModel::togglePlayed,
                         onMarkPlayedUpTo = viewModel::markPlayedUpTo,
                         onDeleted = onDeleted,
+                        onForgotten = viewModel::chooseTracksAgain,
                         actionFailed = actionFailed,
                         related = related,
                         onPlayExtra = { onPlay(viewModel.extraPlayRequest(it)) },

@@ -31,6 +31,12 @@ Choose **Play without saving progress** on the details page, or hold OK on a car
 - During playback, a server administrator may still see that this TV is reading a file.
 - The audio track and subtitles you choose are still remembered for the series.
 
+## See and clear remembered choices
+
+For every series (and every movie), Koi remembers the version, audio track, subtitles, picture size, video decoding, volume boost and sound channel you chose. **Remembered choices** on the details page lists what is remembered for this title. Press an item to clear it, or clear everything with the last one. Playback then follows your settings again. The button isn't shown when nothing is remembered.
+
+How much the subtitles are moved earlier or later is remembered for each file, so you find it on the details page of the movie or of that episode, not on the series page. The loudness Koi measures to even out the volume isn't a choice, so it isn't listed or cleared.
+
 ## Skip intros and credits
 
 When playback reaches an intro, credits or a preview of the next episode, a small see-through prompt appears in the lower right corner and goes away after a few seconds. Press OK while it is showing to skip. If the server has intro and credits segments (for example, from the Intro Skipper plugin), Koi uses them. If not, it goes by chapter names (OP, ED, Opening, Ending, Preview and so on). While the player controls or a panel are open, the prompt is hidden. It comes back when you close them, if the segment is still playing.

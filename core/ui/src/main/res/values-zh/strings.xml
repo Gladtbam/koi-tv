@@ -272,4 +272,20 @@
     <string name="ui_control_jump_to_time">跳到指定时间</string>
     <string name="ui_control_chapters">章节</string>
     <string name="ui_control_info">播放信息</string>
+    <string name="ui_picture_size">画面比例</string>
+    <string name="ui_picture_size_original">原比例</string>
+    <string name="ui_picture_size_trim">去掉黑边</string>
+    <string name="ui_picture_size_fill">放大铺满</string>
+    <string name="ui_picture_size_zoom">放大 1.33 倍</string>
+    <string name="ui_picture_size_stretch">拉伸铺满</string>
+    <string name="ui_video_decoding">视频解码</string>
+    <string name="ui_video_decoding_auto">自动</string>
+    <string name="ui_video_decoding_software">软件解码</string>
+    <string name="ui_video_decoding_server">服务器转码</string>
+    <string name="ui_stereo_side">声道</string>
+    <string name="ui_stereo_side_both">左右都放</string>
+    <string name="ui_stereo_side_left">只听左声道</string>
+    <string name="ui_stereo_side_right">只听右声道</string>
+    <string name="ui_volume_boost">音量增强</string>
+    <string name="ui_volume_boost_value">+%1$d dB</string>
 </resources>

@@ -142,6 +142,12 @@ internal fun SeriesContent(
                             onSetPlayed = onSetPlayed,
                             focusMemory = focusMemory,
                         )
+                        RememberedButton(
+                            detail.item,
+                            playFocus,
+                            onForgotten = {},
+                            Modifier.restorableFocus(focusMemory, "remembered"),
+                        )
                         RefreshMetadataButton(detail.item, Modifier.restorableFocus(focusMemory, "refresh"))
                     }
                 }

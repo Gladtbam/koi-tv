@@ -345,16 +345,15 @@ internal class DataStorePlaybackMemoryRepository(
         }
     }
 
-    private fun trackKey(session: Session, group: String) = "${session.key}/$group"
-
-    private fun delayKey(session: Session, itemId: String, versionId: String) =
-        "${session.server.id}/$itemId/$versionId"
-
     private companion object {
         /** 一条几百字节，500 条也不到 0.5 MB。 */
         const val MAX_ENTRIES = 500
     }
 }
+
+internal fun trackKey(session: Session, group: String) = "${session.key}/$group"
+
+internal fun delayKey(session: Session, itemId: String, versionId: String) = "${session.server.id}/$itemId/$versionId"
 
 /** 只留最新的 [limit] 条。 */
 private inline fun <V> Map<String, V>.newest(limit: Int, crossinline updatedAt: (V) -> Long): Map<String, V> =

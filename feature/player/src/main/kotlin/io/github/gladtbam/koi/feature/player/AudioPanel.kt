@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.dialogueBoostText
+import io.github.gladtbam.koi.core.ui.stereoSideText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.SoundOutputChoice
 
@@ -132,7 +133,7 @@ private fun AudioDelayItem(delayMillis: Long, output: SoundOutput, onChange: ((L
 
 @Composable
 private fun StereoSideItem(side: StereoSide, passthrough: Boolean, onChange: (StereoSide) -> Unit) = AdjustItem(
-    title = stringResource(R.string.player_stereo_side),
+    title = stringResource(UiR.string.ui_stereo_side),
     hint = stringResource(
         when {
             passthrough -> R.string.player_stereo_side_passthrough
@@ -140,7 +141,7 @@ private fun StereoSideItem(side: StereoSide, passthrough: Boolean, onChange: (St
             else -> R.string.player_volume_boost_hint_reset
         },
     ),
-    value = stereoSideText(side),
+    value = stringResource(stereoSideText(side)),
     onAdjust = { direction, _ ->
         val sides = STEREO_SIDES
         val next = sides[(sides.indexOf(side) + direction).coerceIn(sides.indices)]
@@ -152,7 +153,7 @@ private fun StereoSideItem(side: StereoSide, passthrough: Boolean, onChange: (St
 @Composable
 private fun VolumeBoostItem(boostDb: Int, passthrough: Boolean, onStep: (Int) -> Unit, onReset: () -> Unit) =
     AdjustItem(
-        title = stringResource(R.string.player_volume_boost),
+        title = stringResource(UiR.string.ui_volume_boost),
         hint = stringResource(
             when {
                 passthrough -> R.string.player_volume_boost_passthrough
@@ -163,7 +164,7 @@ private fun VolumeBoostItem(boostDb: Int, passthrough: Boolean, onStep: (Int) ->
         value = if (boostDb == 0) {
             stringResource(R.string.player_volume_boost_off)
         } else {
-            stringResource(R.string.player_volume_boost_value, boostDb)
+            stringResource(UiR.string.ui_volume_boost_value, boostDb)
         },
         onAdjust = { direction, _ -> onStep(direction) },
         onReset = onReset,
@@ -209,15 +210,6 @@ private fun SoundOutputItem(connected: List<SoundOutput>, chosen: SoundOutput?, 
 
 /** 从左到右的顺序：按左键听左声道，按右键听右声道。 */
 private val STEREO_SIDES = listOf(StereoSide.LEFT, StereoSide.BOTH, StereoSide.RIGHT)
-
-@Composable
-private fun stereoSideText(side: StereoSide): String = stringResource(
-    when (side) {
-        StereoSide.BOTH -> R.string.player_stereo_side_both
-        StereoSide.LEFT -> R.string.player_stereo_side_left
-        StereoSide.RIGHT -> R.string.player_stereo_side_right
-    },
-)
 
 /** 选输出设备时写的名字，和 [soundOutputText] 不同的是单独成词，不是句子里的一部分。 */
 @Composable

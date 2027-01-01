@@ -279,4 +279,20 @@
     <string name="ui_control_jump_to_time">Go to time</string>
     <string name="ui_control_chapters">Chapters</string>
     <string name="ui_control_info">Playback info</string>
+    <string name="ui_picture_size">Picture size</string>
+    <string name="ui_picture_size_original">Original</string>
+    <string name="ui_picture_size_trim">Trim black bars</string>
+    <string name="ui_picture_size_fill">Fill screen</string>
+    <string name="ui_picture_size_zoom">Zoom 1.33×</string>
+    <string name="ui_picture_size_stretch">Stretch</string>
+    <string name="ui_video_decoding">Video decoding</string>
+    <string name="ui_video_decoding_auto">Automatic</string>
+    <string name="ui_video_decoding_software">Software decoding</string>
+    <string name="ui_video_decoding_server">Server transcoding</string>
+    <string name="ui_stereo_side">Channels</string>
+    <string name="ui_stereo_side_both">Both</string>
+    <string name="ui_stereo_side_left">Left only</string>
+    <string name="ui_stereo_side_right">Right only</string>
+    <string name="ui_volume_boost">Volume boost</string>
+    <string name="ui_volume_boost_value">+%1$d dB</string>
 </resources>
