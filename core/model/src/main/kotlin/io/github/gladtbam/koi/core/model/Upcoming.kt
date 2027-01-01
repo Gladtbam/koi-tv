@@ -2,7 +2,7 @@ package io.github.gladtbam.koi.core.model
 
 import java.time.LocalDate
 
-/** 即将播出的一集。服务器从元数据里知道有这一集，文件多半还没有。 */
+/** 播出日历里的一集。即将播出的是服务器从元数据里知道的，文件多半还没有。 */
 data class UpcomingEpisode(
     val item: MediaItem,
     /** 首播日期，用 [toCalendarDate] 从服务器记的时刻还原。 */

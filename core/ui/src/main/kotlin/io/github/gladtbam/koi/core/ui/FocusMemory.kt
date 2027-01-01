@@ -166,12 +166,16 @@ fun Modifier.returnFocusToLast(lastKey: MutableState<String?> = rememberSaveable
  * [replacement] 的参数和返回值都是 [restorableFocus] 的 key，按现在的内容判断：那一项还在时返回 null，
  * 说明焦点是用户自己移走的，不去动它。新的那一项可能还没排出来，[scrollTo] 先把它滚到屏幕上。
  * 列表里已经没有能获得焦点的控件时调用 [onEmpty]，由页面放到别处。
+ *
+ * 列表自己记着上次停留的是哪一项时（[returnFocusToLast]），把同一个 [lastKey] 传进来：那一项一没，
+ * 系统马上会让焦点重新进到列表里，这时就要知道该放到哪。
  */
 @Composable
 fun Modifier.refocusWhenGone(
     memory: FocusMemory,
     replacement: (gone: String) -> String?,
     scrollTo: suspend (key: String) -> Unit = {},
+    lastKey: MutableState<String?>? = null,
     onEmpty: () -> Unit = {},
 ): Modifier {
     val scope = rememberCoroutineScope()
@@ -188,6 +192,7 @@ fun Modifier.refocusWhenGone(
             if (!lost) return@onFocusChanged
             val next = memory.saved.value?.let { currentReplacement(it) } ?: return@onFocusChanged
             memory.saved.value = next
+            lastKey?.value = next
             scope.launch {
                 currentScrollTo(next)
                 // 等新的内容排好版

@@ -91,6 +91,9 @@ GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableU
 upcomingEpisodes
 GET /emby/Shows/Upcoming EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,PremiereDate&ImageTypeLimit=1&Limit=100&ParentId=1&UserId=99
 
+airedEpisodes
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=PremiereDate&IncludeItemTypes=Episode&IsMissing=false&Limit=1000&MaxPremiereDate=2027-01-01T23:59:59Z&MinPremiereDate=2026-11-12T00:00:00Z&ParentId=1&Recursive=true&SortBy=PremiereDate&SortOrder=Descending
+
 watchHistory
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,UserDataLastPlayedDate&ImageTypeLimit=1&IncludeItemTypes=Movie,Episode,Video,MusicVideo&Limit=50&Recursive=true&SortBy=DatePlayed&SortOrder=Descending&StartIndex=50
 

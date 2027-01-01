@@ -118,7 +118,7 @@ internal fun LibraryHeader(
                 AssistChip(
                     onClick = onOpenUpcoming,
                     modifier = Modifier.restorableFocus(memory = focusMemory, key = "upcoming"),
-                ) { Text(stringResource(R.string.library_upcoming)) }
+                ) { Text(stringResource(R.string.library_calendar)) }
             }
             if (wholeLibrary && kind.hasFilterOptions) {
                 AssistChip(

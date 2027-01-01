@@ -18,6 +18,7 @@ import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.server.common.FACET_PAGE_SIZE
 import io.github.gladtbam.koi.server.common.countFacets
 import io.github.gladtbam.koi.server.common.urlEncode
+import java.time.LocalDate
 
 /** 媒体库页：内容、筛选、分类、播出日历和合集。 */
 internal class EmbyBrowseLibrary(http: EmbyHttp) :
@@ -184,6 +185,37 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         )
         ServerResult.Success(
             result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.sortedBy { it.airDate },
+        )
+    }
+
+    override suspend fun airedEpisodes(
+        session: Session,
+        libraryId: String,
+        from: LocalDate,
+        to: LocalDate,
+        limit: Int,
+    ): ServerResult<List<UpcomingEpisode>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+        val result = items(
+            session,
+            "/Users/${urlEncode(session.userId)}/Items",
+            mapOf(
+                "ParentId" to libraryId,
+                "Recursive" to true,
+                "IncludeItemTypes" to "Episode",
+                "IsMissing" to false,
+                "MinPremiereDate" to "${from}T00:00:00Z",
+                "MaxPremiereDate" to "${to}T23:59:59Z",
+                "SortBy" to "PremiereDate",
+                "SortOrder" to "Descending",
+                "Limit" to limit,
+                "Fields" to "PremiereDate",
+                "EnableImages" to false,
+                "EnableUserData" to false,
+                "EnableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(
+            result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.filter { it.available },
         )
     }
 

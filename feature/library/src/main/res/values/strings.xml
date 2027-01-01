@@ -83,7 +83,11 @@
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>
     </plurals>
-    <string name="library_upcoming">Upcoming</string>
+    <string name="library_calendar">Calendar</string>
+    <!-- 播出日历的两种列法：按星期几，按日期 -->
+    <string name="library_calendar_weekly">Weekly</string>
+    <string name="library_calendar_upcoming">Upcoming</string>
+    <string name="library_calendar_weekly_empty">No series in this library had a new episode in the last three weeks.</string>
     <!-- 合集、文件夹和同类页右上角的按钮，按下加到首页成为一行，再按去掉 -->
     <string name="library_add_to_home">Add to home</string>
     <string name="library_adding_to_home">Adding to home…</string>

@@ -12,9 +12,9 @@ import io.github.gladtbam.koi.feature.detail.AfterPlayScreen
 import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.detail.PersonScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
+import io.github.gladtbam.koi.feature.library.CalendarScreen
 import io.github.gladtbam.koi.feature.library.FacetsScreen
 import io.github.gladtbam.koi.feature.library.LibraryScreen
-import io.github.gladtbam.koi.feature.library.UpcomingScreen
 import io.github.gladtbam.koi.feature.library.WatchHistoryScreen
 import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.navigation.AfterPlayKey
@@ -97,10 +97,11 @@ internal fun EntryProviderScope<NavKey>.browseEntries(
         )
     }
     entry<UpcomingKey> { key ->
-        UpcomingScreen(
+        CalendarScreen(
             libraryId = key.libraryId,
             libraryName = key.libraryName,
             onOpenItem = { backStack.openItem(it) },
+            onItemMenu = { menu.open(it) },
         )
     }
 }

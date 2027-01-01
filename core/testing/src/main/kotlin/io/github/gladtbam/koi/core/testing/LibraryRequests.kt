@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.model.PremiereQuarter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.Session
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -99,6 +100,11 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         add("filterOptions 电影" to { filterOptions(session, id(1), BrowseKind.MOVIES) })
         add("facetCounts" to { facetCounts(session, id(1), BrowseKind.TV_SHOWS) })
         add("upcomingEpisodes" to { upcomingEpisodes(session, id(1), 100) })
+        add(
+            "airedEpisodes" to {
+                airedEpisodes(session, id(1), LocalDate.of(2026, 11, 12), LocalDate.of(2027, 1, 1), 1000)
+            },
+        )
         add("watchHistory" to { watchHistory(session, 50, 50) })
         add("recentlyAdded" to { recentlyAdded(session, 200) })
         add("latestItems" to { latestItems(session, library, 16) })

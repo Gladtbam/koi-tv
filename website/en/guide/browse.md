@@ -11,7 +11,7 @@ Hold OK on a card on the home page, in a library or in search results, or on an 
 - Mark this and all earlier episodes as watched. This is useful for a series you started somewhere else and continue in Koi. Earlier seasons count too, specials don't
 - Add to or remove from favorites
 - Go to the series an episode belongs to
-- **Stop listing this show**: only on cards in **Next up**. For a series you gave up after a few episodes. The home page no longer lists its next episode. If you watch the series again later, also on a phone, it comes back by itself. This is remembered only on this TV and separately for each account
+- **Stop listing this show**: only on cards in **Next up**. For a series you gave up after a few episodes. The home page no longer lists its next episode. If you watch the series again later, also on a phone, it comes back by itself. If you removed it by mistake, list it again in **Settings → Interface → Home and sidebar → Shows no longer listed**. This is remembered only on this TV and separately for each account
 - Remove from **Continue watching**. On Emby the title is only no longer listed, and its progress is kept. Jellyfin has no such feature, so the progress is cleared as well, and the menu says so
 
 ## Play with the Play button
@@ -84,9 +84,14 @@ At the bottom of the details page of a movie or series there is a row called **G
 
 **Categories** at the top right of movie and series libraries lists all genres and studios in that library and how many titles each has. You can sort them by count or name. Choose one to list only its titles in this library. You can sort and filter them further, or press **Add to home** to make them a row on the home page.
 
-## Calendar of upcoming episodes
+## Calendar
 
-**Upcoming** in series libraries lists the episodes that air in the next 30 days, by date. Those marked **In library** can be watched already, and selecting one opens the episode. Selecting one that hasn't aired yet opens its series page. The dates come from the server's metadata. If the server has no information about a series' unaired episodes, they aren't in the calendar either.
+**Calendar** at the top right of a series library has two lists. Switch between them at the top right of the page:
+
+- **Weekly** lists the series that are currently airing by day of the week, starting with today. Below each poster you see the newest episode in your library and the day it aired. The days are worked out from the air dates of the last few episodes. Series that have ended, or that had no new episode for more than three weeks, aren't listed. Daily shows appear on every day, and a single episode that airs early or late makes no difference.
+- **Upcoming** lists the episodes that air in the next 30 days, by date.
+
+In **Upcoming**, those marked **In library** can be watched already, and selecting one opens the episode. Selecting one that hasn't aired yet opens its series page. The dates come from the server's metadata. If the server has no information about a series' unaired episodes, they aren't listed here either.
 
 ## Search
 

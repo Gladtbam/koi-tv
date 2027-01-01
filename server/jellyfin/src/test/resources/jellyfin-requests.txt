@@ -88,6 +88,9 @@ GET /Items collapseBoxSetItems=false&enableImages=false&enableTotalRecordCount=f
 upcomingEpisodes
 GET /Shows/Upcoming enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=100&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
 
+airedEpisodes
+GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Episode&isMissing=false&limit=1000&maxPremiereDate=2027-01-01T23%3A59%3A59Z&minPremiereDate=2026-11-12T00%3A00%3A00Z&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=PremiereDate&sortOrder=Descending&userId=00000000-0000-0000-0000-000000000099
+
 watchHistory
 GET /Items collapseBoxSetItems=false&enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&limit=50&recursive=true&sortBy=DatePlayed&sortOrder=Descending&startIndex=50&userId=00000000-0000-0000-0000-000000000099
 

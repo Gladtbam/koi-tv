@@ -241,10 +241,8 @@ private fun FacetGrid(
                         keys.getOrNull(focusedIndex.coerceAtMost(keys.lastIndex))
                     }
                 },
-                scrollTo = { next ->
-                    lastKey.value = next
-                    show(next)
-                },
+                scrollTo = { show(it) },
+                lastKey = lastKey,
             )
             .returnFocusToLast(lastKey),
         contentPadding = PaddingValues(

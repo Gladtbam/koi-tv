@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.Session
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 
 /** 服务器（或者中间的代理）返回的 JSON 坏了时，每个读取的接口都要返回结果，不能抛出异常：页面不接异常，应用会退出。 */
@@ -36,6 +37,9 @@ class BrokenAnswers(
         "filterOptions" to { library.filterOptions(session, ID, BrowseKind.TV_SHOWS) },
         "facetCounts" to { library.facetCounts(session, ID, BrowseKind.TV_SHOWS) },
         "upcomingEpisodes" to { library.upcomingEpisodes(session, ID, 100) },
+        "airedEpisodes" to {
+            library.airedEpisodes(session, ID, LocalDate.of(2026, 11, 12), LocalDate.of(2027, 1, 1), 1000)
+        },
         "latestItems" to { library.latestItems(session, MediaLibrary(ID, "电影", LibraryType.MOVIES, image = null), 16) },
         "recentlyAdded" to { library.recentlyAdded(session, 200) },
         "watchHistory" to { library.watchHistory(session, 0, 50) },

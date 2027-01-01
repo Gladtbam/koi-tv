@@ -8,7 +8,6 @@ import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.data.LibraryViewRepository
 import io.github.gladtbam.koi.core.data.PlaybackEvents
-import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -16,7 +15,6 @@ import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
-import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
@@ -43,10 +41,7 @@ class LibraryViewModelTest {
     private val sessions = FakeSessionRepository()
     private val playbackEvents = PlaybackEvents()
 
-    private val posterSize = object : PosterSizeSetting {
-        override val size = MutableStateFlow(PosterSize.MEDIUM)
-        override fun set(size: PosterSize) = error("测试里用不到")
-    }
+    private val posterSize = FakePosterSize()
 
     /** 存在内存里的首页布局，只有一个账号。 */
     private val homeLayout = MutableStateFlow(HomeLayout())

@@ -19,7 +19,6 @@ class FileSizeTest {
     private val limits = mapOf(
         "app" to Limits(
             exceptions = mapOf(
-                "ServerRouting.kt" to 461,
                 "KoiNavigation.kt" to 200,
             ),
         ),
@@ -43,7 +42,7 @@ class FileSizeTest {
         ),
         "core/ui" to Limits(
             exceptions = mapOf(
-                "MediaCards.kt" to 389,
+                "MediaCards.kt" to 388,
             ),
         ),
         "feature/detail" to Limits(
@@ -62,7 +61,7 @@ class FileSizeTest {
             exceptions = mapOf(
                 "FilterPanel.kt" to 328,
                 "LibraryScreen.kt" to 333,
-                "ItemGrid.kt" to 317,
+                "ItemGrid.kt" to 311,
                 "WatchHistoryScreen.kt" to 308,
                 "LibraryViewModel.kt" to 224,
             ),
@@ -100,7 +99,6 @@ class FileSizeTest {
                 "PlaybackSettingsPage.kt" to 339,
                 "FontRulesSections.kt" to 327,
                 "TextSubtitleStyleScreen.kt" to 319,
-                "HomeLayoutScreen.kt" to 312,
             ),
         ),
         "server/emby" to Limits(

@@ -42,13 +42,13 @@ import androidx.compose.ui.unit.dp
 import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.BrowseSort
-import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.LocalHeldScrolling
 import io.github.gladtbam.koi.core.ui.MediaRow
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.ThumbCard
+import io.github.gladtbam.koi.core.ui.durationText
 import io.github.gladtbam.koi.core.ui.paced
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -273,7 +273,7 @@ internal fun ItemGrid(
                         onClick = { actions.onItemClick(item) },
                         modifier = cardModifier,
                         fillWidth = true,
-                        showRuntime = sort == BrowseSort.RUNTIME,
+                        note = item.runTimeMillis?.takeIf { sort == BrowseSort.RUNTIME }?.let { durationText(it) },
                         episodesSoFar = sort != BrowseSort.YEAR,
                         onLongClick = { actions.onItemMenu(item) },
                     )
@@ -291,13 +291,6 @@ internal fun ItemGrid(
             }
         }
     }
-}
-
-/** 网格卡片的最小宽度：1080p 电视上（约 960dp 宽）海报一行 8、6、5 张，横版一行 5、4、3 张。 */
-internal fun PosterSize.gridCellMinWidth(landscape: Boolean): Dp = when (this) {
-    PosterSize.SMALL -> if (landscape) 140.dp else 84.dp
-    PosterSize.MEDIUM -> if (landscape) 180.dp else 112.dp
-    PosterSize.LARGE -> if (landscape) 230.dp else 140.dp
 }
 
 private const val EARLIER_KEY = "earlier"

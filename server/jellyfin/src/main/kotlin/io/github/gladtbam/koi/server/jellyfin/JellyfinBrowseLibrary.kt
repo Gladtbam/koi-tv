@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.server.common.FACET_PAGE_SIZE
 import io.github.gladtbam.koi.server.common.countFacets
+import java.time.LocalDate
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.get
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -193,6 +194,33 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
             api.cards(session, "/Shows/Upcoming", CARD_QUERY + mapOf("parentId" to libraryId, "limit" to limit))
         ServerResult.Success(
             result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.sortedBy { it.airDate },
+        )
+    }
+
+    override suspend fun airedEpisodes(
+        session: Session,
+        libraryId: String,
+        from: LocalDate,
+        to: LocalDate,
+        limit: Int,
+    ): ServerResult<List<UpcomingEpisode>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+        val result = api.cards(
+            session,
+            "/Items",
+            NAMES_QUERY + mapOf(
+                "parentId" to libraryId,
+                "recursive" to true,
+                "includeItemTypes" to listOf(BaseItemKind.EPISODE),
+                "isMissing" to false,
+                "minPremiereDate" to "${from}T00:00:00Z",
+                "maxPremiereDate" to "${to}T23:59:59Z",
+                "sortBy" to listOf(ItemSortBy.PREMIERE_DATE),
+                "sortOrder" to listOf(SortOrder.DESCENDING),
+                "limit" to limit,
+            ),
+        )
+        ServerResult.Success(
+            result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.filter { it.available },
         )
     }
 

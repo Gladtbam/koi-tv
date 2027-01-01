@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -138,6 +139,34 @@ class FocusTest {
         screen.compose.runOnUiThread { names = names - "乙" }
         screen.compose.waitForIdle()
         screen.assertFocused("丙")
+    }
+
+    @Test
+    fun 列表自己记着上次停在哪时_有焦点的那一项没了也到补上来的那一项() {
+        var names by mutableStateOf(listOf("甲", "乙", "丙", "丁"))
+        screen.show {
+            val memory = rememberFocusMemory()
+            val lastKey = rememberSaveable { mutableStateOf<String?>(null) }
+            RestoreFocusEffect(memory, Unit)
+            val shown = names
+            Column {
+                Card(memory, "按钮")
+                LazyColumn(
+                    Modifier
+                        .refocusWhenGone(
+                            memory,
+                            replacement = { gone -> shown.getOrNull(2).takeIf { gone !in shown && gone != "按钮" } },
+                            lastKey = lastKey,
+                        )
+                        .returnFocusToLast(lastKey),
+                ) { items(shown, key = { it }) { Card(memory, it, isDefault = it == "甲") } }
+            }
+        }
+        screen.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
+        screen.assertFocused("丙")
+        screen.compose.runOnUiThread { names = names - "丙" }
+        screen.compose.waitForIdle()
+        screen.assertFocused("丁")
     }
 
     @Composable

@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.core.model
 
+import java.time.LocalDate
+
 /**
  * 读取媒体库内容，按用处分成几部分。
  *
@@ -83,6 +85,18 @@ interface BrowseLibrary {
 
     /** 剧集库 [libraryId] 里还没播出和刚播出的单集，按首播日期从早到晚，最多 [limit] 集。没有首播日期的不算。 */
     suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>>
+
+    /**
+     * 剧集库 [libraryId] 里首播日期在 [from] 到 [to] 之间、已经有文件的单集，按首播日期从晚到早，最多 [limit] 集。
+     * 只带是哪部剧、季号、集号和日期，不带图片和观看记录，用来算每部剧星期几更新。
+     */
+    suspend fun airedEpisodes(
+        session: Session,
+        libraryId: String,
+        from: LocalDate,
+        to: LocalDate,
+        limit: Int,
+    ): ServerResult<List<UpcomingEpisode>>
 
     /** 所有媒体库里的合集，按名称排序，带卡片要用的图片。 */
     suspend fun collections(session: Session): ServerResult<List<MediaItem>>

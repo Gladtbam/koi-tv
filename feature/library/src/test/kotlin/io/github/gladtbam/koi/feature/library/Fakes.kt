@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.library
 
+import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
@@ -11,13 +12,16 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import io.github.gladtbam.koi.core.testing.unused
+import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 
 fun item(id: String, type: MediaType = MediaType.MOVIE, name: String = "条目 $id") =
     MediaItem(id = id, type = type, name = name)
@@ -135,7 +139,20 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         session: Session,
         libraryId: String,
         limit: Int,
-    ): ServerResult<List<UpcomingEpisode>> = upcoming
+    ): ServerResult<List<UpcomingEpisode>> = upcoming.also { calendarRequests += "upcoming" }
+
+    var aired: ServerResult<List<UpcomingEpisode>> = ServerResult.Success(emptyList())
+
+    /** 播出日历读过什么，按先后。 */
+    val calendarRequests = mutableListOf<String>()
+
+    override suspend fun airedEpisodes(
+        session: Session,
+        libraryId: String,
+        from: LocalDate,
+        to: LocalDate,
+        limit: Int,
+    ): ServerResult<List<UpcomingEpisode>> = aired.also { calendarRequests += "aired" }
 
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
         error("媒体库页用不到")
@@ -151,4 +168,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         error("媒体库页用不到")
 
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("媒体库页用不到")
+}
+
+class FakePosterSize : PosterSizeSetting {
+    override val size = MutableStateFlow(PosterSize.MEDIUM)
+    override fun set(size: PosterSize) = error("测试里用不到")
 }
