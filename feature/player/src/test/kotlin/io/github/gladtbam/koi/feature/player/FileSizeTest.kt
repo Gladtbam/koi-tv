@@ -20,7 +20,6 @@ class FileSizeTest {
         "PlayerUiState.kt" to 470,
         "PlayerScreen.kt" to 444,
         "OsdRows.kt" to 360,
-        "VideoLayer.kt" to 350,
         "GroupFollower.kt" to 341,
         "ItemSwitcher.kt" to 330,
         "SourceSwitcher.kt" to 304,

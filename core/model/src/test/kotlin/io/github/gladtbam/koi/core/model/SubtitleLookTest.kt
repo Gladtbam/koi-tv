@@ -18,6 +18,13 @@ class SubtitleLookTest {
     }
 
     @Test
+    fun `图形字幕最大放到一倍半`() {
+        assertEquals(150, SubtitleLook().bitmapResized(9).bitmapSizePercent)
+        assertEquals(50, SubtitleLook().bitmapResized(-9).bitmapSizePercent)
+        assertEquals(100, SubtitleLook().bitmapResized(9).assSizePercent)
+    }
+
+    @Test
     fun `亮度都在能调的范围里`() {
         val dark = SubtitleLook().brightened(hdr = true, steps = -20).brightened(hdr = false, steps = 5)
         assertEquals(20, dark.hdrBrightnessPercent)

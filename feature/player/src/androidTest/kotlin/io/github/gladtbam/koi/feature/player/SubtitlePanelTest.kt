@@ -134,6 +134,24 @@ class SubtitlePanelTest {
     }
 
     @Test
+    fun 图形字幕调的是自己的大小_ASS_和它一起显示时各有一行() {
+        state = state.copy(selectedSubtitle = 4)
+        show()
+        screen.assertFocused("蓝光组")
+        screen.node(string(R.string.player_subtitle_size)).assertDoesNotExist()
+        up(5)
+        screen.assertFocused(string(R.string.player_bitmap_subtitle_size))
+        screen.press(right, right, left)
+        assertEquals(110, state.subtitleLook.bitmapSizePercent)
+        assertEquals(100, state.subtitleLook.assSizePercent)
+
+        state = state.copy(selectedSecondarySubtitle = 2)
+        screen.compose.waitForIdle()
+        up()
+        screen.assertFocused(string(R.string.player_subtitle_size))
+    }
+
+    @Test
     fun 第二条不列出第一条_能管理字幕的账号才有在线搜索() {
         state = state.copy(remoteSubtitlesAllowed = true)
         show()

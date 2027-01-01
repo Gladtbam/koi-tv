@@ -44,7 +44,7 @@ Choose a second subtitle in the subtitle panel to show two at the same time, for
 
 ## Subtitle size and brightness
 
-Adjust them in the subtitle panel. Left and Right change the value by 10%, and OK resets it. Size goes from 50% to 200% and only applies to dialogue in ASS subtitles. Signs, notes and other text placed at a spot in the picture keep their size, so that they stay lined up. For SRT and other text subtitles, change the size in **Settings → Subtitles → Text subtitle style**. Brightness goes down to 20%. Lower it when white text is too bright in HDR videos. Koi remembers the brightness for HDR videos and for other videos separately, and switches between them by itself. HDR videos that are converted to SDR use the one for other videos. Size and brightness are not remembered per show.
+Adjust them in the subtitle panel. Left and Right change the value by 10%, and OK resets it. Size goes from 50% to 200% and only applies to dialogue in ASS subtitles. Signs, notes and other text placed at a spot in the picture keep their size, so that they stay lined up. PGS, VobSub and other image subtitles have their own setting, **Image subtitle size**, from 50% to 150%. They are pictures, so they look softer the larger you make them, and signs change size too. For SRT and other text subtitles, change the size in **Settings → Subtitles → Text subtitle style**. Brightness goes down to 20%. Lower it when white text is too bright in HDR videos. Koi remembers the brightness for HDR videos and for other videos separately, and switches between them by itself. HDR videos that are converted to SDR use the one for other videos. Size and brightness are not remembered per show.
 
 ## Dialogue in the lower black bar
 

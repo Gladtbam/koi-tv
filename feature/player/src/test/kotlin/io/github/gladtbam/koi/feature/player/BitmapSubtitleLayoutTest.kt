@@ -78,4 +78,70 @@ class BitmapSubtitleLayoutTest {
 
         assertPlacement(Placement(left = 320f / 2560, top = 0.5f, width = 1920f / 2560, height = 0.1f), fitted)
     }
+
+    private fun bottom(placement: Placement) = placement.top + placement.height
+
+    @Test
+    fun `放大后居中的还居中，贴近哪边还贴近哪边，不出画面`() {
+        val dialogue = Placement(left = 0.3f, top = 0.86f, width = 0.4f, height = 0.08f)
+        val sign = Placement(left = 0.02f, top = 0.05f, width = 0.2f, height = 0.06f)
+
+        val (larger, sideSign) = BitmapSubtitleLayout.resize(listOf(dialogue, sign), 1.5f)
+
+        assertEquals(0.6f, larger.width, 1e-4f)
+        assertEquals(0.12f, larger.height, 1e-4f)
+        assertEquals(0.5f, larger.left + larger.width / 2, 1e-4f)
+        // 底边几乎不动，往上长
+        assertEquals(bottom(dialogue), bottom(larger), 0.01f)
+        assertTrue(bottom(larger) <= 1f)
+        assertEquals(0.3f, sideSign.width, 1e-4f)
+        assertEquals(0.02f, sideSign.left, 0.01f)
+        assertTrue(sideSign.top in 0f..0.05f)
+    }
+
+    @Test
+    fun `缩小后也靠着原来的地方`() {
+        val dialogue = Placement(left = 0.3f, top = 0.86f, width = 0.4f, height = 0.08f)
+        val smaller = BitmapSubtitleLayout.resize(listOf(dialogue), 0.5f).single()
+
+        assertEquals(0.2f, smaller.width, 1e-4f)
+        assertEquals(0.5f, smaller.left + smaller.width / 2, 1e-4f)
+        assertEquals(bottom(dialogue), bottom(smaller), 0.01f)
+    }
+
+    @Test
+    fun `上下两行各一张图片时，放大后不叠在一起`() {
+        val upper = Placement(left = 0.35f, top = 0.78f, width = 0.3f, height = 0.07f)
+        val lower = Placement(left = 0.3f, top = 0.86f, width = 0.4f, height = 0.07f)
+
+        val (first, second) = BitmapSubtitleLayout.resize(listOf(upper, lower), 1.5f)
+
+        assertTrue(bottom(first) <= second.top)
+        assertEquals(0.01f * 1.5f, second.top - bottom(first), 1e-4f)
+        assertEquals(0.45f, first.width, 1e-4f)
+        assertEquals(0.5f, first.left + first.width / 2, 1e-4f)
+        assertTrue(bottom(second) <= 1f)
+    }
+
+    @Test
+    fun `很宽的最多放到和画面一样宽，比例不变`() {
+        val wide = Placement(left = 0.1f, top = 0.8f, width = 0.8f, height = 0.1f)
+        val larger = BitmapSubtitleLayout.resize(listOf(wide), 1.5f).single()
+
+        assertPlacement(Placement(left = 0f, top = larger.top, width = 1f, height = 0.125f), larger)
+        // 整个画面那么大的一张动不了
+        val full = Placement(left = 0f, top = 0f, width = 1f, height = 1f)
+        assertPlacement(full, BitmapSubtitleLayout.resize(listOf(full), 1.5f).single())
+    }
+
+    @Test
+    fun `原来就叠着的两张合在一起变，相对位置不变`() {
+        val back = Placement(left = 0.3f, top = 0.8f, width = 0.4f, height = 0.1f)
+        val front = Placement(left = 0.35f, top = 0.82f, width = 0.1f, height = 0.05f)
+
+        val (larger, inside) = BitmapSubtitleLayout.resize(listOf(back, front), 1.25f)
+
+        assertEquals(0.05f * 1.25f, inside.left - larger.left, 1e-4f)
+        assertEquals(0.02f * 1.25f, inside.top - larger.top, 1e-4f)
+    }
 }

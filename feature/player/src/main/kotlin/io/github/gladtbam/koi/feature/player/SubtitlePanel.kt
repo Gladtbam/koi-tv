@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.ui.TrackListItem
+import io.github.gladtbam.koi.core.ui.isBitmapSubtitle
 import io.github.gladtbam.koi.core.ui.isStyledSubtitle
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
@@ -39,15 +40,17 @@ internal fun SubtitlePanel(
     val firstFocus = remember { FocusRequester() }
     FocusOnOpen(selectedFocus, firstFocus)
     val unavailable = stringResource(R.string.player_track_unavailable)
-    // 大小只对 libass 画的 ASS 起作用，第二条是 ASS 时也算
-    val styled = state.subtitleOptions.any {
-        (it.track.index == state.selectedSubtitle || it.track.index == state.selectedSecondarySubtitle) &&
-            isStyledSubtitle(it.track.codec)
-    }
-    // 当前字幕前面有标题、字幕时间、越播越偏、大小（ASS 才有）、亮度、关闭字幕几行
+    // 大小只对 libass 画的 ASS 和图形字幕起作用，各调各的；第二条是时也算
+    val shownCodecs = state.subtitleOptions
+        .filter { it.track.index == state.selectedSubtitle || it.track.index == state.selectedSecondarySubtitle }
+        .map { it.track.codec }
+    val styled = shownCodecs.any(::isStyledSubtitle)
+    val bitmap = shownCodecs.any(::isBitmapSubtitle)
+    // 当前字幕前面有标题、字幕时间、越播越偏、大小（ASS 和图形字幕才有）、亮度、关闭字幕几行
     val listState =
         rememberPanelListState(
-            (if (styled) 6 else 5) + state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle },
+            5 + listOf(styled, bitmap).count { it } +
+                state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle },
         )
 
     PanelColumn(
@@ -64,6 +67,9 @@ internal fun SubtitlePanel(
             }
             if (styled) {
                 item(key = "subtitle-size") { SubtitleSizeItem(state.subtitleLook, onSubtitleLookChange) }
+            }
+            if (bitmap) {
+                item(key = "bitmap-size") { BitmapSizeItem(state.subtitleLook, onSubtitleLookChange) }
             }
             item(key = "subtitle-brightness") {
                 SubtitleBrightnessItem(state.subtitleLook, showsHdr, onSubtitleLookChange)
@@ -167,6 +173,21 @@ private fun SubtitleSizeItem(look: SubtitleLook, onChange: ((SubtitleLook) -> Su
     value = stringResource(R.string.player_percent_value, look.assSizePercent),
     onAdjust = { direction, _ -> onChange { it.resized(direction) } },
     onReset = { onChange { it.copy(assSizePercent = SubtitleLook.DEFAULT_PERCENT) } },
+)
+
+@Composable
+private fun BitmapSizeItem(look: SubtitleLook, onChange: ((SubtitleLook) -> SubtitleLook) -> Unit) = AdjustItem(
+    title = stringResource(R.string.player_bitmap_subtitle_size),
+    hint = stringResource(
+        if (look.bitmapSizePercent == SubtitleLook.DEFAULT_PERCENT) {
+            R.string.player_bitmap_subtitle_size_hint
+        } else {
+            R.string.player_bitmap_subtitle_size_hint_reset
+        },
+    ),
+    value = stringResource(R.string.player_percent_value, look.bitmapSizePercent),
+    onAdjust = { direction, _ -> onChange { it.bitmapResized(direction) } },
+    onReset = { onChange { it.copy(bitmapSizePercent = SubtitleLook.DEFAULT_PERCENT) } },
 )
 
 /** 字幕的亮度，HDR 画面（[hdr]）和普通画面分开记。 */

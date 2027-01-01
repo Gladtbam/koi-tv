@@ -35,6 +35,9 @@
     <string name="player_subtitle_size">Subtitle size</string>
     <string name="player_subtitle_size_hint">Left for smaller, right for larger</string>
     <string name="player_subtitle_size_hint_reset">Positioned effects keep their size, OK to reset</string>
+    <string name="player_bitmap_subtitle_size">Image subtitle size</string>
+    <string name="player_bitmap_subtitle_size_hint">Left for smaller, right for larger, signs included</string>
+    <string name="player_bitmap_subtitle_size_hint_reset">Larger sizes look softer, OK to reset</string>
     <string name="player_subtitle_brightness">Subtitle brightness</string>
     <string name="player_subtitle_brightness_hint">Left for dimmer, right for brighter</string>
     <string name="player_subtitle_brightness_hint_reset">Left for dimmer, right for brighter, OK to reset</string>

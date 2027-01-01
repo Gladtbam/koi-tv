@@ -84,6 +84,9 @@ fun subtitleFormatLabel(codec: String?): String? = when (val c = codec?.lowercas
 fun isStyledSubtitle(codec: String?): Boolean =
     codec.equals("ass", ignoreCase = true) || codec.equals("ssa", ignoreCase = true)
 
+/** 是不是图形字幕：每句是一张图片，由界面画。 */
+fun isBitmapSubtitle(codec: String?): Boolean = subtitleFormatLabel(codec) in setOf("PGS", "VobSub", "DVB")
+
 /**
  * 把媒体文件里的语言代码转成 [displayLocale] 下的语言名，比如 jpn → 日语，zh-Hant → 繁体中文，zh-TW → 中文（台湾）。
  * 代码怎么认见 [languageLocale]；认不出的代码原样返回。

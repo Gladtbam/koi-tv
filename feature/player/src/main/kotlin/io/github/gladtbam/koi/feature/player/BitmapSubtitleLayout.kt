@@ -58,6 +58,71 @@ internal object BitmapSubtitleLayout {
         )
     }
 
+    /**
+     * 同时显示的几张图片放大或缩小到 [scale] 倍。各自靠着原来的地方变：贴近哪边就还贴近哪边，居中的还居中，不会出画面。
+     * 原来就叠着的，或者放大后会叠在一起的（比如上下两行各一张），合在一起变，行距跟着变大。
+     */
+    fun resize(images: List<Placement>, scale: Float): List<Placement> {
+        if (scale == 1f || images.isEmpty()) return images
+        var groups = images.indices.map { listOf(it) }
+        while (true) {
+            val boxes = groups.map { group -> bounds(group.map(images::get)) }
+            val resized = boxes.map { it.resized(scale) }
+            val pair = groups.indices.firstNotNullOfOrNull { a ->
+                (a + 1..groups.lastIndex).firstOrNull { b ->
+                    boxes[a].overlaps(boxes[b]) || resized[a].overlaps(resized[b])
+                }?.let { a to it }
+            }
+            if (pair == null) {
+                val result = images.toMutableList()
+                groups.forEachIndexed { index, group ->
+                    for (image in group) result[image] = images[image].movedWith(boxes[index], resized[index])
+                }
+                return result
+            }
+            val (a, b) = pair
+            groups = groups.filterIndexed { index, _ -> index != a && index != b } + listOf(groups[a] + groups[b])
+        }
+    }
+
+    private fun bounds(images: List<Placement>): Placement {
+        val left = images.minOf { it.left }
+        val top = images.minOf { it.top }
+        return Placement(
+            left,
+            top,
+            width = images.maxOf { it.left + it.width } - left,
+            height = images.maxOf { it.top + it.height } - top,
+        )
+    }
+
+    /** 放大到 [scale] 倍，最多放到和画面一样宽、一样高。原来两边的空隙各占多少，变了以后还是这个比例。 */
+    private fun Placement.resized(scale: Float): Placement {
+        val limited = min(scale, min(1f / width, 1f / height)).coerceAtLeast(min(scale, 1f))
+        fun start(at: Float, length: Float): Float {
+            val room = 1f - length
+            // 占满了，或者原来就有一截在画面外：以中心为准
+            if (room <= 0f || at < 0f || at > room) return at + length * (1f - limited) / 2
+            return at / room * (1f - length * limited)
+        }
+        return Placement(start(left, width), start(top, height), width * limited, height * limited)
+    }
+
+    private fun Placement.overlaps(other: Placement): Boolean =
+        left < other.left + other.width && other.left < left + width &&
+            top < other.top + other.height && other.top < top + height
+
+    /** 所在的一组从 [from] 变成了 [to]，里面的每张跟着变。 */
+    private fun Placement.movedWith(from: Placement, to: Placement): Placement {
+        val scale = to.width / from.width
+        return Placement(
+            left = to.left + (left - from.left) * scale,
+            top = to.top + (top - from.top) * scale,
+            width = width * scale,
+            height = height * scale,
+        )
+    }
+
     private const val SIXTEEN_NINE = 16f / 9f
     private const val ASPECT_TOLERANCE = 0.02f
     private const val MIN_HD_WIDTH = 1280f
@@ -72,26 +137,47 @@ internal fun Cue.isOnFullFrameCanvas(): Boolean = fullFrameCanvas() != null
 internal fun Cue.fittedToFullFrame(viewWidth: Int, viewHeight: Int): Cue {
     val (canvasWidth, canvasHeight) = fullFrameCanvas() ?: return this
     val fitted = BitmapSubtitleLayout.fit(
-        BitmapSubtitleLayout.Placement(left = position, top = line, width = size, height = bitmapHeight),
+        placement(),
         canvasWidth,
         canvasHeight,
         viewWidth.toFloat(),
         viewHeight.toFloat(),
     )
-    return buildUpon()
-        .setPosition(fitted.left)
-        .setLine(fitted.top, Cue.LINE_TYPE_FRACTION)
-        .setSize(fitted.width)
-        .setBitmapHeight(fitted.height)
-        .build()
+    return placedAt(fitted)
 }
+
+/** 图形字幕放大或缩小到 [scale] 倍，见 [BitmapSubtitleLayout.resize]；文字字幕不动。 */
+@OptIn(UnstableApi::class)
+internal fun List<Cue>.withBitmapsResized(scale: Float): List<Cue> {
+    if (scale == 1f) return this
+    val images = filter { it.bitmap != null && it.isPlacedFromTopLeft() && it.size > 0 && it.bitmapHeight > 0 }
+    if (images.isEmpty()) return this
+    val resized = images.zip(BitmapSubtitleLayout.resize(images.map { it.placement() }, scale)).toMap()
+    return map { cue -> resized[cue]?.let(cue::placedAt) ?: cue }
+}
+
+@OptIn(UnstableApi::class)
+private fun Cue.placement() =
+    BitmapSubtitleLayout.Placement(left = position, top = line, width = size, height = bitmapHeight)
+
+@OptIn(UnstableApi::class)
+private fun Cue.placedAt(placement: BitmapSubtitleLayout.Placement): Cue = buildUpon()
+    .setPosition(placement.left)
+    .setLine(placement.top, Cue.LINE_TYPE_FRACTION)
+    .setSize(placement.width)
+    .setBitmapHeight(placement.height)
+    .build()
+
+/** 按左上角定位，位置是画布的比例：图形字幕的解析器给的都是这样。 */
+@OptIn(UnstableApi::class)
+private fun Cue.isPlacedFromTopLeft(): Boolean =
+    positionAnchor == Cue.ANCHOR_TYPE_START && lineAnchor == Cue.ANCHOR_TYPE_START &&
+        lineType == Cue.LINE_TYPE_FRACTION && position != Cue.DIMEN_UNSET && line != Cue.DIMEN_UNSET
 
 @OptIn(UnstableApi::class)
 private fun Cue.fullFrameCanvas(): Pair<Float, Float>? {
     val image = bitmap ?: return null
-    val anchoredAtTopLeft = positionAnchor == Cue.ANCHOR_TYPE_START && lineAnchor == Cue.ANCHOR_TYPE_START &&
-        lineType == Cue.LINE_TYPE_FRACTION && position != Cue.DIMEN_UNSET && line != Cue.DIMEN_UNSET
-    if (!anchoredAtTopLeft) return null
+    if (!isPlacedFromTopLeft()) return null
     val canvas = BitmapSubtitleLayout.canvasSize(image.width, image.height, size, bitmapHeight) ?: return null
     return canvas.takeIf { (width, height) -> BitmapSubtitleLayout.isFullFrameCanvas(width, height) }
 }

@@ -35,6 +35,9 @@
     <string name="player_subtitle_size">字幕大小</string>
     <string name="player_subtitle_size_hint">左键缩小，右键放大</string>
     <string name="player_subtitle_size_hint_reset">特效字大小不变，按确认键恢复</string>
+    <string name="player_bitmap_subtitle_size">图形字幕大小</string>
+    <string name="player_bitmap_subtitle_size_hint">左键缩小，右键放大，招牌一起变</string>
+    <string name="player_bitmap_subtitle_size_hint_reset">放得越大越模糊，按确认键恢复</string>
     <string name="player_subtitle_brightness">字幕亮度</string>
     <string name="player_subtitle_brightness_hint">左键调暗，右键调亮</string>
     <string name="player_subtitle_brightness_hint_reset">左键调暗，右键调亮，确认键恢复</string>
