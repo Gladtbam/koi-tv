@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.server.common
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.util.Log
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -13,7 +14,7 @@ fun interface NetworkReturns {
     fun returns(): Flow<Unit>
 }
 
-/** 按系统报告的默认网络。有的盒子不向应用报告，这时一个也不发。 */
+/** 按系统报告的默认网络。有的盒子不向应用报告，或者不让登记，这时一个也不发。 */
 class SystemNetworkReturns(private val context: Context) : NetworkReturns {
     override fun returns(): Flow<Unit> = callbackFlow {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -29,7 +30,18 @@ class SystemNetworkReturns(private val context: Context) : NetworkReturns {
                 current = null
             }
         }
-        connectivity.registerDefaultNetworkCallback(callback)
-        awaitClose { connectivity.unregisterNetworkCallback(callback) }
+        val registered = try {
+            connectivity.registerDefaultNetworkCallback(callback)
+            true
+        } catch (e: RuntimeException) {
+            // 个别电视的系统会抛 SecurityException 或 IllegalArgumentException
+            Log.w(TAG, "系统不让登记网络通知：${e.javaClass.simpleName}")
+            false
+        }
+        awaitClose { if (registered) connectivity.unregisterNetworkCallback(callback) }
+    }
+
+    private companion object {
+        const val TAG = "NetworkReturns"
     }
 }

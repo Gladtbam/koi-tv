@@ -83,8 +83,9 @@
     <string name="library_calendar">播出日历</string>
     <!-- 播出日历的两种列法：按星期几，按日期 -->
     <string name="library_calendar_weekly">每周更新</string>
+    <string name="library_calendar_episode">第 %1$d 集</string>
     <string name="library_calendar_upcoming">即将播出</string>
-    <string name="library_calendar_weekly_empty">最近三周没有剧播出新的一集。</string>
+    <string name="library_calendar_weekly_empty">这个媒体库里连载中的剧，最近三周都没有播出新的一集。</string>
     <!-- 合集、文件夹和同类页右上角的按钮，按下加到首页成为一行，再按去掉 -->
     <string name="library_add_to_home">加到首页</string>
     <string name="library_adding_to_home">正在加到首页…</string>

@@ -13,6 +13,7 @@ internal class PlayerEvents(
     private val stage: PlayerStage,
     private val group: GroupFollower,
     private val playPause: PlayPause,
+    private val speed: SpeedControl,
     private val tracks: SelectedTracks,
     private val frameSteps: FrameSteps,
     private val skips: SegmentSkipping,
@@ -56,10 +57,8 @@ internal class PlayerEvents(
         playPause.show()
     }
 
-    // 音轨只能直通时播放器会把速度改回 1，界面按实际的速度显示
-    override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-        stage.update { it.copy(playbackSpeed = playbackParameters.speed) }
-    }
+    override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) =
+        speed.onReported(playbackParameters.speed)
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) =
         playPause.onPlayWhenReadyChanged(playWhenReady)

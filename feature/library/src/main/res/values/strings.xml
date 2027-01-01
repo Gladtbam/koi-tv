@@ -86,8 +86,9 @@
     <string name="library_calendar">Calendar</string>
     <!-- 播出日历的两种列法：按星期几，按日期 -->
     <string name="library_calendar_weekly">Weekly</string>
+    <string name="library_calendar_episode">Ep. %1$d</string>
     <string name="library_calendar_upcoming">Upcoming</string>
-    <string name="library_calendar_weekly_empty">No series in this library had a new episode in the last three weeks.</string>
+    <string name="library_calendar_weekly_empty">None of the ongoing series in this library had a new episode in the last three weeks.</string>
     <!-- 合集、文件夹和同类页右上角的按钮，按下加到首页成为一行，再按去掉 -->
     <string name="library_add_to_home">Add to home</string>
     <string name="library_adding_to_home">Adding to home…</string>

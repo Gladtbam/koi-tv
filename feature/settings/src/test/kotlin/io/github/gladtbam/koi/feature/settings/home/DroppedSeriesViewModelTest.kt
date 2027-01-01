@@ -80,6 +80,10 @@ class DroppedSeriesViewModelTest {
         assertEquals(emptyList<List<String>>(), library.requests)
         library.existing = null
         drop("a")
-        assertEquals(emptyList<String>(), viewModel().ids())
+        val viewModel = viewModel()
+        assertEquals(emptyList<String>(), viewModel.ids())
+        library.existing = setOf("a")
+        viewModel.retry()
+        assertEquals("这一页按“重试”时再读一次", listOf("a"), viewModel.ids())
     }
 }

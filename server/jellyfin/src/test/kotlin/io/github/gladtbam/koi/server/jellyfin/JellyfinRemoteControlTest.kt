@@ -34,9 +34,7 @@ import org.jellyfin.sdk.model.api.PlaystateCommand
 import org.jellyfin.sdk.model.api.PlaystateRequest
 import org.jellyfin.sdk.model.api.UserDataChangedMessage
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Test
 
 class JellyfinRemoteControlTest {
@@ -208,16 +206,6 @@ class JellyfinRemoteControlTest {
             override val hostnameVerifier = HostnameVerifier { _, _ -> false }
         }
         return JellyfinSocket(api.clients, tls, KnownServerRoutes(emptyList())) { emptyFlow() }
-    }
-
-    @Test
-    fun `同一个会话共用一条连接，给电视改名后换一条`() {
-        val api = FakeJellyfinApi { "" }
-        val socket = socket(api)
-        val before = socket.events(session)
-        assertSame(before, socket.events(session))
-        api.deviceName = "客厅"
-        assertNotSame("服务器按连接上的名字显示这台电视", before, socket.events(session))
     }
 
     @Test

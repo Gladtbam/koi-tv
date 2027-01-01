@@ -13,13 +13,16 @@ import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 
 /** 当前账号从“接下来”移出的剧（[NextUp]），可以重新列出。 */
 @HiltViewModel
@@ -30,11 +33,14 @@ class DroppedSeriesViewModel @Inject constructor(
     private val nextUp: NextUp,
 ) : ViewModel() {
 
+    private val attempt = MutableStateFlow(0)
+
     /** 最近移出的在前。服务器上已经没有的不列；读不到名字时先不列，它不影响这一页的其他设置。 */
     @OptIn(ExperimentalCoroutinesApi::class)
     internal val series: StateFlow<List<MediaItem>> = sessionRepository.activeSession
         .filterNotNull()
         .distinctUntilChangedBy { it.key }
+        .combine(attempt) { session, _ -> session }
         .flatMapLatest(::droppedOf)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -50,6 +56,9 @@ class DroppedSeriesViewModel @Inject constructor(
             emit(ids.mapNotNull(known::get))
         }
     }
+
+    /** 刚才没读到名字时再读一次。 */
+    internal fun retry() = attempt.update { it + 1 }
 
     internal fun restore(id: String) = nextUp.restore(id)
 }

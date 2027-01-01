@@ -60,7 +60,10 @@ fun HomeLayoutScreen(
         onLibraryShownChange = viewModel::setLibraryShown,
         onStartLibraryChange = viewModel::setStartLibrary,
         onReset = viewModel::reset,
-        onRetry = viewModel::retry,
+        onRetry = {
+            viewModel.retry()
+            droppedSeries.retry()
+        },
         modifier = modifier,
         dropped = dropped,
         onRestoreSeries = droppedSeries::restore,

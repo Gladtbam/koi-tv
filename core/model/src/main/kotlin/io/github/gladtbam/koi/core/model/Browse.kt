@@ -120,7 +120,9 @@ data class BrowseFilter(
         get() {
             val first = year ?: return emptyList()
             if (premiereDates != null) return emptyList()
-            return (first..maxOf(first, minOf(lastYear ?: first, FARTHEST_YEAR))).toList()
+            val last = minOf(lastYear ?: first, FARTHEST_YEAR)
+            // 资料写错的年份（比如 1 年）也会列出来选，从它算起能有几千年，请求的地址太长服务器不收
+            return (listOf(first) + (maxOf(first, EARLIEST_YEAR)..last)).distinct()
         }
 
     /** 选了年份和季度时，首播日期的范围。这时不再按年份筛选：一月开播的可能提前到上一年十二月。 */
@@ -130,6 +132,9 @@ data class BrowseFilter(
     companion object {
         /** [lastYear] 是它时，以后的年份都算。 */
         const val ONWARDS = 9999
+
+        /** 一段年份最早从哪一年算起：再早没有电影。 */
+        private const val EARLIEST_YEAR = 1870
 
         /** “以后都算”列到哪一年。写定了，同样的筛选每次发的请求才一样。 */
         private const val FARTHEST_YEAR = 2099
@@ -228,6 +233,10 @@ data class FilterOptions(
             audioLanguages.isEmpty() || code in audioLanguages
         },
     ).let { if (kind == BrowseKind.TV_SHOWS) it else it.copy(quarter = null) }
+
+    /** 正按音轨语言筛选（[filter]），却没读到有哪些语言（服务器太慢）时，把选了的列上，才能取消。 */
+    fun withChosen(filter: BrowseFilter): FilterOptions =
+        if (audioLanguages.isEmpty()) copy(audioLanguages = filter.audioLanguages.toList()) else this
 
     /** 一段年份里只要还有一年，就还能列出东西。 */
     private fun BrowseFilter.withoutMissingYears(): BrowseFilter {

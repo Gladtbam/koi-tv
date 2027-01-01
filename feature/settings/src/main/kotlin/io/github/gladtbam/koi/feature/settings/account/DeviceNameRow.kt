@@ -12,6 +12,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.ui.ActionListItem
+import io.github.gladtbam.koi.core.ui.atMostHalf
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.TextDialog
 
@@ -26,7 +27,7 @@ internal fun DeviceNameRow(modifier: Modifier = Modifier, viewModel: DeviceNameV
         modifier = modifier,
         headlineContent = { Text(title) },
         supportingContent = { Text(stringResource(R.string.settings_device_name_detail)) },
-        trailingContent = { Text(text = state.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        trailingContent = { Text(state.name, Modifier.atMostHalf(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     )
     if (editing) {
         TextDialog(

@@ -42,14 +42,16 @@ class PhoneInputServerTest {
     }
 
     @Test
-    fun `网页上先填好现在的内容，等同于密码的不送出去`() {
-        server.form = mapOf(PhoneField.KEYWORDS to "\"简日\" <特效>", PhoneField.HEADER_VALUE to "s3cret")
+    fun `电视上已经填了什么不送到网页上，只有字幕关键词先填好`() {
+        server.form = PhoneField.entries.associateWith { "现在的 $it" }
         val page = page()
-        assertTrue(page.contains("value=\"&quot;简日&quot; &lt;特效&gt;\""))
-        assertFalse(page.contains("s3cret"))
-        assertTrue("有等同于密码的，要说明没有加密", page.contains("没有加密"))
-        server.form = mapOf(PhoneField.KEYWORDS to "")
-        assertFalse(page().contains("没有加密"))
+        for (field in PhoneField.entries) {
+            assertEquals("$field", field == PhoneField.KEYWORDS, page.contains("现在的 $field"))
+        }
+        assertTrue(page.contains("没有加密"))
+        assertTrue(page.contains("留空的不变"))
+        server.form = mapOf(PhoneField.KEYWORDS to "\"简日\" <特效>")
+        assertTrue(page().contains("value=\"&quot;简日&quot; &lt;特效&gt;\""))
     }
 
     @Test

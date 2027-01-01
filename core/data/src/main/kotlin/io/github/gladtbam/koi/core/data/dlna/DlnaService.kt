@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import io.github.gladtbam.koi.core.data.DeviceNameSetting
+import io.github.gladtbam.koi.core.data.registeredWith
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -120,9 +121,9 @@ internal class DlnaService(
             .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
             .build()
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        connectivity.registerNetworkCallback(request, callback)
+        val registered = registeredWith { connectivity.registerNetworkCallback(request, callback) }
         trySend(Unit)
-        awaitClose { connectivity.unregisterNetworkCallback(callback) }
+        awaitClose { if (registered) connectivity.unregisterNetworkCallback(callback) }
     }
 
     private fun device(): RendererDevice {

@@ -82,7 +82,7 @@ When you watch together, the next part doesn't play automatically.
 
 Open **Speed** on the player controls and press Left or Right to change it by 0.1x, from 0.5x to 3x. OK returns to normal speed. Above 2x, a slow box may not keep up and the picture can skip. It applies to the rest of this viewing, including the next episode that plays automatically and after you change the quality. When you stop playing, the speed returns to normal. The current speed is shown next to the time above the player controls.
 
-To get through a short stretch quickly, set the **Press** or **Long press** of a button to **Play at 2x while held** in **Remote buttons**. The video speeds up while you hold the button and returns to the previous speed when you let go. No button is set to this by default. With audio passthrough, Koi has to decode the audio itself before it can change the speed, so the sound pauses briefly when you start and when you let go.
+To get through a short stretch quickly, set the **Press** or **Long press** of a button to **Play at 2x while held** in **Remote buttons**. The video speeds up while you hold the button and returns to the previous speed when you let go; nothing changes if it is already playing at 2x or faster. No button is set to this by default. With audio passthrough, Koi has to decode the audio itself before it can change the speed, so the sound pauses briefly when you start and when you let go.
 
 Audio that goes straight to a receiver (Dolby and DTS passthrough) can't change speed. When you change the speed, Koi decodes the audio itself, and there may be a short pause while it switches. Passthrough comes back when you return to normal speed. When you watch together, the speed follows the group and you can't change it on your own.
 

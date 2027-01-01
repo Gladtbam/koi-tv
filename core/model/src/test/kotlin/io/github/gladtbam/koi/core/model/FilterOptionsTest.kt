@@ -107,4 +107,23 @@ class FilterOptionsTest {
         assertEquals(quarter, quarter.withLastYear(null))
         assertEquals(null, quarter.copy(lastYear = 2026).premiereDates)
     }
+
+    @Test
+    fun `资料写错的年份算起的一段不会列出几千年`() {
+        val onwards = BrowseFilter(year = 1, lastYear = BrowseFilter.ONWARDS).years
+        assertEquals("写错的那部还在里面", listOf(1, 1870, 1871), onwards.take(3))
+        assertEquals(2099, onwards.last())
+        assertEquals(231, BrowseFilter(year = Int.MIN_VALUE, lastYear = BrowseFilter.ONWARDS).years.size)
+        assertEquals("只看一年时照原样", listOf(1), BrowseFilter(year = 1).years)
+        assertEquals(listOf(1), BrowseFilter(year = 1, lastYear = 9).years)
+        assertEquals(listOf(2024), BrowseFilter(year = 2024, lastYear = 2020).years)
+    }
+
+    @Test
+    fun `没读到音轨语言时，选了的也列上`() {
+        val filter = BrowseFilter(audioLanguages = setOf("jpn"))
+        assertEquals(listOf("jpn"), FilterOptions().withChosen(filter).audioLanguages)
+        assertEquals(listOf("chi"), FilterOptions(audioLanguages = listOf("chi")).withChosen(filter).audioLanguages)
+        assertEquals(emptyList<String>(), FilterOptions().withChosen(BrowseFilter()).audioLanguages)
+    }
 }

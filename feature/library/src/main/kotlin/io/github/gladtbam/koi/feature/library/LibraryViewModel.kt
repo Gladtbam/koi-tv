@@ -210,7 +210,7 @@ class LibraryViewModel @AssistedInject constructor(
                 is ServerResult.Failure -> _uiState.update { it.copy(filterOptionsFailed = true) }
                 is ServerResult.Success -> {
                     restoring.join()
-                    _uiState.update { it.copy(filterOptions = result.value) }
+                    _uiState.update { it.copy(filterOptions = result.value.withChosen(it.filter)) }
                     changeFilter { result.value.withoutMissing(it, kind) }
                 }
             }

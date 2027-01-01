@@ -12,12 +12,13 @@ internal object PhoneInputPage {
         """
         <p>${
             lang.pick(
-                "What you send is filled in on the TV. Check it there, then save.",
-                "发送后，内容会填到电视上。请在电视上核对后保存。",
-                "傳送後，內容會填到電視上。請在電視上核對後儲存。",
+                "What you send is filled in on the TV; fields you leave blank stay as they are. " +
+                    "Check it there, then save.",
+                "发送后，内容会填到电视上，留空的不变。请在电视上核对后保存。",
+                "傳送後，內容會填到電視上，留空的不變。請在電視上核對後儲存。",
             )
         }</p>
-        ${if (fields.keys.any { it.secret }) "<p>${unencrypted(lang)}</p>" else ""}
+        <p>${unencrypted(lang)}</p>
         ${if (empty) """<p class="error">${nothing(lang)}</p>""" else ""}
         <form method="post" action="/fill" autocomplete="off">
           ${fields.entries.joinToString("\n          ") { (field, text) -> input(lang, field, text) }}

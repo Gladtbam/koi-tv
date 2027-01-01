@@ -7,12 +7,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import io.github.gladtbam.koi.core.model.PhoneField
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -86,8 +90,26 @@ class PhoneInputTest {
     }
 
     @Test
+    fun 界面最大时两个地址和说明也放得下() {
+        phone.page.value = PhoneInputPage(listOf("http://192.168.100.200:8790", "http://192.168.101.201:8790"))
+        showProxyPage()
+        screen.tap(string(R.string.ui_phone_input))
+        screen.awaitWindow()
+        screen.node("192.168.101.201").assertExists()
+        val hint = screen.compose.onNodeWithText(string(R.string.ui_phone_input_hint), useUnmergedTree = true)
+        // 面板的宽度按 dp 定，界面放大后只是屏幕变矮
+        val bottom = hint.getUnclippedBoundsInRoot().bottom
+        assertTrue("$bottom", bottom <= SMALLEST_SCREEN_HEIGHT)
+    }
+
+    @Test
     fun 没有提供时不显示按钮() {
         showProxyPage(withPhone = false)
         screen.node(string(R.string.ui_phone_input)).assertDoesNotExist()
+    }
+
+    private companion object {
+        /** 1080p 的电视，界面大小选“特大”时有多高。 */
+        val SMALLEST_SCREEN_HEIGHT = 432.dp
     }
 }

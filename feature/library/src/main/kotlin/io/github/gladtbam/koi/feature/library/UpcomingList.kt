@@ -13,6 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -26,6 +28,7 @@ import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusToLast
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import java.time.LocalDate
 
 /** 接下来播出的单集，按日期分组。按下打开剧集详情；媒体库里已经有这一集时打开这一集。 */
@@ -38,7 +41,9 @@ internal fun UpcomingList(
 ) {
     // 滚动位置跟着页面保存，从详情页返回时上次那一行还在屏幕上，焦点能直接放回去
     val listState = rememberLazyListState()
-    RestoreFocusEffect(focusMemory, state.today)
+    val listFocus = remember { FocusRequester() }
+    // 记住的那一集没有了，第一集又滚出了屏幕：放到屏幕上的第一集
+    RestoreFocusEffect(focusMemory, state.today, onNotRestored = { listFocus.tryRequestFocus() })
     val keys = remember(state.days) { state.days.flatMap { it.episodes }.map { it.key } }
     var focusedIndex by remember { mutableIntStateOf(0) }
     var focusedKey by remember { mutableStateOf<String?>(null) }
@@ -55,6 +60,7 @@ internal fun UpcomingList(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
+            .focusRequester(listFocus)
             // 在后台刷新后焦点所在的那一集不在了（改了播出日期，或者有了文件换了 ID）：放到顶上它位置的那一集
             .refocusWhenGone(
                 memory = focusMemory,

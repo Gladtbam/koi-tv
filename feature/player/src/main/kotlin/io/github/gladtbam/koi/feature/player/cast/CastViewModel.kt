@@ -346,8 +346,9 @@ class CastViewModel @Inject constructor(
             sizeBytes = null,
             bitrate = null,
             video = null,
-            audioTracks = state.audioOptions.filter { it.available }.map { it.track },
-            subtitleTracks = state.subtitleOptions.filter { it.available }.map { it.track },
+            // 列表按常用语言排过（TrackOrder），自动选时要用文件里的顺序
+            audioTracks = state.audioOptions.filter { it.available }.map { it.track }.sortedBy { it.index },
+            subtitleTracks = state.subtitleOptions.filter { it.available }.map { it.track }.sortedBy { it.index },
             defaultAudioIndex = null,
             defaultSubtitleIndex = null,
         )

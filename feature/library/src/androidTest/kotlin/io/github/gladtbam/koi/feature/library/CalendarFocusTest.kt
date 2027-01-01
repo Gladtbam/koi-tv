@@ -7,8 +7,10 @@ import android.view.KeyEvent.KEYCODE_DPAD_UP
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasContentDescription
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import java.time.DayOfWeek
@@ -76,7 +78,7 @@ class CalendarFocusTest {
             uiState = state,
             libraryName = "动画",
             onShow = { state = CalendarUiState(it) },
-            onRetry = {},
+            onRetry = { state = CalendarUiState(state.view) },
             onOpenItem = { opened += it },
             onItemMenu = {},
         )
@@ -108,6 +110,47 @@ class CalendarFocusTest {
         awaitFocus(text(R.string.library_calendar_upcoming))
         screen.press(KEYCODE_DPAD_DOWN)
         awaitFocus("某一集")
+    }
+
+    @Test
+    fun 换过去读不到_重试读完后焦点在第一条上_不停在按钮上() {
+        show()
+        state = weekly(DayOfWeek.TUESDAY to listOf("甲"))
+        awaitFocus("甲")
+        state = CalendarUiState(CalendarView.UPCOMING, CalendarContent.Error(ServerError.UNREACHABLE))
+        awaitFocus(text(io.github.gladtbam.koi.core.ui.R.string.ui_retry))
+        screen.press(KEYCODE_DPAD_CENTER)
+        screen.compose.waitUntil(WAIT_MS) { state.content == CalendarContent.Loading }
+        screen.compose.waitForIdle()
+        state = upcoming("某一集")
+        awaitFocus("某一集")
+    }
+
+    @Test
+    fun 第一次就读不到时换列法_正在读和读完后焦点都在按下的按钮上() {
+        show()
+        state = CalendarUiState(CalendarView.WEEKLY, CalendarContent.Error(ServerError.UNREACHABLE))
+        awaitFocus(text(io.github.gladtbam.koi.core.ui.R.string.ui_retry))
+        screen.press(KEYCODE_DPAD_UP)
+        screen.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
+        screen.compose.waitUntil(WAIT_MS) { state.view == CalendarView.UPCOMING }
+        awaitFocus(text(R.string.library_calendar_upcoming))
+        state = upcoming("某一集")
+        screen.compose.waitForIdle()
+        awaitFocus(text(R.string.library_calendar_upcoming))
+    }
+
+    @Test
+    fun 读屏念出星期几() {
+        show()
+        state = weekly(today.dayOfWeek to listOf("甲"), today.plusDays(2).dayOfWeek to listOf("乙"))
+        awaitFocus("甲")
+        val locale = screen.compose.activity.resources.configuration.locales[0]
+        val day = today.plusDays(2).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, locale)
+        screen.compose.onNode(
+            hasContentDescription("乙", substring = true) and hasContentDescription(day, substring = true),
+        )
+            .assertExists()
     }
 
     @Test

@@ -95,7 +95,7 @@ internal class JellyfinFilterOptions(clients: JellyfinClients) : JellyfinLibrary
 
     /**
      * 库里的音轨有哪些语言。只有新的筛选接口给，它要看整个库的轨道，有的服务器上可能很慢，等不到就不列。
-     * 12 以前的服务器不给，也不能按它筛选。
+     * 12 以前的服务器不给，也不能按它筛选；照样问，因为记下的版本号是登录时的，服务器后来可能升级了。
      */
     private suspend fun audioLanguages(session: Session, parentId: String, kind: BrowseKind): List<String> {
         val result = withTimeoutOrNull(LANGUAGES_TIMEOUT) {

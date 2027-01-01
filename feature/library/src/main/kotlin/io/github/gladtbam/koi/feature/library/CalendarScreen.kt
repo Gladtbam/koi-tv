@@ -9,15 +9,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -62,10 +65,16 @@ fun CalendarScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
+    // 系统回收 Koi 之后再打开，还是原来那种列法
+    var chosen by rememberSaveable { mutableStateOf(uiState.view) }
+    LaunchedEffect(Unit) { viewModel.show(chosen) }
     CalendarPage(
         uiState = uiState,
         libraryName = libraryName,
-        onShow = viewModel::show,
+        onShow = {
+            chosen = it
+            viewModel.show(it)
+        },
         onRetry = viewModel::retry,
         onOpenItem = onOpenItem,
         onItemMenu = onItemMenu,
@@ -87,10 +96,11 @@ internal fun CalendarPage(
 ) {
     val focusMemory = rememberFocusMemory()
     var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
-    // 第一次读完以后按钮就一直在：换一种列法要重新读时，焦点留在按下的按钮上
+    // 第一次读到以后按钮就一直在：换一种列法要重新读时，焦点留在按下的按钮上
     var everLoaded by remember { mutableStateOf(false) }
+    var onButtons by remember { mutableStateOf(false) }
     val content = uiState.content
-    if (content !is CalendarContent.Loading) SideEffect { everLoaded = true }
+    if (content is CalendarContent.Loaded) SideEffect { everLoaded = true }
     Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.library_calendar))) {
         Box(modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
             FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
@@ -98,13 +108,29 @@ internal fun CalendarPage(
                 CalendarHeader(libraryName) {
                     // 正在读时页面上只有它们能拿焦点，会一直停在上面
                     if (everLoaded || content !is CalendarContent.Loading) {
-                        CalendarViews(uiState, focusMemory, onShow)
+                        CalendarViews(
+                            uiState,
+                            focusMemory,
+                            onShow = {
+                                everLoaded = true
+                                onShow(it)
+                            },
+                            modifier = Modifier.onFocusChanged { onButtons = it.hasFocus },
+                        )
                     }
                 }
                 when (content) {
                     CalendarContent.Loading ->
                         StatusMessage(text = stringResource(R.string.library_loading), loading = true)
-                    is CalendarContent.Error -> LoadErrorMessage(content.error, onRetry)
+                    is CalendarContent.Error -> LoadErrorMessage(
+                        content.error,
+                        onRetry = {
+                            // “重试”按下后就没有了，按钮还在的话焦点会跑到它们上面，读完也不进列表。
+                            // 连上服务器后会自己重试，那时焦点可能在按钮上，按钮要留着
+                            everLoaded = onButtons
+                            onRetry()
+                        },
+                    )
                     is CalendarContent.Loaded -> key(uiState.view) {
                         if (content.isEmpty) {
                             RestoreFocusEffect(focusMemory, Unit)
@@ -159,9 +185,14 @@ private fun CalendarHeader(libraryName: String, buttons: @Composable () -> Unit)
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun CalendarViews(uiState: CalendarUiState, focusMemory: FocusMemory, onShow: (CalendarView) -> Unit) {
+private fun CalendarViews(
+    uiState: CalendarUiState,
+    focusMemory: FocusMemory,
+    onShow: (CalendarView) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        modifier = Modifier.focusRestorer().focusGroup(),
+        modifier = modifier.focusRestorer().focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

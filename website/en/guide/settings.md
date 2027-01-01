@@ -8,9 +8,10 @@ In **Search settings** on the first page of settings, type a few letters to list
 
 ## Type on your phone
 
-Every text field in settings has **Type on your phone** next to it: server addresses, the proxy, encrypted DNS, custom request headers, waking the server, the download mirror, subtitle keywords, and the names of the TV, accounts and home page rows. Choose it, scan the QR code with a phone on the same local network, type on the web page and send. The text is filled in on the TV, and takes effect only after you check it and choose **Save** or **Add**. The pages for request headers and the proxy while adding a server work the same way.
+Wherever you fill something in and save it in settings, there is a **Type on your phone** button: server addresses, the proxy, encrypted DNS, custom request headers, waking the server, the download mirror, subtitle keywords, and the names of the TV, accounts and home page rows. Choose it, scan the QR code with a phone on the same local network, type on the web page and send. The text is filled in on the TV, and takes effect only after you check it and choose **Save** or **Add**. The pages for request headers and the proxy while adding a server work the same way.
 
 - The web page only works while the panel is open, and closes after it receives something once.
+- The page doesn't show what is already filled in on the TV, except for subtitle keywords. Fields you leave blank stay as they are.
 - Anyone on the same local network can open the page. If you didn't enter what is filled in, don't save it.
 - What you send from your phone to the TV isn't encrypted. Only enter header values and proxy passwords this way on your own network.
 
@@ -18,7 +19,7 @@ Every text field in settings has **Type on your phone** next to it: server addre
 
 In **Settings → About → Restore default settings** you can restore one category (**Interface**, **Playback**, **Audio**, **Subtitles** or **Remote**) or **Everything**. Koi asks you to confirm first, and you can only confirm with the TV's remote, not with a phone remote.
 
-- Accounts, PINs, server addresses, imported fonts, the interface language, rows you added to the home page and your watch history don't change. Neither do the audio track and subtitles remembered for each series.
+- Accounts, PINs, server addresses, the name you gave the TV, imported fonts, the interface language, rows you added to the home page and your watch history don't change. Neither do the audio track and subtitles remembered for each series.
 - The home page and sidebar are restored only for the current account.
 - If settings are synced, your other TVs change too.
 

@@ -46,8 +46,8 @@ class PhoneInputServer(tempDir: File) : LanServer("Koi:PhoneInput", tempDir) {
         return true
     }
 
-    /** 等同于密码的不送到网页上。 */
-    private fun shown(): Map<PhoneField, String> = form.mapValues { (field, text) -> if (field.secret) "" else text }
+    /** 网页上先填好的内容，见 [PhoneField.shown]。 */
+    private fun shown(): Map<PhoneField, String> = form.mapValues { (field, text) -> if (field.shown) text else "" }
 
     private fun receive(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream) {
         val fields = receiveForm(request, input)

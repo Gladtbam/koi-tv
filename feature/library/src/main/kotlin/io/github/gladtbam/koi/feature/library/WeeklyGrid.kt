@@ -126,6 +126,10 @@ internal fun WeeklyGrid(
                         },
                     fillWidth = true,
                     note = newestText(entry.newest),
+                    // 上面的星期几拿不到焦点，读屏不念它
+                    spokenNote = joinWithDot(
+                        listOfNotNull(weekdayText(day.day, state.today), newestText(entry.newest, spoken = true)),
+                    ),
                     onLongClick = { onItemMenu(entry.series) },
                 )
             }
@@ -151,12 +155,18 @@ private fun weekdayText(day: DayOfWeek, today: LocalDate): String = joinWithDot(
     ),
 )
 
-/** “第 12 集 · 12/24”：不写是第几季，海报下面放不下。 */
+/** “第 12 集 · 12/24”：不写是第几季，海报下面放不下；英文的“Episode”也要缩写，[spoken] 为 true 时不缩写。 */
 @Composable
-private fun newestText(newest: UpcomingEpisode): String {
+private fun newestText(newest: UpcomingEpisode, spoken: Boolean = false): String {
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) {
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "Md"), locale)
     }
-    return joinWithDot(listOfNotNull(episodeNumberText(newest.item), newest.airDate.format(formatter)))
+    val numbers = newest.item.episodeNumbers
+    val number = when {
+        numbers == null -> null
+        spoken || numbers.first != numbers.last -> episodeNumberText(newest.item)
+        else -> stringResource(R.string.library_calendar_episode, numbers.first)
+    }
+    return joinWithDot(listOfNotNull(number, newest.airDate.format(formatter)))
 }

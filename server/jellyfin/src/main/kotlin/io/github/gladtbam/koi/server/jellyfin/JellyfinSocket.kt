@@ -22,10 +22,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
@@ -76,16 +79,21 @@ internal class JellyfinSocket @Inject constructor(
         .pingInterval(PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    /** 换令牌、换地址、换代理、给电视改名都要重新连，所以都有。 */
+    /** 换令牌、换地址、换代理都要重新连，所以都有。 */
     private data class ConnectionKey(
         val account: String,
         val token: String,
         val address: String,
         val proxy: ServerProxy?,
-        val deviceName: String,
     )
 
-    private val connections = HashMap<ConnectionKey, SharedFlow<JellyfinSocketEvent>>()
+    /**
+     * 大家共用的一条连接。[deviceName] 是电视现在的名字，服务器按连接上的名字显示它，改了就重新连。
+     * 改名不能另开一条：服务器把两条都算到同一个会话上，消息只发给其中一条，没跟着换的收集者就收不到了。
+     */
+    private class Connection(val events: SharedFlow<JellyfinSocketEvent>, val deviceName: MutableStateFlow<String>)
+
+    private val connections = HashMap<ConnectionKey, Connection>()
 
     /** [session] 的连接上收到的消息（心跳除外），按收到的顺序。同一个会话的几个收集者共用一条连接。 */
     fun messages(session: Session): Flow<OutboundWebSocketMessage> =
@@ -100,19 +108,25 @@ internal class JellyfinSocket @Inject constructor(
             token = session.accessToken,
             address = address,
             proxy = serverUrl(address)?.let(routes::proxyFor),
-            deviceName = clients.client(session).deviceInfo.name,
         )
-        return connections.getOrPut(key) {
-            connection(session).shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS))
+        val name = clients.client(session).deviceInfo.name
+        val connection = connections.getOrPut(key) {
+            val deviceName = MutableStateFlow(name)
+            val events = connection(session, deviceName)
+            Connection(events.shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS)), deviceName)
         }
+        // 改名后遥控会重新来要一次（RemoteControl.start），这时让连接换成新的名字
+        connection.deviceName.value = name
+        return connection.events
     }
 
-    private fun connection(session: Session): Flow<JellyfinSocketEvent> = channelFlow {
+    private fun connection(session: Session, deviceName: StateFlow<String>): Flow<JellyfinSocketEvent> = channelFlow {
         val reconnect = ReconnectWait(ReconnectPace(RETRY_MIN_MS), network, this)
         while (isActive) {
             val closed = CompletableDeferred<Int?>()
             var keepAlive: Job? = null
             reconnect.onConnecting()
+            val name = deviceName.value
             val request = Request.Builder()
                 .url(clients.client(session).createUrl(SOCKET_PATH))
                 // 和 HTTP 请求一样的登录请求头：服务器按它把这条连接算到 Koi 的会话上
@@ -170,16 +184,21 @@ internal class JellyfinSocket @Inject constructor(
                     }
                 },
             )
+            val renamed = launch {
+                deviceName.first { it != name }
+                closed.complete(null)
+            }
             try {
                 if (closed.await() == HTTP_UNAUTHORIZED && !clients.refusedBeforeServer(session)) {
                     reconnect.stop()
                     return@channelFlow
                 }
             } finally {
+                renamed.cancel()
                 keepAlive?.cancel()
                 socket.cancel()
             }
-            reconnect.await()
+            if (deviceName.value == name) reconnect.await()
         }
     }.buffer(Channel.UNLIMITED)
 

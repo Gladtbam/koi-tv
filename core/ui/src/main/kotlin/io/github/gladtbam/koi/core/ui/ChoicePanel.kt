@@ -112,7 +112,7 @@ fun <T> ChoiceSettingRow(
 }
 
 /** 最多占这一行的一半：选了几个类型时名字很长，不能把标题挤没。 */
-private fun Modifier.atMostHalf(): Modifier = layout { measurable, constraints ->
+fun Modifier.atMostHalf(): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth / 2))
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }

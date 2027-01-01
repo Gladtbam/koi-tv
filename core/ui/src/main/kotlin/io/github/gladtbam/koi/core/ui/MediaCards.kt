@@ -67,33 +67,32 @@ fun PosterCard(
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
     isNew: Boolean = false,
-    /** 片名下面写它，不写年份。 */
+    /** 片名下面写它，不写年份；[spokenNote] 是读屏念的，要把写在卡片外面的（比如分组的标题）也念出来时用。 */
     note: String? = null,
+    spokenNote: String? = note,
     /** 连载中的剧写出到第几集了，不写年份。 */
     episodesSoFar: Boolean = true,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val title = workTitle(item)
+    val subtitle = note ?: item.cardSubtitle(includeEpisodeName = false, episodesSoFar = episodesSoFar)
+    val unplayed = item.unplayedCount?.takeIf { it > 0 }
+    val new = if (isNew) stringResource(R.string.ui_spoken_new) else null
+    val state = unplayed?.let { pluralStringResource(R.plurals.ui_spoken_unplayed, it, it) } ?: progressText(item)
     CardWithCaption(
         width = PosterWidth,
         height = PosterHeight,
         fillWidth = fillWidth,
-        title = workTitle(item),
-        subtitle = note ?: item.cardSubtitle(includeEpisodeName = false, episodesSoFar = episodesSoFar),
-        state = spokenList(
-            if (isNew) stringResource(R.string.ui_spoken_new) else null,
-            item.unplayedCount?.takeIf {
-                it > 0
-            }?.let { pluralStringResource(R.plurals.ui_spoken_unplayed, it, it) } ?: progressText(item),
-        ),
+        title = title,
+        subtitle = subtitle,
+        spoken = spokenList(title, spokenNote ?: subtitle, new, state),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier.playsOnPlayKey(item),
     ) {
-        MediaImage(image = item.poster, fallbackText = workTitle(item))
+        MediaImage(image = item.poster, fallbackText = title)
         if (isNew) NewBadge()
-        item.unplayedCount?.takeIf { it > 0 }?.let { count ->
-            Badge(text = count.toString(), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
-        }
+        unplayed?.let { Badge(it.toString(), Modifier.align(Alignment.TopEnd).padding(6.dp)) }
         item.progress?.let { WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
     }
 }

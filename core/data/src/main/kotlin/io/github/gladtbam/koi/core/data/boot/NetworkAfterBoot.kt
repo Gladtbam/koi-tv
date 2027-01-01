@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.SystemClock
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.gladtbam.koi.core.data.registeredWith
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.minutes
@@ -37,7 +38,7 @@ class NetworkAfterBoot internal constructor(private val available: Flow<Unit>, p
     }
 }
 
-/** 有默认网络时发出，已经有的马上发出。 */
+/** 有默认网络时发出，已经有的马上发出。系统不让登记时也马上发出，不白等。 */
 private fun networkAvailable(context: Context): Flow<Unit> = callbackFlow {
     val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -45,6 +46,7 @@ private fun networkAvailable(context: Context): Flow<Unit> = callbackFlow {
         }
     }
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
-    connectivity.registerDefaultNetworkCallback(callback)
-    awaitClose { connectivity.unregisterNetworkCallback(callback) }
+    val registered = registeredWith { connectivity.registerDefaultNetworkCallback(callback) }
+    if (!registered) trySend(Unit)
+    awaitClose { if (registered) connectivity.unregisterNetworkCallback(callback) }
 }

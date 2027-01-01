@@ -205,7 +205,7 @@ class PlayerViewModel @AssistedInject constructor(
     override val adjust: LiveAdjustments get() = live
     override val speed: SpeedActions get() = speedControl
     private val speedControl =
-        SpeedControl(stage, { group.following }, { notices.show(PlayerNotice.SPEED_LOCKED_IN_GROUP) })
+        SpeedControl(stage, viewModelScope, { group.following }, { notices.show(PlayerNotice.SPEED_LOCKED_IN_GROUP) })
     private val offers =
         SubtitleOffers(stage, viewModelScope, live.subtitles, { playbackSettings.settings.first().alignSubtitles })
     override val subtitleOffers: SubtitleOfferActions get() = offers
@@ -520,7 +520,7 @@ class PlayerViewModel @AssistedInject constructor(
     )
 
     private val events: PlayerEvents = PlayerEvents(
-        stage, group, playPause, tracks, frameSteps, skips, reporting, notices, problems, rescue,
+        stage, group, playPause, speedControl, tracks, frameSteps, skips, reporting, notices, problems, rescue,
         onEnded = ending::onEnded,
     )
 

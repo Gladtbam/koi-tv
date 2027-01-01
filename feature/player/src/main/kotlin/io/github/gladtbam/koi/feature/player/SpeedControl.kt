@@ -1,6 +1,10 @@
 package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.player.engine.KoiPlayback
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** 播放速度能做的操作。 */
 interface SpeedActions {
@@ -11,9 +15,15 @@ interface SpeedActions {
     fun holdFast(held: Boolean)
 }
 
-/** 播放速度。跟着一起看的组（[following]）时固定为 1，想改时调用 [onLocked]。 */
+/**
+ * 播放速度。跟着一起看的组（[following]）时固定为 1，想改时调用 [onLocked]。
+ *
+ * 面板里每次调 0.1 倍。音频直通时，1 倍和别的速度之间要换一次解码方式，声音会停顿：从 1.1 调到 0.9 中途经过 1 倍，
+ * 不能停顿两次。所以要跨过 1 倍时，按键停下来 [SETTLE_MS] 后播放器才换；这期间界面先写选的速度。
+ */
 internal class SpeedControl(
     private val stage: PlayerStage,
+    private val scope: CoroutineScope,
     private val following: () -> Boolean,
     private val onLocked: () -> Unit,
     /** 正在用的播放器改成这个速度。 */
@@ -23,40 +33,77 @@ internal class SpeedControl(
     var chosen = 1f
         private set
 
+    /** 播放器现在要用的速度。 */
+    private var used = 1f
+
     private var held = false
+
+    /** 在等按键停下来。 */
+    private var settling: Job? = null
 
     /** 给新建的 [playback] 设上。换了播放器就不再加速，按着的键松开再按。 */
     fun applyTo(playback: KoiPlayback) {
+        stopSettling()
         show(held = false)
+        used = chosen
         playback.playbackSpeed = chosen
+        // 这时还没开始听播放器的报告
+        stage.update { it.copy(playbackSpeed = chosen) }
     }
 
     /** 开始跟着一起看的组：大家都按正常速度播。 */
     fun reset() {
+        stopSettling()
         chosen = 1f
+    }
+
+    /** 播放器报告实际的速度：音轨只能直通时会改回 1，界面按它写。还在等按键停下来时，报告的是之前的，不算。 */
+    fun onReported(speed: Float) {
+        if (settling == null) stage.update { it.copy(playbackSpeed = speed) }
     }
 
     override fun set(speed: Float) {
         if (following()) return onLocked()
+        stopSettling()
         chosen = speed
-        play(speed)
         stage.update { it.copy(playbackSpeed = speed) }
+        if ((speed == 1f) == (used == 1f)) return use(speed)
+        settling = scope.launch {
+            delay(SETTLE_MS)
+            settling = null
+            use(speed)
+        }
     }
 
     override fun holdFast(held: Boolean) {
         if (held == this.held) return
         if (held && following()) return onLocked()
+        stopSettling()
         show(held)
-        play(if (held) maxOf(HELD_SPEED, chosen) else chosen)
+        use(if (held) maxOf(HELD_SPEED, chosen) else chosen)
+    }
+
+    private fun use(speed: Float) {
+        used = speed
+        play(speed)
+    }
+
+    private fun stopSettling() {
+        settling?.cancel()
+        settling = null
     }
 
     private fun show(held: Boolean) {
         this.held = held
-        stage.update { it.copy(fastWhileHeld = held) }
+        // 选的速度本来就不比它慢时没有加速，不提示
+        stage.update { it.copy(fastWhileHeld = held && chosen < HELD_SPEED) }
     }
 
     companion object {
         /** 按住键时的速度；本来就更快时不变。 */
         const val HELD_SPEED = 2f
+
+        /** 比按住键后系统开始连发（一般 400 到 500 毫秒）要久。 */
+        const val SETTLE_MS = 600L
     }
 }
