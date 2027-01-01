@@ -188,7 +188,7 @@ class SettingsTransferTest {
     }
 
     @Test
-    fun `换到同型号的电视，除了接收投屏和选的 U 盘都照原样恢复`() = runTest {
+    fun `换到同型号的电视，除了接收投屏和缓冲到 U 盘都照原样恢复`() = runTest {
         val old = Tv("old").apply { customize() }
         val new = Tv("new").apply {
             sessions.setActive(xiaoming)
@@ -200,7 +200,7 @@ class SettingsTransferTest {
 
         // 接收投屏要在每台电视上自己打开，盘插在哪台上就是哪台的
         assertEquals(
-            old.playback.settings.first().copy(castReceiver = false, bufferVolume = null),
+            old.playback.settings.first().copy(castReceiver = false, bufferVolume = null, bufferToStorage = false),
             new.playback.settings.first(),
         )
         assertEquals(HomeLayout(hiddenRows = setOf("next-up")), new.layouts.layout(xiaoming.key).first())
@@ -215,6 +215,22 @@ class SettingsTransferTest {
         assertEquals(PosterSize.LARGE, new.posters.size.value)
         assertEquals(TitleDisplay.ORIGINAL, new.titles.display.value)
         assertEquals(UiScale.EXTRA_LARGE, new.uiScale.scale.value)
+    }
+
+    @Test
+    fun `缓冲放在 U 盘上的不跟着导入，不然会改成写自带的存储空间`() = runTest {
+        for (stick in listOf(BufferVolume("3B36-190C", "U 盘"), null)) {
+            val old = Tv("old-$stick").apply {
+                playback.update { it.copy(bufferToStorage = true, bufferVolume = stick) }
+            }
+            val exported = old.transfer.export()
+            assertFalse("3B36" in exported.decodeToString())
+            for (own in listOf(PlaybackSettings(), PlaybackSettings(bufferVolume = BufferVolume("AAAA-BBBB", "别的盘")))) {
+                val new = Tv("new-$stick-${own.bufferVolume}").apply { playback.update { own } }
+                new.transfer.import(exported)
+                assertEquals(own.copy(bufferToStorage = stick == null), new.playback.settings.first())
+            }
+        }
     }
 
     @Test

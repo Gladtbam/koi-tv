@@ -193,7 +193,7 @@ internal fun KoiNavigation(
             play(request)
         }
     }
-    StartPageGoneEffect(root, startPage, backStack, navigationViewModel)
+    LibraryGoneEffect(root, backStack, navigationViewModel)
     // 不是用户在这里按出来的换页，开着的面板先收起
     fun closePanels() {
         syncPlayPanelOpen = false
@@ -260,11 +260,11 @@ internal fun KoiNavigation(
                     LibraryScreen(
                         parentId = key.parentId,
                         kind = key.kind,
-                        title = key.name,
+                        title = libraries.nameOf(key),
                         landscape = key.landscape,
                         facet = key.facet,
                         opened = key.opened,
-                        listName = key.listName ?: key.name,
+                        listName = key.listName ?: libraries.nameOf(key),
                         canAddToHome = !key.topLevel,
                         onItemClick = { backStack.openLibraryItem(key, it) },
                         onItemMenu = { openCardMenu(it) },

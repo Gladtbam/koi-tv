@@ -128,13 +128,17 @@ class SettingsTransfer internal constructor(
         val rules = fontRules.rules.first()
         // 没改过的也写上，导入时才知道要改回默认
         val layouts = sessions.sessions.first().associate { hash(it.key) to homeLayouts.layout(it.key).first() }
+        val playback = playbackSettings.settings.first()
+        val fields = PlaybackSettings.serializer().descriptor.fieldPaths()
+        // 选的 U 盘只在这台电视上有用，导入时也不换，名称不用写给别人看。缓冲到存储空间也就不写，
+        // 不然导入的电视会全写到自带的存储空间里
+        val onStick = playback.bufferVolume != null
         val file = SettingsFile(
             app = APP,
             format = FORMAT,
             device = device,
-            // 选的 U 盘只在这台电视上有用，导入时也不换，名称不用写给别人看
-            playback = playbackSettings.settings.first().copy(bufferVolume = null),
-            playbackFields = PlaybackSettings.serializer().descriptor.fieldPaths(),
+            playback = if (onStick) playback.copy(bufferVolume = null, bufferToStorage = false) else playback,
+            playbackFields = if (onStick) fields - "bufferToStorage" else fields,
             homeFields = HomeLayout.serializer().descriptor.fieldPaths(),
             homeLayouts = layouts.mapValues { (_, layout) ->
                 layout.copy(customRows = layout.customRows.filter { it.isPlain })

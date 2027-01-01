@@ -107,17 +107,53 @@ internal fun PlaybackSettings.importing(
     val kept = SettingScope.OF_PLAYBACK_SETTINGS
         .filterValues { it == SettingScope.THIS_TV || (it == SettingScope.DEVICE && !sameModel) }.keys
     val all = serializer.descriptor.fieldPaths()
+    val newParts = all.filter { '.' in it }.toSet() - PARTS_IN_OLD_FILES
     val missing = when {
         known.any { '.' in it } -> all - known
         // 更旧的版本什么都没记，里面没有的大项不知道是没改过还是那时还没有，都换
-        known.isEmpty() -> PARTS_ADDED_LATER
-        else -> all.filter { '.' !in it && it !in known }.toSet() + PARTS_ADDED_LATER
+        known.isEmpty() -> newParts
+        else -> all.filter { '.' !in it && it !in known }.toSet() + newParts
     }
     val fields = AllFields.encodeToJsonElement(serializer, keepMissing(serializer, this, imported, missing)).jsonObject
     val own = AllFields.encodeToJsonElement(serializer, this).jsonObject.filterKeys { it in kept }
     return AllFields.decodeFromJsonElement(serializer, JsonObject(fields + own))
 }
 
-/** v0.34 以前导出的文件只记着有哪些大项，这几个小项是那以后加的。 */
-private val PARTS_ADDED_LATER =
-    setOf("skipPreferences.askInFirstEpisode", "subtitleLook.hdrBrightnessPercent", "subtitleLook.bitmapSizePercent")
+/**
+ * v0.34 以前导出的文件只记着有哪些大项，分不出是哪一版的：大项里只有这些小项肯定都有，不在这里的当作那时还没有。
+ * 不要往里加：v0.35 起导出的文件自己写明有哪些小项。
+ */
+private val PARTS_IN_OLD_FILES = setOf(
+    "textSubtitleStyle.size",
+    "textSubtitleStyle.margin",
+    "textSubtitleStyle.edge",
+    "textSubtitleStyle.color",
+    "textSubtitleStyle.font",
+    "textSubtitleStyle.bold",
+    "subtitleLook.assSizePercent",
+    "subtitleLook.brightnessPercent",
+    "screensaver.slideSeconds",
+    "screensaver.showTitle",
+    "screensaver.showClock",
+    "nightSchedule.enabled",
+    "nightSchedule.startHour",
+    "nightSchedule.endHour",
+    "nightSchedule.brightnessPercent",
+    "nightSchedule.nightMode",
+    "audioPassthrough.mode",
+    "audioPassthrough.ac3",
+    "audioPassthrough.eAc3",
+    "audioPassthrough.dts",
+    "audioPassthrough.dtsHd",
+    "audioPassthrough.trueHd",
+    "languages.audio",
+    "languages.subtitle",
+    "languages.hideOtherSubtitles",
+    "languages.understood",
+    "skipPreferences.intro",
+    "skipPreferences.outro",
+    "skipPreferences.preview",
+    "seekSeconds.back",
+    "seekSeconds.forward",
+    "seekSeconds.step",
+)
