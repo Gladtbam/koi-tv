@@ -112,9 +112,13 @@ class SyncPlayTest {
         var pingError: ServerError? = null
         var pings = 0
 
+        /** 服务器已经把这台设备算作走了。 */
+        var dropped = false
+
         /** 服务器不认得这台设备在组里的话，收到延迟时会说。 */
         override suspend fun ping(session: Session, pingMillis: Long): ServerResult<Unit> {
             pings++
+            if (dropped) events.emit(SyncPlayEvent.NotInGroup)
             return pingError?.let { ServerResult.Failure(it) } ?: ServerResult.Success(Unit)
         }
 
@@ -458,16 +462,19 @@ class SyncPlayTest {
         val notices = mutableListOf<SyncPlayNotice>()
         backgroundScope.launch { syncPlay.notices.collect { notices += it } }
         // 本来就不在组里的不管
+        service.requests.clear()
         service.events.emit(SyncPlayEvent.NotInGroup)
+        runCurrent()
+        assertEquals(emptyList<String>(), service.requests)
         join()
         runCurrent()
-        val group = (syncPlay.state.value as SyncPlayState.InGroup).group
-        service.requests.clear()
         notices.clear()
 
-        service.events.emit(SyncPlayEvent.NotInGroup)
+        service.dropped = true
+        service.events.emit(SyncPlayEvent.Connected)
         runCurrent()
-        assertEquals(listOf("join ${group.id}"), service.requests)
+        assertEquals(listOf("join g1"), service.requests)
+        service.dropped = false
         join()
         runCurrent()
         assertTrue(syncPlay.state.value is SyncPlayState.InGroup)
@@ -480,13 +487,133 @@ class SyncPlayTest {
         assertEquals(SyncPlayState.Off, syncPlay.state.value)
         assertEquals(SyncPlayNotice.GroupGone, notices.last())
 
+        // 不让加入
         join()
         runCurrent()
-        service.playbackError = ServerError.UNREACHABLE
+        service.playbackError = ServerError.NOT_ALLOWED
         service.events.emit(SyncPlayEvent.NotInGroup)
         runCurrent()
         assertEquals(SyncPlayState.Off, syncPlay.state.value)
         assertEquals(SyncPlayNotice.Left, notices.last())
+    }
+
+    @Test
+    fun `重新加入时网络还不稳，过一会儿再试，一直连不上才算离开`() = runTest {
+        val syncPlay = connected()
+        join()
+        runCurrent()
+        service.requests.clear()
+        service.playbackError = ServerError.UNREACHABLE
+
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        runCurrent()
+        assertTrue(syncPlay.state.value is SyncPlayState.InGroup)
+        service.playbackError = null
+        advanceTimeBy(SyncPlay.MEMBERSHIP_RETRY_MS + 1)
+        assertEquals(listOf("join g1", "join g1"), service.requests)
+        join()
+        advanceTimeBy(SyncPlay.MEMBERSHIP_RETRY_MS * 3)
+        assertEquals("加入了就不再试", 2, service.requests.size)
+
+        service.playbackError = ServerError.UNREACHABLE
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        advanceTimeBy(SyncPlay.MEMBERSHIP_RETRY_MS * (SyncPlay.MEMBERSHIP_TRIES + 1))
+        assertEquals(SyncPlayState.Off, syncPlay.state.value)
+    }
+
+    @Test
+    fun `没在跟着看时断过线，重新加入后不打开播放页，也让组不用等`() = runTest {
+        val syncPlay = connected()
+        val playRequests = mutableListOf<PlaybackRequest>()
+        backgroundScope.launch { syncPlay.playRequests.collect { playRequests += it } }
+        join()
+        val playing = queue(SyncPlayQueueReason.NEW_PLAYLIST, index = 0, lastUpdate = joinedAt)
+        service.events.emit(SyncPlayEvent.QueueChanged(playing))
+        // 退出了播放页，还留在组里
+        syncPlay.setIgnoreWait(true).await()
+        playRequests.clear()
+        service.requests.clear()
+
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        join()
+        service.events.emit(SyncPlayEvent.QueueChanged(playing))
+        runCurrent()
+        assertEquals(listOf("join g1", "ignoreWait true"), service.requests)
+        assertEquals(emptyList<PlaybackRequest>(), playRequests)
+
+        // 播放列表动过、还是同一项，也一样
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        join()
+        service.events.emit(SyncPlayEvent.QueueChanged(playing.copy(lastUpdate = joinedAt.plusSeconds(5))))
+        runCurrent()
+        assertEquals(emptyList<PlaybackRequest>(), playRequests)
+
+        // 断线时组换了一项：和没断线时一样，打开播放页
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        join()
+        val next = queue(SyncPlayQueueReason.NEW_PLAYLIST, index = 1, lastUpdate = joinedAt.plusSeconds(10))
+        service.events.emit(SyncPlayEvent.QueueChanged(next))
+        runCurrent()
+        assertEquals(listOf("ep2"), playRequests.map { it.itemId })
+    }
+
+    @Test
+    fun `正在跟着看时断过线，重新加入后重新加载同一项`() = runTest {
+        val syncPlay = connected()
+        val toPlayer = mutableListOf<GroupPlayerEvent>()
+        backgroundScope.launch { syncPlay.playerEvents().collect { toPlayer += it } }
+        join()
+        val playing = queue(SyncPlayQueueReason.NEW_PLAYLIST, index = 0, lastUpdate = joinedAt)
+        service.events.emit(SyncPlayEvent.QueueChanged(playing))
+        syncPlay.setIgnoreWait(false).await()
+        toPlayer.clear()
+
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        join()
+        service.events.emit(SyncPlayEvent.QueueChanged(playing))
+        runCurrent()
+        assertEquals(listOf<GroupPlayerEvent>(GroupPlayerEvent.Load(episode1, 0)), toPlayer)
+    }
+
+    @Test
+    fun `断线时组换成了不能看的，算离开了；真的在组里时只提示`() = runTest {
+        val syncPlay = connected()
+        join()
+        service.events.emit(SyncPlayEvent.LibraryAccessDenied)
+        runCurrent()
+        assertTrue(syncPlay.state.value is SyncPlayState.InGroup)
+
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        runCurrent()
+        service.events.emit(SyncPlayEvent.LibraryAccessDenied)
+        runCurrent()
+        assertEquals(SyncPlayState.Off, syncPlay.state.value)
+    }
+
+    @Test
+    fun `正在重新加入时离开，不会又被加回去`() = runTest {
+        val syncPlay = connected()
+        for (leave in listOf<suspend () -> Unit>({ syncPlay.leave() }, { syncPlay.leaveNow() })) {
+            syncPlay.join("g1")
+            join()
+            runCurrent()
+            assertTrue(syncPlay.state.value is SyncPlayState.InGroup)
+            service.playbackError = ServerError.UNREACHABLE
+            service.events.emit(SyncPlayEvent.NotInGroup)
+            runCurrent()
+            leave()
+            runCurrent()
+            service.requests.clear()
+            service.playbackError = null
+            advanceTimeBy(SyncPlay.MEMBERSHIP_RETRY_MS * 3)
+            assertEquals(emptyList<String>(), service.requests)
+
+            // 离开前发出的那次其实加入了：再离开一次
+            join()
+            runCurrent()
+            assertEquals(SyncPlayState.Off, syncPlay.state.value)
+            assertEquals(listOf("leave"), service.requests)
+        }
     }
 
     @Test

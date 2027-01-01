@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.gladtbam.koi.core.data.LibraryView
+import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -196,6 +197,20 @@ class PageLoadingFocusTest {
         screen.tap(UNPLAYED)
         screen.press(KEYCODE_BACK)
         screen.assertFocused(CLEAR)
+    }
+
+    @Test
+    fun 关过筛选又移到侧栏_换主题时不抢焦点() {
+        library = library.copy(content = films)
+        showLibrary()
+        screen.tap(FILTER)
+        screen.press(KEYCODE_BACK)
+        screen.assertFocused(FILTER)
+        change { sidebar.requestFocus() }
+        change { screen.theme = KoiThemeStyle.SKY }
+        SystemClock.sleep(300)
+        screen.compose.waitForIdle()
+        assertFalse("媒体库把焦点拿走了", screen.hasFocus(FILTER) || screen.hasFocus("第"))
     }
 
     @Test

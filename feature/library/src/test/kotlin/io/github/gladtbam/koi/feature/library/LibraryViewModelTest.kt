@@ -625,6 +625,18 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `跳到后面以后全没有了，往回读完算空的，不一直显示正在读`() = runTest {
+        service.items = lettered()
+        val viewModel = viewModel()
+        viewModel.jumpTo('C')
+
+        service.items = emptyList()
+        playbackEvents.onUserDataChanged("C1")
+        viewModel.loadEarlier()
+        assertEquals(LibraryContent.Empty, viewModel.uiState.value.content)
+    }
+
+    @Test
     fun `跳转时那一段已经没有内容了，就从头读`() = runTest {
         service.items = lettered()
         val viewModel = viewModel()

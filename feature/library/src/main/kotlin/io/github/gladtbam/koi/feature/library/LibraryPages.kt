@@ -143,7 +143,7 @@ internal class LibraryPages(
             when (val result = browse(session, view, start, limit)) {
                 is ServerResult.Success -> uiState.update { state ->
                     val current = state.content as? LibraryContent.Items ?: return@update state
-                    state.copy(content = current.prepend(result.value, start))
+                    state.copy(content = current.prepend(result.value, start).orEmpty())
                 }
                 is ServerResult.Failure -> onFailure(session, result.error) {
                     updateItems { it.copy(loadingEarlier = false, loadEarlierFailed = true) }

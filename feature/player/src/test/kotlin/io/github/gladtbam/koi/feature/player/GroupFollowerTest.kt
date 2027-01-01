@@ -426,6 +426,24 @@ class GroupFollowerTest {
         assertEquals(24_500, fake.currentPosition)
     }
 
+    @Test
+    fun `又连上时正在缓冲，缓冲好后补一次准备好了`() = runTest {
+        val (follower, fake) = playing()
+        fake.state = Player.STATE_BUFFERING
+        follower.onBuffering()
+        events.emit(SyncPlayEvent.Connected)
+        expect()
+        fake.state = Player.STATE_READY
+        follower.onReady()
+        expect("准备好了")
+        // 只补一次
+        fake.state = Player.STATE_BUFFERING
+        follower.onBuffering()
+        fake.state = Player.STATE_READY
+        follower.onReady()
+        expect()
+    }
+
     private companion object {
         const val REQUEST_TIMEOUT_MS = 4_000L
     }

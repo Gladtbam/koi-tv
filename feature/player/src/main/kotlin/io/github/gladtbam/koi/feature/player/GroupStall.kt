@@ -22,6 +22,9 @@ internal class GroupStall(
     /** 告诉过组，还没说已经好了。 */
     val isReported: Boolean get() = report != null
 
+    /** 断线又连上时正在缓冲，没能再说一次准备好了：缓冲好后补上。 */
+    var owesReady = false
+
     fun begin(playlistItemId: String) {
         if (isReported || waiting?.isActive == true) return
         waiting = scope.launch {
@@ -51,5 +54,6 @@ internal class GroupStall(
     fun reset() {
         waiting?.cancel()
         report = null
+        owesReady = false
     }
 }

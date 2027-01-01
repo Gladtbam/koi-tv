@@ -132,7 +132,7 @@ internal class GroupFollower(
     fun onReady() {
         val current = item ?: return
         if (!following || isScreenBlank()) return
-        if (awaitingReady) {
+        if (awaitingReady || (stall.owesReady && !stall.isReported)) {
             stall.reset()
             return reportReady(current)
         }
@@ -241,6 +241,7 @@ internal class GroupFollower(
     private fun askAgain() {
         val current = item ?: return
         if (!following || gaveUp || awaitingReady || stall.isReported) return
+        stall.owesReady = player()?.playbackState == Player.STATE_BUFFERING
         if (player()?.playbackState == Player.STATE_READY) reportReady(current)
     }
 

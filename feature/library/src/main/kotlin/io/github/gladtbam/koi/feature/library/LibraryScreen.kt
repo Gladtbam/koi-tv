@@ -28,6 +28,7 @@ import androidx.tv.material3.Surface
 import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -152,8 +153,7 @@ internal fun LibraryScreenContent(
     val filterChipFocus = remember { FocusRequester() }
     // 请求网格本身的焦点时，焦点进到屏幕上的第一张卡片
     val gridFocus = remember { FocusRequester() }
-    // 焦点所在的卡片，用来在跳转栏上标出当前字母
-    // 换了排序或筛选，原来焦点所在的卡片不在这批内容里了，跳转栏先不高亮字母
+    // 焦点所在的卡片，用来在跳转栏上标出当前字母；换了排序或筛选，它不在这批内容里了，先不标
     var focusedItemId by remember(uiState.view) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val filterEmpty = content == LibraryContent.Empty && uiState.filter.isActive
@@ -161,7 +161,7 @@ internal fun LibraryScreenContent(
     val shown = if (loading) LibraryContent.Loading::class else content::class
     val pageFocus = remember { PageFocus() }
     // 关上筛选面板以后焦点一定在页面上，不管之前有没有移到左侧导航上
-    var filterClosed by remember(shown) { mutableStateOf(false) }
+    var filterClosed by remember(shown, KoiTheme.style) { mutableStateOf(false) }
     val takesFocus = pageFocus.takesFocus(shown) || filterClosed
     // 刚进来、或者失败后重试还在读的时候，页面上只有标题栏的按钮能拿焦点，系统会自动放上去，读完就不再去第一张卡片了
     val before = remember { arrayOf<LibraryContent?>(null) }

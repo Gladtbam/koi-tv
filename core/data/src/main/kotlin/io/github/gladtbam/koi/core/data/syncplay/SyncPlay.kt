@@ -22,12 +22,9 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +70,13 @@ class SyncPlay internal constructor(
     ) : this(readySession, sessions.activeSession, service, scope, clock, { Log.w(TAG, it) })
 
     private val clockSync = ClockSync(service, clock) { pendingCommand.getAndSet(null)?.let(::deliver) }
+    private val membership = GroupMembership(
+        service,
+        state = { _state.value },
+        clock,
+        onReconnected = { if (attachedPlayers.value > 0) toPlayer.tryEmit(GroupPlayerEvent.Reconnected) },
+        onLost = { onEvent(SyncPlayEvent.Left) },
+    )
     private val attachedPlayers = MutableStateFlow(0)
     private val _access = MutableStateFlow(SyncPlayAccess.NONE)
     private val _state = MutableStateFlow<SyncPlayState>(SyncPlayState.Off)
@@ -83,10 +87,6 @@ class SyncPlay internal constructor(
     /** 正在接收消息的会话；发请求都用它。 */
     @Volatile
     private var session: Session? = null
-
-    /** 正在运行的 [leaveStaleGroup]。 */
-    @Volatile
-    private var staleGroupJob: Job? = null
 
     /** 加入组的时间（服务器时间），比它早发出的指令是上一次加入时的，丢掉。 */
     @Volatile
@@ -133,24 +133,18 @@ class SyncPlay internal constructor(
         session = current
         try {
             coroutineScope {
-                val staleGroup = launch { leaveStaleGroup(current) }
-                staleGroupJob = staleGroup
+                membership.start(this, current)
                 val clockJob = launch { clockSync.run(current, _state.map { it is SyncPlayState.InGroup }) }
-                var membership: Job? = null
                 service.events(current).collect { event ->
-                    val confirm: (suspend (Session) -> Unit)? = when (event) {
-                        SyncPlayEvent.Connected -> ::confirmMembership
-                        SyncPlayEvent.NotInGroup -> ::rejoin
-                        else -> null
+                    when (event) {
+                        SyncPlayEvent.Connected -> membership.confirm(this, current)
+                        SyncPlayEvent.NotInGroup -> membership.rejoin(this, current)
+                        else -> onEvent(event)
                     }
-                    if (confirm == null) return@collect onEvent(event)
-                    membership?.cancel()
-                    membership = launch { confirm(current) }
                 }
                 // 事件流自己结束了（令牌失效、服务器断开）：这几个循环不会自己停，不停的话走不到下面离开组
                 clockJob.cancel()
-                staleGroup.cancel()
-                membership?.cancel()
+                membership.stop()
             }
         } finally {
             // 断开时还在组里：离开，免得组一直等这台设备
@@ -164,67 +158,24 @@ class SyncPlay internal constructor(
         }
     }
 
-    /**
-     * Koi 被关掉（崩溃、更新）时来不及离开组，服务器可能还把这台设备算在组里，组会一直等它：
-     * 这里自己不在组里，就先离开一次。本来就不在组里时服务器回 403，不用管。
-     * 电视刚唤醒时网络可能还没好，没送到就过一会儿再试。
-     */
-    private suspend fun leaveStaleGroup(current: Session) {
-        var pause = LEAVE_RETRY_MIN_MS
-        while (_state.value !is SyncPlayState.InGroup) {
-            val result = service.leaveGroup(current)
-            if (result !is ServerResult.Failure || !result.error.isUnreachable) return
-            delay(pause)
-            pause = (pause * 2).coerceAtMost(LEAVE_RETRY_MAX_MS)
-        }
-    }
-
-    /**
-     * 断线后重新连上了，自己还当作在组里，服务器却可能已经把这台设备算作走了，播放、跳转都没人理。报一次延迟，
-     * 不在组里时服务器会回 [SyncPlayEvent.NotInGroup]。服务器刚起来时还答不上来，过一会儿再报。报到了就让播放页重新跟上。
-     */
-    private suspend fun confirmMembership(current: Session) {
-        repeat(MEMBERSHIP_TRIES) {
-            if (_state.value !is SyncPlayState.InGroup) return
-            if (service.ping(current, clock.pingMillis) is ServerResult.Success) {
-                if (attachedPlayers.value > 0) toPlayer.tryEmit(GroupPlayerEvent.Reconnected)
-                return
-            }
-            delay(MEMBERSHIP_RETRY_MS)
-        }
-    }
-
-    /**
-     * 服务器说这台设备不在组里：断线时它被算作走了。组还在就重新加入，服务器会把播放列表和进度重新发来；
-     * 组没有了（[SyncPlayEvent.GroupGone]，服务器重启过也是）或者加入不了，就算离开了。
-     */
-    private suspend fun rejoin(current: Session) {
-        val group = (_state.value as? SyncPlayState.InGroup)?.group ?: return
-        if (service.joinGroup(current, group.id) is ServerResult.Failure) onEvent(SyncPlayEvent.Left)
-    }
-
-    /** 自己要进组了：[leaveStaleGroup] 还在重试的话停下，不然会把刚进的组也退掉。 */
-    private suspend fun sessionToEnterGroup(): Session? = session?.also { staleGroupJob?.cancelAndJoin() }
-
     internal fun onEvent(event: SyncPlayEvent) {
         when (event) {
             SyncPlayEvent.Connected, SyncPlayEvent.NotInGroup -> Unit
-            is SyncPlayEvent.Joined -> {
-                joinedAt = event.at
-                pendingCommand.set(null)
-                _state.value = SyncPlayState.InGroup(event.group)
-                _notices.tryEmit(SyncPlayNotice.Joined(event.group.name))
-            }
+            is SyncPlayEvent.Joined -> onJoined(event)
             SyncPlayEvent.Left -> if (_state.value is SyncPlayState.InGroup) {
                 leftGroup()
                 _notices.tryEmit(SyncPlayNotice.Left)
             }
             SyncPlayEvent.GroupGone -> {
-                // 在组里时只有 [rejoin] 会遇到
+                // 在组里时只有重新加入会遇到
                 if (_state.value is SyncPlayState.InGroup) leftGroup()
                 _notices.tryEmit(SyncPlayNotice.GroupGone)
             }
-            SyncPlayEvent.LibraryAccessDenied -> _notices.tryEmit(SyncPlayNotice.LibraryAccessDenied)
+            SyncPlayEvent.LibraryAccessDenied -> {
+                _notices.tryEmit(SyncPlayNotice.LibraryAccessDenied)
+                // 断线时组换成了这个账号不能看的，没能重新加入
+                if (membership.isRejoining) onEvent(SyncPlayEvent.Left)
+            }
             is SyncPlayEvent.UserJoined -> {
                 // 服务器的成员名单里同一个用户只出现一次（同一账号的几台设备算一个），这里也一样
                 updateGroup {
@@ -253,6 +204,21 @@ class SyncPlay internal constructor(
         }
     }
 
+    private fun onJoined(event: SyncPlayEvent.Joined) {
+        if (membership.hasLeft) {
+            session?.let { scope.launch { service.leaveGroup(it) } }
+            return
+        }
+        membership.onJoined()
+        joinedAt = event.at
+        pendingCommand.set(null)
+        // 重新加入时用户没在跟着看：留着原来的播放列表，组没有换别的就不打开播放页，也让组不用等
+        val kept = (_state.value as? SyncPlayState.InGroup)?.queue?.takeIf { membership.ignoresWait }
+        _state.value = SyncPlayState.InGroup(event.group, kept)
+        if (membership.ignoresWait) setIgnoreWait(true)
+        _notices.tryEmit(SyncPlayNotice.Joined(event.group.name))
+    }
+
     private fun onQueue(queue: SyncPlayQueue) {
         val inGroup = _state.value as? SyncPlayState.InGroup ?: return
         val previous = inGroup.queue
@@ -260,13 +226,14 @@ class SyncPlay internal constructor(
         if (previous != null && !queue.lastUpdate.isAfter(previous.lastUpdate)) return
         _state.value = inGroup.copy(queue = queue)
         val current = queue.current ?: return
+        val sameItem = previous?.current?.playlistItemId == current.playlistItemId
         val reload = when (queue.reason) {
-            SyncPlayQueueReason.NEW_PLAYLIST,
+            SyncPlayQueueReason.NEW_PLAYLIST -> !(sameItem && membership.ignoresWait)
             SyncPlayQueueReason.SET_CURRENT_ITEM,
             SyncPlayQueueReason.NEXT_ITEM,
             SyncPlayQueueReason.PREVIOUS_ITEM,
             -> true
-            SyncPlayQueueReason.REMOVE_ITEMS -> previous?.current?.playlistItemId != current.playlistItemId
+            SyncPlayQueueReason.REMOVE_ITEMS -> !sameItem
             SyncPlayQueueReason.OTHER -> false
         }
         if (!reload) return
@@ -302,6 +269,7 @@ class SyncPlay internal constructor(
 
     private fun leftGroup() {
         _state.value = SyncPlayState.Off
+        membership.onOut()
         joinedAt = null
         pendingCommand.set(null)
         clock.reset()
@@ -311,6 +279,8 @@ class SyncPlay internal constructor(
         _state.update { if (it is SyncPlayState.InGroup) it.copy(group = transform(it.group)) else it }
 
     // ---- 用户的操作 ----
+
+    private suspend fun sessionToEnterGroup(): Session? = session?.also { membership.onEntering() }
 
     suspend fun groups(): ServerResult<List<SyncPlayGroup>> =
         session?.let { service.groups(it) } ?: ServerResult.Failure(ServerError.NOT_SUPPORTED)
@@ -324,6 +294,7 @@ class SyncPlay internal constructor(
     /** 离开组。服务器那边失败了也当作离开了：不再跟着组播放。 */
     suspend fun leave(): ServerResult<Unit> {
         val current = session ?: return ServerResult.Failure(ServerError.NOT_SUPPORTED)
+        membership.onLeaving()
         val result = service.leaveGroup(current)
         if (_state.value is SyncPlayState.InGroup) leftGroup()
         return result
@@ -335,6 +306,7 @@ class SyncPlay internal constructor(
     fun leaveNow() {
         val current = session ?: return
         if (_state.value !is SyncPlayState.InGroup) return
+        membership.onLeaving()
         leftGroup()
         scope.launch {
             val result = service.leaveGroup(current)
@@ -379,7 +351,10 @@ class SyncPlay internal constructor(
         send { service.ready(it, clock.serverNow(), positionMillis, isPlaying, playlistItemId) }
 
     /** 播放页开始跟着组播放时为 false；退出播放页、还留在组里时为 true，组不用等这台设备。 */
-    fun setIgnoreWait(ignore: Boolean) = send { service.setIgnoreWait(it, ignore) }
+    fun setIgnoreWait(ignore: Boolean): Deferred<Boolean> {
+        if (_state.value is SyncPlayState.InGroup) membership.ignoresWait = ignore
+        return send { service.setIgnoreWait(it, ignore) }
+    }
 
     /** 结果是 true 表示送到了，服务器也答应；false 时组反正不会动。 */
     private fun send(request: suspend (Session) -> ServerResult<Unit>): Deferred<Boolean> {
@@ -396,7 +371,7 @@ class SyncPlay internal constructor(
         const val LEAVE_RETRY_MIN_MS = 5_000L
         const val LEAVE_RETRY_MAX_MS = 5 * 60_000L
         const val MEMBERSHIP_RETRY_MS = 2_000L
-        private const val MEMBERSHIP_TRIES = 30
+        const val MEMBERSHIP_TRIES = 30
         private const val BUFFER = 16
     }
 }
