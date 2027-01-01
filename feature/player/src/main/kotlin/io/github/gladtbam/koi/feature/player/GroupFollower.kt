@@ -137,6 +137,7 @@ internal class GroupFollower(
             return reportReady(current)
         }
         stall.end { p, groupWaited ->
+            progress.recovered()
             if (groupWaited && p.playWhenReady) progress.continueFrom(p.currentPosition, current)
             reportReady(current)
         }
@@ -182,7 +183,7 @@ internal class GroupFollower(
 
     /**
      * 组没有收到 [request]，不会有人动：只在这台电视上 [act]，也不再按组的进度纠正，不然马上又被拉回去。
-     * 组下次有指令时再跟上。
+     * 重新连上（[askAgain]）、组下次有指令时再跟上。
      */
     private fun unlessDelivered(request: Deferred<Boolean>, act: (Player) -> Unit) {
         val action = ++actions
@@ -236,13 +237,10 @@ internal class GroupFollower(
         }
     }
 
-    /**
-     * 断线期间组暂停、跳转过的话，指令没收到：再说一次准备好了，服务器会把组现在的状态发来。
-     * 这期间用户在这台电视上自己动过的（见 [unlessDelivered]）不问，免得又被拉回去。
-     */
+    /** 断线期间组暂停、跳转过的话，指令没收到：再说一次准备好了，服务器会把组现在的状态发来。 */
     private fun askAgain() {
         val current = item ?: return
-        if (!following || gaveUp || awaitingReady || stall.isReported || !progress.isKnown) return
+        if (!following || gaveUp || awaitingReady || stall.isReported) return
         if (player()?.playbackState == Player.STATE_READY) reportReady(current)
     }
 
@@ -276,6 +274,7 @@ internal class GroupFollower(
                 }
             }
             SyncPlayCommandType.SEEK -> {
+                if (progress.cannotReach) return finish()
                 p.pause()
                 p.seekTo(command.positionMillis)
                 awaitingReady = true

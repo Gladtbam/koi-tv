@@ -34,9 +34,11 @@ fun SyncPlayPanel(viewModel: SyncPlayViewModel, onDismiss: () -> Unit) {
     val access by viewModel.access.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val requestFailed by viewModel.requestFailed.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(Unit) { viewModel.onOpened() }
 
     val inGroup = state as? SyncPlayState.InGroup
+    // 打开时、离开后都读一次，可以加入别的组。播放时组没有了，回到还开着的面板上，打开时读到的也已经旧了
+    LaunchedEffect(inGroup == null) { if (inGroup == null) viewModel.loadGroups() }
     val options: List<SyncPlayOption> = if (inGroup != null) {
         listOf(SyncPlayOption.Leave)
     } else {

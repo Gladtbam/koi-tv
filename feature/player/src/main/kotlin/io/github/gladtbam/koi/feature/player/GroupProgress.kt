@@ -12,12 +12,15 @@ internal class GroupProgress(private val clock: ServerClock, private val elapsed
     private var lastCommand: SyncPlayCommand? = null
     private val catchUp = GroupCatchUp()
 
-    /** 为 false 时不知道组播到哪里：还没收到指令，或者用户在这台电视上自己动过。 */
-    val isKnown: Boolean get() = lastCommand != null
+    private var sameSeeks = 0
+
+    /** 说了准备好，服务器还是一再让跳到同一个地方：组播过了这台电视上的片尾，到不了那里。 */
+    val cannotReach: Boolean get() = sameSeeks >= MAX_SAME_SEEKS
 
     fun isSame(command: SyncPlayCommand): Boolean = GroupSync.isDuplicate(command, lastCommand)
 
     fun follow(command: SyncPlayCommand) {
+        sameSeeks = if (command.type == SyncPlayCommandType.SEEK && isSame(command)) sameSeeks + 1 else 0
         lastCommand = command
         if (command.type == SyncPlayCommandType.UNPAUSE) catchUp.started(elapsedRealtime())
     }
@@ -41,8 +44,16 @@ internal class GroupProgress(private val clock: ServerClock, private val elapsed
         catchUp.target(expected, p.currentPosition, duration, elapsedRealtime())?.let(p::seekTo)
     }
 
+    /** 卡住了很久才好：正在量的那次跳转，花的时间不能算。 */
+    fun recovered() = catchUp.interrupted()
+
     fun reset() {
         lastCommand = null
+        sameSeeks = 0
         catchUp.reset()
+    }
+
+    private companion object {
+        const val MAX_SAME_SEEKS = 3
     }
 }

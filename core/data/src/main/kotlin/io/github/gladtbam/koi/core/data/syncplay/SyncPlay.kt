@@ -22,7 +22,6 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -73,6 +72,7 @@ class SyncPlay internal constructor(
         clock: ServerClock,
     ) : this(readySession, sessions.activeSession, service, scope, clock, { Log.w(TAG, it) })
 
+    private val clockSync = ClockSync(service, clock) { pendingCommand.getAndSet(null)?.let(::deliver) }
     private val attachedPlayers = MutableStateFlow(0)
     private val _access = MutableStateFlow(SyncPlayAccess.NONE)
     private val _state = MutableStateFlow<SyncPlayState>(SyncPlayState.Off)
@@ -135,15 +135,17 @@ class SyncPlay internal constructor(
             coroutineScope {
                 val staleGroup = launch { leaveStaleGroup(current) }
                 staleGroupJob = staleGroup
-                val clockJob = launch { keepClockInSync(current) }
+                val clockJob = launch { clockSync.run(current, _state.map { it is SyncPlayState.InGroup }) }
                 var membership: Job? = null
                 service.events(current).collect { event ->
-                    if (event == SyncPlayEvent.Connected) {
-                        membership?.cancel()
-                        membership = launch { confirmMembership(current) }
-                    } else {
-                        onEvent(event)
+                    val confirm: (suspend (Session) -> Unit)? = when (event) {
+                        SyncPlayEvent.Connected -> ::confirmMembership
+                        SyncPlayEvent.NotInGroup -> ::rejoin
+                        else -> null
                     }
+                    if (confirm == null) return@collect onEvent(event)
+                    membership?.cancel()
+                    membership = launch { confirm(current) }
                 }
                 // 事件流自己结束了（令牌失效、服务器断开）：这几个循环不会自己停，不停的话走不到下面离开组
                 clockJob.cancel()
@@ -178,8 +180,8 @@ class SyncPlay internal constructor(
     }
 
     /**
-     * 断线后重新连上了，自己还当作在组里：服务器重启过的话，组已经没有了，播放、跳转都没人理。报一次延迟，
-     * 不在组里时服务器会回 [SyncPlayEvent.Left]。服务器刚起来时还答不上来，过一会儿再报。报到了就让播放页重新跟上。
+     * 断线后重新连上了，自己还当作在组里，服务器却可能已经把这台设备算作走了，播放、跳转都没人理。报一次延迟，
+     * 不在组里时服务器会回 [SyncPlayEvent.NotInGroup]。服务器刚起来时还答不上来，过一会儿再报。报到了就让播放页重新跟上。
      */
     private suspend fun confirmMembership(current: Session) {
         repeat(MEMBERSHIP_TRIES) {
@@ -192,37 +194,21 @@ class SyncPlay internal constructor(
         }
     }
 
+    /**
+     * 服务器说这台设备不在组里：断线时它被算作走了。组还在就重新加入，服务器会把播放列表和进度重新发来；
+     * 组没有了（[SyncPlayEvent.GroupGone]，服务器重启过也是）或者加入不了，就算离开了。
+     */
+    private suspend fun rejoin(current: Session) {
+        val group = (_state.value as? SyncPlayState.InGroup)?.group ?: return
+        if (service.joinGroup(current, group.id) is ServerResult.Failure) onEvent(SyncPlayEvent.Left)
+    }
+
     /** 自己要进组了：[leaveStaleGroup] 还在重试的话停下，不然会把刚进的组也退掉。 */
     private suspend fun sessionToEnterGroup(): Session? = session?.also { staleGroupJob?.cancelAndJoin() }
 
-    /** 在组里时量服务器时钟：刚加入时连量几次，之后每分钟一次；每次量完把延迟报给服务器。 */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun keepClockInSync(current: Session) {
-        _state.map { it is SyncPlayState.InGroup }.distinctUntilChanged().collectLatest { inGroup ->
-            if (!inGroup) return@collectLatest
-            clock.reset()
-            var measured = 0
-            while (true) {
-                measureClock(current)
-                measured++
-                delay(if (measured < GREEDY_SAMPLES) GREEDY_INTERVAL_MS else STEADY_INTERVAL_MS)
-            }
-        }
-    }
-
-    private suspend fun measureClock(current: Session) {
-        val sent = clock.now()
-        val result = service.serverClock(current)
-        val received = clock.now()
-        if (result !is ServerResult.Success) return
-        clock.add(sent, result.value, received)
-        if (_state.value is SyncPlayState.InGroup) service.ping(current, clock.pingMillis)
-        pendingCommand.getAndSet(null)?.let(::deliver)
-    }
-
     internal fun onEvent(event: SyncPlayEvent) {
         when (event) {
-            SyncPlayEvent.Connected -> Unit
+            SyncPlayEvent.Connected, SyncPlayEvent.NotInGroup -> Unit
             is SyncPlayEvent.Joined -> {
                 joinedAt = event.at
                 pendingCommand.set(null)
@@ -233,7 +219,11 @@ class SyncPlay internal constructor(
                 leftGroup()
                 _notices.tryEmit(SyncPlayNotice.Left)
             }
-            SyncPlayEvent.GroupGone -> _notices.tryEmit(SyncPlayNotice.GroupGone)
+            SyncPlayEvent.GroupGone -> {
+                // 在组里时只有 [rejoin] 会遇到
+                if (_state.value is SyncPlayState.InGroup) leftGroup()
+                _notices.tryEmit(SyncPlayNotice.GroupGone)
+            }
             SyncPlayEvent.LibraryAccessDenied -> _notices.tryEmit(SyncPlayNotice.LibraryAccessDenied)
             is SyncPlayEvent.UserJoined -> {
                 // 服务器的成员名单里同一个用户只出现一次（同一账号的几台设备算一个），这里也一样
@@ -403,9 +393,6 @@ class SyncPlay internal constructor(
 
     internal companion object {
         private const val TAG = "SyncPlay"
-        const val GREEDY_SAMPLES = 4
-        const val GREEDY_INTERVAL_MS = 1_000L
-        const val STEADY_INTERVAL_MS = 60_000L
         const val LEAVE_RETRY_MIN_MS = 5_000L
         const val LEAVE_RETRY_MAX_MS = 5 * 60_000L
         const val MEMBERSHIP_RETRY_MS = 2_000L

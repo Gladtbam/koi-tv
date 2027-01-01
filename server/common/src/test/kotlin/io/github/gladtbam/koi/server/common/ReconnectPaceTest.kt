@@ -28,6 +28,14 @@ class ReconnectPaceTest {
     }
 
     @Test
+    fun `好好连着突然断开的，几分钟里很快再连，过后越隔越久`() {
+        val dropped = drop(lasted = 60_000).let { now - it }
+        assertEquals(listOf(4_000L, 5_000L, 5_000L), List(3) { drop() })
+        while (now - dropped < 5 * 60_000L) assertEquals(5_000L, drop())
+        assertEquals(listOf(10_000L, 20_000L, 40_000L, 60_000L, 60_000L), List(6) { drop() }.takeLast(5))
+    }
+
+    @Test
     fun `服务器说过要重启时，几分钟里都很快再连，过后越隔越久`() {
         repeat(5) { drop() }
         pace.onGoingDown()

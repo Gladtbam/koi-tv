@@ -60,8 +60,10 @@ sealed interface SyncPlayEvent {
     /** 连上了服务器，包括断线后重新连上。 */
     data object Connected : SyncPlayEvent
 
-    /** 离开了组，或者服务器说这台设备不在任何组里。 */
     data object Left : SyncPlayEvent
+
+    /** 服务器说这台设备不在任何组里。断线时它会把设备算作走了，不另外通知。 */
+    data object NotInGroup : SyncPlayEvent
 
     /** 要加入的组已经没有了。 */
     data object GroupGone : SyncPlayEvent

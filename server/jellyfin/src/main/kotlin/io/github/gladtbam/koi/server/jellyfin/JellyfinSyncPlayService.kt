@@ -241,7 +241,8 @@ internal fun GroupInfoDto.toGroup(): SyncPlayGroup = SyncPlayGroup(
 
 internal fun GroupUpdate.toEvent(): SyncPlayEvent? = when (this) {
     is SyncPlayGroupJoinedUpdate -> SyncPlayEvent.Joined(data.toGroup(), data.lastUpdatedAt.toInstant())
-    is SyncPlayGroupLeftUpdate, is SyncPlayNotInGroupUpdate -> SyncPlayEvent.Left
+    is SyncPlayGroupLeftUpdate -> SyncPlayEvent.Left
+    is SyncPlayNotInGroupUpdate -> SyncPlayEvent.NotInGroup
     is SyncPlayGroupDoesNotExistUpdate -> SyncPlayEvent.GroupGone
     is SyncPlayLibraryAccessDeniedUpdate -> SyncPlayEvent.LibraryAccessDenied
     is SyncPlayUserJoinedUpdate -> SyncPlayEvent.UserJoined(data)

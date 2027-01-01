@@ -79,7 +79,7 @@ class JellyfinSyncPlayTest {
         )
         assertEquals(SyncPlayEvent.UserJoined("家人"), groupUpdate("UserJoined", "\"家人\""))
         assertEquals(SyncPlayEvent.UserLeft("家人"), groupUpdate("UserLeft", "\"家人\""))
-        assertEquals(SyncPlayEvent.Left, groupUpdate("NotInGroup", "\"$groupId\""))
+        assertEquals(SyncPlayEvent.NotInGroup, groupUpdate("NotInGroup", "\"$groupId\""))
     }
 
     @Test

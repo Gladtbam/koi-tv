@@ -35,6 +35,11 @@ internal class GroupCatchUp {
         tries = 0
     }
 
+    /** 跳过去以后又断了网：落地时的差距不是跳转造成的，不拿来估计。 */
+    fun interrupted() {
+        landing = false
+    }
+
     /**
      * 组现在应该在 [expected]，本地在 [local]，片长 [duration]（不知道时为 null）。要追时返回跳到哪里。
      * 只在真的在播放时调用，[now] 是开机以来的时间。

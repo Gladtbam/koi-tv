@@ -57,13 +57,13 @@ class SyncPlayViewModel @Inject constructor(sessionRepository: SessionRepository
 
     private var loadJob: Job? = null
 
-    /** 打开面板时读一次服务器上的组。 */
-    fun refresh() {
+    /** 打开了面板，上一次的失败不再提示。 */
+    fun onOpened() {
         _requestFailed.value = false
-        loadGroups()
     }
 
-    private fun loadGroups() {
+    /** 读服务器上的组。 */
+    fun loadGroups() {
         loadJob?.cancel()
         _groups.value = GroupList.Loading
         loadJob = viewModelScope.launch {
@@ -78,16 +78,7 @@ class SyncPlayViewModel @Inject constructor(sessionRepository: SessionRepository
 
     fun join(groupId: String) = request { syncPlay.join(groupId) }
 
-    /** 离开后重新读一次组列表，可以接着加入别的组。 */
-    fun leave() {
-        _requestFailed.value = false
-        viewModelScope.launch {
-            val failed = syncPlay.leave() is ServerResult.Failure
-            loadGroups()
-            // 重新读组列表不能把“没有发出去”的提示清掉
-            _requestFailed.value = failed
-        }
-    }
+    fun leave() = request { syncPlay.leave() }
 
     /** 在组里时让整个组从 [request] 开始播，返回 true；不在组里返回 false，由调用方自己打开播放页。 */
     fun playInGroup(request: PlaybackRequest): Boolean = syncPlay.playInGroup(request)

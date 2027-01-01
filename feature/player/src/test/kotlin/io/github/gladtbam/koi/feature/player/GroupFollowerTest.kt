@@ -327,6 +327,32 @@ class GroupFollowerTest {
     }
 
     @Test
+    fun `正在追的时候断了网，恢复后不会跳过头`() = runTest {
+        val (follower, fake) = playing()
+        stall(follower, fake, millis = 2_500)
+        while (fake.seeks.isEmpty()) advanceTimeBy(100)
+        unreachable = true
+        stall(follower, fake, millis = 30_000)
+        advanceTimeBy(GroupSync.DRIFT_CHECK_INTERVAL_MS + 1)
+        assertEquals(2, fake.seeks.size)
+        assertEquals(testScheduler.currentTime - 500.0, fake.currentPosition.toDouble(), 50.0)
+    }
+
+    @Test
+    fun `组播过了这台电视上的片尾，跳几次到不了就退出，不一直问下去`() = runTest {
+        val (follower, fake) = playing()
+        val seek = SyncPlayCommand(SyncPlayCommandType.SEEK, time(), time(), 9_000_000, "1")
+        repeat(10) {
+            events.emit(SyncPlayEvent.Command(seek))
+            runCurrent()
+            if (!finished) follower.onReady()
+        }
+        assertTrue(finished)
+        expect("准备好了", "准备好了", "准备好了")
+        assertEquals(3, fake.seeks.size)
+    }
+
+    @Test
     fun `刚告诉组卡住就好了，先后不会颠倒`() = runTest {
         val (follower, fake) = playing()
         unreachable = true
@@ -382,8 +408,8 @@ class GroupFollowerTest {
     }
 
     @Test
-    fun `断线又连上时再说一次准备好了，用户自己动过的不说`() = runTest {
-        val (follower, _) = playing()
+    fun `断线又连上时再说一次准备好了，断线时自己动过的也回到组里`() = runTest {
+        val (follower, fake) = playing()
         events.emit(SyncPlayEvent.Connected)
         expect("准备好了")
 
@@ -393,7 +419,11 @@ class GroupFollowerTest {
         unreachable = false
         requests.clear()
         events.emit(SyncPlayEvent.Connected)
-        expect()
+        expect("准备好了")
+        // 服务器把组现在的状态发来
+        events.emit(SyncPlayEvent.Command(SyncPlayCommand(SyncPlayCommandType.UNPAUSE, time(), time(), 24_500, "1")))
+        runCurrent()
+        assertEquals(24_500, fake.currentPosition)
     }
 
     private companion object {

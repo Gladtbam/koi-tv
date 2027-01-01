@@ -71,7 +71,7 @@ class SyncPlayTest {
 
         override suspend fun createGroup(session: Session, name: String) = done("create $name")
 
-        override suspend fun joinGroup(session: Session, groupId: String) = done("join $groupId")
+        override suspend fun joinGroup(session: Session, groupId: String) = playback("join $groupId")
 
         override suspend fun leaveGroup(session: Session): ServerResult<Unit> =
             done("leave").let { success -> leaveError?.let { ServerResult.Failure(it) } ?: success }
@@ -437,7 +437,7 @@ class SyncPlayTest {
         runCurrent()
         assertEquals(0, service.pings)
         join()
-        advanceTimeBy(SyncPlay.GREEDY_INTERVAL_MS * SyncPlay.GREEDY_SAMPLES)
+        advanceTimeBy(ClockSync.GREEDY_INTERVAL_MS * ClockSync.GREEDY_SAMPLES)
         val before = service.pings
 
         // 服务器重启完还没准备好，先答不上来
@@ -450,10 +450,43 @@ class SyncPlayTest {
         advanceTimeBy(SyncPlay.MEMBERSHIP_RETRY_MS + 1)
         assertEquals(before + 2, service.pings)
         assertEquals(listOf(GroupPlayerEvent.Reconnected), toPlayer)
-        // 组没有了，服务器回“不在任何组里”
-        service.events.emit(SyncPlayEvent.Left)
+    }
+
+    @Test
+    fun `断线时被服务器算作走了，组还在就重新加入，没有了才算离开`() = runTest {
+        val syncPlay = connected()
+        val notices = mutableListOf<SyncPlayNotice>()
+        backgroundScope.launch { syncPlay.notices.collect { notices += it } }
+        // 本来就不在组里的不管
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        join()
+        runCurrent()
+        val group = (syncPlay.state.value as SyncPlayState.InGroup).group
+        service.requests.clear()
+        notices.clear()
+
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        runCurrent()
+        assertEquals(listOf("join ${group.id}"), service.requests)
+        join()
+        runCurrent()
+        assertTrue(syncPlay.state.value is SyncPlayState.InGroup)
+        assertEquals(listOf<SyncPlayNotice>(SyncPlayNotice.Joined(group.name)), notices)
+
+        // 服务器重启过，组没有了
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        service.events.emit(SyncPlayEvent.GroupGone)
         runCurrent()
         assertEquals(SyncPlayState.Off, syncPlay.state.value)
+        assertEquals(SyncPlayNotice.GroupGone, notices.last())
+
+        join()
+        runCurrent()
+        service.playbackError = ServerError.UNREACHABLE
+        service.events.emit(SyncPlayEvent.NotInGroup)
+        runCurrent()
+        assertEquals(SyncPlayState.Off, syncPlay.state.value)
+        assertEquals(SyncPlayNotice.Left, notices.last())
     }
 
     @Test
