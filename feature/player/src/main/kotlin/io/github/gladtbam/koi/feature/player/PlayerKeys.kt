@@ -183,10 +183,6 @@ internal class PlayerKeys(
         return true
     }
 
-    override val secondarySubtitle: Int? get() = state().selectedSecondarySubtitle
-
-    override fun showSecondarySubtitle(index: Int) = actions.subtitles.selectSecondary(index)
-
     override fun canPerform(action: RemoteAction): Boolean {
         val state = state()
         return when (action) {

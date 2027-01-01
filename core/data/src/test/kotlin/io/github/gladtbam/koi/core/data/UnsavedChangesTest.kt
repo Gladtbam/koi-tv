@@ -1,4 +1,4 @@
-package io.github.gladtbam.koi.feature.detail
+package io.github.gladtbam.koi.core.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

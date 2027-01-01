@@ -131,14 +131,23 @@ class TrackPreferenceTest {
         assertNull(english.secondarySubtitleIn(next, primary = 4))
         // 关着字幕时没有第二条
         assertNull(english.secondarySubtitleIn(next, primary = null))
+        // 这部剧关着字幕，只有这一次显示别的一条：以前的第二条不跟着出来
+        assertNull(english.withSubtitlesOff(true).secondarySubtitleIn(next, primary = 2))
         assertNull(TrackPreference().secondarySubtitleIn(next, primary = 2))
     }
 
     @Test
-    fun `选了字幕就不再是关着，选了关闭就忘掉原来的字幕`() {
+    fun `选了字幕就不再是关着，选了关闭还记得原来的字幕`() {
         val chinese = subtitle(3, "chi").traits()
+        val english = subtitle(4, "eng").traits()
         val off = TrackPreference(subtitlesOff = true).withSubtitle(chinese)
         assertEquals(TrackPreference(subtitle = chinese), off)
-        assertEquals(TrackPreference(subtitlesOff = true), off.withSubtitle(null))
+        // 关掉以后还留着，再打开时好恢复；关着时另选一条，以前的第二条不跟着出来
+        assertEquals(TrackPreference(subtitle = chinese, subtitlesOff = true), off.withSubtitle(null))
+        assertEquals(TrackPreference(subtitle = chinese), off.withSubtitle(null).withSubtitlesOff(false))
+        val both = off.withSecondarySubtitle(english)
+        assertEquals(both, both.withSubtitlesOff(true).withSubtitlesOff(false))
+        assertEquals(TrackPreference(subtitle = english), both.withSubtitlesOff(true).withSubtitle(english))
+        assertEquals(english, both.withSubtitlesOff(true, last = english).subtitle)
     }
 }

@@ -77,7 +77,13 @@ class PlayerKeysTest {
         override fun selectSubtitle(index: Int?) {
             log += "subtitle $index"
         }
-        override val subtitleToggle = SubtitleToggle()
+        var restored: Int? = null
+
+        override fun toggleSubtitles(): Int? {
+            log += "toggleSubtitles"
+            return restored
+        }
+
         override val favorites = object : FavoriteActions by unused() {
             override fun toggle() {
                 log += "favorite"
@@ -683,15 +689,13 @@ class PlayerKeysTest {
     }
 
     @Test
-    fun `一个键关掉字幕，再按恢复刚才那两条`() {
-        val options =
-            listOf(3, 4, 5).map { SubtitleOption(subtitleTrack(it, "chi").copy(title = "$it"), available = true) }
-        state = state.copy(subtitleOptions = options, selectedSubtitle = 4, selectedSecondarySubtitle = 5)
+    fun `一个键开关字幕，提示之后显示的是哪条`() {
+        state = state.copy(subtitleOptions = listOf(SubtitleOption(subtitleTrack(4, "chi"), available = true)))
         bind(KeyEvent.KEYCODE_CAPTIONS, RemoteAction.TOGGLE_SUBTITLES)
         press(KeyEvent.KEYCODE_CAPTIONS)
-        state = state.copy(selectedSubtitle = null, selectedSecondarySubtitle = null)
+        actions.restored = 4
         press(KeyEvent.KEYCODE_CAPTIONS)
-        assertEquals(listOf("subtitle null", "subtitle 4", "second 5"), actions.log)
+        assertEquals(listOf("toggleSubtitles", "toggleSubtitles"), actions.log)
         assertEquals(listOf<KeyFeedback>(KeyFeedback.Subtitle(null, 1), KeyFeedback.Subtitle(4, 1)), feedback)
         // 没有字幕时按键交给系统
         state = state.copy(subtitleOptions = emptyList())

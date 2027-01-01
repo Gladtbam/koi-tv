@@ -34,7 +34,7 @@ In **Settings → Remote → Remote buttons**, choose **Add a button**, press a 
 - Play at 2x while held, and return to the previous speed when you let go
 - Turn night mode on or off
 - Switch to the next subtitle or audio track (no panel opens; the top of the screen briefly shows which one is on now)
-- Turn subtitles on or off: press once to hide them and again to bring back the same subtitle, together with the second one if you had one. Once hidden, they stay off in the next episode of the series, and the same button brings them back
+- Turn subtitles on or off: press once to hide them and again to bring back the same subtitle, together with the second one if you had one. This also works for subtitles you turned off in the subtitle panel. Once hidden, they stay off in the next episode of the series and the next time you watch it, and the same button brings them back (except for subtitles added from a phone: after you leave the player, choose them in the subtitle panel again)
 - Add what is playing to your favorites or remove it. During an episode, this is the whole series
 - Show subtitles 0.1 seconds earlier or later (same as the adjustment in the subtitle panel, remembered for each file)
 - Go to the previous or next subtitle line: if you missed something, go back to the start of that line and hear it again, or jump straight to the next line. In ASS subtitles only dialogue counts, not effects. PGS and other image subtitles work too
@@ -74,7 +74,7 @@ Under **More** in the player controls you can add what is playing to your favori
 All of these are under **More** in the player controls. You can also put them on a button in **Remote buttons**:
 
 - **Frame by frame**: pauses and lets you look at one frame at a time. Left and Right go back or forward one frame, and you can hold them to keep going. OK plays on from here, and Back closes it. Not available while watching together.
-- **Take a screenshot**: saves the current picture with its subtitles, without the player controls. Turn off **Subtitles in screenshots** below it to save only the picture, or set a button to **Take a screenshot without subtitles**. Screenshots stay on the TV only and are kept for up to 7 days. To view them on the TV, go to **Settings → About → Screenshots**: press OK on a picture to enlarge it, use Left and Right to browse, and press OK again to delete it. To view and download them on a phone, scan the QR code under **More** while the phone is on the same local network. The page stops working when you close the panel. The system doesn't allow screenshots of protected video.
+- **Take a screenshot**: saves the current picture with its subtitles, without the player controls. Turn off **Subtitles in screenshots** below it to save only the picture, or set a button to **Take a screenshot without subtitles**. Screenshots stay on the TV only and are kept for up to 7 days. To view them on the TV, go to **Settings → About → Screenshots**: press OK on a picture to enlarge it, use Left and Right to browse, and press OK again to delete it. Screenshots aren't tied to an account, so other accounts on this TV can see them too. To view and download them on a phone, scan the QR code under **More** while the phone is on the same local network. The page stops working when you close the panel. The system doesn't allow screenshots of protected video.
 - **Child lock**: playback goes on, but the buttons on the remote do nothing. To unlock, press Up, Up, Down, Down, OK. Home and power are handled by the system and can't be locked.
 
 ## Go to time

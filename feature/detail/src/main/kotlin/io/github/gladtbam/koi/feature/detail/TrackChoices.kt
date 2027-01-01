@@ -114,11 +114,15 @@ internal class TrackChoices(
             localSubtitles.select(SubtitleItem(session.server.id, state.detail.item.id), localId)
         }
         if (localId != null) return
-        val traits = index?.let { i ->
-            state.version?.subtitleTracks?.firstOrNull { it.index == i }?.traits() ?: return
+        fun traits(index: Int?) = state.version?.subtitleTracks?.firstOrNull { it.index == index }?.traits()
+        val picked = if (index == null) null else traits(index) ?: return
+        // 关掉时也记下原来是哪条，播放时按一个键好恢复
+        val before = traits(state.subtitleIndex?.takeUnless(LocalSubtitles::isLocal))
+        val change = { preference: TrackPreference ->
+            if (picked == null) preference.withSubtitlesOff(true, before) else preference.withSubtitle(picked)
         }
-        trackPreference = (trackPreference ?: TrackPreference()).withSubtitle(traits)
-        remember(state) { session, group -> playbackMemory.rememberSubtitle(session, group, traits) }
+        trackPreference = change(trackPreference ?: TrackPreference())
+        remember(state) { session, group -> playbackMemory.rememberTracks(session, group, change) }
     }
 
     /** 在应用级作用域里存，选完马上离开页面也能存上。 */

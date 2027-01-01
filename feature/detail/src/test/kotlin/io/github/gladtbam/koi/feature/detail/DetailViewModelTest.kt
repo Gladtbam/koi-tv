@@ -224,7 +224,7 @@ class DetailViewModelTest {
         viewModel.selectAudio(1)
         viewModel.selectSubtitle(null)
         assertEquals(
-            TrackPreference(audio = audio(1).traits(), subtitlesOff = true),
+            TrackPreference(audio(1).traits(), subtitle = subtitle(2).traits(), subtitlesOff = true),
             memory.tracks["${testSession.key}/movie"],
         )
         assertEquals(1, viewModel.playable().audioIndex)
@@ -350,6 +350,20 @@ class DetailViewModelTest {
         assertEquals(2 to null, viewModel.playable().let { it.audioIndex to it.subtitleIndex })
         val request = viewModel.playRequest(fromStart = true)
         assertEquals(2 to PlaybackRequest.SUBTITLES_OFF, request?.let { it.audioStreamIndex to it.subtitleStreamIndex })
+    }
+
+    @Test
+    fun `关掉自动选的字幕时也记下是哪条，播放时好恢复`() = runTest {
+        val subtitled = version("4k", subtitles = listOf(subtitle(3), subtitle(4).copy(language = "eng")))
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(subtitled)))
+        val viewModel = viewModel("movie")
+        viewModel.selectSubtitle(4)
+        memory.tracks.clear()
+        viewModel.selectSubtitle(null)
+        val remembered = memory.tracks.values.single()
+        assertEquals(true, remembered.subtitlesOff)
+        assertEquals("eng", remembered.subtitle?.language)
+        assertEquals(null, viewModel.playable().subtitleIndex)
     }
 
     @Test

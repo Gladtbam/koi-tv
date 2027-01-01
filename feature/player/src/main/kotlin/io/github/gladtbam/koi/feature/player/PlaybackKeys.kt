@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.data.KeyBindings
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.SeekSeconds
+import io.github.gladtbam.koi.core.model.SubtitleTrack
 
 /** 普通播放页和投屏都有的状态，共用的按键、控制栏和提示只看这些。 */
 interface PlaybackStatus {
@@ -16,6 +17,10 @@ interface PlaybackStatus {
     val isBuffering: Boolean
     val audioOptions: List<AudioOption>
     val subtitleOptions: List<SubtitleOption>
+
+    /** 正在显示的字幕。 */
+    val shownSubtitle: SubtitleTrack?
+        get() = subtitleOptions.firstOrNull { it.track.index == selectedSubtitle }?.track
 
     /** 当前音轨的序号；播放器还没选好时为 null。 */
     val selectedAudio: Int?
@@ -48,8 +53,8 @@ interface PlaybackActions {
     /** [index] 为 null 时关闭字幕。 */
     fun selectSubtitle(index: Int?)
 
-    /** 用一个键关掉了哪条字幕。 */
-    val subtitleToggle: SubtitleToggle
+    /** 显示着字幕就关掉，关着就恢复刚才的。返回之后显示的那条，null 是没有显示。 */
+    fun toggleSubtitles(): Int?
 
     fun setNightMode(enabled: Boolean)
 
@@ -115,11 +120,6 @@ internal abstract class PlaybackKeys(
 
     /** 只有这个播放页有的 [action]，绑在按键 [keyCode] 上；按住只算一次。 */
     protected open fun performOnce(action: RemoteAction, keyCode: Int) = Unit
-
-    /** 同时显示的第二条字幕，投屏没有。 */
-    protected open val secondarySubtitle: Int? get() = null
-
-    protected open fun showSecondarySubtitle(index: Int) = Unit
 
     /** 显示着跳过片头这类提示时确认键先归它，处理了返回 true。 */
     protected open fun onConfirm(key: KeyInput): Boolean = false
@@ -259,11 +259,8 @@ internal abstract class PlaybackKeys(
                 onFeedback { KeyFeedback.Subtitle(next, it) }
             }
             RemoteAction.TOGGLE_SUBTITLES -> {
-                val shown =
-                    actions.subtitleToggle.press(status.subtitleOptions, status.selectedSubtitle, secondarySubtitle)
-                actions.selectSubtitle(shown.primary)
-                shown.secondary?.let(::showSecondarySubtitle)
-                onFeedback { KeyFeedback.Subtitle(shown.primary, it) }
+                val shown = actions.toggleSubtitles()
+                onFeedback { KeyFeedback.Subtitle(shown, it) }
             }
             RemoteAction.NEXT_AUDIO -> TrackCycling.nextAudio(status.audioOptions, actions.chosenAudio)?.let { next ->
                 actions.selectAudio(next)

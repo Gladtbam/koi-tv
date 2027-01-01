@@ -20,9 +20,31 @@ internal class TrackChoices(
 ) {
     private var job: Job? = null
 
+    /** 这次播放里关掉字幕之前，这部剧是不是本来就关着（只有这一集用了从手机传来的）；没有关过时为 null。 */
+    private var wasOff: Boolean? = null
+
     fun audio(playing: PlayingItem, index: Int) {
         val track = playing.version.audioTracks.firstOrNull { it.index == index } ?: return
         save { memory.rememberAudio(playing.session, playing.group, track.traits()) }
+    }
+
+    /** 关掉了字幕，之前显示的是 [shown]，再打开时好恢复。从手机传来的只有这一集有，不按剧记。 */
+    fun subtitlesOff(playing: PlayingItem, shown: Int?) {
+        val last = shown?.takeUnless(LocalSubtitles::isLocal)?.let { playing.subtitle(it) }?.traits()
+        save {
+            localSubtitles.select(SubtitleItem(playing.session.server.id, playing.id), null)
+            memory.rememberTracks(playing.session, playing.group) {
+                if (shown != null) wasOff = it.subtitlesOff
+                it.withSubtitlesOff(true, last)
+            }
+        }
+    }
+
+    /** 恢复关掉的字幕：这部剧之后照常显示。恢复的是从手机传来的（[local]）时，其他集和关掉之前一样。 */
+    fun subtitlesOn(playing: PlayingItem, local: Boolean) = save {
+        val off = if (local) wasOff else false
+        // 没有在这次播放里关过，只是显示了从手机传来的：这部剧的不变
+        if (off != null) memory.rememberTracks(playing.session, playing.group) { it.withSubtitlesOff(off) }
     }
 
     /** [index] 为 null 时记下关了字幕。 */

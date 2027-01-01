@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class TrackPreference(
     val audio: AudioTrackTraits? = null,
+    /** 关掉字幕以后还留着，再打开时好恢复。 */
     val subtitle: SubtitleTrackTraits? = null,
     /** 想关掉字幕。 */
     val subtitlesOff: Boolean = false,
@@ -26,9 +27,16 @@ data class TrackPreference(
 ) {
     fun withAudio(audio: AudioTrackTraits): TrackPreference = copy(audio = audio)
 
-    /** [subtitle] 为 null 表示关掉字幕。 */
-    fun withSubtitle(subtitle: SubtitleTrackTraits?): TrackPreference =
-        copy(subtitle = subtitle, subtitlesOff = subtitle == null)
+    /** [subtitle] 为 null 表示关掉字幕。关着时另选一条，以前同时显示的第二条不跟着出来。 */
+    fun withSubtitle(subtitle: SubtitleTrackTraits?): TrackPreference = when {
+        subtitle == null -> copy(subtitlesOff = true)
+        subtitlesOff -> copy(subtitle = subtitle, subtitlesOff = false, secondarySubtitle = null)
+        else -> copy(subtitle = subtitle)
+    }
+
+    /** 关掉字幕（[off]）或者又打开。[last] 是关掉的那条，不知道或者只有这一集有时为 null，还是原来记的。 */
+    fun withSubtitlesOff(off: Boolean, last: SubtitleTrackTraits? = null): TrackPreference =
+        copy(subtitle = last ?: subtitle, subtitlesOff = off)
 
     /** [subtitle] 为 null 表示不要第二条字幕。 */
     fun withSecondarySubtitle(subtitle: SubtitleTrackTraits?): TrackPreference = copy(secondarySubtitle = subtitle)
@@ -115,7 +123,7 @@ fun MediaVersion.preferredSubtitle(
  * 没有第一条、没记第二条或者找不到时返回 null。
  */
 fun TrackPreference.secondarySubtitleIn(version: MediaVersion, primary: Int?): Int? {
-    if (primary == null) return null
+    if (primary == null || subtitlesOff) return null
     return secondarySubtitle?.closestIn(version.subtitleTracks.filter { it.index != primary })?.index
 }
 

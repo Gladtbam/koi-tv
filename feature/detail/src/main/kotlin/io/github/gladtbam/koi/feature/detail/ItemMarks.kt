@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.detail
 
+import io.github.gladtbam.koi.core.data.UnsavedChanges
 import io.github.gladtbam.koi.core.data.UserDataActions
 import io.github.gladtbam.koi.core.model.ServerError
 import kotlinx.coroutines.CoroutineScope

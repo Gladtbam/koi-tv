@@ -735,7 +735,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     override fun selectSubtitle(index: Int?) = tracks.selectSubtitle(index)
 
-    override val subtitleToggle = SubtitleToggle()
+    override fun toggleSubtitles() = tracks.toggleSubtitles()
 
     override fun setNightMode(enabled: Boolean) = live.setNightMode(enabled)
 

@@ -21,6 +21,8 @@ internal data class StartingTracks(
     /** 音轨、字幕是用户特意选的，接下来几集也照着选。 */
     val audioPicked: Boolean,
     val subtitlePicked: Boolean,
+    /** 为这部剧记下的。 */
+    val remembered: TrackPreference? = null,
 ) {
     companion object {
         /**
@@ -52,6 +54,7 @@ internal data class StartingTracks(
                 fileSubtitle = automatic.fileSubtitle(version, audio),
                 audioPicked = audio != null && audio != automaticAudio && audio != version.initialAudio(),
                 subtitlePicked = subtitle != automaticSubtitle && subtitle != version.initialSubtitle(),
+                remembered = remembered,
             )
         }
     }

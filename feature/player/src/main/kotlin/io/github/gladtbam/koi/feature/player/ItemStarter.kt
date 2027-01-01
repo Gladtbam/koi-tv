@@ -62,7 +62,7 @@ internal class ItemStarter(
         current.prepare(settings, prepared.substituteRules)
         useTracks(playing, prepared.tracks)
 
-        if (plans.quality == null) plans.quality = settings.defaultQuality
+        plans.quality = plans.qualityFor(session)
         live.follow(night.applied(settings))
         playing.autoQuality = AutoQuality.choose(version, item.bandwidth, plans.canTranscodeVideo)
         val choice = sources.start(playing, prepared.tracks.audio, plans)
@@ -107,6 +107,7 @@ internal class ItemStarter(
 
     /** 播放器先用 [picked] 这几条；是用户自己选的就按剧记下。 */
     private fun useTracks(playing: PlayingItem, picked: StartingTracks) {
+        tracks.begin(playing, picked.remembered)
         tracks.want(picked.audio, picked.subtitle, picked.secondary)
         if (picked.audioPicked) picked.audio?.let { choices.audio(playing, it) }
         if (picked.subtitlePicked) choices.subtitle(playing, picked.subtitle)

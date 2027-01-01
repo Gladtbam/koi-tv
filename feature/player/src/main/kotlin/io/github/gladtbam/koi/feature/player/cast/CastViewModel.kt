@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.feature.player.HiddenSubtitles
 import io.github.gladtbam.koi.feature.player.NightTime
 import io.github.gladtbam.koi.feature.player.NoticeBoard
 import io.github.gladtbam.koi.feature.player.PlaybackActions
@@ -34,7 +35,6 @@ import io.github.gladtbam.koi.feature.player.PlayingPhase
 import io.github.gladtbam.koi.feature.player.R
 import io.github.gladtbam.koi.feature.player.SoundLoss
 import io.github.gladtbam.koi.feature.player.SoundLossPause
-import io.github.gladtbam.koi.feature.player.SubtitleToggle
 import io.github.gladtbam.koi.feature.player.SystemMediaCommands
 import io.github.gladtbam.koi.feature.player.SystemMediaSession
 import io.github.gladtbam.koi.feature.player.audioOptions
@@ -315,10 +315,7 @@ class CastViewModel @Inject constructor(
         val playback = _playback.value ?: return
         // 还没读出文件里的轨道
         if (tracks.groups.isEmpty()) return
-        if (tracks.hasOnlyUnsupportedVideo()) {
-            fail(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
-            return
-        }
+        if (tracks.hasOnlyUnsupportedVideo()) return fail(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
         val all = playback.primaryTracks(tracks).toPlayerTracks()
         audioTracks = all.filter { it.type == PlayerTrack.Type.AUDIO }
         subtitleTracks = all.filter { it.type == PlayerTrack.Type.TEXT }
@@ -353,11 +350,9 @@ class CastViewModel @Inject constructor(
             defaultAudioIndex = null,
             defaultSubtitleIndex = null,
         )
-        val audio = startingSettings.languages.audioIn(version)
-        audio?.let(::selectAudio)
+        val audio = startingSettings.languages.audioIn(version)?.also(::selectAudio)
         val keywords = SubtitleKeywords(startingSettings.subtitleKeywords)
-        val languages = startingSettings.languages
-        when (val subtitle = languages.subtitleIn(version, audio ?: state.selectedAudio, keywords)) {
+        when (val subtitle = startingSettings.languages.subtitleIn(version, audio ?: state.selectedAudio, keywords)) {
             // 文件里标的默认那条，同一种语言里有更合关键词的就换
             SubtitleChoice.Default -> {
                 val current = state.selectedSubtitle ?: return
@@ -437,7 +432,10 @@ class CastViewModel @Inject constructor(
         _playback.value?.player?.seekTo(positionMillis.coerceAtLeast(0))
     }
 
-    override val subtitleToggle = SubtitleToggle()
+    private val hidden = HiddenSubtitles()
+
+    override fun toggleSubtitles() = hidden.next(_uiState.value).also(::selectSubtitle)
+
     override val chosenAudio: Int? get() = _uiState.value.selectedAudio
 
     override fun selectAudio(index: Int) {
@@ -447,6 +445,7 @@ class CastViewModel @Inject constructor(
 
     override fun selectSubtitle(index: Int?) {
         val track = index?.let { subtitleTracks.getOrNull(it)?.takeIf { track -> track.supported } ?: return }
+        if (index == null) _uiState.value.shownSubtitle?.let { hidden.hide(it) }
         _playback.value?.player?.selectSubtitleTrack(track)
     }
 

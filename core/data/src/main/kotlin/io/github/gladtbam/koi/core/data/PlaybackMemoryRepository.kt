@@ -23,13 +23,19 @@ interface PlaybackMemoryRepository {
     /** [session] 的用户在 [group]（见 [io.github.gladtbam.koi.core.model.MediaItem.trackPreferenceGroup]）上选过的音轨和字幕。 */
     suspend fun trackPreference(session: Session, group: String): TrackPreference?
 
-    suspend fun rememberAudio(session: Session, group: String, audio: AudioTrackTraits)
+    /** 改 [group] 上记下的音轨和字幕，没记过的从空的改起。 */
+    suspend fun rememberTracks(session: Session, group: String, change: (TrackPreference) -> TrackPreference)
+
+    suspend fun rememberAudio(session: Session, group: String, audio: AudioTrackTraits) =
+        rememberTracks(session, group) { it.withAudio(audio) }
 
     /** [subtitle] 为 null 表示选了关闭字幕。 */
-    suspend fun rememberSubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?)
+    suspend fun rememberSubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) =
+        rememberTracks(session, group) { it.withSubtitle(subtitle) }
 
     /** 同时显示的第二条字幕，[subtitle] 为 null 表示不要第二条。 */
-    suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?)
+    suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) =
+        rememberTracks(session, group) { it.withSecondarySubtitle(subtitle) }
 
     /** [group] 上选过的画面比例，没选过是原比例。 */
     suspend fun pictureSize(session: Session, group: String): PictureSize
@@ -176,15 +182,6 @@ internal class DataStorePlaybackMemoryRepository(
 
     override suspend fun trackPreference(session: Session, group: String): TrackPreference? =
         dataStore.data.first().tracks[trackKey(session, group)]?.preference
-
-    override suspend fun rememberAudio(session: Session, group: String, audio: AudioTrackTraits) =
-        updateTracks(session, group) { it.withAudio(audio) }
-
-    override suspend fun rememberSubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) =
-        updateTracks(session, group) { it.withSubtitle(subtitle) }
-
-    override suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) =
-        updateTracks(session, group) { it.withSecondarySubtitle(subtitle) }
 
     override suspend fun pictureSize(session: Session, group: String): PictureSize =
         dataStore.data.first().pictureSizes[trackKey(session, group)]?.size ?: PictureSize.ORIGINAL
@@ -339,7 +336,7 @@ internal class DataStorePlaybackMemoryRepository(
         }
     }
 
-    private suspend fun updateTracks(session: Session, group: String, change: (TrackPreference) -> TrackPreference) {
+    override suspend fun rememberTracks(session: Session, group: String, change: (TrackPreference) -> TrackPreference) {
         val key = trackKey(session, group)
         dataStore.updateData { memory ->
             val current = memory.tracks[key]?.preference ?: TrackPreference()

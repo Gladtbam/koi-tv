@@ -48,13 +48,15 @@ internal fun MorePanel(
     modifier: Modifier = Modifier,
 ) {
     val initialFocus = remember { FocusRequester() }
-    FocusOnOpen(initialFocus)
+    val firstFocus = remember { FocusRequester() }
+    FocusOnOpen(initialFocus, firstFocus)
     val opener = from?.takeIf { it == SidePanel.Screenshots || it == SidePanel.Handover } ?: SidePanel.About
     fun focusedAfter(panel: SidePanel) = if (panel == opener) Modifier.focusRequester(initialFocus) else Modifier
     val title = stringResource(R.string.player_more)
-    PanelColumn(title, modifier) {
+    PanelColumn(title, modifier, rememberPanelListState(rowOf(opener, isEpisode = item.seriesId != null))) {
         item(key = "title") { SectionTitle(title) }
-        actionItem("about", R.string.player_about, onOpenAbout, focusedAfter(SidePanel.About)) {
+        val about = focusedAfter(SidePanel.About).focusRequester(firstFocus)
+        actionItem("about", R.string.player_about, onOpenAbout, about) {
             stringResource(R.string.player_about_detail)
         }
         favoriteItems(item, favorites, onFavoriteChange)
@@ -87,6 +89,16 @@ internal fun MorePanel(
         actionItem("child-lock", R.string.player_child_lock, onChildLock) {
             stringResource(R.string.player_child_lock_detail)
         }
+    }
+}
+
+/** 打开 [opener] 的是面板里的第几行。界面调大时后面几行一开始不在屏幕上，要先滚到那里，焦点才放得过去。 */
+private fun rowOf(opener: SidePanel, isEpisode: Boolean): Int {
+    val favorites = if (isEpisode) 2 else 1
+    return when (opener) {
+        SidePanel.Handover -> 2 + favorites
+        SidePanel.Screenshots -> 6 + favorites
+        else -> 1
     }
 }
 

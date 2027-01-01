@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
+import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.player.engine.PlayerTrack
 import io.github.gladtbam.koi.player.engine.TrackLayout
@@ -62,6 +64,7 @@ internal class SelectedTracks(
     private data class Wanted(val audio: Int? = null, val subtitle: Int? = null, val secondary: Int? = null)
 
     private var wanted = Wanted()
+    private val hidden = HiddenSubtitles()
 
     /** 想要的已经设到播放器上了，之后以播放器实际选中的为准。 */
     private var applied = false
@@ -85,6 +88,9 @@ internal class SelectedTracks(
     fun want(audio: Int?, subtitle: Int?, secondary: Int?) {
         wanted = Wanted(audio, subtitle, secondary)
     }
+
+    /** 开始播 [playing]，[remembered] 是为这部剧记下的。 */
+    fun begin(playing: PlayingItem, remembered: TrackPreference?) = hidden.begin(playing.group, remembered)
 
     /** 下一个播放器还用现在这几条。 */
     fun wantCurrent() {
@@ -130,9 +136,6 @@ internal class SelectedTracks(
         if (subtitleChanged || before?.selectedAudio != after?.selectedAudio) onChanged(subtitleChanged)
     }
 
-    private val PlayerUiState.Ready.shownSubtitle: SubtitleTrack?
-        get() = subtitleOptions.firstOrNull { it.track.index == selectedSubtitle }?.track
-
     /** 服务器上多了、少了字幕后，同一个序号可能是另一条了。 */
     private fun isAnother(before: SubtitleTrack?, after: SubtitleTrack?) =
         before != null && after != null && before != after
@@ -140,12 +143,38 @@ internal class SelectedTracks(
     fun audioOptions(playing: PlayingItem): List<AudioOption> =
         playing.audioOptions(match, stage.isServerStream, canSwitchViaServer())
 
-    /** 用户选了字幕，按剧记下。[index] 为 null 时关闭字幕。关掉字幕、或者换成了第二条那条时，第二条也关掉。 */
+    /** 用户选了字幕，按剧记下。[index] 为 null 时关闭字幕，见 [toggleSubtitles]。换成了第二条那条时，第二条关掉。 */
     fun selectSubtitle(index: Int?) {
+        if (index == null) return hideSubtitles()
         stage.playing?.let { choices.subtitle(it, index) }
         val secondary = secondary
         showSubtitle(index)
-        if (secondary != null && (index == null || index == secondary)) selectSecondary(null)
+        if (index == secondary) selectSecondary(null)
+    }
+
+    /** 关掉字幕，第二条也一起；记着是哪几条。 */
+    private fun hideSubtitles() {
+        val options = stage.ready?.subtitleOptions.orEmpty()
+        fun track(index: Int?) = options.firstOrNull { it.track.index == index }?.track
+        track(subtitle)?.let { hidden.hide(it, track(secondary)) }
+        stage.playing?.let { choices.subtitlesOff(it, subtitle) }
+        val hadSecondary = secondary != null
+        showSubtitle(null)
+        if (hadSecondary) closeSecondary()
+    }
+
+    /** 显示着字幕就关掉，关着就恢复刚才的，第二条也一起。返回之后显示的那条，null 是没有显示。 */
+    fun toggleSubtitles(): Int? {
+        if (subtitle != null) {
+            hideSubtitles()
+            return null
+        }
+        val restored = hidden.restored(stage.ready?.subtitleOptions.orEmpty())
+        val primary = restored.firstOrNull() ?: return null
+        stage.playing?.let { choices.subtitlesOn(it, LocalSubtitles.isLocal(primary)) }
+        selectSubtitle(primary)
+        restored.getOrNull(1)?.let(::selectSecondary)
+        return primary
     }
 
     /** 用户选了同时显示的第二条字幕，按剧记下。[index] 为 null 时只显示一条。 */

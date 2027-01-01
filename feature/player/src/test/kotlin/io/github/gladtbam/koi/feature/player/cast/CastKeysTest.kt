@@ -18,7 +18,6 @@ import io.github.gladtbam.koi.feature.player.PlayerOverlays
 import io.github.gladtbam.koi.feature.player.Scrubber
 import io.github.gladtbam.koi.feature.player.SidePanel
 import io.github.gladtbam.koi.feature.player.SubtitleOption
-import io.github.gladtbam.koi.feature.player.SubtitleToggle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -44,7 +43,11 @@ class CastKeysTest {
         override fun selectSubtitle(index: Int?) {
             log += "subtitle $index"
         }
-        override val subtitleToggle = SubtitleToggle()
+        override fun toggleSubtitles(): Int? {
+            log += "toggleSubtitles"
+            return null
+        }
+
         override var chosenAudio: Int? = null
         override fun selectAudio(index: Int) {
             log += "audio $index"
@@ -185,9 +188,7 @@ class CastKeysTest {
         bind(KeyEvent.KEYCODE_PROG_RED, RemoteAction.TOGGLE_SUBTITLES)
         state = state.copy(subtitleOptions = listOf(subtitle(0), subtitle(1)), selectedSubtitle = 1)
         press(KeyEvent.KEYCODE_PROG_RED)
-        state = state.copy(selectedSubtitle = null)
-        press(KeyEvent.KEYCODE_PROG_RED)
-        assertEquals(listOf("subtitle null", "subtitle 1"), actions.log)
+        assertEquals(listOf("toggleSubtitles"), actions.log)
     }
 
     @Test

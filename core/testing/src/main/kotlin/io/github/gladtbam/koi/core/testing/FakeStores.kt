@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.core.testing
 
 import io.github.gladtbam.koi.core.data.AlignedSubtitle
-import io.github.gladtbam.koi.core.data.AudioTrackTraits
 import io.github.gladtbam.koi.core.data.DeviceNameSetting
 import io.github.gladtbam.koi.core.data.DroppedSeries
 import io.github.gladtbam.koi.core.data.DroppedSeriesRepository
@@ -16,7 +15,6 @@ import io.github.gladtbam.koi.core.data.Rewatch
 import io.github.gladtbam.koi.core.data.RewatchRepository
 import io.github.gladtbam.koi.core.data.ServerPlaybackSettings
 import io.github.gladtbam.koi.core.data.StoppedReports
-import io.github.gladtbam.koi.core.data.SubtitleTrackTraits
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.VersionTraits
 import io.github.gladtbam.koi.core.model.Loudness
@@ -48,19 +46,13 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
 
     override suspend fun trackPreference(session: Session, group: String) = tracks["${session.key}/$group"]
 
-    override suspend fun rememberAudio(session: Session, group: String, audio: AudioTrackTraits) {
+    override suspend fun rememberTracks(
+        session: Session,
+        group: String,
+        change: (TrackPreference) -> TrackPreference,
+    ) {
         val key = "${session.key}/$group"
-        tracks[key] = (tracks[key] ?: TrackPreference()).withAudio(audio)
-    }
-
-    override suspend fun rememberSubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) {
-        val key = "${session.key}/$group"
-        tracks[key] = (tracks[key] ?: TrackPreference()).withSubtitle(subtitle)
-    }
-
-    override suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) {
-        val key = "${session.key}/$group"
-        tracks[key] = (tracks[key] ?: TrackPreference()).withSecondarySubtitle(subtitle)
+        tracks[key] = change(tracks[key] ?: TrackPreference())
     }
 
     val versions = mutableMapOf<String, VersionTraits>()
