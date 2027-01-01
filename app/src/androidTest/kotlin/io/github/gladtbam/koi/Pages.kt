@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.feature.player.soundtest.SoundTestScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.feature.settings.account.AccountNamesScreen
 import io.github.gladtbam.koi.feature.settings.connection.ConnectionScreen
+import io.github.gladtbam.koi.feature.settings.controlbar.ControlBarScreen
 import io.github.gladtbam.koi.feature.settings.device.DeviceCapabilitiesScreen
 import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
 import io.github.gladtbam.koi.feature.settings.home.HomeLayoutScreen
@@ -40,6 +41,7 @@ internal val PAGES: List<Pair<String, @Composable () -> Unit>> = listOf(
     "字体" to { FontsScreen() },
     "遥控器按键" to { RemoteKeysScreen() },
     "首页和侧栏" to { HomeLayoutScreen() },
+    "控制栏" to { ControlBarScreen() },
     "服务器地址" to { ServerAddressesScreen() },
     "唤醒服务器" to { ServerWakeScreen() },
     "下载镜像" to { MirrorScreen() },

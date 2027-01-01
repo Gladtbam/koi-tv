@@ -5,11 +5,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.gladtbam.koi.core.model.ControlButton
 import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.uitest.KoiScreen
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -20,28 +22,33 @@ class MorePanelTest {
 
     private fun string(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(from: SidePanel?, seriesId: String? = "series") = screen.show {
-        val density = LocalDensity.current
-        // 界面大小调到最大时，一屏放不下这么多行
-        CompositionLocalProvider(LocalDensity provides Density(density.density * 1.3f, density.fontScale)) {
-            MorePanel(
-                item = MediaItem(id = "e1", type = MediaType.EPISODE, name = "第一集", seriesId = seriesId),
-                favorites = FavoriteMarks(item = false, series = false),
-                onFavoriteChange = { _, _ -> },
-                screenshots = ScreenshotsState(),
-                from = from,
-                onOpenAbout = {},
-                onOpenHandover = {},
-                onFrameStep = {},
-                onScreenshot = {},
-                onScreenshotSubtitlesChange = {},
-                onChildLock = {},
-                onOpenScreenshots = {},
-                loadingDisplay = LoadingDisplay.OFF,
-                onOpenLoadingDisplay = {},
-            )
+    private val opened = mutableListOf<ControlButton>()
+
+    private fun show(from: SidePanel?, seriesId: String? = "series", buttons: List<ControlButton> = emptyList()) =
+        screen.show {
+            val density = LocalDensity.current
+            // 界面大小调到最大时，一屏放不下这么多行
+            CompositionLocalProvider(LocalDensity provides Density(density.density * 1.3f, density.fontScale)) {
+                MorePanel(
+                    item = MediaItem(id = "e1", type = MediaType.EPISODE, name = "第一集", seriesId = seriesId),
+                    favorites = FavoriteMarks(item = false, series = false),
+                    onFavoriteChange = { _, _ -> },
+                    screenshots = ScreenshotsState(),
+                    buttons = buttons,
+                    onOpen = { opened += it },
+                    from = from,
+                    onOpenAbout = {},
+                    onOpenHandover = {},
+                    onFrameStep = {},
+                    onScreenshot = {},
+                    onScreenshotSubtitlesChange = {},
+                    onChildLock = {},
+                    onOpenScreenshots = {},
+                    loadingDisplay = LoadingDisplay.OFF,
+                    onOpenLoadingDisplay = {},
+                )
+            }
         }
-    }
 
     @Test
     fun 从查看截图返回_焦点在打开它的那一行() {
@@ -72,6 +79,28 @@ class MorePanelTest {
     @Test
     fun 从控制栏打开_焦点在第一行() {
         show(from = null)
+        screen.assertFocused(string(R.string.player_about))
+    }
+
+    @Test
+    fun 从控制栏收进来的按钮排在最前面() {
+        show(from = null, buttons = listOf(ControlButton.SPEED, ControlButton.INFO))
+        screen.assertFocused(string(UiR.string.ui_control_speed))
+        screen.press(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(ControlButton.SPEED, ControlButton.INFO), opened)
+        screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
+        screen.assertFocused(string(R.string.player_about))
+    }
+
+    @Test
+    fun 收进来几个按钮时返回_焦点还在打开它的那一行() {
+        show(SidePanel.LoadingDisplay, buttons = ControlButton.entries)
+        screen.assertFocused(string(UiR.string.ui_loading_display))
+    }
+
+    @Test
+    fun 收进来几个按钮时从简介返回_焦点在简介() {
+        show(SidePanel.About, buttons = ControlButton.entries)
         screen.assertFocused(string(R.string.player_about))
     }
 }

@@ -75,6 +75,10 @@ data object HomeLayoutKey : NavKey
 @Serializable
 data object ScreensaverSettingsKey : NavKey
 
+/** 控制栏：右侧放哪些按钮、按什么顺序，停留多久，从设置页打开。 */
+@Serializable
+data object ControlBarKey : NavKey
+
 /** 设置里的“账号名称和顺序”。 */
 @Serializable
 data object AccountNamesKey : NavKey

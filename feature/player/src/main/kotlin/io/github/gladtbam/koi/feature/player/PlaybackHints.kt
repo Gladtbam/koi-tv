@@ -50,9 +50,6 @@ import kotlinx.coroutines.flow.first
 
 // 普通播放页（PlayerScreen）和投屏（CastPlayerScreen）一样的提示和计时
 
-/** 播放中一段时间没操作就收起控制栏。 */
-private const val CONTROLS_TIMEOUT_MS = 5_000L
-
 /** 读屏开着时的，等它念完。 */
 private const val SPOKEN_CONTROLS_TIMEOUT_MS = 20_000L
 
@@ -72,9 +69,18 @@ private val SPINNER_CLEARANCE = 40.dp
 /** 没有能播放的音轨时，开始播放后提示这么久。 */
 private const val NO_AUDIO_NOTICE_MS = 8_000L
 
-/** 过一会儿没按键就收起控制栏；拖动停下来后跳过去；按过一次返回键后过一会儿不算了。[interactions] 每次按键都变。 */
+/**
+ * 过 [seconds] 秒没按键就收起控制栏，0 是不收起；拖动停下来后跳过去；按过一次返回键后过一会儿不算了。
+ * [interactions] 每次按键都变。
+ */
 @Composable
-internal fun HideControls(status: PlaybackStatus, overlays: PlayerOverlays, scrubber: Scrubber, interactions: Int) {
+internal fun HideControls(
+    status: PlaybackStatus,
+    overlays: PlayerOverlays,
+    scrubber: Scrubber,
+    seconds: Int,
+    interactions: Int,
+) {
     LaunchedEffect(scrubber.settling) {
         if (scrubber.settling != null) {
             delay(SCRUB_COMMIT_DELAY_MS)
@@ -84,8 +90,9 @@ internal fun HideControls(status: PlaybackStatus, overlays: PlayerOverlays, scru
     val screenReaderOn = isScreenReaderOn()
     // 焦点在下方的章节、剧集里时不自动收起，等选好或者按返回键
     LaunchedEffect(overlays.controls, status.isPlaying, scrubber.target, interactions, overlays.row) {
-        if (overlays.controls && status.isPlaying && scrubber.target == null && overlays.row == null) {
-            delay(if (screenReaderOn) SPOKEN_CONTROLS_TIMEOUT_MS else CONTROLS_TIMEOUT_MS)
+        val hides = seconds > 0 && overlays.controls && status.isPlaying
+        if (hides && scrubber.target == null && overlays.row == null) {
+            delay((seconds * 1000L).coerceAtLeast(if (screenReaderOn) SPOKEN_CONTROLS_TIMEOUT_MS else 0))
             overlays.controls = false
         }
     }

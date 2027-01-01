@@ -18,6 +18,7 @@ enum class SettingsDestination {
     CONNECTION,
     HOME_LAYOUT,
     SCREENSAVER,
+    CONTROL_BAR,
     SOUND_TEST,
     TEXT_SUBTITLE_STYLE,
     FONTS,

@@ -9,10 +9,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
+import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.ControlBarLayout
+import io.github.gladtbam.koi.core.model.ControlButton
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.InterfaceEffects
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.uitest.KoiScreen
@@ -28,7 +30,7 @@ class SimpleControlsTest {
 
     private val pressed = mutableListOf<String>()
 
-    private fun show(simple: Boolean) = screen.show {
+    private fun show(simple: Boolean, controlBar: ControlBarLayout = ControlBarLayout()) = screen.show {
         val player = remember { StoppedPlayer() }
         val scrubber = remember { Scrubber(player) { pressed += "跳到 $it" } }
         val seekBar = remember { FocusRequester() }
@@ -49,12 +51,12 @@ class SimpleControlsTest {
                 onSeekBarCenter = {},
                 onTogglePlay = { pressed += "播放" },
                 onStop = { pressed += "停止" },
-                seekSeconds = SeekSeconds(),
+                settings = PlaybackSettings(controlBar = controlBar),
                 onSeekBy = { forward, _ -> pressed += if (forward) "快进" else "快退" },
                 onPreviousEpisode = { pressed += "上一集" },
                 onNextEpisode = { pressed += "下一集" },
-                onOpenPanel = { pressed += "面板 $it" },
-                onOpenInfo = { pressed += "信息" },
+                onOpen = { pressed += it.name },
+                onOpenMore = { pressed += "更多" },
                 row = null,
                 onRowChange = { pressed += "下面的一排 $it" },
                 onSelectChapter = {},
@@ -90,10 +92,20 @@ class SimpleControlsTest {
         pressEveryButton()
         assertEquals(
             listOf("上一集", "快退", "播放", "停止", "快进", "下一集") +
-                listOf("Subtitles", "Audio", "Picture", "Speed", "SleepTimer", "JumpToTime").map { "面板 $it" } +
-                listOf("下面的一排 CHAPTERS", "信息", "面板 More"),
+                (ControlButton.entries - ControlButton.QUALITY).map { it.name } + "更多",
             pressed.distinct(),
         )
+    }
+
+    @Test
+    fun 右边的按钮按排好的顺序_收起来的不在() {
+        val order = ControlBarLayout().withMoved(ControlButton.INFO, 0)
+        val tucked = ControlButton.entries - ControlButton.INFO - ControlButton.AUDIO - ControlButton.QUALITY
+        show(simple = false, tucked.fold(order) { layout, button -> layout.withOnBar(button, false) })
+        pressEveryButton()
+        // 没有别的画质可选，“画质”没收起来也不显示
+        assertEquals(listOf("INFO", "AUDIO", "更多"), pressed.distinct().takeLast(3))
+        assertEquals("左边的没有变", "下一集", pressed.distinct().dropLast(3).last())
     }
 }
 

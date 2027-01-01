@@ -75,7 +75,7 @@ class PlayerFlowTest {
         koi.play(EPISODE_1)
         koi.waitForPicture()
 
-        val panel = PlayerR.string.player_picture
+        val panel = UiR.string.ui_control_picture
         switchSource(panel, koi.string(PlayerR.string.player_video_decoding_software), paused = false)
         viewer.press(KeyEvent.KEYCODE_MEDIA_PAUSE)
         // 按剧记住，最后要换回自动的
@@ -90,7 +90,7 @@ class PlayerFlowTest {
         koi.waitForPicture()
         server.requests.clear()
 
-        val panel = PlayerR.string.player_quality
+        val panel = UiR.string.ui_control_quality
         switchSource(panel, koi.string(UiR.string.ui_quality_limit, 720, "3"), paused = false)
         assertTrue("GET ${FakeEmbyServer.TRANSCODE_PATH}" in server.requests)
         assertFalse(FakeEmbyServer.TRANSCODE_SESSION in server.endedSessions)

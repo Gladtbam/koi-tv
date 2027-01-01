@@ -15,16 +15,3 @@ internal fun rowName(row: HomeRowItem): String = when (row.kind) {
     HomeRowKind.LATEST -> stringResource(R.string.home_layout_row_latest, row.name.orEmpty())
     HomeRowKind.CUSTOM -> row.name.orEmpty()
 }
-
-@Composable
-internal fun actionLabel(action: HomeRowAction, shown: Boolean): String = stringResource(
-    when (action) {
-        HomeRowAction.TOGGLE -> if (shown) R.string.home_layout_action_hide else R.string.home_layout_action_show
-        HomeRowAction.MOVE_UP -> R.string.home_layout_action_up
-        HomeRowAction.MOVE_DOWN -> R.string.home_layout_action_down
-        HomeRowAction.MOVE_TOP -> R.string.home_layout_action_top
-        HomeRowAction.MOVE_BOTTOM -> R.string.home_layout_action_bottom
-        HomeRowAction.RENAME -> R.string.account_names_rename
-        HomeRowAction.REMOVE -> R.string.home_layout_action_remove
-    },
-)

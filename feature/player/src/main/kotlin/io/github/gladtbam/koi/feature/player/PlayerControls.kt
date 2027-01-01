@@ -26,9 +26,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.ControlButton
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.TitleLogo
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
@@ -54,12 +55,12 @@ internal fun PlayerControls(
     onSeekBarCenter: () -> Unit,
     onTogglePlay: () -> Unit,
     onStop: () -> Unit,
-    seekSeconds: SeekSeconds,
+    settings: PlaybackSettings,
     onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
     onPreviousEpisode: () -> Unit,
     onNextEpisode: () -> Unit,
-    onOpenPanel: (SidePanel) -> Unit,
-    onOpenInfo: () -> Unit,
+    onOpen: (ControlButton) -> Unit,
+    onOpenMore: () -> Unit,
     row: OsdRow?,
     onRowChange: (OsdRow?) -> Unit,
     onSelectChapter: (Chapter) -> Unit,
@@ -134,7 +135,8 @@ internal fun PlayerControls(
                     )
                     OsdButtonRow(
                         state = state,
-                        seekSeconds = seekSeconds,
+                        seekSeconds = settings.seekSeconds,
+                        panelButtons = settings.controlBar.available(state, onBar = true),
                         playFocus = playFocus,
                         rowFocus = buttonsFocus,
                         below = rows.firstOrNull(),
@@ -144,8 +146,8 @@ internal fun PlayerControls(
                         onSeekBy = onSeekBy,
                         onPreviousEpisode = onPreviousEpisode,
                         onNextEpisode = onNextEpisode,
-                        onOpenPanel = onOpenPanel,
-                        onOpenInfo = onOpenInfo,
+                        onOpen = onOpen,
+                        onOpenMore = onOpenMore,
                     )
                 },
             )

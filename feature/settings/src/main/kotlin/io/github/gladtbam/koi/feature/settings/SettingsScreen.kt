@@ -172,7 +172,7 @@ fun SettingsCategoryScreen(
     when (category) {
         SettingsCategory.ACCOUNTS -> AccountSettingsPage(viewModel, focusMemory, onOpen, modifier)
         SettingsCategory.INTERFACE -> InterfaceSettingsPage(viewModel, focusMemory, onOpen, modifier)
-        SettingsCategory.PLAYBACK -> PlaybackSettingsPage(viewModel, focusMemory, modifier)
+        SettingsCategory.PLAYBACK -> PlaybackSettingsPage(viewModel, focusMemory, onOpen, modifier)
         SettingsCategory.AUDIO -> AudioSettingsPage(viewModel, focusMemory, onOpen, modifier)
         SettingsCategory.SUBTITLES -> SubtitleSettingsPage(viewModel, focusMemory, onOpen, modifier)
         SettingsCategory.REMOTE -> RemoteSettingsPage(viewModel, focusMemory, onOpen, modifier)

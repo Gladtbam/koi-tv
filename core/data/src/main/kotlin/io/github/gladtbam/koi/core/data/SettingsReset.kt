@@ -71,6 +71,8 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "pauseInfo" to SettingsGroup.PLAYBACK,
     "playingClock" to SettingsGroup.PLAYBACK,
     "loadingDisplay" to SettingsGroup.PLAYBACK,
+    "controlBar" to SettingsGroup.PLAYBACK,
+    "controlBarSeconds" to SettingsGroup.PLAYBACK,
     "screenshotSubtitles" to SettingsGroup.PLAYBACK,
     "defaultQuality" to SettingsGroup.PLAYBACK,
     "awayQuality" to SettingsGroup.PLAYBACK,

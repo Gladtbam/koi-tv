@@ -75,6 +75,12 @@ internal fun playbackEntries(): List<SettingEntry> {
             R.string.settings_pause_info,
             R.string.settings_pause_info_detail,
         ),
+        SettingEntry(
+            SettingsCategory.PLAYBACK,
+            "controlBar",
+            R.string.control_bar_title,
+            R.string.control_bar_detail,
+        ),
         SettingEntry(SettingsCategory.PLAYBACK, "playingClock", R.string.settings_playing_clock),
         SettingEntry(
             SettingsCategory.PLAYBACK,

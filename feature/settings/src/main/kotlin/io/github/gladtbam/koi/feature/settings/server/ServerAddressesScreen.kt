@@ -249,8 +249,8 @@ private fun AddressSpeed.text(): String = when (this) {
 @StringRes
 private fun AddressAction.label(): Int = when (this) {
     AddressAction.USE_FIRST -> R.string.server_addresses_use_first
-    AddressAction.MOVE_UP -> R.string.home_layout_action_up
-    AddressAction.MOVE_DOWN -> R.string.home_layout_action_down
+    AddressAction.MOVE_UP -> R.string.arrange_up
+    AddressAction.MOVE_DOWN -> R.string.arrange_down
     AddressAction.REMOVE -> R.string.server_addresses_remove
 }
 

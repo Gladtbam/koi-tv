@@ -6,13 +6,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import io.github.gladtbam.koi.core.ui.R as UiR
 
 /** 右侧的播放速度面板：左右键每次调 0.1 倍，确认键恢复正常速度。 */
 @Composable
 internal fun SpeedPanel(speed: Float, actions: SpeedActions, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     FocusOnOpen(focus)
-    val title = stringResource(R.string.player_speed)
+    val title = stringResource(UiR.string.ui_control_speed)
     PanelColumn(title, modifier) {
         item(key = "title") { SectionTitle(title) }
         item(key = "speed") {

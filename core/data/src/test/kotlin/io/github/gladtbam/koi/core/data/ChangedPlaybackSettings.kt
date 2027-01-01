@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.BufferVolume
+import io.github.gladtbam.koi.core.model.ControlBarLayout
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.LeadingSilence
@@ -65,6 +66,8 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     pauseInfo = false,
     playingClock = PlayingClock.ALWAYS,
     loadingDisplay = LoadingDisplay.ALWAYS,
+    controlBar = ControlBarLayout(order = listOf("INFO", "SUBTITLES"), tucked = setOf("SPEED")),
+    controlBarSeconds = 10,
     screenshotSubtitles = false,
     castReceiver = true,
     resumeOnOpen = true,

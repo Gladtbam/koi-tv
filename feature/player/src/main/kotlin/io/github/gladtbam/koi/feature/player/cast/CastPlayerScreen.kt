@@ -169,7 +169,7 @@ private fun CastContent(
     }
 
     KeepScreenOn(state.isPlaying)
-    HideControls(state, overlays, scrubber, interactions)
+    HideControls(state, overlays, scrubber, settings.controlBarSeconds, interactions)
     LaunchedEffect(feedback) {
         if (feedback != null) {
             delay(KEY_FEEDBACK_MS)
@@ -264,7 +264,7 @@ private fun BoxScope.TrackPanels(state: CastUiState, panel: SidePanel?, actions:
         SidePanel.Subtitles -> {
             val items = listOf(SubtitleItem(null)) + state.subtitleOptions.map(::SubtitleItem)
             SingleChoicePanel(
-                title = stringResource(R.string.player_subtitles),
+                title = stringResource(UiR.string.ui_control_subtitles),
                 options = items,
                 selected = items.firstOrNull { it.option?.track?.index == state.selectedSubtitle } ?: items.first(),
                 optionKey = { it.option?.track?.index ?: -1 },
@@ -282,7 +282,7 @@ private fun BoxScope.TrackPanels(state: CastUiState, panel: SidePanel?, actions:
         }
         SidePanel.Audio -> state.audioOptions.firstOrNull()?.let { first ->
             SingleChoicePanel(
-                title = stringResource(R.string.player_audio),
+                title = stringResource(UiR.string.ui_control_audio),
                 options = state.audioOptions,
                 selected = state.audioOptions.firstOrNull { it.track.index == state.selectedAudio } ?: first,
                 optionKey = { it.track.index },

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import io.github.gladtbam.koi.core.ui.R as UiR
 
 /** 右侧的睡眠定时面板。定着的那一项下面写还剩多久。放的是剧集（[isEpisode]）时才能选再播几集。 */
 @Composable
@@ -16,7 +17,7 @@ internal fun SleepTimerPanel(
     val selected = SleepTimerOption.of(timer)
     val now = System.currentTimeMillis()
     SingleChoicePanel(
-        title = stringResource(R.string.player_sleep_timer),
+        title = stringResource(UiR.string.ui_control_sleep_timer),
         options = SleepTimerOption.entries.filter { isEpisode || it == selected || (it.moreEpisodes ?: 0) == 0 },
         selected = selected,
         onSelect = onSelect,

@@ -39,6 +39,8 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
 import io.github.gladtbam.koi.feature.settings.SettingsListPage
+import io.github.gladtbam.koi.feature.settings.arrange.RowAction
+import io.github.gladtbam.koi.feature.settings.arrange.reveal
 
 /**
  * 设置里的“首页和侧栏”：按下首页的一行，从右侧选显示或不显示、上下移动；面板不收起，可以连续移动。
@@ -73,7 +75,7 @@ fun HomeLayoutScreen(
 @Composable
 internal fun HomeLayoutContent(
     state: HomeLayoutUiState,
-    onRowAction: (String, HomeRowAction) -> Unit,
+    onRowAction: (String, RowAction) -> Unit,
     onRenameRow: (key: String, name: String) -> Unit,
     onNextUpMergedChange: (Boolean) -> Unit,
     onLibraryShownChange: (String, Boolean) -> Unit,
@@ -104,16 +106,10 @@ internal fun HomeLayoutContent(
             focusAfterRemoval = null
             return@LaunchedEffect
         }
-        // 移动后列表按原来第一个看得见的行保持位置，移动的那一行可能被挡住：让它完整露出来，
-        // 移到最上面时连“首页”标题一起露出来
         val key = editing ?: return@LaunchedEffect
         val index = order?.indexOf(key)?.takeIf { it >= 0 } ?: return@LaunchedEffect
-        withFrameNanos { }
-        val info = listState.layoutInfo
-        val item = info.visibleItemsInfo.firstOrNull { it.key == "row/$key" }
-        val fullyVisible = item != null && item.offset >= 0 && item.offset + item.size <= info.viewportEndOffset
-        // 列表里第 0 项是“首页”标题，第 index + 1 项是这一行：滚到它的上一项
-        if (!fullyVisible || index == 0) listState.animateScrollToItem(index)
+        // 列表里第 0 项是“首页”标题，第 index + 1 项是这一行
+        listState.reveal("row/$key", above = index, isFirst = index == 0)
     }
 
     SettingsListPage(

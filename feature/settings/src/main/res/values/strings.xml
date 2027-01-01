@@ -201,6 +201,18 @@
     <string name="settings_playing_clock_hour_detail">For 10 seconds in the top right corner, every hour</string>
     <string name="settings_playing_clock_always">Always</string>
     <string name="settings_playing_clock_always_detail">A small translucent clock in the top right corner</string>
+    <string name="control_bar_title">Control bar</string>
+    <string name="control_bar_detail">Which buttons it has, their order, and how long it stays open</string>
+    <string name="control_bar_intro">The bar with the buttons at the bottom of the picture. What you put away can still be opened from \"More\".</string>
+    <string name="control_bar_seconds">Hide after</string>
+    <string name="control_bar_seconds_detail">How long after the last key press the control bar closes while the video plays. With a screen reader on, it stays open for at least 20 seconds.</string>
+    <string name="control_bar_stays">Stay open until Back</string>
+    <string name="control_bar_buttons">Buttons on the right</string>
+    <string name="control_bar_on_bar">On the control bar</string>
+    <string name="control_bar_tucked">In \"More\"</string>
+    <string name="control_bar_action_show">Put on the control bar</string>
+    <string name="control_bar_action_hide">Put away in \"More\"</string>
+    <string name="control_bar_reset_detail">All buttons on the control bar in the default order, hidden after 5 seconds</string>
     <string name="settings_night_schedule">Adjust automatically at night</string>
     <string name="settings_night_schedule_detail">During the hours you choose, dims the picture and turns on night mode while playing, then returns to your usual settings. Changes made during playback apply to that viewing only</string>
     <string name="settings_night_start">Night starts at</string>
@@ -629,13 +641,13 @@
     </plurals>
     <string name="home_layout_shown">Shown</string>
     <string name="home_layout_hidden">Hidden</string>
-    <string name="home_layout_position">Row %1$d of %2$d</string>
+    <string name="arrange_position">Row %1$d of %2$d</string>
     <string name="home_layout_action_show">Show on home</string>
     <string name="home_layout_action_hide">Hide from home</string>
-    <string name="home_layout_action_up">Move up</string>
-    <string name="home_layout_action_down">Move down</string>
-    <string name="home_layout_action_top">Move to top</string>
-    <string name="home_layout_action_bottom">Move to bottom</string>
+    <string name="arrange_up">Move up</string>
+    <string name="arrange_down">Move down</string>
+    <string name="arrange_top">Move to top</string>
+    <string name="arrange_bottom">Move to bottom</string>
     <string name="home_layout_action_remove">Remove from home</string>
     <string name="home_layout_reset">Reset to default</string>
     <string name="home_layout_reset_detail">Show every row and library in the default order, and open Koi on the home page</string>

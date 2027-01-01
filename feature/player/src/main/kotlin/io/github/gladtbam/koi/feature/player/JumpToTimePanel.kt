@@ -14,6 +14,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.ui.NumberPad
 import io.github.gladtbam.koi.core.ui.NumberPadConfirm
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -36,8 +37,8 @@ internal fun JumpToTimePanel(
     val pastEnd = durationMillis != null && target >= durationMillis
     val firstFocus = remember { FocusRequester() }
     FocusOnOpen(if (typed.isEmpty()) firstFocus else confirmFocus)
-    PanelColumn(stringResource(R.string.player_jump_to_time), modifier) {
-        item(key = "title") { SectionTitle(stringResource(R.string.player_jump_to_time)) }
+    PanelColumn(stringResource(UiR.string.ui_control_jump_to_time), modifier) {
+        item(key = "title") { SectionTitle(stringResource(UiR.string.ui_control_jump_to_time)) }
         item(key = "pad") {
             Column(
                 modifier = Modifier.fillMaxWidth(),

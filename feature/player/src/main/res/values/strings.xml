@@ -15,7 +15,6 @@
     <string name="player_seek_forward">Forward %1$s seconds</string>
     <string name="player_remaining">-%1$s</string>
     <string name="player_ends_at">Ends at %1$s</string>
-    <string name="player_subtitles">Subtitles</string>
     <string name="player_subtitles_off">Subtitles off</string>
     <string name="player_secondary_subtitles">Second subtitles</string>
     <string name="player_secondary_subtitles_off">Off</string>
@@ -47,7 +46,6 @@
     <string name="player_key_subtitle">Subtitles: %1$s</string>
     <string name="player_key_audio">Audio: %1$s</string>
     <string name="player_key_subtitle_delay">Subtitle timing: %1$s</string>
-    <string name="player_audio">Audio</string>
     <string name="player_track_unavailable">Not supported yet</string>
     <string name="player_track_via_server">Needs server transcoding</string>
     <string name="player_server_transcode">Server transcoding</string>
@@ -74,10 +72,8 @@
         <item quantity="one">%d connection</item>
         <item quantity="other">%d connections</item>
     </plurals>
-    <string name="player_quality">Quality</string>
     <string name="player_paused">Paused</string>
     <string name="player_not_recorded">Progress isn\'t saved</string>
-    <string name="player_picture">Picture</string>
     <string name="player_picture_size">Picture size</string>
     <string name="player_picture_size_original">Original</string>
     <string name="player_picture_size_original_detail">Shows the whole picture, with black bars if needed</string>
@@ -110,7 +106,6 @@
     <string name="player_video_decoding_server">Server transcoding</string>
     <string name="player_video_decoding_server_detail">The server converts the video to H.264</string>
     <string name="player_video_decoding_server_no_permission">This account can\'t transcode video</string>
-    <string name="player_speed">Speed</string>
     <string name="player_speed_normal">Normal</string>
     <string name="player_speed_value">%1$s×</string>
     <string name="player_speed_hint">Press Left or Right to change it by 0.1×</string>
@@ -168,7 +163,6 @@
     <string name="player_night_ended">Night hours are over: back to your usual picture and sound</string>
     <string name="player_seek_bar">Seek bar</string>
     <string name="player_seek_bar_position">%1$s of %2$s</string>
-    <string name="player_jump_to_time">Go to time</string>
     <string name="player_jump">Go</string>
     <string name="player_jump_duration">Length %1$s</string>
     <string name="player_jump_past_end">Past the end (%1$s)</string>
@@ -227,7 +221,6 @@
     <string name="player_child_lock_hint">Child lock is on. Press Up, Up, Down, Down, OK to unlock</string>
     <string name="player_child_lock_off">Child lock is off</string>
     <string name="player_headphones_disconnected">Headphones or speaker disconnected. Playback paused</string>
-    <string name="player_sleep_timer">Sleep timer</string>
     <string name="player_sleep_off">Off</string>
     <string name="player_sleep_end_of_episode">End of this episode</string>
     <string name="player_sleep_after_episode">Stops after this episode</string>
@@ -268,7 +261,6 @@
     <string name="player_queue_locked">The queue can\'t be changed while watching together</string>
     <string name="player_queue_item_skipped">Skipped an item in the queue that couldn\'t be loaded</string>
 
-    <string name="player_chapters">Chapters</string>
     <string name="player_season_episodes">This season</string>
     <string name="player_now_playing">Now playing</string>
     <string name="player_chapter_number">Chapter %1$d</string>
@@ -289,7 +281,6 @@
     <string name="player_subtitles_early">Subtitles are %1$s s early</string>
     <string name="player_subtitles_late">Subtitles are %1$s s late</string>
     <string name="player_subtitles_align_hint">OK to align, Back to stop asking</string>
-    <string name="player_info">Playback info</string>
     <string name="player_info_section_playback">Playback</string>
     <string name="player_info_section_video">Video</string>
     <string name="player_info_section_audio">Audio</string>

@@ -23,6 +23,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.icons.KoiIcons
+import io.github.gladtbam.koi.core.model.ControlButton
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.loopsAround
@@ -36,6 +37,8 @@ import io.github.gladtbam.koi.core.ui.screenWidth
 internal fun OsdButtonRow(
     state: PlayerUiState.Ready,
     seekSeconds: SeekSeconds,
+    /** 右边除了“更多”有哪些按钮。 */
+    panelButtons: List<ControlButton>,
     playFocus: FocusRequester,
     rowFocus: FocusRequester,
     below: OsdRow?,
@@ -45,17 +48,16 @@ internal fun OsdButtonRow(
     onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
     onPreviousEpisode: () -> Unit,
     onNextEpisode: () -> Unit,
-    onOpenPanel: (SidePanel) -> Unit,
-    onOpenInfo: () -> Unit,
+    onOpen: (ControlButton) -> Unit,
+    onOpenMore: () -> Unit,
 ) {
     val item = state.item
     val simple = LocalInterfaceEffects.current.simple
     val canGoPrevious = item.canGoPrevious || state.queuedPrevious
     val canGoNext = item.canGoNext || state.queuedNext
     val buttonCount =
-        (if (simple) SIMPLE_FIXED_BUTTONS else OSD_FIXED_BUTTONS) + (if (canGoPrevious) 1 else 0) +
-            (if (canGoNext) 1 else 0) +
-            (if (state.qualityOptions.size > 1) 1 else 0) + (if (state.chapters.isNotEmpty()) 1 else 0)
+        (if (simple) SIMPLE_FIXED_BUTTONS else OSD_FIXED_BUTTONS + panelButtons.size) +
+            (if (canGoPrevious) 1 else 0) + (if (canGoNext) 1 else 0)
     val buttonScale = osdButtonScale(screenWidth() - KoiDimens.SafeAreaHorizontal * 2, buttonCount)
     // 按钮名字不占高度，按钮按中线对齐，大小不同也在一条线上
     CompositionLocalProvider(LocalOsdButtonScale provides buttonScale) {
@@ -106,19 +108,14 @@ internal fun OsdButtonRow(
             }
             if (!simple) {
                 Spacer(modifier = Modifier.weight(1f))
-                PanelButtons(
-                    state,
-                    onOpenPanel,
-                    onOpenInfo,
-                    onOpenChapters = { onRowChange(OsdRow.CHAPTERS) },
-                )
+                PanelButtons(panelButtons, onOpen, onOpenMore)
             }
         }
     }
 }
 
-/** 一直都有的按钮：后退、播放暂停、停止、前进，字幕、音轨、画面比例、速度、睡眠定时、跳到指定时间、播放信息、更多。 */
-private const val OSD_FIXED_BUTTONS = 12
+/** 一直都有的按钮：后退、播放暂停、停止、前进和更多。 */
+private const val OSD_FIXED_BUTTONS = 5
 
 /** 简洁界面里一直都有的：后退、播放暂停、前进。 */
 private const val SIMPLE_FIXED_BUTTONS = 3

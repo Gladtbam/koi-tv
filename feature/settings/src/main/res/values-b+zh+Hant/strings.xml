@@ -196,6 +196,18 @@
     <string name="settings_playing_clock_hour_detail">每到整點，在右上角顯示 10 秒</string>
     <string name="settings_playing_clock_always">一直顯示</string>
     <string name="settings_playing_clock_always_detail">右上角半透明的小時鐘</string>
+    <string name="control_bar_title">控制列</string>
+    <string name="control_bar_detail">選擇放哪些按鈕、按什麼順序，停留多久</string>
+    <string name="control_bar_intro">畫面下方帶按鈕的那一列。收起來的按鈕可以從「更多」裡開啟。</string>
+    <string name="control_bar_seconds">停留時間</string>
+    <string name="control_bar_seconds_detail">播放時，最後一次按鍵後過多久收起控制列。螢幕閱讀器開啟時至少停留 20 秒。</string>
+    <string name="control_bar_stays">一直顯示，按返回鍵收起</string>
+    <string name="control_bar_buttons">右側的按鈕</string>
+    <string name="control_bar_on_bar">在控制列上</string>
+    <string name="control_bar_tucked">在「更多」裡</string>
+    <string name="control_bar_action_show">放到控制列上</string>
+    <string name="control_bar_action_hide">收進「更多」</string>
+    <string name="control_bar_reset_detail">全部按鈕按預設順序放在控制列上，5 秒後收起</string>
     <string name="settings_night_schedule">夜間自動調整</string>
     <string name="settings_night_schedule_detail">在設定的時段播放時，自動調暗畫面、開啟夜間模式，之後恢復平時的設定。播放中手動修改的，只對這次觀看有效</string>
     <string name="settings_night_start">夜間開始時間</string>
@@ -618,13 +630,13 @@
     </plurals>
     <string name="home_layout_shown">顯示</string>
     <string name="home_layout_hidden">不顯示</string>
-    <string name="home_layout_position">第 %1$d 列，共 %2$d 列</string>
+    <string name="arrange_position">第 %1$d 列，共 %2$d 列</string>
     <string name="home_layout_action_show">在首頁顯示</string>
     <string name="home_layout_action_hide">不在首頁顯示</string>
-    <string name="home_layout_action_up">上移</string>
-    <string name="home_layout_action_down">下移</string>
-    <string name="home_layout_action_top">移到最上面</string>
-    <string name="home_layout_action_bottom">移到最下面</string>
+    <string name="arrange_up">上移</string>
+    <string name="arrange_down">下移</string>
+    <string name="arrange_top">移到最上面</string>
+    <string name="arrange_bottom">移到最下面</string>
     <string name="home_layout_action_remove">從首頁移除</string>
     <string name="home_layout_reset">還原預設值</string>
     <string name="home_layout_reset_detail">顯示全部列和媒體庫，按預設順序排列；開啟 Koi 時進入首頁</string>

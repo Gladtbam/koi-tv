@@ -69,11 +69,11 @@ class FileSizeTest {
         "feature/player" to Limits(
             exceptions = mapOf(
                 "PlayerViewModel.kt" to 751,
-                "PlaybackInfoPanel.kt" to 520,
+                "PlaybackInfoPanel.kt" to 515,
                 "CastViewModel.kt" to 510,
                 "PlayerUiState.kt" to 460,
                 "PlayerScreen.kt" to 365,
-                "OsdRows.kt" to 357,
+                "OsdRows.kt" to 340,
                 "ItemSwitcher.kt" to 327,
                 "SourceSwitcher.kt" to 304,
             ),
@@ -87,7 +87,6 @@ class FileSizeTest {
         "feature/settings" to Limits(
             exceptions = mapOf(
                 "FontsScreen.kt" to 442,
-                "PlaybackSettingsPage.kt" to 325,
                 "FontRulesSections.kt" to 327,
                 "TextSubtitleStyleScreen.kt" to 319,
             ),

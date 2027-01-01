@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.navigation.AccountNamesKey
 import io.github.gladtbam.koi.navigation.AfterPlayKey
 import io.github.gladtbam.koi.navigation.ConnectionKey
+import io.github.gladtbam.koi.navigation.ControlBarKey
 import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
 import io.github.gladtbam.koi.navigation.DownloadMirrorKey
@@ -150,6 +151,7 @@ internal fun SettingsDestination.navKey(): NavKey = when (this) {
     SettingsDestination.CONNECTION -> ConnectionKey
     SettingsDestination.HOME_LAYOUT -> HomeLayoutKey
     SettingsDestination.SCREENSAVER -> ScreensaverSettingsKey
+    SettingsDestination.CONTROL_BAR -> ControlBarKey
     SettingsDestination.SOUND_TEST -> SoundTestKey
     SettingsDestination.TEXT_SUBTITLE_STYLE -> TextSubtitleStyleKey
     SettingsDestination.FONTS -> FontsKey

@@ -16,6 +16,7 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.VideoDecoding
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.player.engine.DecodingAbility
 import kotlin.math.roundToInt
@@ -35,7 +36,7 @@ internal fun PicturePanel(
 ) {
     val selectedFocus = remember { FocusRequester() }
     FocusOnOpen(selectedFocus)
-    PanelColumn(stringResource(R.string.player_picture), modifier) {
+    PanelColumn(stringResource(UiR.string.ui_control_picture), modifier) {
         item(key = "size-title") { SectionTitle(stringResource(R.string.player_picture_size)) }
         items(PictureSize.entries, key = { it }) { size ->
             val selected = size == state.pictureSize

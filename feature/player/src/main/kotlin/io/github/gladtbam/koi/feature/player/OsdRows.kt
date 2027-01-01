@@ -19,12 +19,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -55,6 +53,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.EpisodeCard
 import io.github.gladtbam.koi.core.ui.NetworkImage
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.ThumbHeight
 import io.github.gladtbam.koi.core.ui.ThumbWidth
 import io.github.gladtbam.koi.core.ui.WatchProgressBar
@@ -67,31 +66,10 @@ import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenTime
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
-
-/** 控制栏下方按下键进入的几排，从上到下。 */
-internal enum class OsdRow { CHAPTERS, EPISODES }
 
 private val CardRadius = 8.dp
 private val CardShape = RoundedCornerShape(CardRadius)
 private val CardGap = 16.dp
-
-/** 一排的列表位置和“当前那一项”的焦点。进入这一排时滚到当前项，把焦点给它。 */
-@Stable
-internal class OsdRowFocus(private val current: Int) {
-    val listState = LazyListState(firstVisibleItemIndex = firstVisible())
-    val currentFocus = FocusRequester()
-
-    suspend fun enter() {
-        listState.scrollToItem(firstVisible())
-        // 等一帧，让滚过来的那一项挂上焦点请求器
-        withFrameNanos { }
-        currentFocus.tryRequestFocus()
-    }
-
-    /** 当前项的前一项排在最左边，当前项一定排在屏幕上。 */
-    private fun firstVisible() = (current - 1).coerceAtLeast(0)
-}
 
 /**
  * 控制栏下方的几排，和 Emby 安卓电视版一样：在按钮那一排按下键，控制栏往上移，露出章节；
@@ -127,7 +105,7 @@ internal fun OsdRows(
             RowSection(
                 title = stringResource(
                     when (row) {
-                        OsdRow.CHAPTERS -> R.string.player_chapters
+                        OsdRow.CHAPTERS -> UiR.string.ui_control_chapters
                         OsdRow.EPISODES -> R.string.player_season_episodes
                     },
                 ),

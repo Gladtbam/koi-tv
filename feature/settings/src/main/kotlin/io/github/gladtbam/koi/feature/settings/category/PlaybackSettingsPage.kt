@@ -12,16 +12,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.HdrVideoMode
-import io.github.gladtbam.koi.core.model.LoadingDisplay
-import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
-import io.github.gladtbam.koi.core.ui.R as UiR
-import io.github.gladtbam.koi.core.ui.loadingDisplayText
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 
 /** “播放”：显示模式、连续播放、跳过片段、画质和解码。 */
@@ -29,6 +26,7 @@ import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 internal fun PlaybackSettingsPage(
     viewModel: SettingsViewModel,
     focusMemory: FocusMemory,
+    onOpen: (SettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
     device: DeviceOptionsViewModel = hiltViewModel(),
 ) {
@@ -160,35 +158,7 @@ internal fun PlaybackSettingsPage(
                 zeroText = stringResource(R.string.settings_resume_rewind_off),
             )
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_pause_info),
-                detail = stringResource(R.string.settings_pause_info_detail),
-                checked = uiState.playback.pauseInfo,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(pauseInfo = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "pauseInfo"),
-            )
-        }
-        item {
-            OptionSettingRow(
-                title = stringResource(R.string.settings_playing_clock),
-                options = PlayingClock.entries,
-                selected = uiState.playback.playingClock,
-                text = ::playingClockText,
-                onSelect = { clock -> viewModel.updatePlayback { it.copy(playingClock = clock) } },
-                modifier = Modifier.settingRow(focusMemory, "playingClock"),
-            )
-        }
-        item {
-            OptionSettingRow(
-                title = stringResource(UiR.string.ui_loading_display),
-                options = LoadingDisplay.entries,
-                selected = uiState.playback.loadingDisplay,
-                text = ::loadingDisplayText,
-                onSelect = { display -> viewModel.updatePlayback { it.copy(loadingDisplay = display) } },
-                modifier = Modifier.settingRow(focusMemory, "loadingDisplay"),
-            )
-        }
+        onScreenRows(uiState.playback, viewModel::updatePlayback, onOpen, focusMemory)
         nightRows(
             uiState.playback.nightSchedule,
             onChange = { change -> viewModel.updatePlayback { it.copy(nightSchedule = change(it.nightSchedule)) } },

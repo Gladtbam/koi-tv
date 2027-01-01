@@ -30,6 +30,8 @@ internal enum class SettingScope(val section: String?) {
             "pauseInfo" to PLAYBACK,
             "playingClock" to PLAYBACK,
             "loadingDisplay" to PLAYBACK,
+            "controlBar" to PLAYBACK,
+            "controlBarSeconds" to PLAYBACK,
             "screenshotSubtitles" to PLAYBACK,
             "headerClock" to PLAYBACK,
             "posterRatings" to PLAYBACK,

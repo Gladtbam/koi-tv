@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.feature.settings.SettingsCategoryScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.feature.settings.account.AccountNamesScreen
 import io.github.gladtbam.koi.feature.settings.connection.ConnectionScreen
+import io.github.gladtbam.koi.feature.settings.controlbar.ControlBarScreen
 import io.github.gladtbam.koi.feature.settings.device.DeviceCapabilitiesScreen
 import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
 import io.github.gladtbam.koi.feature.settings.home.HomeLayoutScreen
@@ -36,6 +37,7 @@ import io.github.gladtbam.koi.feature.settings.update.MirrorScreen
 import io.github.gladtbam.koi.navigation.AccountChooserKey
 import io.github.gladtbam.koi.navigation.AccountNamesKey
 import io.github.gladtbam.koi.navigation.ConnectionKey
+import io.github.gladtbam.koi.navigation.ControlBarKey
 import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
 import io.github.gladtbam.koi.navigation.DownloadMirrorKey
@@ -125,6 +127,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
     entry<FontsKey> { FontsScreen() }
     entry<RemoteKeysKey> { RemoteKeysScreen() }
     entry<HomeLayoutKey> { HomeLayoutScreen() }
+    entry<ControlBarKey> { ControlBarScreen() }
     entry<ScreensaverSettingsKey> {
         ScreensaverSettingsScreen(onPreview = { context.startActivity(ScreensaverPreviewActivity.intent(context)) })
     }

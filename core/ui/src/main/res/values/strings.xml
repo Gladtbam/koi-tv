@@ -270,4 +270,13 @@
     <string name="ui_loading_display_controls_detail">Below the time when the control bar is open</string>
     <string name="ui_loading_display_always">Always</string>
     <string name="ui_loading_display_always_detail">Small translucent text while the video plays</string>
+    <string name="ui_control_subtitles">Subtitles</string>
+    <string name="ui_control_audio">Audio</string>
+    <string name="ui_control_quality">Quality</string>
+    <string name="ui_control_picture">Picture</string>
+    <string name="ui_control_speed">Speed</string>
+    <string name="ui_control_sleep_timer">Sleep timer</string>
+    <string name="ui_control_jump_to_time">Go to time</string>
+    <string name="ui_control_chapters">Chapters</string>
+    <string name="ui_control_info">Playback info</string>
 </resources>

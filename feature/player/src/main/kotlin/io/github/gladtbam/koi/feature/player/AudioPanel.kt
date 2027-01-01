@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.SoundOutputKind
 import io.github.gladtbam.koi.core.model.StereoSide
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.dialogueBoostText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -48,12 +49,12 @@ internal fun AudioPanel(
         rememberPanelListState(1 + state.audioOptions.indexOfFirst { it.track.index == state.selectedAudio })
 
     PanelColumn(
-        stringResource(R.string.player_audio),
+        stringResource(UiR.string.ui_control_audio),
         modifier,
         listState,
         onFocusedRowGone = { if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus() },
     ) {
-        item(key = "audio-title") { SectionTitle(stringResource(R.string.player_audio)) }
+        item(key = "audio-title") { SectionTitle(stringResource(UiR.string.ui_control_audio)) }
         itemsIndexed(state.audioOptions, key = { _, it -> "audio/${it.track.index}" }) { index, option ->
             val selected = state.selectedAudio == option.track.index
             OptionItem(

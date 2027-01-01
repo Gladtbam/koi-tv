@@ -5,11 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
-import io.github.gladtbam.koi.core.ui.ChoicePanel
-import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.RenameDialog
+import io.github.gladtbam.koi.feature.settings.arrange.ArrangedRow
+import io.github.gladtbam.koi.feature.settings.arrange.RowAction
+import io.github.gladtbam.koi.feature.settings.arrange.RowActionPanel
+import io.github.gladtbam.koi.feature.settings.arrange.RowTexts
 
 /**
  * 按下首页的一行（[editing] 是它的 key）后打开的面板：显示或不显示、上下移动、改名和移除。
@@ -19,7 +20,7 @@ import io.github.gladtbam.koi.feature.settings.RenameDialog
 internal fun HomeRowPanel(
     rows: List<HomeRowItem>,
     editing: String?,
-    onAction: (key: String, HomeRowAction) -> Unit,
+    onAction: (key: String, RowAction) -> Unit,
     onRename: (key: String, name: String) -> Unit,
     onRemoving: (next: String) -> Unit,
     onClose: () -> Unit,
@@ -28,31 +29,20 @@ internal fun HomeRowPanel(
     val index = rows.indexOfFirst { it.key == editing }
     if (index >= 0) {
         val row = rows[index]
-        ChoicePanel(
-            title = rowName(row),
-            options = row.actions,
-            isSelected = { false },
-            label = { actionLabel(it, row.shown) },
-            onSelect = {
-                if (it == HomeRowAction.REMOVE) onRemoving((rows.getOrNull(index + 1) ?: rows[index - 1]).key)
-                if (it == HomeRowAction.RENAME) {
+        RowActionPanel(
+            row = ArrangedRow(rowName(row), row.shown, index, rows.size),
+            actions = row.actions,
+            texts = HOME_ROW_TEXTS,
+            onAction = {
+                if (it == RowAction.REMOVE) onRemoving((rows.getOrNull(index + 1) ?: rows[index - 1]).key)
+                if (it == RowAction.RENAME) {
                     onClose()
                     renaming = row
                 } else {
                     onAction(row.key, it)
                 }
             },
-            onDismiss = onClose,
-            description = joinWithDot(
-                listOf(
-                    stringResource(R.string.home_layout_position, index + 1, rows.size),
-                    stringResource(if (row.shown) R.string.home_layout_shown else R.string.home_layout_hidden),
-                ),
-            ),
-            // 留着面板可以连续移动；后面不变暗，看得到这一行移到了哪
-            closeOnSelect = false,
-            dimBehind = false,
-            showSelection = false,
+            onClose = onClose,
         )
     }
     renaming?.let { row ->
@@ -67,3 +57,10 @@ internal fun HomeRowPanel(
         )
     }
 }
+
+private val HOME_ROW_TEXTS = RowTexts(
+    shown = R.string.home_layout_shown,
+    hidden = R.string.home_layout_hidden,
+    show = R.string.home_layout_action_show,
+    hide = R.string.home_layout_action_hide,
+)

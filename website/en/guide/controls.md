@@ -58,6 +58,11 @@ While browsing, click to open something. Holding on a card is the same as a long
 
 On the left, in order: previous episode, back, play/pause, stop, forward, next episode. Back and forward are 10 and 30 seconds by default, and the buttons show the number of seconds. On the right, in order: subtitles, audio, quality, picture, speed, sleep timer, go to time, chapters, playback info and more (overview and cast, favorites, continue on another device, frame by frame, screenshot, child lock). Above the controls you see the current time and when the video will end. At the two ends of the seek bar are the time played and the time left. While the focus is on the seek bar, Left and Right move along it. If the server provides thumbnails, you see a preview.
 
+You can change the controls in **Settings → Playback → Control bar**:
+
+- **Hide after**: while a video plays, the controls close 5 seconds after the last key press. You can choose 3 or 10 seconds, or keep them open until you press Back. With a screen reader on, they stay open for at least 20 seconds.
+- **Buttons on the right**: change their order and put away the ones you rarely use. They move to the top of **More**, under the same names. **More** itself always stays.
+
 Press Down on the row of buttons and the controls move up to show two more rows below (as in Emby for Android TV):
 
 - **Chapters**: the picture, name and start time of each chapter. The chapter that is playing has a progress bar at the bottom. If the server has no chapter pictures, Koi uses the seek thumbnail from the start of the chapter, and if there is none, it shows the chapter number. Select a chapter to jump to its start. The **Chapters** button on the player controls also takes you straight to this row.

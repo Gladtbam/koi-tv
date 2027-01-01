@@ -73,3 +73,11 @@ internal val PlayerLogoHeight = 56.dp
 @Composable
 internal fun spokenTitle(item: MediaItem): String =
     if (item.type == MediaType.EPISODE) spokenList(seriesTitle(item), episodeCode(item), item.name) else workTitle(item)
+
+/** 播放信息和诊断报告里写的名字，单集带上剧名和第几集。 */
+@Composable
+internal fun nameForReport(item: MediaItem): String = if (item.type == MediaType.EPISODE && item.seriesName != null) {
+    listOfNotNull(item.seriesName, episodeCode(item), item.name).joinToString(" ")
+} else {
+    item.name
+}

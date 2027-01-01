@@ -263,4 +263,13 @@
     <string name="ui_loading_display_controls_detail">寫在控制列的時間下面</string>
     <string name="ui_loading_display_always">一直顯示</string>
     <string name="ui_loading_display_always_detail">控制列收起時也顯示，半透明的小字</string>
+    <string name="ui_control_subtitles">字幕</string>
+    <string name="ui_control_audio">音軌</string>
+    <string name="ui_control_quality">畫質</string>
+    <string name="ui_control_picture">畫面</string>
+    <string name="ui_control_speed">播放速度</string>
+    <string name="ui_control_sleep_timer">睡眠定時</string>
+    <string name="ui_control_jump_to_time">跳到指定時間</string>
+    <string name="ui_control_chapters">章節</string>
+    <string name="ui_control_info">播放資訊</string>
 </resources>

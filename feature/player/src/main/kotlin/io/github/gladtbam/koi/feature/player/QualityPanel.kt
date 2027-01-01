@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.ui.MediaNumbers
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.streamQualityText
 
 /** 右侧的画质面板，选了从当前位置换流。服务器拒绝过转码时，限制画质的选项选不了。 */
@@ -26,7 +27,7 @@ internal fun QualityPanel(
     fun isEnabled(quality: StreamQuality) = quality == StreamQuality.AUTO || state.transcodeAllowed
 
     SingleChoicePanel(
-        title = stringResource(R.string.player_quality),
+        title = stringResource(UiR.string.ui_control_quality),
         options = state.qualityOptions,
         selected = selected,
         onSelect = onSelect,

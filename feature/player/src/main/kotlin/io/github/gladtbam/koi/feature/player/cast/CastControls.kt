@@ -16,6 +16,7 @@ import androidx.tv.material3.MaterialTheme
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.loopsAround
 import io.github.gladtbam.koi.feature.player.BUTTON_GAP
 import io.github.gladtbam.koi.feature.player.Clock
@@ -86,14 +87,14 @@ internal fun CastControls(
                 if (state.subtitleOptions.isNotEmpty() && !simple) {
                     OsdButton(
                         KoiIcons.Subtitles,
-                        stringResource(R.string.player_subtitles),
+                        stringResource(UiR.string.ui_control_subtitles),
                         { onOpenPanel(SidePanel.Subtitles) },
                     )
                 }
                 if (state.audioOptions.isNotEmpty() && !simple) {
                     OsdButton(
                         KoiIcons.VolumeUp,
-                        stringResource(R.string.player_audio),
+                        stringResource(UiR.string.ui_control_audio),
                         { onOpenPanel(SidePanel.Audio) },
                     )
                 }

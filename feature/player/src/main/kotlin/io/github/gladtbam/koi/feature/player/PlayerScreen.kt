@@ -229,7 +229,7 @@ private fun PlaybackContent(
     }
     KeepScreenOn(state.isPlaying)
     TrackSkipSegments(state, player, actions, overlays, scrubber)
-    HideOverlays(state, overlays, scrubber, interactions, groupWaiting)
+    HideOverlays(state, overlays, scrubber, settings.controlBarSeconds, interactions, groupWaiting)
     CloseFrameStep(state, actions, overlays)
     val noAudioNotice = showsNoAudioNotice(state)
     ShowKeyHelp(state, actions, overlays, keys)
@@ -281,12 +281,12 @@ private fun PlaybackContent(
                 onSeekBarCenter = { if (scrubber.target != null) scrubber.commit() else actions.togglePlay() },
                 onTogglePlay = actions::togglePlay,
                 onStop = onExit,
-                seekSeconds = settings.seekSeconds,
+                settings = settings,
                 onSeekBy = scrubber::seekBy,
                 onPreviousEpisode = actions::playPreviousEpisode,
                 onNextEpisode = actions::playNextEpisode,
-                onOpenPanel = overlays::openPanel,
-                onOpenInfo = overlays::openInfo,
+                onOpen = overlays::open,
+                onOpenMore = { overlays.openPanel(SidePanel.More) },
                 row = overlays.row,
                 onRowChange = { overlays.row = it },
                 onSelectChapter = {
@@ -318,7 +318,7 @@ private fun PlaybackContent(
             screenshots = screenshots,
             onScreenshot = { actions.screenshots.take(capture) },
             jumpFocus = jumpFocus,
-            loadingDisplay = settings.loadingDisplay,
+            settings = settings,
         )
         val notice = state.notice
         if (!overlays.info &&

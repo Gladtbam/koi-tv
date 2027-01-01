@@ -11,6 +11,8 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.feature.settings.arrange.RowAction
+import io.github.gladtbam.koi.feature.settings.arrange.target
 import io.github.gladtbam.koi.feature.settings.cleanName
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,15 +47,8 @@ internal data class SidebarLibraryItem(val start: StartLibrary, val shown: Boole
     val name: String get() = start.name
 }
 
-/** 在设置里对首页一行能做的事。[RENAME]、[REMOVE] 只有自己加的行才有。 */
-internal enum class HomeRowAction { TOGGLE, MOVE_UP, MOVE_DOWN, MOVE_TOP, MOVE_BOTTOM, RENAME, REMOVE }
-
-internal val HomeRowItem.actions: List<HomeRowAction>
-    get() = if (kind == HomeRowKind.CUSTOM) {
-        HomeRowAction.entries
-    } else {
-        HomeRowAction.entries - HomeRowAction.RENAME - HomeRowAction.REMOVE
-    }
+internal val HomeRowItem.actions: List<RowAction>
+    get() = if (kind == HomeRowKind.CUSTOM) RowAction.entries else RowAction.ARRANGING
 
 internal sealed interface HomeLayoutUiState {
     data object Loading : HomeLayoutUiState
@@ -105,20 +100,17 @@ class HomeLayoutViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, HomeLayoutUiState.Loading)
 
-    internal fun onRowAction(key: String, action: HomeRowAction) {
+    internal fun onRowAction(key: String, action: RowAction) {
         val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
         val index = ready.rows.indexOfFirst { it.key == key }
         if (index < 0) return
         update(ready.accountKey) { layout ->
             when (action) {
-                HomeRowAction.TOGGLE -> layout.withRowShown(key, !layout.isRowShown(key))
-                HomeRowAction.MOVE_UP -> layout.withRowMoved(key, ready.defaultKeys, index - 1)
-                HomeRowAction.MOVE_DOWN -> layout.withRowMoved(key, ready.defaultKeys, index + 1)
-                HomeRowAction.MOVE_TOP -> layout.withRowMoved(key, ready.defaultKeys, 0)
-                HomeRowAction.MOVE_BOTTOM -> layout.withRowMoved(key, ready.defaultKeys, Int.MAX_VALUE)
-                HomeRowAction.REMOVE -> layout.withoutCustomRow(key)
+                RowAction.TOGGLE -> layout.withRowShown(key, !layout.isRowShown(key))
+                RowAction.REMOVE -> layout.withoutCustomRow(key)
                 // 要先输入名字，见 [rename]
-                HomeRowAction.RENAME -> layout
+                RowAction.RENAME -> layout
+                else -> layout.withRowMoved(key, ready.defaultKeys, action.target(index) ?: index)
             }
         }
     }

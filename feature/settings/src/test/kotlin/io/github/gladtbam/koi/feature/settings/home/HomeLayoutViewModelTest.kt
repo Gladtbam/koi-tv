@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.feature.settings.arrange.RowAction
 import io.github.gladtbam.koi.feature.settings.xiaohong
 import io.github.gladtbam.koi.feature.settings.xiaoming
 import java.lang.reflect.Proxy
@@ -103,9 +104,9 @@ class HomeLayoutViewModelTest {
     @Test
     fun `移动和隐藏行只存到当前账号，可以恢复默认`() {
         val viewModel = viewModel()
-        viewModel.onRowAction("latest-movies", HomeRowAction.MOVE_TOP)
-        viewModel.onRowAction("resume", HomeRowAction.MOVE_DOWN)
-        viewModel.onRowAction("next-up", HomeRowAction.TOGGLE)
+        viewModel.onRowAction("latest-movies", RowAction.MOVE_TOP)
+        viewModel.onRowAction("resume", RowAction.MOVE_DOWN)
+        viewModel.onRowAction("next-up", RowAction.TOGGLE)
         val state = viewModel.ready()
         assertEquals(
             listOf("latest-movies", "next-up", "resume", "favorites", "suggestions", "latest-anime"),
@@ -114,9 +115,9 @@ class HomeLayoutViewModelTest {
         assertFalse(state.rows.first { it.key == "next-up" }.shown)
         assertEquals(setOf(xiaoming.key), layouts.value.keys)
 
-        viewModel.onRowAction("latest-movies", HomeRowAction.MOVE_UP)
+        viewModel.onRowAction("latest-movies", RowAction.MOVE_UP)
         assertEquals("latest-movies", viewModel.ready().rows.first().key)
-        viewModel.onRowAction("latest-movies", HomeRowAction.MOVE_BOTTOM)
+        viewModel.onRowAction("latest-movies", RowAction.MOVE_BOTTOM)
         assertEquals("latest-movies", viewModel.ready().rows.last().key)
 
         viewModel.reset()
@@ -129,9 +130,9 @@ class HomeLayoutViewModelTest {
         layouts.value = mapOf(xiaoming.key to HomeLayout().withCustomRow(row))
         val viewModel = viewModel()
         assertEquals(HomeRowItem("custom-box", HomeRowKind.CUSTOM, "变形金刚（系列）"), viewModel.ready().rows.last())
-        assertEquals(HomeRowAction.entries, viewModel.ready().rows.last().actions)
-        assertFalse(HomeRowAction.REMOVE in viewModel.ready().rows.first().actions)
-        assertFalse(HomeRowAction.RENAME in viewModel.ready().rows.first().actions)
+        assertEquals(RowAction.entries, viewModel.ready().rows.last().actions)
+        assertFalse(RowAction.REMOVE in viewModel.ready().rows.first().actions)
+        assertFalse(RowAction.RENAME in viewModel.ready().rows.first().actions)
 
         viewModel.rename("custom-box", "  变形金刚  ")
         assertEquals("变形金刚", viewModel.ready().rows.last().name)
@@ -139,11 +140,11 @@ class HomeLayoutViewModelTest {
         viewModel.rename("custom-box", " ")
         assertEquals("变形金刚", viewModel.ready().rows.last().name)
 
-        viewModel.onRowAction("custom-box", HomeRowAction.MOVE_TOP)
+        viewModel.onRowAction("custom-box", RowAction.MOVE_TOP)
         viewModel.reset()
         assertEquals("custom-box", viewModel.ready().rows.last().key)
 
-        viewModel.onRowAction("custom-box", HomeRowAction.REMOVE)
+        viewModel.onRowAction("custom-box", RowAction.REMOVE)
         assertFalse(viewModel.ready().rows.any { it.kind == HomeRowKind.CUSTOM })
     }
 

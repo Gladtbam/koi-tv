@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.SavedOrder
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.browseKind
 import kotlinx.coroutines.flow.Flow
@@ -52,11 +53,7 @@ data class HomeLayout(
         HomeRowKeys.defaults(libraries, customRows).filterNot { mergeNextUp && it == HomeRowKeys.NEXT_UP }
 
     /** 把默认顺序的 [defaultKeys] 按这个布局排好，不显示的行也在里面。 */
-    fun order(defaultKeys: List<String>): List<String> {
-        val present = defaultKeys.toSet()
-        // 去重：首页和设置用这些键区分各行，重复的会让页面崩溃
-        return (rowOrder.filter { it in present } + defaultKeys).distinct()
-    }
+    fun order(defaultKeys: List<String>): List<String> = SavedOrder.arrange(rowOrder, defaultKeys)
 
     fun isRowShown(key: String): Boolean = key !in hiddenRows
 
@@ -68,16 +65,12 @@ data class HomeLayout(
      * 记下移动后的完整顺序。
      */
     fun withRowMoved(key: String, defaultKeys: List<String>, target: Int): HomeLayout {
-        val current = order(defaultKeys).toMutableList()
-        if (!current.remove(key)) return this
-        current.add(target.coerceIn(0, current.size), key)
+        if (key !in defaultKeys) return this
+        if (!mergeNextUp) return copy(rowOrder = SavedOrder.move(rowOrder, defaultKeys, key, target))
         // 合成一行时顺序里没有“接下来”，给它留好位置：以后分开时还跟在“继续观看”后面
-        if (mergeNextUp) current.add(current.indexOf(HomeRowKeys.CONTINUE_WATCHING) + 1, HomeRowKeys.NEXT_UP)
-        // 原来的顺序里、这台电视上现在没有的行（别的版本加的、暂时看不到的媒体库）还跟在它前面那行后面，不丢掉
-        rowOrder.forEachIndexed { index, absent ->
-            if (absent !in current) current.add(if (index == 0) 0 else current.indexOf(rowOrder[index - 1]) + 1, absent)
-        }
-        return copy(rowOrder = current)
+        val moved = SavedOrder.move(rowOrder - HomeRowKeys.NEXT_UP, defaultKeys, key, target).toMutableList()
+        moved.add(moved.indexOf(HomeRowKeys.CONTINUE_WATCHING) + 1, HomeRowKeys.NEXT_UP)
+        return copy(rowOrder = moved)
     }
 
     /** 合成的一行就是“继续观看”那一行，原来没显示的话一起显示出来。 */

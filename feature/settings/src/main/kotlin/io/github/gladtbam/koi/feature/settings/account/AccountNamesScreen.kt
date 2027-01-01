@@ -96,7 +96,7 @@ internal fun AccountNamesContent(
                 }
             },
             onDismiss = { editing = null },
-            description = stringResource(R.string.home_layout_position, index + 1, accounts.size),
+            description = stringResource(R.string.arrange_position, index + 1, accounts.size),
             closeOnSelect = false,
             dimBehind = false,
             showSelection = false,
@@ -118,8 +118,8 @@ internal fun AccountNamesContent(
 private fun AccountNameAction.label(): Int = when (this) {
     AccountNameAction.RENAME -> R.string.account_names_rename
     AccountNameAction.RESTORE -> R.string.account_names_restore
-    AccountNameAction.MOVE_UP -> R.string.home_layout_action_up
-    AccountNameAction.MOVE_DOWN -> R.string.home_layout_action_down
+    AccountNameAction.MOVE_UP -> R.string.arrange_up
+    AccountNameAction.MOVE_DOWN -> R.string.arrange_down
 }
 
 @Preview(device = "id:tv_1080p")

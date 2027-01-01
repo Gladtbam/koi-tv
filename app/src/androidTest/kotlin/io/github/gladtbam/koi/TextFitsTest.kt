@@ -3,6 +3,7 @@ package io.github.gladtbam.koi
 import android.view.KeyEvent
 import io.github.gladtbam.koi.core.data.AppLanguage
 import io.github.gladtbam.koi.core.model.UiScale
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.feature.detail.R as DetailR
 import io.github.gladtbam.koi.feature.player.R as PlayerR
 import io.github.gladtbam.koi.feature.settings.R as SettingsR
@@ -97,14 +98,14 @@ class TextFitsTest(private val language: AppLanguage) {
 
         /** 播放页控制栏上打开面板的按钮，和要从那个面板里再往下打开的。 */
         private val PLAYER_PANELS = listOf(
-            PlayerR.string.player_subtitles to emptyList(),
-            PlayerR.string.player_audio to emptyList(),
-            PlayerR.string.player_quality to emptyList(),
-            PlayerR.string.player_picture to emptyList(),
-            PlayerR.string.player_speed to emptyList(),
-            PlayerR.string.player_sleep_timer to emptyList(),
-            PlayerR.string.player_jump_to_time to emptyList(),
-            PlayerR.string.player_info to emptyList(),
+            UiR.string.ui_control_subtitles to emptyList(),
+            UiR.string.ui_control_audio to emptyList(),
+            UiR.string.ui_control_quality to emptyList(),
+            UiR.string.ui_control_picture to emptyList(),
+            UiR.string.ui_control_speed to emptyList(),
+            UiR.string.ui_control_sleep_timer to emptyList(),
+            UiR.string.ui_control_jump_to_time to emptyList(),
+            UiR.string.ui_control_info to emptyList(),
             PlayerR.string.player_more to listOf(PlayerR.string.player_about, PlayerR.string.player_screenshots),
         )
 

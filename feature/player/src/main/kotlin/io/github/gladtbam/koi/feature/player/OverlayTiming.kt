@@ -16,12 +16,16 @@ import kotlinx.coroutines.flow.first
 /** 逐帧看时缓冲超过这么久才转圈。 */
 private const val FRAME_STEP_SPINNER_DELAY_MS = 1_000L
 
-/** 过一会儿没按键就收起控制栏；拖动停下来后跳过去；暂停久了显示片名和简介。[interactions] 每次按键都变。 */
+/**
+ * 过 [controlBarSeconds] 秒没按键就收起控制栏；拖动停下来后跳过去；暂停久了显示片名和简介。
+ * [interactions] 每次按键都变。
+ */
 @Composable
 internal fun HideOverlays(
     state: PlayerUiState.Ready,
     overlays: PlayerOverlays,
     scrubber: Scrubber,
+    controlBarSeconds: Int,
     interactions: Int,
     groupWaiting: Boolean,
 ) {
@@ -29,7 +33,7 @@ internal fun HideOverlays(
     LaunchedEffect(state.canPickQuality) {
         if (!state.canPickQuality && overlays.panel == SidePanel.Quality) overlays.panel = null
     }
-    HideControls(state, overlays, scrubber, interactions)
+    HideControls(state, overlays, scrubber, controlBarSeconds, interactions)
     val screenReaderOn = isScreenReaderOn()
     // 开着面板、在选章节或剧集、在拖动进度时不打扰；读屏开着时也不收起控制栏，念到一半焦点会被拿走
     val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && overlays.panel == null &&

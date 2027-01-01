@@ -22,10 +22,12 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
+import io.github.gladtbam.koi.core.model.ControlButton
 import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.controlButtonText
 import io.github.gladtbam.koi.core.ui.loadingDisplayText
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -40,6 +42,9 @@ internal fun MorePanel(
     favorites: FavoriteMarks,
     onFavoriteChange: (favorite: Boolean, wholeSeries: Boolean) -> Unit,
     screenshots: ScreenshotsState,
+    /** 从控制栏收进来的按钮，排在最前面。 */
+    buttons: List<ControlButton>,
+    onOpen: (ControlButton) -> Unit,
     from: SidePanel?,
     onOpenAbout: () -> Unit,
     onOpenHandover: () -> Unit,
@@ -55,12 +60,17 @@ internal fun MorePanel(
     val initialFocus = remember { FocusRequester() }
     val firstFocus = remember { FocusRequester() }
     FocusOnOpen(initialFocus, firstFocus)
-    val opener = from?.takeIf { it in OPENED_FROM_MORE } ?: SidePanel.About
-    fun focusedAfter(panel: SidePanel) = if (panel == opener) Modifier.focusRequester(initialFocus) else Modifier
+    val opener = from?.takeIf { it in OPENED_FROM_MORE }
+    fun focusedAfter(panel: SidePanel?) = if (panel == opener) Modifier.focusRequester(initialFocus) else Modifier
     val title = stringResource(R.string.player_more)
-    PanelColumn(title, modifier, rememberPanelListState(rowOf(opener, isEpisode = item.seriesId != null))) {
+    PanelColumn(title, modifier, rememberPanelListState(rowOf(opener, item.seriesId != null, buttons.size))) {
         item(key = "title") { SectionTitle(title) }
-        val about = focusedAfter(SidePanel.About).focusRequester(firstFocus)
+        val first = focusedAfter(null).focusRequester(firstFocus)
+        for (button in buttons) {
+            val modifier = if (button == buttons.first()) first else Modifier
+            actionItem("button/${button.name}", controlButtonText(button), { onOpen(button) }, modifier)
+        }
+        val about = focusedAfter(SidePanel.About).then(if (buttons.isEmpty()) first else Modifier)
         actionItem("about", R.string.player_about, onOpenAbout, about) {
             stringResource(R.string.player_about_detail)
         }
@@ -122,12 +132,13 @@ internal fun LoadingDisplayPanel(
 )
 
 /** 打开 [opener] 的是面板里的第几行。界面调大时后面几行一开始不在屏幕上，要先滚到那里，焦点才放得过去。 */
-private fun rowOf(opener: SidePanel, isEpisode: Boolean): Int {
-    val favorites = if (isEpisode) 2 else 1
+private fun rowOf(opener: SidePanel?, isEpisode: Boolean, buttons: Int): Int {
+    val favorites = buttons + if (isEpisode) 2 else 1
     return when (opener) {
         SidePanel.Handover -> 2 + favorites
         SidePanel.Screenshots -> 6 + favorites
         SidePanel.LoadingDisplay -> 7 + favorites
+        SidePanel.About -> 1 + buttons
         else -> 1
     }
 }
@@ -163,14 +174,16 @@ private fun LazyListScope.actionItem(
     title: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    detail: @Composable () -> String,
+    detail: (@Composable () -> String)? = null,
 ) = item(key = key) {
     ActionListItem(
         onClick = onClick,
         modifier = modifier,
         // 有焦点时底色变浅，文字不要阴影
         headlineContent = { Text(stringResource(title), style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
-        supportingContent = { Text(detail(), style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+        supportingContent = detail?.let {
+            { Text(it(), style = LocalTextStyle.current.withoutShadowOnDarkContent()) }
+        },
     )
 }
 

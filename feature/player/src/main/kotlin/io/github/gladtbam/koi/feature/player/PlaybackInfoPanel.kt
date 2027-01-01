@@ -43,11 +43,10 @@ import io.github.gladtbam.koi.core.designsystem.blocksPointer
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
-import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.MediaNumbers
-import io.github.gladtbam.koi.core.ui.episodeCode
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
@@ -111,12 +110,7 @@ internal fun PlaybackInfoPanel(
         uploadFocus.tryRequestFocus()
     }
     val sections = text.sections(state, snapshot, screen, maxFontRows = PANEL_FONT_ROWS)
-    val item = state.item
-    val itemName = if (item.type == MediaType.EPISODE && item.seriesName != null) {
-        listOfNotNull(item.seriesName, episodeCode(item), item.name).joinToString(" ")
-    } else {
-        item.name
-    }
+    val itemName = nameForReport(state.item)
 
     // 界面调大后可能放不下：焦点一直在上传按钮上，上下键用来滚动
     val scrollState = rememberScrollState()
@@ -140,7 +134,7 @@ internal fun PlaybackInfoPanel(
             .padding(horizontal = 24.dp, vertical = KoiDimens.SafeAreaVertical),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(text = stringResource(R.string.player_info), style = MaterialTheme.typography.titleLarge)
+        Text(text = stringResource(UiR.string.ui_control_info), style = MaterialTheme.typography.titleLarge)
         Row(
             modifier = Modifier.weight(1f).verticalScroll(scrollState),
             horizontalArrangement = Arrangement.spacedBy(24.dp),

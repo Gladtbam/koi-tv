@@ -55,12 +55,12 @@ internal fun SubtitlePanel(
         )
 
     PanelColumn(
-        stringResource(R.string.player_subtitles),
+        stringResource(UiR.string.ui_control_subtitles),
         modifier,
         listState,
         onFocusedRowGone = { if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus() },
     ) {
-        item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
+        item(key = "subtitles-title") { SectionTitle(stringResource(UiR.string.ui_control_subtitles)) }
         if (state.selectedSubtitle != null) {
             item(key = "subtitle-delay") { SubtitleDelayItem(state.subtitleTiming, onSubtitleDelayChange) }
             item(key = "subtitle-drift") {
