@@ -56,7 +56,9 @@ class TextFitsTest(private val language: AppLanguage) {
                 viewer.pause()
                 val title = inside?.let(koi::string)
                 if (title != null) {
-                    check(viewer.click(title)) { "“$name”里没有“$title”：${viewer.labels()}" }
+                    viewer.waitUntil("“$name”里的“$title”") {
+                        viewer.click(title) || false.also { viewer.scrollDown() }
+                    }
                     viewer.pause()
                 }
                 look(listOfNotNull(name, title).joinToString(" › "))
