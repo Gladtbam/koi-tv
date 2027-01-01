@@ -53,7 +53,7 @@ class EmbyHttpCancelTest {
                     .build()
             }
             .build(),
-        EmbyClientInfo("Koi", "1", "dev", "TV"),
+        EmbyClientInfo("Koi", "1", "dev") { "TV" },
     )
 
     @Test

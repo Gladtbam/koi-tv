@@ -74,7 +74,7 @@ class JellyfinConnectTest {
         val connections = OkHttpClient()
         JellyfinAuthenticator(
             jellyfin,
-            QuickConnectApproval(JellyfinClients(jellyfin), connections),
+            QuickConnectApproval(JellyfinClients(jellyfin) { "电视" }, connections),
             JellyfinWhereabouts(connections),
         ).connect(address)
     }

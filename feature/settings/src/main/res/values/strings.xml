@@ -49,6 +49,9 @@
     <string name="account_names_label">Name</string>
     <string name="account_names_save">Save</string>
     <string name="account_names_cancel">Cancel</string>
+    <string name="settings_device_name">TV name</string>
+    <string name="settings_device_name_detail">Shown in the list of devices on your phone and on the server</string>
+    <string name="settings_device_name_description">Leave empty to use the name set in the TV\'s system.</string>
     <string name="settings_account_locked">PIN required</string>
     <string name="settings_quick_connect">Approve Quick Connect</string>
     <string name="settings_quick_connect_detail">Sign in to another device as %1$s without typing the password</string>

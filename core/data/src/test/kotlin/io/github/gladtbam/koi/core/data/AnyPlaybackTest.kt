@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.dlna.CastRenderer
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.model.RemoteControlService
+import io.github.gladtbam.koi.core.testing.FakeDeviceName
 import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +22,8 @@ class AnyPlaybackTest {
 
     @Test
     fun `播服务器上的、手机投来的都算，都停了才算没在播放`() = runTest {
-        val remote = RemoteControl(readySession(flowOf(null)), object : RemoteControlService by unused() {})
+        val service = object : RemoteControlService by unused() {}
+        val remote = RemoteControl(readySession(flowOf(null)), service, FakeDeviceName())
         val seen = mutableListOf<Boolean>()
         backgroundScope.launch { anyPlayback(remote, cast).collect { seen += it } }
         runCurrent()

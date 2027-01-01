@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.testing.FakeDeviceName
 import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -60,7 +61,7 @@ class RemoteControlTest {
     fun `只在前台且登录了时连接，退到后台过一会儿才断开`() = runTest {
         val service = FakeService()
         val ready = readySession(flowOf(session))
-        RemoteControl(ready, service).start(backgroundScope)
+        RemoteControl(ready, service, FakeDeviceName()).start(backgroundScope)
         runCurrent()
         assertEquals(0, service.open)
 
@@ -83,11 +84,29 @@ class RemoteControlTest {
     }
 
     @Test
+    fun `给电视改名后重新连接，手机上才显示新的名字`() = runTest {
+        val service = FakeService()
+        val ready = readySession(flowOf(session))
+        val name = FakeDeviceName()
+        RemoteControl(ready, service, name).start(backgroundScope)
+        ready.setForeground(true)
+        runCurrent()
+        assertEquals(1, service.connected.size)
+        name.set("客厅")
+        runCurrent()
+        assertEquals(2, service.connected.size)
+        assertEquals("旧的断开了", 1, service.open)
+        name.set("客厅")
+        runCurrent()
+        assertEquals("没有变就不重连", 2, service.connected.size)
+    }
+
+    @Test
     fun `退出登录时断开`() = runTest {
         val active = MutableStateFlow<Session?>(session)
         val service = FakeService()
         val ready = readySession(active)
-        RemoteControl(ready, service).start(backgroundScope)
+        RemoteControl(ready, service, FakeDeviceName()).start(backgroundScope)
         ready.setForeground(true)
         runCurrent()
         assertEquals(1, service.open)
@@ -101,7 +120,7 @@ class RemoteControlTest {
     fun `内容变了的通知另外转发，不当作指令`() = runTest {
         val service = FakeService()
         val ready = readySession(flowOf(session))
-        val remote = RemoteControl(ready, service)
+        val remote = RemoteControl(ready, service, FakeDeviceName())
         val changes = mutableListOf<ServerChange>()
         val requests = mutableListOf<PlaybackRequest>()
         backgroundScope.launch { remote.serverChanges.collect { changes += it } }
@@ -121,7 +140,7 @@ class RemoteControlTest {
     fun `操作界面的指令有没有播放页都交给应用`() = runTest {
         val service = FakeService()
         val ready = readySession(flowOf(session))
-        val control = RemoteControl(ready, service).apply { start(backgroundScope) }
+        val control = RemoteControl(ready, service, FakeDeviceName()).apply { start(backgroundScope) }
         ready.setForeground(true)
         val pressed = mutableListOf<InterfaceCommand>()
         val toPlayer = mutableListOf<RemoteCommand>()
@@ -142,7 +161,7 @@ class RemoteControlTest {
 
     @Test
     fun `没有播放页时播放指令要求打开播放页，其他指令只转发消息`() = runTest {
-        val remote = RemoteControl(readySession(flowOf(session)), FakeService())
+        val remote = RemoteControl(readySession(flowOf(session)), FakeService(), FakeDeviceName())
         val requests = mutableListOf<PlaybackRequest>()
         val messages = mutableListOf<String>()
         backgroundScope.launch { remote.playRequests.collect { requests += it } }
@@ -174,7 +193,7 @@ class RemoteControlTest {
 
     @Test
     fun `有播放页时所有指令都交给它，播放页关了以后又由应用处理`() = runTest {
-        val remote = RemoteControl(readySession(flowOf(session)), FakeService())
+        val remote = RemoteControl(readySession(flowOf(session)), FakeService(), FakeDeviceName())
         val requests = mutableListOf<PlaybackRequest>()
         val toPlayer = mutableListOf<RemoteCommand>()
         backgroundScope.launch { remote.playRequests.collect { requests += it } }

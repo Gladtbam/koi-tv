@@ -93,9 +93,8 @@ class FileSizeTest {
         ),
         "feature/settings" to Limits(
             exceptions = mapOf(
-                "SettingEntries.kt" to 544,
+                "SettingEntries.kt" to 495,
                 "FontsScreen.kt" to 442,
-                "AccountSettingsPage.kt" to 366,
                 "PlaybackSettingsPage.kt" to 339,
                 "FontRulesSections.kt" to 327,
                 "TextSubtitleStyleScreen.kt" to 319,
@@ -108,7 +107,6 @@ class FileSizeTest {
                 "EmbyPlaybackService.kt" to 429,
                 "EmbyDtos.kt" to 365,
                 "EmbyRemoteControl.kt" to 287,
-                "EmbyHttp.kt" to 305,
             ),
         ),
         "server/jellyfin" to Limits(

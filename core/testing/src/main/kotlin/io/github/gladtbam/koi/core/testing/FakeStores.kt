@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.testing
 
 import io.github.gladtbam.koi.core.data.AlignedSubtitle
 import io.github.gladtbam.koi.core.data.AudioTrackTraits
+import io.github.gladtbam.koi.core.data.DeviceNameSetting
 import io.github.gladtbam.koi.core.data.DroppedSeries
 import io.github.gladtbam.koi.core.data.DroppedSeriesRepository
 import io.github.gladtbam.koi.core.data.HomeLayout
@@ -172,4 +173,14 @@ class FakeDroppedSeriesRepository : DroppedSeriesRepository {
         accounts.update { it + (accountKey to transform(it[accountKey].orEmpty())) }
 
     override suspend fun clear(accountKey: String) = accounts.update { it - accountKey }
+}
+
+/** 存在内存里的电视名字，系统里叫“电视”。 */
+class FakeDeviceName : DeviceNameSetting {
+    override val custom = MutableStateFlow<String?>(null)
+    override val system = "电视"
+
+    override fun set(name: String) {
+        custom.value = name.trim().ifEmpty { null }
+    }
 }

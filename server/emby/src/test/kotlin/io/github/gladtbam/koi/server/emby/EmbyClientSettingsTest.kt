@@ -54,7 +54,7 @@ class EmbyClientSettingsTest {
         userName = "koi",
         accessToken = "token",
     )
-    private val settings = EmbyClientSettings(EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "dev1", "TV")))
+    private val settings = EmbyClientSettings(EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "dev1") { "TV" }))
 
     @Test
     fun `读出来改几个键再整份写回`() = runBlocking {

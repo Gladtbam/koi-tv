@@ -76,12 +76,13 @@ internal class JellyfinSocket @Inject constructor(
         .pingInterval(PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    /** 换令牌、换地址、换代理都要重新连，所以都有。 */
+    /** 换令牌、换地址、换代理、给电视改名都要重新连，所以都有。 */
     private data class ConnectionKey(
         val account: String,
         val token: String,
         val address: String,
         val proxy: ServerProxy?,
+        val deviceName: String,
     )
 
     private val connections = HashMap<ConnectionKey, SharedFlow<JellyfinSocketEvent>>()
@@ -94,7 +95,13 @@ internal class JellyfinSocket @Inject constructor(
     @Synchronized
     fun events(session: Session): Flow<JellyfinSocketEvent> {
         val address = session.server.baseUrl
-        val key = ConnectionKey(session.key, session.accessToken, address, serverUrl(address)?.let(routes::proxyFor))
+        val key = ConnectionKey(
+            account = session.key,
+            token = session.accessToken,
+            address = address,
+            proxy = serverUrl(address)?.let(routes::proxyFor),
+            deviceName = clients.client(session).deviceInfo.name,
+        )
         return connections.getOrPut(key) {
             connection(session).shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS))
         }

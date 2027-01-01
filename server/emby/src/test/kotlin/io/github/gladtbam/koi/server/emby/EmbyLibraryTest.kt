@@ -105,7 +105,7 @@ class EmbyLibraryTest {
                         .build()
                 }
                 .build(),
-            EmbyClientInfo("Koi", "0.1.0", "dev1", "TV"),
+            EmbyClientInfo("Koi", "0.1.0", "dev1") { "TV" },
         ),
     )
 

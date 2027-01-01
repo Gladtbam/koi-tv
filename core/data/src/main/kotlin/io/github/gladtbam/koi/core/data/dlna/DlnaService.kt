@@ -10,8 +10,8 @@ import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.SystemClock
-import android.provider.Settings
 import android.util.Log
+import io.github.gladtbam.koi.core.data.DeviceNameSetting
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -28,7 +28,11 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /** 在局域网里充当投屏的接收端（UPnP AV 的 MediaRenderer:1），手机的指令改到 [renderer] 上。 */
-internal class DlnaService(private val context: Context, private val renderer: CastRenderer) {
+internal class DlnaService(
+    private val context: Context,
+    private val renderer: CastRenderer,
+    private val deviceName: DeviceNameSetting,
+) {
 
     /** 一直运行到取消，取消后端口、锁和线程都放掉。会等网络，要在后台线程上运行。 */
     @Throws(IOException::class)
@@ -122,9 +126,7 @@ internal class DlnaService(private val context: Context, private val renderer: C
     }
 
     private fun device(): RendererDevice {
-        // 每次启动都重新读：用户可能在系统设置里改了名字
-        val name = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.trim()
-            ?.ifEmpty { null } ?: Build.MODEL
+        val name = deviceName.custom.value ?: deviceName.system
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
         return RendererDevice(deviceId(), "Koi ($name)", version, Build.VERSION.RELEASE)
     }

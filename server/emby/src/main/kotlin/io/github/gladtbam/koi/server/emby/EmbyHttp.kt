@@ -1,8 +1,5 @@
 package io.github.gladtbam.koi.server.emby
 
-import android.content.Context
-import android.os.Build
-import android.provider.Settings
 import android.util.Log
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -13,9 +10,7 @@ import io.github.gladtbam.koi.server.common.answer
 import io.github.gladtbam.koi.server.common.httpStatusError
 import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
 import io.github.gladtbam.koi.server.common.toConnectionError
-import java.io.File
 import java.io.IOException
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.CancellationException
@@ -31,36 +26,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-
-/**
- * Koi 在 Emby 上的身份。服务器把令牌和设备 ID 绑在一起，所以设备 ID 存在本机、一直不变，
- * 放在不参与备份的目录里，免得恢复到另一台设备上后两台设备共用一个 ID。
- */
-class EmbyClientInfo(val clientName: String, val clientVersion: String, val deviceId: String, val deviceName: String) {
-    companion object {
-        private const val TAG = "EmbyClientInfo"
-        private const val DEVICE_ID_FILE = "emby-device-id"
-
-        fun create(context: Context, clientName: String, clientVersion: String): EmbyClientInfo {
-            val deviceId = deviceId(File(context.noBackupFilesDir, DEVICE_ID_FILE))
-            val deviceName = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
-                ?.takeIf { it.isNotBlank() }
-                ?: Build.MODEL
-            return EmbyClientInfo(clientName, clientVersion, deviceId, deviceName)
-        }
-
-        /** 存在 [file] 里的设备 ID，没有时新生成一个存进去。读不出、存不下时（多半是存储空间满了）这次先用新的，不能打不开 Koi。 */
-        internal fun deviceId(file: File): String {
-            val new = UUID.randomUUID().toString().replace("-", "")
-            return try {
-                file.takeIf { it.exists() }?.readText()?.trim()?.ifEmpty { null } ?: new.also(file::writeText)
-            } catch (e: IOException) {
-                Log.w(TAG, "设备 ID 没存下", e)
-                new
-            }
-        }
-    }
-}
 
 /** 请求失败时服务器给的状态码。 */
 internal class EmbyStatusException(val status: Int, message: String) : IOException(message)

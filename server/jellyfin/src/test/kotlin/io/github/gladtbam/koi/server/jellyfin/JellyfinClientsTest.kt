@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class JellyfinClientsTest {
@@ -54,5 +55,17 @@ class JellyfinClientsTest {
             ServerResult.Failure(ServerError.SESSION_EXPIRED),
             unauthorized(currentUser = { throw TimeoutException() }),
         )
+    }
+
+    @Test
+    fun `给电视改名后用新的名字连接，设备 ID 不变`() {
+        val api = FakeJellyfinApi { "{}" }
+        val before = api.clients.client(session)
+        assertSame(before, api.clients.client(session))
+        api.deviceName = "客厅"
+        val after = api.clients.client(session)
+        assertEquals("客厅", after.deviceInfo.name)
+        assertEquals("令牌绑在设备 ID 上", before.deviceInfo.id, after.deviceInfo.id)
+        assertSame(after, api.clients.client(session))
     }
 }

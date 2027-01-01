@@ -6,6 +6,7 @@ import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
+import io.github.gladtbam.koi.core.data.DeviceNameSetting
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
@@ -46,6 +47,8 @@ class CastReceiver internal constructor(
     private val renderer: CastRenderer,
     /** 系统允许连接局域网；不允许时手机找不到电视。 */
     localNetworkAllowed: Flow<Boolean> = flowOf(true),
+    /** 给电视起的名字，改了要重新广播。 */
+    deviceName: Flow<String?> = flowOf(null),
     /** 充当接收端，一直到取消。 */
     private val service: suspend () -> Unit,
 ) {
@@ -54,6 +57,7 @@ class CastReceiver internal constructor(
         gate: AccountGate,
         localNetwork: LocalNetworkAccess,
         context: Context,
+        deviceName: DeviceNameSetting,
         renderer: CastRenderer,
     ) :
         this(
@@ -61,7 +65,8 @@ class CastReceiver internal constructor(
             gate.state,
             renderer,
             localNetwork.state.map { it == LocalNetworkState.ALLOWED },
-            DlnaService(context, renderer)::run,
+            deviceName.custom,
+            DlnaService(context, renderer, deviceName)::run,
         )
 
     @Inject
@@ -70,7 +75,8 @@ class CastReceiver internal constructor(
         settings: PlaybackSettingsRepository,
         gate: AccountGate,
         localNetwork: LocalNetworkAccess,
-    ) : this(settings, gate, localNetwork, context, CastRenderer(SystemClock::elapsedRealtime))
+        deviceName: DeviceNameSetting,
+    ) : this(settings, gate, localNetwork, context, deviceName, CastRenderer(SystemClock::elapsedRealtime))
 
     private val foreground = MutableStateFlow(false)
     private val screen = MutableStateFlow<CastScreen?>(null)
@@ -95,12 +101,15 @@ class CastReceiver internal constructor(
     ) { enabled, gate, visible -> enabled && visible && gate != AccountGateState.Choosing }
         .distinctUntilChanged()
 
+    /** 接不接收，以什么名字。 */
+    private val wantedAs: Flow<Pair<Boolean, String?>> = wanted.combine(deviceName, ::Pair).distinctUntilChanged()
+
     /** 应用启动时调用。 */
     fun start(scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) { receive() }
     }
 
-    internal suspend fun receive() = wanted.collectLatest { wanted ->
+    internal suspend fun receive() = wantedAs.collectLatest { (wanted, _) ->
         if (!wanted) return@collectLatest
         try {
             coroutineScope {

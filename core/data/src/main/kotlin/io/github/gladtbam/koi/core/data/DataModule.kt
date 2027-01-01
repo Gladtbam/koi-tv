@@ -24,6 +24,7 @@ import io.github.gladtbam.koi.core.data.sync.SyncedSettingsStore
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.GitHubUpdates
 import io.github.gladtbam.koi.core.model.ClientSettingsService
+import io.github.gladtbam.koi.core.model.DeviceName
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificates
@@ -164,6 +165,12 @@ internal object DataModule {
 
     @Provides
     internal fun posterSizeSetting(setting: PreferencesPosterSizeSetting): PosterSizeSetting = setting
+
+    @Provides
+    internal fun deviceNameSetting(setting: PreferencesDeviceName): DeviceNameSetting = setting
+
+    @Provides
+    fun deviceName(setting: DeviceNameSetting): DeviceName = setting
 
     @Provides
     internal fun titleDisplaySetting(setting: PreferencesTitleDisplaySetting): TitleDisplaySetting = setting

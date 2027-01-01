@@ -8,6 +8,8 @@ While Koi is open, it stays connected to the server, and the Jellyfin or Emby ap
 
 From the phone you can play, pause, seek, go to the previous or next episode, change the audio track and subtitles, stop, and send a message to the TV.
 
+The list of devices shows the device name from the TV's system. If you can't tell several TVs of the same model apart, give each a name such as "Living room" in **Settings → Accounts → TV name**. The server's list of devices and DLNA casting use it too. Leave it empty to go back to the system's name.
+
 If you send several titles at once, they all play in order, and **Previous in queue** and **Next in queue** on the player controls switch between them. Titles that can't be played are skipped. If you choose to play something next or add it to the play queue on the phone during playback, it is added after the others. If you send only one episode, Jellyfin may add the episodes that follow it. With **Auto-play next episode** off, playback stops after the one you sent.
 
 ## Use your phone to control all of Koi

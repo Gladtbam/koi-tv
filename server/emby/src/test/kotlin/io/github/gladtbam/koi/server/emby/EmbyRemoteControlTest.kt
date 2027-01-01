@@ -156,7 +156,7 @@ class EmbyRemoteControlTest {
                 .body("".toResponseBody())
                 .build()
         }.build()
-        val http = EmbyHttp(client, EmbyClientInfo("Koi", "0.1.0", "dev1", "TV"))
+        val http = EmbyHttp(client, EmbyClientInfo("Koi", "0.1.0", "dev1") { "TV" })
         val remote = EmbyRemoteControl(http) { emptyFlow() }
         val session =
             Session(ServerInfo("server", "家里", "4.10", ServerType.EMBY, "http://nas/emby"), me, "koi", "token")

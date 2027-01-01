@@ -45,7 +45,7 @@ class EmbyRequestsTest {
                 .body(body.toResponseBody("application/json".toMediaType()))
                 .build()
         }.build(),
-        EmbyClientInfo("Koi", "1", "dev", "TV"),
+        EmbyClientInfo("Koi", "1", "dev") { "TV" },
     )
 
     private val library = LibraryRequests(session) { "$it" }

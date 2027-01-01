@@ -20,6 +20,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.testing.FakeDeviceName
 import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
 import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
@@ -78,7 +79,7 @@ class NavigationViewModelTest {
             homeLayouts,
             ready,
             playbackEvents,
-            RemoteControl(ready, object : RemoteControlService by unused() {}),
+            RemoteControl(ready, object : RemoteControlService by unused() {}, FakeDeviceName()),
             AfterPlay(FakePlaybackSettingsRepository()),
         )
     }

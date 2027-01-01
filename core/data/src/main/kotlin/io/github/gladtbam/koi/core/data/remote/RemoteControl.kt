@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data.remote
 
+import io.github.gladtbam.koi.core.data.DeviceNameSetting
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.model.InterfaceCommand
 import io.github.gladtbam.koi.core.model.PlaybackRequest
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
@@ -40,6 +42,7 @@ import kotlinx.coroutines.launch
 class RemoteControl @Inject constructor(
     private val readySession: ReadySession,
     private val service: RemoteControlService,
+    private val deviceName: DeviceNameSetting,
 ) {
     private val attachedPlayers = MutableStateFlow(0)
     private val toPlayer = MutableSharedFlow<RemoteCommand>(extraBufferCapacity = BUFFER)
@@ -75,7 +78,8 @@ class RemoteControl @Inject constructor(
     /** 应用启动时调用。 */
     fun start(scope: CoroutineScope) {
         scope.launch {
-            readySession.whileVisible.collectLatest { session ->
+            // 给电视改了名就重新连接，手机上马上显示新的名字
+            readySession.whileVisible.combine(deviceName.custom) { session, _ -> session }.collectLatest { session ->
                 session?.let { service.messages(it).collect(::receive) }
             }
         }

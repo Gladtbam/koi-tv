@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.VersionSupportCheck
 import io.github.gladtbam.koi.core.data.update.UpdateTarget
 import io.github.gladtbam.koi.core.model.Connections
+import io.github.gladtbam.koi.core.model.DeviceName
 import io.github.gladtbam.koi.core.model.DnsCheck
 import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
@@ -92,13 +93,17 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun jellyfin(@ApplicationContext context: Context, tls: ServerTls, routes: ServerRoutes): Jellyfin =
-        KoiJellyfin.create(context, BuildConfig.VERSION_NAME, tls, routes)
+    fun jellyfin(
+        @ApplicationContext context: Context,
+        tls: ServerTls,
+        routes: ServerRoutes,
+        deviceName: DeviceName,
+    ): Jellyfin = KoiJellyfin.create(context, BuildConfig.VERSION_NAME, tls, routes, deviceName)
 
     @Provides
     @Singleton
-    fun embyClientInfo(@ApplicationContext context: Context): EmbyClientInfo =
-        EmbyClientInfo.create(context, KoiJellyfin.CLIENT_NAME, BuildConfig.VERSION_NAME)
+    fun embyClientInfo(@ApplicationContext context: Context, deviceName: DeviceName): EmbyClientInfo =
+        EmbyClientInfo.create(context, KoiJellyfin.CLIENT_NAME, BuildConfig.VERSION_NAME, deviceName)
 
     /** 检查更新用的这个安装包的信息：版本、CI 构建的提交号，以及按位数和版本选安装包用的文件名后缀。 */
     @Provides

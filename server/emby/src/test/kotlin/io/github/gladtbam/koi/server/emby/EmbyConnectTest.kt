@@ -148,7 +148,8 @@ class EmbyConnectTest {
 
     @Test
     fun `登录请求头带上客户端、设备和令牌，值里的引号、逗号和中文要编码`() {
-        val http = EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "abc123", "客厅 \"TV\", 50%"))
+        var name = "客厅 \"TV\", 50%"
+        val http = EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "abc123") { name })
         assertEquals(
             "Emby Client=\"Koi\", Device=\"%E5%AE%A2%E5%8E%85 %22TV%22%2C 50%25\", DeviceId=\"abc123\", " +
                 "Version=\"0.1.0\", Token=\"t0ken\"",
@@ -157,6 +158,12 @@ class EmbyConnectTest {
         assertEquals(
             "Emby Client=\"Koi\", Device=\"%E5%AE%A2%E5%8E%85 %22TV%22%2C 50%25\", DeviceId=\"abc123\", " +
                 "Version=\"0.1.0\"",
+            http.authorization(null),
+        )
+        // 在设置里改名后，下一个请求就用新的
+        name = "TV"
+        assertEquals(
+            "Emby Client=\"Koi\", Device=\"TV\", DeviceId=\"abc123\", Version=\"0.1.0\"",
             http.authorization(null),
         )
     }
@@ -206,7 +213,7 @@ class EmbyConnectTest {
             override val hostnameVerifier = HostnameVerifier { _, _ -> false }
         }
         val client = OkHttpClient.Builder().forServer(tls, routes).build()
-        return EmbyAuthenticator(EmbyHttp(client, EmbyClientInfo("Koi", "0.1.0", "dev1", "TV")))
+        return EmbyAuthenticator(EmbyHttp(client, EmbyClientInfo("Koi", "0.1.0", "dev1") { "TV" }))
     }
 
     @Test

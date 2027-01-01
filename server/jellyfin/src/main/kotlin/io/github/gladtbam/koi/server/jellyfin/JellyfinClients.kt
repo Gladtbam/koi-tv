@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.DeviceName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -18,13 +19,18 @@ import org.jellyfin.sdk.api.client.util.AuthorizationHeaderBuilder
 
 /** 登录后各个服务共用的 API 客户端和请求方式。 */
 @Singleton
-internal class JellyfinClients @Inject constructor(private val jellyfin: Jellyfin) {
+internal class JellyfinClients @Inject constructor(
+    private val jellyfin: Jellyfin,
+    private val deviceName: DeviceName,
+) {
     private var cachedClient: Pair<Session, ApiClient>? = null
 
-    /** 同一个会话复用一个客户端；换了账号或令牌就新建一个。 */
+    /** 同一个会话复用一个客户端；换了账号或令牌、给电视改了名就新建一个。 */
     @Synchronized
     fun client(session: Session): ApiClient {
-        cachedClient?.let { (cachedSession, client) -> if (cachedSession == session) return client }
+        cachedClient?.let { (cachedSession, client) ->
+            if (cachedSession == session && client.deviceInfo.name == deviceName.current()) return client
+        }
         return jellyfin.createApi(baseUrl = session.server.baseUrl, accessToken = session.accessToken)
             .also { cachedClient = session to it }
     }

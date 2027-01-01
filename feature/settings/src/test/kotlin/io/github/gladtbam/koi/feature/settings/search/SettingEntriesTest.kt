@@ -23,7 +23,7 @@ class SettingEntriesTest {
     @Test
     fun `分类页上的每一行都搜得到，搜到的行页面上也都有`() {
         val pages = mapOf(
-            SettingsCategory.ACCOUNTS to rowsIn("category/AccountSettingsPage.kt"),
+            SettingsCategory.ACCOUNTS to rowsIn("category/AccountSettingsPage.kt", "category/AccountRows.kt"),
             SettingsCategory.INTERFACE to rowsIn("category/InterfaceSettingsPage.kt", "category/ThemeRows.kt"),
             SettingsCategory.PLAYBACK to rowsIn("category/PlaybackSettingsPage.kt", "category/NightRows.kt"),
             SettingsCategory.AUDIO to rowsIn("category/AudioSettingsPage.kt"),

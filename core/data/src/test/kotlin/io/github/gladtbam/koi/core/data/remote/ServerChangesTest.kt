@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.testing.FakeDeviceName
 import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -89,7 +90,7 @@ class ServerChangesTest {
     /** Koi 打开着，已经连上服务器。 */
     private fun TestScope.started(): Started {
         val ready = readySession(active)
-        val remote = RemoteControl(ready, service)
+        val remote = RemoteControl(ready, service, FakeDeviceName())
         val libraries = MediaLibraries(library, backgroundScope) { currentTime }
         val index = CollectionIndex(library, backgroundScope) { currentTime }
         ServerChanges(ready, remote, remote.hasPlayer, events, libraries, index) { currentTime }.start(backgroundScope)

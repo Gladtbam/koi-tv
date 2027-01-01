@@ -23,8 +23,11 @@ class CastReceiverTest {
     private val renderer = CastRenderer { 0 }
     private var running = false
     private val localNetworkAllowed = MutableStateFlow(true)
-    private val receiver = CastReceiver(enabled, gate, renderer, localNetworkAllowed) {
+    private val name = MutableStateFlow<String?>(null)
+    private var starts = 0
+    private val receiver = CastReceiver(enabled, gate, renderer, localNetworkAllowed, name) {
         running = true
+        starts++
         try {
             awaitCancellation()
         } finally {
@@ -43,6 +46,16 @@ class CastReceiverTest {
     private fun cast(url: String = "http://a/1.mp4") {
         renderer.setMedia(CastMedia(url))
         renderer.play()
+    }
+
+    @Test
+    fun `给电视改名后用新的名字重新广播`() = runTest {
+        start()
+        assertEquals(1, starts)
+        name.value = "客厅"
+        runCurrent()
+        assertEquals(2, starts)
+        assertTrue(running)
     }
 
     @Test

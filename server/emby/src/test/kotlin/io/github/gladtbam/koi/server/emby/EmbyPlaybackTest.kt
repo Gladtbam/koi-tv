@@ -61,7 +61,7 @@ class EmbyPlaybackTest {
 
     @Test
     fun `直接播放原文件，令牌只放在请求头里`() {
-        val http = EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "dev1", "TV"))
+        val http = EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "dev1") { "TV" })
         val source = EmbyPlaybackService(http).directPlaySource(session, "417", version)
         assertEquals("https://nas/emby/Videos/417/stream?Static=true&MediaSourceId=mediasource_417", source.url)
         assertFalse(source.url.contains("secret-token"))

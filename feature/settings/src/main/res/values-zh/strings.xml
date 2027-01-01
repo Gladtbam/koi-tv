@@ -48,6 +48,9 @@
     <string name="account_names_label">名称</string>
     <string name="account_names_save">保存</string>
     <string name="account_names_cancel">取消</string>
+    <string name="settings_device_name">电视名称</string>
+    <string name="settings_device_name_detail">手机投放时的设备列表和服务器的设备列表中显示此名称</string>
+    <string name="settings_device_name_description">留空则使用电视系统中的名称。</string>
     <string name="settings_account_locked">需要 PIN</string>
     <string name="settings_quick_connect">批准快速连接</string>
     <string name="settings_quick_connect_detail">让另一台设备登录“%1$s”，不用输入密码</string>

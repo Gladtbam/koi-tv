@@ -1,6 +1,6 @@
 # Koi Privacy Policy
 
-Effective date: December 31, 2026
+Effective date: January 1, 2027
 
 Koi is a free, open-source Android TV player maintained by an individual developer. The source code is at https://github.com/Gladtbam/koi-tv. Koi needs no account, shows no ads, and never sells or shares any data. This policy explains what Koi stores on your TV, what it connects to, and what the optional error reports send.
 
@@ -9,6 +9,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 - The addresses of the servers you sign in to (including any extra local or remote addresses you add, the speed measured for each address, and the MAC address used to wake the server), your user names, where your profile pictures are on the server, and the access tokens the servers give Koi. Koi does not store the passwords of your accounts. All of this is deleted when you sign out. If a sign-in expires, its token is deleted right away and the server's addresses are kept so that you can sign in again.
 - Server certificates you chose to trust (usually self-signed): only the certificate's fingerprint and the server's host name and port. Deleted the next time you open Koi once no account uses that address.
 - The names you give your accounts and the order they are listed in: only shown on this TV and never sent to the server. Deleted when you sign out of the account; kept if a sign-in expires, so you can sign in again.
+- The name you give this TV: used instead of the name in the TV's system when Koi connects to a server or receives DLNA casts. It is not exported or synced to other TVs.
 - Any PIN you set for an account or the settings lock: only a salted hash is stored, never the PIN itself, and it is never sent to the server. An account's PIN is deleted when you sign out of it or sign in to it again, the settings lock's when you sign out of the last account.
 - Playback settings, remote key settings and subtitle timing, including which external subtitles you no longer want alignment prompts for; the names of Bluetooth and USB audio devices you adjusted audio sync for; the audio and subtitle tracks, subtitle drift correction, version, picture size, volume boost, left or right channel and video decoding remembered for each series; the home and sidebar layout of each account, and the sorting, filters and view (posters or list) last used in each library.
 - The posters and other images Koi has shown, kept as a cache. You can clear it in Settings → About → Storage.

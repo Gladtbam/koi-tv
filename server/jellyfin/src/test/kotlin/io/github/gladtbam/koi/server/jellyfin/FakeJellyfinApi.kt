@@ -5,6 +5,7 @@ import java.util.Collections
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.JellyfinOptions
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.ApiClientFactory
 import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.api.client.HttpMethod
 import org.jellyfin.sdk.api.client.RawResponse
@@ -28,20 +29,23 @@ internal class FakeJellyfinApi(private val respond: (path: String) -> String) {
     /** 和 [requests] 一一对应的请求内容。 */
     val bodies: MutableList<Any?> = Collections.synchronizedList(mutableListOf())
 
+    /** 给电视起的名字。 */
+    var deviceName = "电视"
+
     val jellyfin = Jellyfin(
         JellyfinOptions(
             context = ContextWrapper(null),
             clientInfo = ClientInfo("Koi", "1.0.0"),
             deviceInfo = DeviceInfo("device", "电视"),
-            apiClientFactory = { baseUrl, accessToken, clientInfo, deviceInfo, options, _ ->
+            apiClientFactory = ApiClientFactory { baseUrl, accessToken, clientInfo, deviceInfo, options, _ ->
                 Client(baseUrl, accessToken, clientInfo, deviceInfo, options)
-            },
+            }.named { deviceName },
             socketConnectionFactory = SocketConnectionFactory { _, _ -> error("测试里没有 WebSocket") },
             minimumServerVersion = ServerVersion(10, 0, 0, 0),
         ),
     )
 
-    val clients = JellyfinClients(jellyfin)
+    val clients = JellyfinClients(jellyfin) { deviceName }
 
     private inner class Client(
         override val baseUrl: String?,

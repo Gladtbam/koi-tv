@@ -25,7 +25,7 @@ The file contains playback settings, the text subtitle style, remote keys, the h
 
 - The home page and sidebar layout belongs to an account. If an account isn't signed in on the new TV, its layout isn't imported. Sign in to it and import the file again.
 - Settings that depend on the device are only imported between TVs of the same model. On a different model, the new TV keeps its own: quality, refresh rate and resolution switching, HDR, buffering, subtitle render resolution, sound output (passthrough, AC-3, number of channels, audio sync, night mode and dialogue boost) and decoding records.
-- **Receive DLNA casts** has to be turned on separately on each TV.
+- **Receive DLNA casts** has to be turned on separately on each TV, and each TV keeps its own name.
 
 ## Sync settings between TVs
 
