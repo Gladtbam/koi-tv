@@ -10,6 +10,8 @@ Phone remote control, watching together and automatic page updates use a permane
 
 When playback stops to buffer for more than 1 second, the middle of the screen shows the progress and the network speed, for example "Buffering 60% · 3.2 MB/s". If the speed stays at 0, the server or the network is most likely down.
 
+After a single stop, playback continues as soon as 2 seconds are buffered. If it stops again within ten minutes, Koi waits for 10 seconds of buffer the second time and 30 seconds each time after that, so there are fewer, longer stops. It waits one minute at most, and continues earlier when memory can't hold that much. With [buffering to storage](#buffer-to-storage) on, what is already in storage counts too. While watching together it never waits longer, so the group isn't held up.
+
 If it is still stuck after 10 seconds, or stops three times within two minutes, Koi measures the network once with the server's speed test and shows the reason below:
 
 - **The network is too slow**: the connection to the server is slower than the film's bitrate.

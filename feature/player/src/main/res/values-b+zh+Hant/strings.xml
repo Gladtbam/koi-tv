@@ -386,6 +386,7 @@
     <string name="player_reconnecting_restarting">伺服器正在重新啟動，正在重新連線…</string>
     <string name="player_reconnecting_stopped">伺服器已關閉，正在重新連線…</string>
     <string name="player_buffering">緩衝 %1$d%% · %2$s</string>
+    <string name="player_buffering_longer">近期多次停頓，先多緩衝一些再播放。</string>
     <string name="player_stall_server">伺服器讀取影片太慢，網速正常（%1$s）。</string>
     <string name="player_stall_transcoder">伺服器轉碼跟不上播放，網速正常（%1$s）。</string>
     <string name="player_stall_network">網速不足。</string>

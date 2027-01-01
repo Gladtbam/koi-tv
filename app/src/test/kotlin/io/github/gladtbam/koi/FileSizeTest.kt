@@ -117,7 +117,6 @@ class FileSizeTest {
                 "ServerHttpDataSource.kt" to 355,
                 "DeviceDecoderSupport.kt" to 344,
                 "KoiMatroskaExtractor.kt" to 336,
-                "FrameAdvancer.kt" to 325,
                 "KoiPlayerFactory.kt" to 303,
             ),
         ),

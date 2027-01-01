@@ -1,0 +1,71 @@
+package io.github.gladtbam.koi.player.engine
+
+import android.os.SystemClock
+
+/**
+ * 播着播着卡住以后，攒够多长的画面才接着放。偶尔卡一下的照 Media3 的 [USUAL_MS]；[RECENT_MS] 里又卡住的，一次比一次多攒：
+ * 影片收得比放得慢时总要停，停得久一点、次数少一点，比放几秒停几秒好。只在主线程上用。
+ */
+internal class RebufferPatience(private val now: () -> Long = SystemClock::elapsedRealtime) {
+    private val stalls = ArrayDeque<Long>()
+    private var since = 0L
+
+    /** 攒到过最多多少，最后一次变多是什么时候。 */
+    private var most = 0L
+    private var grewAt = 0L
+
+    /** 这一次要攒够这么多毫秒。 */
+    var neededMillis = USUAL_MS
+        private set
+
+    val isLonger: Boolean get() = neededMillis > USUAL_MS
+
+    fun onStalled() {
+        val time = now()
+        stalls.removeAll { time - it > RECENT_MS }
+        neededMillis = NEEDED_MS[stalls.size.coerceAtMost(NEEDED_MS.lastIndex)]
+        stalls += time
+        since = time
+        most = 0
+        grewAt = time
+    }
+
+    /**
+     * 攒了 [aheadMillis]，可以接着放了：够了，等了 [MAX_WAIT_MS]，或者再等也不会更多。[isLoading] 是播放器还在往内存里读；
+     * 内存占满了就不读了，[toStorage] 时后面的还在下载到存储空间里。
+     */
+    fun isEnough(aheadMillis: Long, isLoading: Boolean, toStorage: Boolean): Boolean {
+        val time = now()
+        if (aheadMillis > most) {
+            most = aheadMillis
+            grewAt = time
+        }
+        return aheadMillis >= neededMillis || time - since >= MAX_WAIT_MS ||
+            (!isLoading && (!toStorage || time - grewAt >= STORAGE_FULL_MS))
+    }
+
+    /** 离接着放还差多少，0 到 99。等到 [MAX_WAIT_MS] 也会接着放，所以收得很慢时按等了多久算。 */
+    fun percent(aheadMillis: Long): Int {
+        val waited = if (isLonger) (now() - since) * 100 / MAX_WAIT_MS else 0
+        return maxOf(aheadMillis * 100 / neededMillis, waited).coerceIn(0, 99).toInt()
+    }
+
+    internal companion object {
+        /** 和 `DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS` 一样。 */
+        const val USUAL_MS = 2_000L
+
+        /** 第一次、第二次、之后各次。Media3 最多缓冲 50 秒，再多也攒不到。 */
+        private val NEEDED_MS = longArrayOf(USUAL_MS, 10_000L, 30_000L)
+        const val RECENT_MS = 10 * 60_000L
+        const val MAX_WAIT_MS = 60_000L
+
+        /** 存储空间里这么久没有变多，就是也满了。 */
+        const val STORAGE_FULL_MS = 3_000L
+    }
+}
+
+/** 先不让播放器接着放：打开时视频渲染器说自己还没准备好。主线程上改，播放线程上读。 */
+internal class PlaybackHold {
+    @Volatile
+    var isOn = false
+}

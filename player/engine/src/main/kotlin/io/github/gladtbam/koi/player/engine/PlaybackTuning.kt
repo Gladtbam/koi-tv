@@ -30,6 +30,8 @@ data class PlaybackTuning(
     val fullDepthAudio: Boolean,
     /** 开始播放、跳转后先送多久静音，见 [LeadingSilenceAudioSink]。 */
     val leadingSilence: LeadingSilence,
+    /** 连着卡住几次时多攒一会儿再接着放，见 [RebufferPatience]。 */
+    val longerRebuffer: Boolean = true,
 )
 
 /** 设置里播放中也能改的几项，创建播放器后换上，改了马上生效，见 [KoiPlayback.adjust]。 */

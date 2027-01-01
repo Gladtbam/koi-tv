@@ -177,6 +177,13 @@ private fun BufferingDetail(progress: BufferingState, stall: Stall?, canLowerQua
                 style = MaterialTheme.typography.bodyLarge,
             )
             if (reason != null) Text(reason, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            if (progress.isLonger) {
+                Text(
+                    stringResource(R.string.player_buffering_longer),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

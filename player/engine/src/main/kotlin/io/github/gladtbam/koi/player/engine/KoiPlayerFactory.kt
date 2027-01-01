@@ -282,7 +282,7 @@ class KoiPlayerFactory(
             dolbyDigital = dolbyDigitalOutput,
             hdrConverter = hdrConverter,
             displayHdr = device.displayHdr,
-            bufferingMeter = BufferingMeter(player, video.downloadSpeed),
+            bufferingMeter = video.meter(player, frameAdvancer.hold, longerRebuffer = tuning.longerRebuffer),
             parallelLoading = video.parallel,
             storage = video.storage,
             reconnecting = video.recovery.reconnecting,

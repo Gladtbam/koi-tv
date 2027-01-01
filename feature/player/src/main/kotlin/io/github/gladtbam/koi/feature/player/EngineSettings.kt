@@ -19,9 +19,12 @@ internal fun PlaybackSettings.toTuning() = PlaybackTuning(
     leadingSilence = leadingSilence,
 )
 
-/** 跟着一起看的组时不送开头的静音：送的时候画面停着等，会落在组后面，跳过去追上又要再送一次，没完没了。 */
+/**
+ * 跟着一起看的组时不送开头的静音：送的时候画面停着等，会落在组后面，跳过去追上又要再送一次，没完没了。
+ * 卡住了也不多攒：全组都停下来等。
+ */
 internal fun PlaybackTuning.inGroup(following: Boolean) =
-    if (following) copy(leadingSilence = LeadingSilence.OFF) else this
+    if (following) copy(leadingSilence = LeadingSilence.OFF, longerRebuffer = false) else this
 
 internal fun PlaybackSettings.toAdjustments() = PlaybackAdjustments(
     volumeLeveling = volumeLeveling,
