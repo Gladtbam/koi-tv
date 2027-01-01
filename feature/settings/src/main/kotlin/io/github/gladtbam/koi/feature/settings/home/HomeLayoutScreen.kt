@@ -24,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.SidebarKeys
 import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -44,7 +45,7 @@ import io.github.gladtbam.koi.feature.settings.arrange.reveal
 
 /**
  * 设置里的“首页和侧栏”：按下首页的一行，从右侧选显示或不显示、上下移动；面板不收起，可以连续移动。
- * 侧栏的媒体库按确认键切换显示。
+ * 侧栏的各项也一样，见 [sidebarItems]。
  */
 @Composable
 fun HomeLayoutScreen(
@@ -59,7 +60,7 @@ fun HomeLayoutScreen(
         onRowAction = viewModel::onRowAction,
         onRenameRow = viewModel::rename,
         onNextUpMergedChange = viewModel::setNextUpMerged,
-        onLibraryShownChange = viewModel::setLibraryShown,
+        onSidebarAction = viewModel::onSidebarAction,
         onStartLibraryChange = viewModel::setStartLibrary,
         onReset = viewModel::reset,
         onRetry = {
@@ -78,7 +79,7 @@ internal fun HomeLayoutContent(
     onRowAction: (String, RowAction) -> Unit,
     onRenameRow: (key: String, name: String) -> Unit,
     onNextUpMergedChange: (Boolean) -> Unit,
-    onLibraryShownChange: (String, Boolean) -> Unit,
+    onSidebarAction: (String, RowAction) -> Unit,
     onStartLibraryChange: (id: String?) -> Unit,
     onReset: () -> Unit,
     onRetry: () -> Unit,
@@ -91,6 +92,7 @@ internal fun HomeLayoutContent(
     // 读不到时焦点要放到“重试”上，按下重试后它又会消失
     RestoreFocusEffect(focusMemory, state::class)
     var editing by remember { mutableStateOf<String?>(null) }
+    var editingSidebar by remember { mutableStateOf<String?>(null) }
     // 全部重新列出以后这一行还在：焦点在它上面
     var everDropped by rememberSaveable { mutableStateOf(false) }
     if (dropped.isNotEmpty()) SideEffect { everDropped = true }
@@ -111,6 +113,9 @@ internal fun HomeLayoutContent(
         // 列表里第 0 项是“首页”标题，第 index + 1 项是这一行
         listState.reveal("row/$key", above = index, isFirst = index == 0)
     }
+
+    val hasDropped = everDropped || dropped.isNotEmpty()
+    KeepSidebarItemVisible(listState, state as? HomeLayoutUiState.Ready, editingSidebar, hasDropped)
 
     SettingsListPage(
         title = stringResource(R.string.home_layout_title),
@@ -141,12 +146,12 @@ internal fun HomeLayoutContent(
                 focusMemory = focusMemory,
                 onEdit = { editing = it },
                 onNextUpMergedChange = onNextUpMergedChange,
-                onLibraryShownChange = onLibraryShownChange,
+                onEditSidebar = { editingSidebar = it },
                 onStartLibraryChange = onStartLibraryChange,
                 onReset = onReset,
                 rowModifier = { if (it == focusAfterRemoval) Modifier.focusRequester(removalFocus) else Modifier },
                 droppedRow = {
-                    if (everDropped || dropped.isNotEmpty()) {
+                    if (hasDropped) {
                         item(key = "dropped") {
                             DroppedSeriesRow(
                                 dropped,
@@ -170,6 +175,7 @@ internal fun HomeLayoutContent(
             onRemoving = { focusAfterRemoval = it },
             onClose = { editing = null },
         )
+        SidebarPanel(ready.sidebar, editingSidebar, onSidebarAction, onClose = { editingSidebar = null })
     }
 }
 
@@ -178,7 +184,7 @@ private fun LazyListScope.readyItems(
     focusMemory: FocusMemory,
     onEdit: (String) -> Unit,
     onNextUpMergedChange: (Boolean) -> Unit,
-    onLibraryShownChange: (String, Boolean) -> Unit,
+    onEditSidebar: (String) -> Unit,
     onStartLibraryChange: (id: String?) -> Unit,
     onReset: () -> Unit,
     rowModifier: (key: String) -> Modifier,
@@ -206,25 +212,15 @@ private fun LazyListScope.readyItems(
         )
     }
     droppedRow()
-    if (state.libraries.isNotEmpty()) {
-        item(key = "sidebar-title") { SectionTitle(stringResource(R.string.home_layout_sidebar)) }
-        items(state.libraries, key = { "library/" + it.id }) { library ->
-            SwitchListItem(
-                checked = library.shown,
-                onClick = { onLibraryShownChange(library.id, !library.shown) },
-                modifier = Modifier.restorableFocus(focusMemory, key = "library/" + library.id),
-                headlineContent = { Text(library.name) },
-            )
-        }
-    }
-    if (state.libraries.isNotEmpty()) {
+    sidebarItems(state.sidebar, focusMemory, onEditSidebar)
+    if (state.startLibraries.isNotEmpty()) {
         item(key = "start") {
             val home = stringResource(R.string.home_layout_start_home)
             ChoiceSettingRow(
                 title = stringResource(R.string.home_layout_start),
                 detail = stringResource(R.string.home_layout_start_detail).takeIf { state.startLibraryId != null },
-                value = state.libraries.firstOrNull { it.id == state.startLibraryId }?.name ?: home,
-                options = listOf(null) + state.libraries,
+                value = state.startLibraries.firstOrNull { it.id == state.startLibraryId }?.name ?: home,
+                options = listOf(null) + state.startLibraries,
                 isSelected = { it?.id == state.startLibraryId },
                 label = { it?.name ?: home },
                 onSelect = { onStartLibraryChange(it?.id) },
@@ -260,9 +256,10 @@ private fun HomeLayoutPreview() {
                     HomeRowItem("latest-1", HomeRowKind.LATEST, "动画"),
                     HomeRowItem("custom-genre-1", HomeRowKind.CUSTOM, "悬疑"),
                 ),
-                libraries = listOf(
-                    SidebarLibraryItem(StartLibrary("1", "动画", BrowseKind.TV_SHOWS), shown = true),
-                    SidebarLibraryItem(StartLibrary("2", "电影", BrowseKind.MOVIES), shown = false),
+                sidebar = listOf(
+                    SidebarItem(SidebarKeys.HOME),
+                    SidebarItem("library/1", library = StartLibrary("1", "动画", BrowseKind.TV_SHOWS)),
+                    SidebarItem("library/2", shown = false, StartLibrary("2", "电影", BrowseKind.MOVIES)),
                 ),
                 accountKey = "s/1",
                 defaultKeys = emptyList(),
@@ -270,7 +267,7 @@ private fun HomeLayoutPreview() {
             onRowAction = { _, _ -> },
             onRenameRow = { _, _ -> },
             onNextUpMergedChange = {},
-            onLibraryShownChange = { _, _ -> },
+            onSidebarAction = { _, _ -> },
             onStartLibraryChange = {},
             onReset = {},
             onRetry = {},

@@ -8,9 +8,16 @@ import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.SidebarKeys
 import io.github.gladtbam.koi.core.data.StartLibrary
+import io.github.gladtbam.koi.core.data.isSidebarShown
+import io.github.gladtbam.koi.core.data.sidebarKeys
+import io.github.gladtbam.koi.core.data.withSidebarMoved
+import io.github.gladtbam.koi.core.data.withSidebarShown
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.feature.settings.arrange.RowAction
 import io.github.gladtbam.koi.feature.settings.arrange.target
 import io.github.gladtbam.koi.feature.settings.cleanName
@@ -41,11 +48,8 @@ internal data class HomeRowItem(
 
 internal enum class HomeRowKind { CONTINUE_WATCHING, NEXT_UP, FAVORITES, SUGGESTIONS, LATEST, CUSTOM }
 
-/** 左侧导航里的一个媒体库。 */
-internal data class SidebarLibraryItem(val start: StartLibrary, val shown: Boolean) {
-    val id: String get() = start.id
-    val name: String get() = start.name
-}
+/** 左侧导航里的一项，不显示的也在里面。[library] 是媒体库，别的几项为 null。 */
+internal data class SidebarItem(val key: String, val shown: Boolean = true, val library: StartLibrary? = null)
 
 internal val HomeRowItem.actions: List<RowAction>
     get() = if (kind == HomeRowKind.CUSTOM) RowAction.entries else RowAction.ARRANGING
@@ -58,19 +62,24 @@ internal sealed interface HomeLayoutUiState {
 
     data class Ready(
         val rows: List<HomeRowItem>,
-        val libraries: List<SidebarLibraryItem>,
+        val sidebar: List<SidebarItem>,
         val accountKey: String,
         /** 默认顺序的行，移动时要用。 */
         val defaultKeys: List<String>,
+        /** 默认顺序的侧栏各项，移动时要用。 */
+        val sidebarDefaults: List<String> = emptyList(),
         /** “继续观看”和“接下来”合成了一行，[rows] 里没有“接下来”。 */
         val nextUpMerged: Boolean = false,
-        /** 打开 Koi 时进入 [libraries] 里的哪个；为 null 时是首页。 */
+        /** 打开 Koi 时进入哪个媒体库；为 null 时是首页。 */
         val startLibraryId: String? = null,
-    ) : HomeLayoutUiState
+    ) : HomeLayoutUiState {
+        /** 打开 Koi 时可以进入的媒体库。 */
+        val startLibraries: List<StartLibrary> = sidebar.mapNotNull { it.library }
+    }
 }
 
 /**
- * 设置里的“首页和侧栏”：当前账号的首页各行排什么顺序、显示哪些，侧栏里显示哪些媒体库。
+ * 设置里的“首页和侧栏”：当前账号的首页各行和侧栏各项排什么顺序、显示哪些。
  * 改了马上存下，首页和侧栏跟着变。
  */
 @HiltViewModel
@@ -93,7 +102,7 @@ class HomeLayoutViewModel @Inject constructor(
                 when (val loaded = mediaLibraries.get(session)) {
                     is ServerResult.Failure -> emit(HomeLayoutUiState.Failed)
                     is ServerResult.Success -> emitAll(
-                        homeLayouts.layout(session.key).map { layout -> ready(session.key, loaded.value, layout) },
+                        homeLayouts.layout(session.key).map { layout -> ready(session, loaded.value, layout) },
                     )
                 }
             }
@@ -127,15 +136,24 @@ class HomeLayoutViewModel @Inject constructor(
         update(ready.accountKey) { it.withNextUpMerged(merged) }
     }
 
-    internal fun setLibraryShown(id: String, shown: Boolean) {
+    internal fun onSidebarAction(key: String, action: RowAction) {
         val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
-        update(ready.accountKey) { it.withLibraryShown(id, shown) }
+        val index = ready.sidebar.indexOfFirst { it.key == key }
+        if (index < 0) return
+        update(ready.accountKey) { layout ->
+            val target = action.target(index)
+            if (target == null) {
+                layout.withSidebarShown(key, !layout.isSidebarShown(key))
+            } else {
+                layout.withSidebarMoved(key, ready.sidebarDefaults, target)
+            }
+        }
     }
 
     /** 打开 Koi 时进入 [id] 这个媒体库，为 null 时是首页。 */
     internal fun setStartLibrary(id: String?) {
         val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
-        val start = ready.libraries.firstOrNull { it.id == id }?.start
+        val start = ready.startLibraries.firstOrNull { it.id == id }
         update(ready.accountKey) { it.copy(startLibrary = start) }
     }
 
@@ -151,7 +169,7 @@ class HomeLayoutViewModel @Inject constructor(
         viewModelScope.launch { homeLayouts.update(accountKey, transform) }
     }
 
-    private fun ready(accountKey: String, libraries: List<MediaLibrary>, layout: HomeLayout): HomeLayoutUiState.Ready {
+    private fun ready(session: Session, libraries: List<MediaLibrary>, layout: HomeLayout): HomeLayoutUiState.Ready {
         val defaultKeys = layout.defaultKeys(libraries)
         val latest = libraries.associate { HomeRowKeys.latest(it.id) to it.name }
         val custom = layout.customRows.associate { it.key to it.name }
@@ -166,11 +184,24 @@ class HomeLayoutViewModel @Inject constructor(
                 else -> HomeRowItem(key, HomeRowKind.LATEST, latest.getValue(key), shown)
             }
         }
-        val sidebar =
-            libraries.mapNotNull(StartLibrary::of).map { SidebarLibraryItem(it, layout.isLibraryShown(it.id)) }
+        val starts = libraries.mapNotNull(StartLibrary::of).associateBy { it.id }
+        val listed = libraries.filter { it.id in starts }
+        // 账号不能用一起看时，侧栏里本来就没有它
+        val canSyncPlay = (session.syncPlay ?: SyncPlayAccess.NONE) != SyncPlayAccess.NONE
+        val sidebarDefaults = SidebarKeys.defaults(listed).filter { it != SidebarKeys.SYNC_PLAY || canSyncPlay }
+        val sidebar = layout.sidebarKeys(sidebarDefaults)
+            .map { key -> SidebarItem(key, layout.isSidebarShown(key), SidebarKeys.libraryId(key)?.let(starts::get)) }
         // 服务器上已经没有的，打开时会回到首页
-        val start = layout.startLibrary?.id?.takeIf { id -> sidebar.any { it.id == id } }
-        return HomeLayoutUiState.Ready(rows, sidebar, accountKey, defaultKeys, layout.mergeNextUp, start)
+        val start = layout.startLibrary?.id?.takeIf { it in starts }
+        return HomeLayoutUiState.Ready(
+            rows = rows,
+            sidebar = sidebar,
+            accountKey = session.key,
+            defaultKeys = defaultKeys,
+            sidebarDefaults = sidebarDefaults,
+            nextUpMerged = layout.mergeNextUp,
+            startLibraryId = start,
+        )
     }
 
     private companion object {

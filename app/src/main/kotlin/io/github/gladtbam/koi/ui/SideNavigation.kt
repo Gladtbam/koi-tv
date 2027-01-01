@@ -36,12 +36,12 @@ internal class SideNavigation(
     /** 左边有导航的一页。 */
     @Composable
     fun Page(selected: TopLevel, content: @Composable () -> Unit) {
-        val libraries by navigation.libraries.collectAsStateWithLifecycle()
+        val items by navigation.sideItems.collectAsStateWithLifecycle()
         val accounts by accountSwitch.accounts.collectAsStateWithLifecycle()
         val group by syncPlay.state.collectAsStateWithLifecycle()
         KoiDrawerScaffold(
             selected = selected,
-            libraries = libraries,
+            items = items,
             onSelect = onSelect,
             onOpen = navigation::reloadIfFailed,
             content = { CompositionLocalProvider(LocalSideBarOnLeft provides true, content) },

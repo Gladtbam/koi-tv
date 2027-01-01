@@ -76,7 +76,7 @@ class HomeViewModel @Inject constructor(
             // 连着移动几次只读一遍
             val session = sessionRepository.activeSession.first() ?: return@launch
             homeLayouts.layout(session.key)
-                .map { it.copy(hiddenLibraries = emptySet(), screensaverExcluded = emptySet(), startLibrary = null) }
+                .map { it.onlyHome() }
                 .distinctUntilChanged()
                 .drop(1)
                 .debounce(LAYOUT_SETTLE_MS)

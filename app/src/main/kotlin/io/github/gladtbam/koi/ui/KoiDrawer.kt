@@ -36,13 +36,13 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import androidx.tv.material3.rememberDrawerState
 import io.github.gladtbam.koi.R
+import io.github.gladtbam.koi.core.data.SidebarKeys
 import io.github.gladtbam.koi.core.designsystem.blocksPointer
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.LibraryType
-import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.HoldReconnections
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
@@ -66,7 +66,7 @@ sealed interface TopLevel {
 }
 
 /**
- * 带左侧导航的页面：账号、搜索、首页、观看历史、媒体库和设置。
+ * 带左侧导航的页面：最上面是账号，最下面是设置，中间的搜索、首页、观看历史、媒体库和一起看由用户排，也可以不显示。
  *
  * 收起时只有一列图标，焦点移进来时展开并盖在页面上（页面不重新排版，低端设备上不卡）。
  * 简洁界面只有搜索、首页和设置。
@@ -75,7 +75,8 @@ sealed interface TopLevel {
 @Composable
 fun KoiDrawerScaffold(
     selected: TopLevel,
-    libraries: List<MediaLibrary>,
+    /** 设置上面的各项，不显示的也在里面。 */
+    items: List<SideItem>,
     onSelect: (TopLevel) -> Unit,
     onOpen: () -> Unit,
     content: @Composable () -> Unit,
@@ -96,6 +97,17 @@ fun KoiDrawerScaffold(
     val select: (TopLevel) -> Unit = { target ->
         if (target == selected) focusManager.moveFocus(FocusDirection.Right) else onSelect(target)
     }
+    val shown = items.filter { item ->
+        when (item.key) {
+            // 在组里时要能离开，设成不显示的也显示出来
+            SidebarKeys.SYNC_PLAY -> syncPlayLabel != null && (inSyncPlayGroup || (item.shown && !simple))
+            SidebarKeys.SEARCH, SidebarKeys.HOME -> item.shown
+            else -> item.shown && !simple
+        }
+    }
+    // 焦点移进来时先到哪一项：现在这一页的；它设成了不显示时是第一项，为 null 时是设置
+    val entrance = shown.firstOrNull { it.target == selected }
+        ?: shown.firstOrNull().takeIf { selected != TopLevel.Settings }
     // 收起时导航那一列露出的是这里的背景，和页面一样
     Surface(modifier = Modifier.fillMaxSize()) {
         ModalNavigationDrawer(
@@ -116,61 +128,26 @@ fun KoiDrawerScaffold(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    fun Modifier.selectedFocus(isSelected: Boolean) =
-                        if (isSelected) focusRequester(selectedItem) else this
-
                     if (account != null && !simple) AccountItem(account = account, onClick = onSwitchAccount)
-                    DrawerItem(
-                        icon = KoiIcons.Search,
-                        label = stringResource(R.string.nav_search),
-                        selected = selected == TopLevel.Search,
-                        onClick = { select(TopLevel.Search) },
-                        modifier = Modifier.selectedFocus(selected == TopLevel.Search),
-                    )
-                    DrawerItem(
-                        icon = KoiIcons.Home,
-                        label = stringResource(R.string.nav_home),
-                        selected = selected == TopLevel.Home,
-                        onClick = { select(TopLevel.Home) },
-                        modifier = Modifier.selectedFocus(selected == TopLevel.Home),
-                    )
-                    if (!simple) {
-                        DrawerItem(
-                            icon = KoiIcons.History,
-                            label = stringResource(R.string.nav_history),
-                            selected = selected == TopLevel.History,
-                            onClick = { select(TopLevel.History) },
-                            modifier = Modifier.selectedFocus(selected == TopLevel.History),
-                        )
-                    }
-                    libraries.takeUnless { simple }.orEmpty().forEach { library ->
+                    shown.forEach { item ->
                         // 在后台刷新后多了、少了一个媒体库时，焦点还在原来那个上
-                        key(library.id) {
-                            val isSelected = selected == TopLevel.Library(library.id)
+                        key(item.key) {
+                            val target = item.target
                             DrawerItem(
-                                icon = library.type.icon(),
-                                label = library.name,
-                                selected = isSelected,
-                                onClick = { select(TopLevel.Library(library.id)) },
-                                modifier = Modifier.selectedFocus(isSelected),
+                                icon = item.icon,
+                                label = if (target == null) syncPlayLabel.orEmpty() else item.label(),
+                                selected = if (target == null) inSyncPlayGroup else target == selected,
+                                onClick = { if (target == null) onOpenSyncPlay() else select(target) },
+                                modifier = if (item == entrance) Modifier.focusRequester(selectedItem) else Modifier,
                             )
                         }
-                    }
-                    // 在组里时要能离开
-                    if (syncPlayLabel != null && (!simple || inSyncPlayGroup)) {
-                        DrawerItem(
-                            icon = KoiIcons.Group,
-                            label = syncPlayLabel,
-                            selected = inSyncPlayGroup,
-                            onClick = onOpenSyncPlay,
-                        )
                     }
                     DrawerItem(
                         icon = KoiIcons.Settings,
                         label = stringResource(R.string.nav_settings),
                         selected = selected == TopLevel.Settings,
                         onClick = { select(TopLevel.Settings) },
-                        modifier = Modifier.selectedFocus(selected == TopLevel.Settings),
+                        modifier = if (entrance == null) Modifier.focusRequester(selectedItem) else Modifier,
                     )
                 }
             },
@@ -192,6 +169,32 @@ fun KoiDrawerScaffold(
             }
         }
     }
+}
+
+/** 按下这一项去哪里；一起看打开的是面板，为 null。 */
+private val SideItem.target: TopLevel?
+    get() = when (key) {
+        SidebarKeys.SEARCH -> TopLevel.Search
+        SidebarKeys.HOME -> TopLevel.Home
+        SidebarKeys.HISTORY -> TopLevel.History
+        else -> library?.let { TopLevel.Library(it.id) }
+    }
+
+private val SideItem.icon: KoiIcons
+    get() = when (key) {
+        SidebarKeys.SEARCH -> KoiIcons.Search
+        SidebarKeys.HOME -> KoiIcons.Home
+        SidebarKeys.HISTORY -> KoiIcons.History
+        SidebarKeys.SYNC_PLAY -> KoiIcons.Group
+        else -> library?.type?.icon() ?: KoiIcons.Folder
+    }
+
+@Composable
+private fun SideItem.label(): String = when (key) {
+    SidebarKeys.SEARCH -> stringResource(R.string.nav_search)
+    SidebarKeys.HOME -> stringResource(R.string.nav_home)
+    SidebarKeys.HISTORY -> stringResource(R.string.nav_history)
+    else -> library?.name.orEmpty()
 }
 
 /** 最上面的账号：收起时只有头像，展开后是名字。读屏时说明按下是换账号。 */

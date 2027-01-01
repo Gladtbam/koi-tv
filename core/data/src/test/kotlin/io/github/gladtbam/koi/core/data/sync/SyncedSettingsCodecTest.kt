@@ -80,6 +80,8 @@ class SyncedSettingsCodecTest {
             ),
             mergeNextUp = true,
             screensaverExcluded = setOf("lib-3", "lib-1"),
+            sidebarOrder = listOf("home", "library/lib-1", "search"),
+            hiddenSidebar = setOf("history", "syncplay"),
         ),
         fonts = SubstituteRules(mapOf(SubtitleFontStyle.KAI to "霞鹜文楷"), mapOf("方正准圆_GBK" to "Noto Sans CJK")),
         theme = "matcha",
@@ -160,6 +162,7 @@ class SyncedSettingsCodecTest {
                 hiddenRows = setOf("favorites", "suggestions"),
                 hiddenLibraries = setOf("lib-1", "lib-2"),
                 screensaverExcluded = setOf("lib-1", "lib-3"),
+                hiddenSidebar = setOf("syncplay", "history"),
             ),
         )
         assertEquals(codec.encode(customized), codec.encode(other))

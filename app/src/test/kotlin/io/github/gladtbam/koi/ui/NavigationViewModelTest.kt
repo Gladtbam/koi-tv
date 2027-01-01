@@ -134,6 +134,26 @@ class NavigationViewModelTest {
     }
 
     @Test
+    fun `侧栏按用户排的顺序，没读到媒体库时也有别的几项`() {
+        gate = CompletableDeferred()
+        answer = ServerResult.Success(listOf(movies, shows))
+        val layout = HomeLayout(
+            hiddenLibraries = setOf("movies"),
+            sidebarOrder = listOf("library/shows", "home", "library/deleted", "search"),
+            hiddenSidebar = setOf("history"),
+        )
+        homeLayouts.layouts.value = mapOf(koi.key to layout)
+        val viewModel = viewModel()
+        fun shown() = viewModel.sideItems.value.filter { it.shown }.map { it.key }
+        assertEquals(listOf("home", "search", "syncplay"), shown())
+
+        gate?.complete(Unit)
+        assertEquals(listOf("library/shows", "home", "search", "syncplay"), shown())
+        assertEquals(listOf(shows), viewModel.libraries.value)
+        assertEquals("不显示的也在里面，在组里时要用", 6, viewModel.sideItems.value.size)
+    }
+
+    @Test
     fun `读取失败后打开导航时再读`() {
         answer = ServerResult.Failure(ServerError.UNREACHABLE)
         val viewModel = viewModel()

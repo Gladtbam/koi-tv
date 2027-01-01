@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 /**
- * 每个账号自己的首页和左侧导航：首页各行的顺序、哪些行不显示，导航里不显示哪些媒体库，打开 Koi 时进入哪一页。
+ * 每个账号自己的首页和左侧导航：首页各行的顺序、哪些行不显示，导航里各项的顺序、哪些不显示，打开 Koi 时进入哪一页。
  *
  * 账号用 [io.github.gladtbam.koi.core.model.Session.key] 区分；没改过的账号是默认布局。
  */
@@ -46,6 +46,10 @@ data class HomeLayout(
     val screensaverExcluded: Set<String> = emptySet(),
     /** 打开 Koi 时进入哪个媒体库；为 null 时是首页。 */
     val startLibrary: StartLibrary? = null,
+    /** 侧栏里调整过的顺序，键见 [SidebarKeys]；没列出的（比如后来新加的媒体库）按默认顺序排在后面。 */
+    val sidebarOrder: List<String> = emptyList(),
+    /** 侧栏里不显示的，键见 [SidebarKeys]；媒体库记在 [hiddenLibraries] 里。 */
+    val hiddenSidebar: Set<String> = emptySet(),
 ) {
 
     /** 首页上有哪些行，按默认顺序。 */
@@ -95,8 +99,17 @@ data class HomeLayout(
     fun withoutCustomRow(key: String): HomeLayout =
         copy(customRows = customRows.filter { it.key != key }, rowOrder = rowOrder - key, hiddenRows = hiddenRows - key)
 
-    /** 各行的顺序和显示、侧栏的媒体库、打开时进入哪一页都恢复默认，自己加的行和屏保的留着。 */
+    /** 各行的顺序和显示、侧栏、打开时进入哪一页都恢复默认，自己加的行和屏保的留着。 */
     fun reset(): HomeLayout = HomeLayout(customRows = customRows, screensaverExcluded = screensaverExcluded)
+
+    /** 只留首页用的几样：侧栏、屏保、打开时进入哪一页变了，首页不用重新读。 */
+    fun onlyHome(): HomeLayout = copy(
+        hiddenLibraries = emptySet(),
+        screensaverExcluded = emptySet(),
+        startLibrary = null,
+        sidebarOrder = emptyList(),
+        hiddenSidebar = emptySet(),
+    )
 
     /** 导入的文件可能被改过：去掉重复的行，自己加的行也不能多得离谱。 */
     fun coerced(): HomeLayout = copy(customRows = customRows.distinctBy { it.key }.take(MAX_CUSTOM_ROWS))

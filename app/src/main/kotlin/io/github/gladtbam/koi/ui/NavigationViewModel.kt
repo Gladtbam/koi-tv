@@ -5,12 +5,16 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AfterPlay
 import io.github.gladtbam.koi.core.data.FinishedTitle
+import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.SidebarKeys
+import io.github.gladtbam.koi.core.data.isSidebarShown
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
+import io.github.gladtbam.koi.core.data.sidebarKeys
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.RemotePage
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -29,19 +33,23 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** 左侧导航里设置上面的一项，[key] 见 [SidebarKeys]。[shown] 为 false 是用户设成了不显示。 */
+data class SideItem(val key: String, val shown: Boolean = true, val library: MediaLibrary? = null)
+
 /**
- * 左侧导航里的媒体库。整个应用共用一份，换账号时重新读取。
+ * 左侧导航里有哪些，按什么顺序。整个应用共用一份，换账号时重新读取媒体库。
  *
- * 读取失败时导航里只有首页和设置；下次打开导航时再试（[reloadIfFailed]）。
+ * 读取失败时导航里没有媒体库；下次打开导航时再试（[reloadIfFailed]）。
  * 令牌失效不在这里处理，首页会发现并退出登录。服务器上的内容变了时也重新读，可能多了、少了媒体库。
  *
  * 和首页共用 [MediaLibraries]：启动时两边同时要，只向服务器读一次。
- * 在设置里设成不显示的媒体库（[io.github.gladtbam.koi.core.data.HomeLayout.hiddenLibraries]）不列出。
+ * 顺序和不显示的在设置里的“首页和侧栏”改，存在 [HomeLayout] 里。
  */
 @HiltViewModel
 class NavigationViewModel @Inject constructor(
@@ -86,16 +94,24 @@ class NavigationViewModel @Inject constructor(
             }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val hiddenLibraries: Flow<Set<String>> = sessionRepository.activeSession
+    private val layout: Flow<HomeLayout> = sessionRepository.activeSession
         .map { it?.key }
         .distinctUntilChanged()
-        .flatMapLatest { key ->
-            key?.let { homeLayouts.layout(it).map { layout -> layout.hiddenLibraries } } ?: flowOf(emptySet())
-        }
+        .flatMapLatest { key -> key?.let(homeLayouts::layout) ?: flowOf(HomeLayout()) }
 
-    val libraries: StateFlow<List<MediaLibrary>> = combine(allLibraries, hiddenLibraries) { libraries, hidden ->
-        libraries.filter { it.id !in hidden }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** 导航里设置上面的各项，按用户排的顺序。媒体库还没读到时先列别的。 */
+    val sideItems: StateFlow<List<SideItem>> =
+        combine(allLibraries.onStart { emit(emptyList()) }, layout) { libraries, layout ->
+            val byId = libraries.associateBy { it.id }
+            layout.sidebarKeys(SidebarKeys.defaults(libraries)).map { key ->
+                SideItem(key, layout.isSidebarShown(key), SidebarKeys.libraryId(key)?.let(byId::get))
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** 导航里列出的媒体库。 */
+    val libraries: StateFlow<List<MediaLibrary>> = sideItems
+        .map { items -> items.mapNotNull { item -> item.library.takeIf { item.shown } } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         // 播放时攒着的变化，放完后和自己引起的刷新一起做，所以两种原因都看。没有变化时用的是缓存，不会真的请求

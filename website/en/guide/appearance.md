@@ -62,9 +62,9 @@ In **Settings → Interface → Home and sidebar** you arrange the home page and
 - **Shows no longer listed**: appears after you hold OK on a card in **Next up** and choose **Stop listing this show**. Press it and choose a show to list it again.
 - **Suggestions**: movies and series suggested by the server. Titles you have watched are left out, and the server decides what to suggest. The same suggestions stay for 6 hours, or until you open Koi again.
 - **Rows you added**: press **Add to home** in the top right corner of a list of similar titles (opened from a genre, studio or tag on a details page), a collection, a folder, or a library page where you have chosen filters or sorting. The page then becomes a row on the home page. Press it again to remove the row. If you chose filters and sorting, the row uses them. If not, similar titles are sorted by when they were added and collections by name. If not everything fits, the last card is **See all**. Here you can change the order of these rows like any other, and also **Rename** them or **Remove from home**.
-- **Sidebar libraries**: press OK to show or hide a library in the navigation on the left.
+- **Sidebar**: search, home, history, your libraries and watch together. As with the home rows, press an item and choose **Hide from sidebar** or move it from the panel on the right. The account at the top and the settings at the bottom can't be changed. If you hide watch together, it still shows up while you are in a group, so that you can leave.
 - **Page shown when Koi opens**: the home page by default. You can choose a library instead, for example if you only watch anime. Press Back there to go to the home page. If the library no longer exists on the server, Koi opens the home page. If **Resume when Koi opens** is also on, the video still starts first, and Back returns to this page.
-- **Reset to default**: shows every row and library in the default order and opens Koi on the home page. Rows you added are kept.
+- **Reset to default**: shows every row and sidebar item in the default order and opens Koi on the home page. Rows you added are kept.
 
 ## Screen saver
 

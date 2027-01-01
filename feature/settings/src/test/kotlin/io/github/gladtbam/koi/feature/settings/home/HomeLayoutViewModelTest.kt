@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.feature.settings.arrange.RowAction
@@ -58,8 +59,8 @@ class HomeLayoutViewModelTest {
         override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = answer
     }
 
-    private fun viewModel() = HomeLayoutViewModel(
-        FakeSessionRepository(listOf(xiaoming, xiaohong), active = xiaoming),
+    private fun viewModel(active: Session = xiaoming) = HomeLayoutViewModel(
+        FakeSessionRepository(listOf(active, xiaohong), active = active),
         // 每次都重新读，不用缓存
         MediaLibraries(service, CoroutineScope(Dispatchers.Unconfined)),
         homeLayouts,
@@ -98,7 +99,7 @@ class HomeLayoutViewModelTest {
             ),
             state.rows,
         )
-        assertEquals(listOf("anime", "movies"), state.libraries.map { it.id })
+        assertEquals(listOf("anime", "movies"), state.startLibraries.map { it.id })
     }
 
     @Test
@@ -149,11 +150,33 @@ class HomeLayoutViewModelTest {
     }
 
     @Test
-    fun `侧栏里的媒体库可以不显示`() {
-        val viewModel = viewModel()
-        viewModel.setLibraryShown("anime", false)
-        assertFalse(viewModel.ready().libraries.first { it.id == "anime" }.shown)
-        assertEquals(setOf("anime"), layouts.value.getValue(xiaoming.key).hiddenLibraries)
+    fun `侧栏的各项可以不显示、调顺序，不能用一起看的账号没有那一项`() {
+        val allowed = viewModel(xiaoming.copy(syncPlay = SyncPlayAccess.JOIN)).ready()
+        assertEquals("syncplay", allowed.sidebar.last().key)
+
+        val viewModel = viewModel(xiaoming.copy(syncPlay = SyncPlayAccess.NONE))
+        fun shown() = viewModel.ready().sidebar.filter { it.shown }.map { it.key }
+        // 音乐库 Koi 浏览不了，不在里面
+        val libraries = listOf("library/anime", "library/movies")
+        assertEquals(listOf("search", "home", "history") + libraries, shown())
+
+        viewModel.onSidebarAction("library/anime", RowAction.TOGGLE)
+        viewModel.onSidebarAction("history", RowAction.TOGGLE)
+        assertEquals(listOf("search", "home") + (libraries - "library/anime"), shown())
+        val stored = layouts.value.getValue(xiaoming.key)
+        assertEquals(setOf("anime"), stored.hiddenLibraries)
+        assertEquals(setOf("history"), stored.hiddenSidebar)
+
+        viewModel.onSidebarAction("home", RowAction.MOVE_TOP)
+        viewModel.onSidebarAction("library/anime", RowAction.TOGGLE)
+        viewModel.onSidebarAction("library/anime", RowAction.MOVE_TOP)
+        assertEquals(listOf("library/anime", "home", "search"), shown().take(3))
+        // 存着的顺序里有“一起看”，这个账号不列它：照样一次移一格
+        layouts.value = mapOf(xiaoming.key to HomeLayout(sidebarOrder = listOf("search", "syncplay", "home")))
+        viewModel.onSidebarAction("search", RowAction.MOVE_DOWN)
+        assertEquals(listOf("home", "search", "history"), shown().take(3))
+        // 首页的行不受影响
+        assertEquals(emptyList<String>(), layouts.value.getValue(xiaoming.key).rowOrder)
     }
 
     @Test
