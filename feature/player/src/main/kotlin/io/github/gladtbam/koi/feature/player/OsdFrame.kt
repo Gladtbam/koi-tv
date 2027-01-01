@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -45,6 +48,16 @@ import io.github.gladtbam.koi.core.ui.positionText
 import kotlinx.coroutines.delay
 
 // 控制栏里普通播放页（PlayerControls）和投屏（CastControls）一样的几块
+
+/** 控制栏显示时每隔多久刷新一次进度；收起后不刷新。 */
+internal const val PROGRESS_TICK_MS = 500L
+
+/**
+ * 上下渐隐在屏幕边缘的不透明度，和往里多延伸的距离。
+ * 遮罩只压暗一点，不挡画面；亮画面上的字靠 [osdStyle] 的阴影看清。
+ */
+internal const val EDGE_ALPHA = 0.55f
+internal val FADE_EXTRA = 40.dp
 
 /** 控制栏上显示的进度：拖动时是拖动到的位置。 */
 internal class OsdProgress(
@@ -114,6 +127,16 @@ internal fun OsdFrame(
             content = bottom,
         )
     }
+}
+
+/**
+ * 从里向屏幕边缘的渐隐：靠里的一小段很快变暗，靠近边缘的大半段都够暗，亮画面上字和进度条也看得清。
+ * [edgeAtTop] 为 true 时最暗的一边在上面。
+ */
+internal fun edgeFade(scrim: Color, edgeAtTop: Boolean): Array<Pair<Float, Color>> {
+    val stops = listOf(0f to 0f, 0.5f to EDGE_ALPHA * 0.6f, 1f to EDGE_ALPHA)
+    val ordered = if (edgeAtTop) stops.map { (at, alpha) -> 1f - at to alpha }.reversed() else stops
+    return ordered.map { (at, alpha) -> at to scrim.copy(alpha = alpha) }.toTypedArray()
 }
 
 /** 控制栏上叠在画面上的次要文字。普通的灰字在亮画面上看不清，用浅一些的灰加阴影。 */

@@ -53,7 +53,7 @@ class SimpleControlsTest {
                 onSeekBy = { forward, _ -> pressed += if (forward) "快进" else "快退" },
                 onPreviousEpisode = { pressed += "上一集" },
                 onNextEpisode = { pressed += "下一集" },
-                onOpenPanel = { pressed += "面板" },
+                onOpenPanel = { pressed += "面板 $it" },
                 onOpenInfo = { pressed += "信息" },
                 row = null,
                 onRowChange = { pressed += "下面的一排 $it" },
@@ -89,7 +89,9 @@ class SimpleControlsTest {
         show(simple = false)
         pressEveryButton()
         assertEquals(
-            listOf("上一集", "快退", "播放", "停止", "快进", "下一集", "面板", "下面的一排 CHAPTERS", "信息"),
+            listOf("上一集", "快退", "播放", "停止", "快进", "下一集") +
+                listOf("Subtitles", "Audio", "Picture", "Speed", "SleepTimer", "JumpToTime").map { "面板 $it" } +
+                listOf("下面的一排 CHAPTERS", "信息", "面板 More"),
             pressed.distinct(),
         )
     }

@@ -16,14 +16,12 @@ import io.github.gladtbam.koi.core.data.AfterPlay
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.data.FontRulesRepository
-import io.github.gladtbam.koi.core.data.KeyBindings
 import io.github.gladtbam.koi.core.data.ParallelLoadingSetting
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PlayerKeyHelp
-import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SeriesSoundsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.VersionChooser
@@ -42,9 +40,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackIssueKind
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaybackService
-import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.RepeatedSound
-import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Telemetry
@@ -61,7 +57,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -121,15 +116,9 @@ class PlayerViewModel @AssistedInject constructor(
     /** 开始播放前为 null。 */
     val playback: StateFlow<KoiPlayback?> = stage.playback.asStateFlow()
 
-    /** 播放页遥控器按键对应的操作，设置里改了马上生效。 */
-    val keyBindings: StateFlow<KeyBindings> = playbackSettings.settings
-        .map { RemoteKeyBindings.resolveAll(it.remoteKeyBindings, it.remoteLongPressBindings) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, RemoteKeyBindings.resolveAll(emptyMap(), emptyMap()))
-
-    /** 快退、快进一次走几秒，设置里改了马上生效。 */
-    val seekSeconds: StateFlow<SeekSeconds> = playbackSettings.settings
-        .map { it.seekSeconds }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, SeekSeconds())
+    /** 遥控器按键、快进快退的秒数这些，设置里改了马上生效。 */
+    val settings: StateFlow<PlaybackSettings> =
+        playbackSettings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, PlaybackSettings())
 
     private val notices = NoticeBoard(viewModelScope) { notice -> stage.update { it.copy(notice = notice) } }
 
@@ -464,7 +453,7 @@ class PlayerViewModel @AssistedInject constructor(
         actions = this,
         notices,
         object : RemoteCommands.Host {
-            override val seekSeconds get() = this@PlayerViewModel.seekSeconds.value
+            override val seekSeconds get() = settings.value.seekSeconds
             override val positionMillis get() = exoPlayer?.currentPosition
             override val following get() = group.following
 
@@ -528,41 +517,12 @@ class PlayerViewModel @AssistedInject constructor(
     private val stalls = StallWatch(stage, viewModelScope, plans::networkNow)
     private val current: CurrentPlayer = CurrentPlayer(
         stage, playerFactory, playPause, group, display, tracks, reporting, events,
-        object : CurrentPlayer.Host {
-            override fun soundWasLost() = soundLossPause.startsPaused()
-
-            override fun onCreated(playback: KoiPlayback, playing: PlayingItem, source: PlaybackSource) {
-                live.applyTo(playback, playing, tracks.audio, source.method)
-                speedControl.applyTo(playback)
-                playback.player.volume = sleepCountdown.volume
-                playback.onSoftwareDecodeTooSlow = rescue::onSoftwareTooSlow
-                playback.onConnectionsRefused = refused@{
-                    playing.parallelLoading = false
-                    if (stalls.isMeasuring) return@refused
-                    applicationScope.launch { parallelLoading.set(playing.session.server, enabled = false) }
-                    notices.show(PlayerNotice.CONNECTIONS_REFUSED, NoticeBoard.LONG_NOTICE_MS)
-                }
-            }
-
-            override fun onStarted(playback: KoiPlayback) {
-                offers.start()
-                mediaSession.player = playback.player
-            }
-
-            /** 记下播放中发现的事（见 [PlaybackRecords]）、字幕有没有降级。 */
-            override fun onDisposing(playback: KoiPlayback) {
-                frameSteps.reset()
-                mediaSession.player = null
-                stage.readyForCurrentItem?.let { ready ->
-                    playing?.let {
-                        records.keep(it, ready.recorded, playback.fontSubstitutions(), playback.measuredLoudness)
-                    }
-                }
-                if (playback.diagnostics.snapshot().subtitleStruggled()) {
-                    problems.report(PlaybackIssueKind.SUBTITLE_DEGRADED)
-                }
-            }
-        },
+        PlayerSetup(
+            stage, live, tracks, speedControl, sleepCountdown, rescue, offers, mediaSession, frameSteps, records,
+            problems,
+            startsPaused = soundLossPause::startsPaused,
+            onConnectionsRefused = ::onConnectionsRefused,
+        ),
     )
 
     private val loader: ItemLoader = ItemLoader(
@@ -708,7 +668,7 @@ class PlayerViewModel @AssistedInject constructor(
         val ready = stage.ready ?: return
         val session = playing?.session ?: return
         stage.update { it.copy(queuedPrevious = queue.hasPrevious, queuedNext = queue.hasNext) }
-        mediaSession.show(ready.item, seekSeconds.value, queue)
+        mediaSession.show(ready.item, settings.value.seekSeconds, queue)
         nextItemPreparer.watch(session)
         reporting.progress()
     }
@@ -746,6 +706,14 @@ class PlayerViewModel @AssistedInject constructor(
     override fun playPreviousEpisode() = switcher.previous()
 
     override fun playSeasonEpisode(episode: MediaItem) = ending.playEpisode(episode)
+
+    /** 服务器不让同时用几个连接：这台服务器以后都不用了，测网速时碰上的不算。 */
+    private fun onConnectionsRefused(playing: PlayingItem) {
+        playing.parallelLoading = false
+        if (stalls.isMeasuring) return
+        applicationScope.launch { parallelLoading.set(playing.session.server, enabled = false) }
+        notices.show(PlayerNotice.CONNECTIONS_REFUSED, NoticeBoard.LONG_NOTICE_MS)
+    }
 
     private fun onDisplaySettled(result: FrameRateSwitch?) {
         playPause.show()

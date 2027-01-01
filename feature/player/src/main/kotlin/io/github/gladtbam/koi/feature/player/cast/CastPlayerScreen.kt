@@ -30,7 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import io.github.gladtbam.koi.core.data.PlaybackSettings
-import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.designsystem.onPointerActivity
 import io.github.gladtbam.koi.core.designsystem.pointerTap
@@ -66,6 +65,7 @@ import io.github.gladtbam.koi.feature.player.VideoLayer
 import io.github.gladtbam.koi.feature.player.VideoLook
 import io.github.gladtbam.koi.feature.player.VideoViews
 import io.github.gladtbam.koi.feature.player.keyFeedbackText
+import io.github.gladtbam.koi.feature.player.rememberKeyBindings
 import io.github.gladtbam.koi.feature.player.showsNoAudioNotice
 import io.github.gladtbam.koi.feature.player.subtitleVariant
 import io.github.gladtbam.koi.feature.player.toInput
@@ -147,11 +147,7 @@ private fun CastContent(
     // 每次按键加一，用来重新计算收起控制栏的时间
     var interactions by remember { mutableIntStateOf(0) }
 
-    val simple = LocalInterfaceEffects.current.simple
-    val bindings = remember(settings.remoteKeyBindings, settings.remoteLongPressBindings, simple) {
-        RemoteKeyBindings.resolveAll(settings.remoteKeyBindings, settings.remoteLongPressBindings)
-            .let { if (simple) it.simple() else it }
-    }
+    val bindings = rememberKeyBindings(settings, LocalInterfaceEffects.current.simple)
     val currentState by rememberUpdatedState(state)
     val currentBindings by rememberUpdatedState(bindings)
     val currentSeekSeconds by rememberUpdatedState(settings.seekSeconds)

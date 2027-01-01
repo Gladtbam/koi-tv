@@ -1,30 +1,12 @@
 package io.github.gladtbam.koi.feature.player
 
 import androidx.annotation.OptIn
-import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,87 +15,26 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.tv.material3.IconButton
-import androidx.tv.material3.IconButtonDefaults
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
-import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.icons.KoiIcon
-import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.SeekSeconds
-import io.github.gladtbam.koi.core.model.SegmentType
-import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
-import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.TitleLogo
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
-import io.github.gladtbam.koi.core.ui.loopItem
-import io.github.gladtbam.koi.core.ui.loopsAround
-import io.github.gladtbam.koi.core.ui.notSpoken
-import io.github.gladtbam.koi.core.ui.positionText
-import io.github.gladtbam.koi.core.ui.screenWidth
-import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.unlessDisabled
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
-
-/** 控制栏显示时每隔多久刷新一次进度；收起后不刷新。 */
-internal const val PROGRESS_TICK_MS = 500L
-
-private val PREVIEW_WIDTH = 240.dp
-private val PREVIEW_GAP = 12.dp
-
-/**
- * 上下渐隐在屏幕边缘的不透明度，和往里多延伸的距离。
- * 遮罩只压暗一点，不挡画面；亮画面上的字靠 [osdStyle] 的阴影看清。
- */
-internal const val EDGE_ALPHA = 0.55f
-internal val FADE_EXTRA = 40.dp
-
-private val BUTTON_SIZE = 48.dp
-internal val PLAY_BUTTON_SIZE = 56.dp
-internal val BUTTON_GAP = 12.dp
-private const val ICON_SCALE = 0.55f
-
-/** 箭头中间的数字和图标大小的比例，以及往下挪多少。 */
-private const val NUMBER_SCALE = 0.36f
-private const val NUMBER_OFFSET = 0.04f
-
-/** 按钮排成一行放不下时（界面调大了）一起缩小的比例，见 [osdButtonScale]。 */
-private val LocalOsdButtonScale = compositionLocalOf { 1f }
 
 /**
  * 控制栏：顶部是标题和时钟，底部是进度条、时间和按钮；上下两块从屏幕边缘向里渐隐，不再是两条整块的色带。
@@ -209,71 +130,21 @@ internal fun PlayerControls(
                         trickplay = state.trickplay,
                         loadThumbnail = loadThumbnail,
                     )
-                    val canGoPrevious = item.canGoPrevious || state.queuedPrevious
-                    val canGoNext = item.canGoNext || state.queuedNext
-                    val buttonCount =
-                        (if (simple) SIMPLE_FIXED_BUTTONS else OSD_FIXED_BUTTONS) + (if (canGoPrevious) 1 else 0) +
-                            (if (canGoNext) 1 else 0) +
-                            (if (state.qualityOptions.size > 1) 1 else 0) + (if (state.chapters.isNotEmpty()) 1 else 0)
-                    val buttonScale = osdButtonScale(screenWidth() - KoiDimens.SafeAreaHorizontal * 2, buttonCount)
-                    // 按钮名字不占高度，按钮按中线对齐，大小不同也在一条线上
-                    CompositionLocalProvider(LocalOsdButtonScale provides buttonScale) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                // 从下面回来时回到原来那个按钮；focusRestorer 要配 focusGroup 才生效
-                                .focusRequester(buttonsFocus)
-                                .loopsAround()
-                                .focusRestorer(playFocus)
-                                .focusGroup()
-                                .onPreviewKeyEvent { event ->
-                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown &&
-                                        rows.isNotEmpty()
-                                    ) {
-                                        onRowChange(rows.first())
-                                        true
-                                    } else {
-                                        false
-                                    }
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP * buttonScale),
-                        ) {
-                            if (canGoPrevious) {
-                                val label = when {
-                                    (item.part?.number ?: 1) > 1 -> R.string.player_previous_part
-                                    state.queuedPrevious -> R.string.player_previous_item
-                                    else -> R.string.player_previous_episode
-                                }
-                                OsdButton(KoiIcons.SkipPrevious, stringResource(label), onPreviousEpisode)
-                            }
-                            TransportButtons(
-                                state.wantsToPlay,
-                                seekSeconds,
-                                playFocus,
-                                onSeekBy,
-                                onTogglePlay,
-                                onStop.takeUnless { simple },
-                            )
-                            if (canGoNext) {
-                                val label = when {
-                                    item.part?.let { it.number < it.count } == true -> R.string.player_next_part
-                                    state.queuedNext -> R.string.player_next_item
-                                    else -> R.string.player_next_episode
-                                }
-                                OsdButton(KoiIcons.SkipNext, stringResource(label), onNextEpisode)
-                            }
-                            if (!simple) {
-                                Spacer(modifier = Modifier.weight(1f))
-                                PanelButtons(
-                                    state,
-                                    onOpenPanel,
-                                    onOpenInfo,
-                                    onOpenChapters = { onRowChange(OsdRow.CHAPTERS) },
-                                )
-                            }
-                        }
-                    }
+                    OsdButtonRow(
+                        state = state,
+                        seekSeconds = seekSeconds,
+                        playFocus = playFocus,
+                        rowFocus = buttonsFocus,
+                        below = rows.firstOrNull(),
+                        onRowChange = onRowChange,
+                        onTogglePlay = onTogglePlay,
+                        onStop = onStop,
+                        onSeekBy = onSeekBy,
+                        onPreviousEpisode = onPreviousEpisode,
+                        onNextEpisode = onNextEpisode,
+                        onOpenPanel = onOpenPanel,
+                        onOpenInfo = onOpenInfo,
+                    )
                 },
             )
             OsdRows(
@@ -302,222 +173,4 @@ internal fun PlayerControls(
             below.place(0, constraints.maxHeight - scroll)
         }
     }
-}
-
-/**
- * 从里向屏幕边缘的渐隐：靠里的一小段很快变暗，靠近边缘的大半段都够暗，亮画面上字和进度条也看得清。
- * [edgeAtTop] 为 true 时最暗的一边在上面。
- */
-internal fun edgeFade(scrim: Color, edgeAtTop: Boolean): Array<Pair<Float, Color>> {
-    val stops = listOf(0f to 0f, 0.5f to EDGE_ALPHA * 0.6f, 1f to EDGE_ALPHA)
-    val ordered = if (edgeAtTop) stops.map { (at, alpha) -> 1f - at to alpha }.reversed() else stops
-    return ordered.map { (at, alpha) -> at to scrim.copy(alpha = alpha) }.toTypedArray()
-}
-
-/** 一直都有的按钮：后退、播放暂停、停止、前进，字幕、音轨、画面比例、速度、睡眠定时、跳到指定时间、播放信息、更多。 */
-private const val OSD_FIXED_BUTTONS = 12
-
-/** 简洁界面里一直都有的：后退、播放暂停、前进。 */
-private const val SIMPLE_FIXED_BUTTONS = 3
-
-/** [count] 个按钮和它们之间的间隔排进 [available] 要缩小到几成，放得下时不变。左右两组中间也算一个间隔。 */
-internal fun osdButtonScale(available: Dp, count: Int): Float {
-    val needed = BUTTON_SIZE * count + (PLAY_BUTTON_SIZE - BUTTON_SIZE) + BUTTON_GAP * count
-    return (available / needed).coerceAtMost(1f)
-}
-
-/** 只有图标的按钮，获得焦点时换成填充图标。 */
-@Composable
-internal fun OsdButton(
-    icon: KoiIcons,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    size: Dp = BUTTON_SIZE,
-    /** 写在图标中间的数，后退和前进的箭头用。 */
-    number: Int? = null,
-) = OsdButton(label, onClick, modifier, size) { iconSize, focused ->
-    KoiIcon(icon = icon, contentDescription = null, filled = focused, modifier = Modifier.size(iconSize))
-    if (number != null) {
-        // 箭头那个圆的圆心比图标的中心低一点
-        IconNumber(
-            number.toString(),
-            fontSize = iconSize * NUMBER_SCALE,
-            modifier = Modifier.offset(y = iconSize * NUMBER_OFFSET),
-        )
-    }
-}
-
-/**
- * 控制栏上的按钮，获得焦点时在下面显示 [label]。名字不占宽度也不占高度，按钮之间的距离和对齐都不受影响。
- * [content] 的参数是图标的大小和有没有焦点。
- */
-@Composable
-internal fun OsdButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    size: Dp = BUTTON_SIZE,
-    content: @Composable (iconSize: Dp, focused: Boolean) -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    val scaledSize = size * LocalOsdButtonScale.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
-        IconButton(
-            onClick = onClick,
-            colors = IconButtonDefaults.colors(
-                containerColor = KoiTheme.colors.osdButton,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-            modifier = Modifier
-                .size(scaledSize)
-                .loopItem()
-                .spokenAs(label)
-                .onFocusChanged { focused = it.isFocused },
-        ) {
-            content(scaledSize * ICON_SCALE, focused)
-        }
-        Text(
-            text = label,
-            style = osdStyle(MaterialTheme.typography.labelMedium),
-            maxLines = 1,
-            modifier = Modifier
-                .notSpoken()
-                .zeroSizeBelow()
-                .padding(top = 6.dp)
-                .alpha(if (focused) 1f else 0f),
-        )
-    }
-}
-
-/** 按钮上当图标用的数字，大小跟着图标走，不受系统字号影响。 */
-@Composable
-internal fun IconNumber(text: String, fontSize: Dp, modifier: Modifier = Modifier) {
-    val scaled = with(LocalDensity.current) { fontSize.toSp() }
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontSize = scaled,
-            lineHeight = scaled,
-            letterSpacing = 0.sp,
-            fontWeight = FontWeight.Bold,
-        ),
-        maxLines = 1,
-        softWrap = false,
-        modifier = modifier.notSpoken(),
-    )
-}
-
-/** 按内容的实际大小画在自己位置的下方、水平居中，但对外报告大小为 0，不占布局。 */
-private fun Modifier.zeroSizeBelow(): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(
-        constraints
-            .copy(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = Constraints.Infinity),
-    )
-    layout(0, 0) { placeable.place(-placeable.width / 2, 0) }
-}
-
-/** 把 [content] 放在下一个兄弟控件的正上方、水平方向对着 [fraction] 处，不越出左右两边。自己不占高度。 */
-@Composable
-internal fun AboveAnchor(fraction: Float, content: @Composable () -> Unit) {
-    val gap = with(LocalDensity.current) { PREVIEW_GAP.roundToPx() }
-    Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
-        val placeable = measurables.firstOrNull()?.measure(Constraints(maxWidth = constraints.maxWidth))
-        layout(constraints.maxWidth, 0) {
-            placeable ?: return@layout
-            val x = (fraction * constraints.maxWidth - placeable.width / 2f).roundToInt()
-                .coerceIn(0, (constraints.maxWidth - placeable.width).coerceAtLeast(0))
-            placeable.place(x, -placeable.height - gap)
-        }
-    }
-}
-
-/**
- * 拖动预览：有缩略图时显示缩略图；没有时退而显示所在章节的图片（只是章节开头的画面），
- * 都没有就只有时间和章节名。
- */
-@Composable
-internal fun ScrubPreview(
-    positionMillis: Long,
-    chapters: List<Chapter>,
-    trickplay: TrickplayInfo?,
-    loadThumbnail: suspend (Int) -> ImageBitmap?,
-) {
-    val chapter = Chapters.at(chapters, positionMillis)
-    val chapterName = chapter?.name?.takeUnless(Chapters::isGeneric)
-    val chapterImage = chapter?.image?.takeIf { trickplay == null }
-    Column(
-        modifier = Modifier
-            .then(
-                if (trickplay != null || chapterImage != null) {
-                    Modifier.width(PREVIEW_WIDTH)
-                } else {
-                    Modifier.widthIn(max = PREVIEW_WIDTH)
-                },
-            )
-            .background(KoiTheme.colors.playerPanel, MaterialTheme.shapes.small)
-            .padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (trickplay != null) {
-            val index = TrickplayGrid.thumbnailIndex(trickplay, positionMillis)
-            var thumbnail by remember(trickplay) { mutableStateOf<ImageBitmap?>(null) }
-            // 换到别的缩略图时取消还没取完的那张；新的取到之前先显示旧的
-            LaunchedEffect(index) { loadThumbnail(index)?.let { thumbnail = it } }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(trickplay.width.toFloat() / trickplay.height)
-                    .background(KoiTheme.colors.videoBackground),
-            ) {
-                thumbnail?.let {
-                    Image(
-                        bitmap = it,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-        } else if (chapterImage != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .background(KoiTheme.colors.videoBackground),
-            ) {
-                NetworkImage(chapterImage, Modifier.fillMaxSize())
-            }
-        }
-        Text(text = positionText(positionMillis), style = MaterialTheme.typography.titleSmall)
-        chapterName?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** 跳过按钮上的字，比如“跳过片头”。 */
-@StringRes
-internal fun SegmentType.skipLabelRes(): Int = when (this) {
-    SegmentType.INTRO -> R.string.player_skip_intro
-    SegmentType.OUTRO -> R.string.player_skip_outro
-    SegmentType.RECAP -> R.string.player_skip_recap
-    SegmentType.PREVIEW -> R.string.player_skip_preview
-    SegmentType.COMMERCIAL -> R.string.player_skip_commercial
-}
-
-@StringRes
-internal fun SegmentType.skippedLabelRes(): Int = when (this) {
-    SegmentType.INTRO -> R.string.player_skipped_intro
-    SegmentType.OUTRO -> R.string.player_skipped_outro
-    SegmentType.RECAP -> R.string.player_skipped_recap
-    SegmentType.PREVIEW -> R.string.player_skipped_preview
-    SegmentType.COMMERCIAL -> R.string.player_skipped_commercial
 }

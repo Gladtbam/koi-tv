@@ -14,11 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -38,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import io.github.gladtbam.koi.core.data.KeyBindings
+import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.designsystem.onPointerActivity
@@ -46,29 +45,23 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
-import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.rememberTitleLogo
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 
 /** 按键换字幕、音轨或调字幕时间后，提示显示多久。 */
 internal const val KEY_FEEDBACK_MS = 2_500L
-
-/** 逐帧看时缓冲超过这么久才转圈。 */
-private const val FRAME_STEP_SPINNER_DELAY_MS = 1_000L
 
 @Composable
 fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val remoteMessage by viewModel.remoteMessage.collectAsStateWithLifecycle()
-    val allKeyBindings by viewModel.keyBindings.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val simple = LocalInterfaceEffects.current.simple
-    val keyBindings = remember(allKeyBindings, simple) { if (simple) allKeyBindings.simple() else allKeyBindings }
-    val seekSeconds by viewModel.seekSeconds.collectAsStateWithLifecycle()
+    val keyBindings = rememberKeyBindings(settings, simple)
     val subtitlePage by viewModel.subtitlePageState.collectAsStateWithLifecycle()
     val screenshots by viewModel.screenshotsState.collectAsStateWithLifecycle()
     val locked by viewModel.childLock.active.collectAsStateWithLifecycle()
@@ -123,7 +116,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
                             playback = it,
                             actions = viewModel,
                             keyBindings = keyBindings,
-                            seekSeconds = seekSeconds,
+                            seekSeconds = settings.seekSeconds,
                             keyFeedback = keyFeedback,
                             onKeyFeedback = { make ->
                                 keyFeedbackSerial++
@@ -160,6 +153,14 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
         }
     }
 }
+
+/** 设置里给播放页的按键定的操作；简洁界面里只用一部分。投屏的播放页也用它。 */
+@Composable
+internal fun rememberKeyBindings(settings: PlaybackSettings, simple: Boolean): KeyBindings =
+    remember(settings.remoteKeyBindings, settings.remoteLongPressBindings, simple) {
+        RemoteKeyBindings.resolveAll(settings.remoteKeyBindings, settings.remoteLongPressBindings)
+            .let { if (simple) it.simple() else it }
+    }
 
 /** 盖在画面上的一切：控制栏、面板、提示，还有按键。 */
 @Composable
@@ -353,88 +354,6 @@ internal fun KeyEvent.toInput(): KeyInput? {
     if (type != KeyEventType.KeyDown && type != KeyEventType.KeyUp) return null
     val event = nativeKeyEvent
     return KeyInput(event.keyCode, down = type == KeyEventType.KeyDown, event.repeatCount, event.isCanceled)
-}
-
-/** 过一会儿没按键就收起控制栏；拖动停下来后跳过去；暂停久了显示片名和简介。[interactions] 每次按键都变。 */
-@Composable
-private fun HideOverlays(
-    state: PlayerUiState.Ready,
-    overlays: PlayerOverlays,
-    scrubber: Scrubber,
-    interactions: Int,
-    groupWaiting: Boolean,
-) {
-    // 服务器说这个账号不能转码时没有画质可选了，开着的画质面板也收起
-    LaunchedEffect(state.canPickQuality) {
-        if (!state.canPickQuality && overlays.panel == SidePanel.Quality) overlays.panel = null
-    }
-    HideControls(state, overlays, scrubber, interactions)
-    val screenReaderOn = isScreenReaderOn()
-    // 开着面板、在选章节或剧集、在拖动进度时不打扰；读屏开着时也不收起控制栏，念到一半焦点会被拿走
-    val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && overlays.panel == null &&
-        !overlays.info && !overlays.keyHelp && !overlays.frameStep && !overlays.locked && overlays.row == null &&
-        scrubber.target == null
-    LaunchedEffect(idlePaused, interactions) {
-        overlays.pauseInfo = false
-        if (idlePaused) {
-            delay(PAUSE_INFO_DELAY_MS)
-            overlays.controls = false
-            overlays.pauseInfo = true
-        }
-    }
-    LaunchedEffect(overlays.controls) {
-        if (!overlays.controls) overlays.row = null
-    }
-}
-
-/** 第一次播放时，画面出来后先停下来显示按键说明；没按键、从手机或耳机接着播放时也收起。 */
-@Composable
-private fun ShowKeyHelp(
-    state: PlayerUiState.Ready,
-    actions: PlayerActions,
-    overlays: PlayerOverlays,
-    keys: PlayerKeys,
-) {
-    val currentState by rememberUpdatedState(state)
-    LaunchedEffect(Unit) {
-        snapshotFlow { currentState.isPlaying && !currentState.isBuffering }.first { it }
-        if (!actions.keyHelp.open()) return@LaunchedEffect
-        overlays.keyHelp = true
-        overlays.controls = false
-        snapshotFlow { currentState.isPlaying }.first { !it }
-        snapshotFlow { currentState.isPlaying }.first { it }
-        keys.closeKeyHelp()
-    }
-}
-
-/** 接着播放了（手机、耳机上也能按）、打开了控制栏或者出错时，不再逐帧看；不逐帧看了就让播放器跟到画面上这一帧。 */
-@Composable
-private fun CloseFrameStep(state: PlayerUiState.Ready, actions: PlayerActions, overlays: PlayerOverlays) {
-    val currentState by rememberUpdatedState(state)
-    LaunchedEffect(overlays.frameStep) {
-        if (!overlays.frameStep) {
-            actions.frames.close()
-            return@LaunchedEffect
-        }
-        // 刚开始时，暂停还没反映到界面状态上
-        snapshotFlow { currentState.wantsToPlay }.first { !it }
-        snapshotFlow { currentState.wantsToPlay || currentState.error != null || overlays.takesFocus }.first { it }
-        overlays.frameStep = false
-    }
-}
-
-/** 要不要显示缓冲的转圈。逐帧后退要跳转，每一步都会缓冲一小会儿，等久了才显示。 */
-@Composable
-private fun showsBuffering(isBuffering: Boolean, frameStep: Boolean): Boolean {
-    if (!frameStep) return isBuffering
-    val waitedLong by produceState(false, isBuffering) {
-        value = false
-        if (isBuffering) {
-            delay(FRAME_STEP_SPINNER_DELAY_MS)
-            value = true
-        }
-    }
-    return waitedLong
 }
 
 /** 播放页最后一次能播时的状态。只在重组时读写，不用通知界面。 */

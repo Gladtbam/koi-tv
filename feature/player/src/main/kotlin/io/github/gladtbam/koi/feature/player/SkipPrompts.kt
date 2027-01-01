@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenTime
@@ -185,3 +187,22 @@ private fun promptText(
 
 /** 差多少秒，写到一位小数，不带正负号。 */
 private fun tenths(millis: Long): String = "%.1f".format(Locale.getDefault(), abs(millis) / 1_000f)
+
+/** 跳过按钮上的字，比如“跳过片头”。 */
+@StringRes
+internal fun SegmentType.skipLabelRes(): Int = when (this) {
+    SegmentType.INTRO -> R.string.player_skip_intro
+    SegmentType.OUTRO -> R.string.player_skip_outro
+    SegmentType.RECAP -> R.string.player_skip_recap
+    SegmentType.PREVIEW -> R.string.player_skip_preview
+    SegmentType.COMMERCIAL -> R.string.player_skip_commercial
+}
+
+@StringRes
+internal fun SegmentType.skippedLabelRes(): Int = when (this) {
+    SegmentType.INTRO -> R.string.player_skipped_intro
+    SegmentType.OUTRO -> R.string.player_skipped_outro
+    SegmentType.RECAP -> R.string.player_skipped_recap
+    SegmentType.PREVIEW -> R.string.player_skipped_preview
+    SegmentType.COMMERCIAL -> R.string.player_skipped_commercial
+}
