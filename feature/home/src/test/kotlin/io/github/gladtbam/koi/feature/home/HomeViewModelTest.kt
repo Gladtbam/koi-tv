@@ -210,6 +210,7 @@ class HomeViewModelTest {
         viewModel().rows()
         assertEquals(setOf("old", "box", "folder"), service.browsed.map { it.first }.toSet())
         assertEquals(listOf("folder"), service.browsedFoldersFirst)
+        assertEquals("新加的电影不能藏在老合集里", setOf<Boolean?>(false), service.browsedGrouping)
         assertEquals(listOf("old"), service.browsedReversed)
     }
 

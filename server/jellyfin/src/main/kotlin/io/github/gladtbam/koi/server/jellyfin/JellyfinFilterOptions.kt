@@ -68,7 +68,8 @@ internal class JellyfinFilterOptions(clients: JellyfinClients) : JellyfinLibrary
 
     /**
      * 标签要一个媒体库一个媒体库地问：不说是哪个库，服务器什么也不给。一个问完再问下一个：服务器要看整个库，
-     * 一起问的话，又忙又占满连接，别的请求都得等。
+     * 一起问的话，又忙又占满连接，别的请求都得等。有的库没读出来时最后再问一次，还不行就用别的库的，
+     * 不然一个坏了的库就让标签都搜不到。
      */
     private suspend fun tags(session: Session, libraryId: String?, kind: BrowseKind): ServerResult<List<String>> {
         val libraries = if (libraryId != null) {
@@ -80,12 +81,18 @@ internal class JellyfinFilterOptions(clients: JellyfinClients) : JellyfinLibrary
             }
         }
         val tags = LinkedHashSet<String>()
-        for ((id, listed) in libraries) {
+        var failure: ServerResult.Failure? = null
+
+        /** 返回没读出来的。 */
+        suspend fun read(asked: List<Pair<String, BrowseKind>>) = asked.filter { (id, listed) ->
             when (val values = filterValues(session, id, listed)) {
-                is ServerResult.Failure -> return values
-                is ServerResult.Success -> tags += values.value.tags.orEmpty()
+                is ServerResult.Failure -> true.also { failure = values }
+                is ServerResult.Success -> false.also { tags += values.value.tags.orEmpty() }
             }
         }
+        val failed = read(libraries)
+        // 一个也没读出来，多半是连不上，不用再问
+        if (failed.size < libraries.size) read(failed) else failure?.let { return it }
         return ServerResult.Success(tags.toList())
     }
 

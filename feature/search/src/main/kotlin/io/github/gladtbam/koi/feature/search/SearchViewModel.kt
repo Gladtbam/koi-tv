@@ -142,6 +142,7 @@ class SearchViewModel @AssistedInject constructor(
 
     /** 重新搜现在输入框里的词。[byUser] 为 false 时是重新连上后自己搜的，词可能只打了一半，不记进历史。 */
     fun retry(byUser: Boolean = true) {
+        facets.retryFailed()
         submitted.tryEmit(Request(typed.value, force = true, record = byUser))
     }
 

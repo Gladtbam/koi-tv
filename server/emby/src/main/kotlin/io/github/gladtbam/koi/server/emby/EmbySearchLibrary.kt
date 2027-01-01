@@ -76,6 +76,8 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
                     "ParentId" to libraryId,
                     "IncludeItemTypes" to "Movie,Series,Video,MusicVideo,BoxSet",
                     "Recursive" to true,
+                    // 服务器设了把电影归进合集时，也要列出电影本身
+                    "GroupItemsIntoCollections" to false,
                     "SortBy" to "SortName",
                     "EnableImages" to false,
                     "EnableUserData" to false,

@@ -81,6 +81,8 @@ internal class JellyfinSearchLibrary(clients: JellyfinClients) :
                     "parentId" to libraryId,
                     "includeItemTypes" to SEARCH_NAME_TYPES,
                     "recursive" to true,
+                    // 服务器设了把电影归进合集时，也要列出电影本身
+                    "collapseBoxSetItems" to false,
                     "sortBy" to listOf(ItemSortBy.SORT_NAME),
                 ),
             )

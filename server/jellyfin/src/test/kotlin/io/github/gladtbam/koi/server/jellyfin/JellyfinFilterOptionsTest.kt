@@ -7,6 +7,8 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,14 +53,20 @@ class JellyfinFilterOptionsTest {
     }
 
     @Test
-    fun `标签一个媒体库一个媒体库地问，混合的库也问；有一个没读到就算失败`() = runBlocking {
-        val asked = mutableListOf<String>()
-        var broken = ""
+    fun `标签一个媒体库一个媒体库地问，混合的库也问；有的没读到时用别的库的，都没读到才算失败`() = runBlocking {
+        val asked = Collections.synchronizedList(mutableListOf<String>())
+        val asking = AtomicInteger()
+        var most = 0
+        var broken = 0..0
         val api = FakeJellyfinApi { path ->
             asked += path
+            most = maxOf(most, asking.incrementAndGet())
+            Thread.sleep(20)
+            asking.decrementAndGet()
             when (path) {
                 "/UserViews" -> views("movies" to 1, "tvshows" to 2, "music" to 3, null to 4)
-                "/Items/Filters" -> if (broken == "filters") "<html>" else """{"Tags":["标签 ${asked.size}","共有"]}"""
+                "/Items/Filters" ->
+                    if (asked.size in broken) "<html>" else """{"Tags":["标签 ${asked.size}","共有"]}"""
                 else -> ""
             }
         }
@@ -67,8 +75,19 @@ class JellyfinFilterOptionsTest {
         val names = (tags() as ServerResult.Success).value.map { it.name }
         assertEquals(listOf("标签 2", "共有", "标签 3", "标签 4"), names)
         assertEquals(listOf("/UserViews", "/Items/Filters", "/Items/Filters", "/Items/Filters"), asked)
-        broken = "filters"
+        assertEquals("同时问了几个", 1, most)
+
+        asked.clear()
+        broken = 2..3
+        val retried = (tags() as ServerResult.Success).value.map { it.name }
+        assertEquals("没读到的最后再问一次", listOf("标签 4", "共有", "标签 5", "标签 6"), retried)
+        asked.clear()
+        broken = 3..5
+        assertEquals("一直读不到的不算", listOf("标签 2", "共有", "标签 6"), (tags() as ServerResult.Success).value.map { it.name })
+        asked.clear()
+        broken = 2..4
         assertTrue(tags() is ServerResult.Failure)
+        assertEquals("连不上时不再问", 4, asked.size)
     }
 
     private fun views(vararg types: Pair<String?, Int>) = types.joinToString(

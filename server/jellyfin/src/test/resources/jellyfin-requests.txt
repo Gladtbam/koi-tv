@@ -187,10 +187,10 @@ searchPeople
 GET /Persons enableImageTypes=Primary&enableImages=true&enableUserData=false&imageTypeLimit=1&limit=20&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
 
 searchNames
-GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&recursive=true&sortBy=SortName&userId=00000000-0000-0000-0000-000000000099
+GET /Items collapseBoxSetItems=false&enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&recursive=true&sortBy=SortName&userId=00000000-0000-0000-0000-000000000099
 
 searchNames 一个媒体库
-GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&userId=00000000-0000-0000-0000-000000000099
+GET /Items collapseBoxSetItems=false&enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&userId=00000000-0000-0000-0000-000000000099
 
 searchFacets GENRE
 GET /Genres enableImages=false&enableTotalRecordCount=false&includeItemTypes=Movie&includeItemTypes=Series&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099

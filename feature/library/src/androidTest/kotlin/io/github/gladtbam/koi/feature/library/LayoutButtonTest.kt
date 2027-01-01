@@ -33,6 +33,7 @@ class LayoutButtonTest {
                 layout = view.layout,
                 landscape = landscape,
                 grouped = (view.groupCollections == true).takeIf { canGroup },
+                groupingChosen = view.groupCollections != null,
                 onChange = { view = it(view) },
                 modifier = Modifier.focusRequester(focus),
             )

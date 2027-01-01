@@ -58,6 +58,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 
     val people = mutableMapOf<String, List<Person>>()
     var peopleFailure: ServerError? = null
+    var peopleAfterMillis = 0L
     val peopleRequests = mutableListOf<Pair<String, String>>()
 
     var names: List<SearchName> = emptyList()
@@ -73,8 +74,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         return ServerResult.Success(names)
     }
 
-    /** 类型、制作公司和标签；为 null 时读取失败，每一种过 [facetsAfterMillis] 才读到。 */
+    /** 类型、制作公司和标签；为 null 时读取失败，错误是 [facetsFailure]；每一种过 [facetsAfterMillis] 才读到。 */
     var facets: List<TitleFacet>? = emptyList()
+    var facetsFailure = ServerError.NO_RESPONSE
     var facetsAfterMillis = 0L
     val facetRequests = mutableListOf<Triple<TitleFacet.Kind, String?, BrowseKind>>()
 
@@ -87,7 +89,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         facetRequests += Triple(type, libraryId, kind)
         delay(facetsAfterMillis)
         return facets?.let { all -> ServerResult.Success(all.filter { it.kind == type }) }
-            ?: ServerResult.Failure(ServerError.UNREACHABLE)
+            ?: ServerResult.Failure(facetsFailure)
     }
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
@@ -97,6 +99,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 
     override suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>> {
         peopleRequests += session.key to query
+        delay(peopleAfterMillis)
         peopleFailure?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(people[query].orEmpty())
     }

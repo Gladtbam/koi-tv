@@ -31,10 +31,9 @@ internal class LibraryListing(
         grouping(),
     )
 
-    /** 不说的话服务器按它自己的设置合；按文件夹看时列的是文件夹里的每一部，不能合。 */
+    /** 不说的话服务器按它自己的设置合；看同一类的、按文件夹看时列的是里面的每一部，不能合。 */
     private fun LibraryView.grouping(): Boolean? = when {
-        facet != null -> null
-        foldersFirst(inFolders) -> false
-        else -> groupCollections.takeIf { canGroup(kind) }
+        facet != null || foldersFirst(inFolders) -> false
+        else -> groupCollections.takeIf { it == false || canGroup(kind) }
     }
 }

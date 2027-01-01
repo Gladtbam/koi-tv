@@ -27,7 +27,7 @@ internal class AccountSearch(
     private val libraryId: String? = null,
 ) {
     private val names = AccountTable(scope) { session ->
-        (libraryService.searchNames(session, libraryId) as? ServerResult.Success)?.let { indexBuilder.build(it.value) }
+        libraryService.searchNames(session, libraryId).mapSuccess { indexBuilder.build(it) }
     }
 
     /**

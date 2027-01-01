@@ -457,6 +457,40 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `别的服务器上搜到了，就不再等这个账号的名单`() = runTest {
+        others.sessions = listOf(emby)
+        service.resultsBySession[emby.key] = mapOf(("虫师" to SearchCategory.MOVIES) to listOf(item("b")))
+        service.facetsAfterMillis = 10_000
+        val viewModel = viewModel()
+
+        viewModel.submit("虫师")
+        advanceTimeBy(4_400)
+        runCurrent()
+        assertEquals(SearchContent.Loading, viewModel.uiState.value.content)
+        advanceTimeBy(200)
+        runCurrent()
+
+        assertEquals(SearchContent.NoResults, viewModel.uiState.value.content)
+        assertEquals(1, viewModel.uiState.value.others.size)
+    }
+
+    @Test
+    fun `别的服务器上先搜到了，这个账号的人物慢一些也会列出来`() = runTest {
+        others.sessions = listOf(emby)
+        service.resultsBySession[emby.key] = mapOf(("某人" to SearchCategory.MOVIES) to listOf(item("b")))
+        service.people["某人"] = listOf(Person("p1", "某人", image = null))
+        service.peopleAfterMillis = 3_000
+        val viewModel = viewModel()
+
+        viewModel.submit("某人")
+        advanceTimeBy(3_100)
+        runCurrent()
+
+        assertEquals("某人", (viewModel.uiState.value.content as SearchContent.Results).people.single().name)
+        assertEquals(1, viewModel.uiState.value.others.size)
+    }
+
+    @Test
     fun `别的服务器还没搜完时标记了某一项，不打断它，照样记进历史`() = runTest {
         others.sessions = listOf(emby)
         others.readyAfterMillis = 3_000
@@ -567,6 +601,12 @@ class SearchViewModelTest {
         assertEquals(emptyList<String>(), viewModel.facets())
         service.facetRequests.clear()
 
+        // 服务器刚刚没有回应，一分钟里不再读，没搜到时也不用等
+        viewModel.submit("nothing")
+        runCurrent()
+        assertEquals(emptyList<Any>(), service.facetRequests)
+        advanceTimeBy(60_001)
+
         service.facets = listOf(suspense, TitleFacet(TitleFacet.Kind.TAG, "Suspenseful", "Suspenseful"))
         service.facetsAfterMillis = 1_000
         viewModel.submit("Suspense")
@@ -580,6 +620,42 @@ class SearchViewModelTest {
         runCurrent()
         assertEquals(listOf("Suspense", "Suspenseful"), viewModel.facets())
         assertEquals("读过的不再读", asked(null, BrowseKind.ALL_TITLES), service.facetRequests)
+    }
+
+    @Test
+    fun `打开搜索页时还没连上网，连上以后再搜或者重试，名单就重新读`() = runTest {
+        service.facets = null
+        service.facetsFailure = ServerError.HOST_NOT_FOUND
+        val viewModel = viewModel()
+        runCurrent()
+        service.facets = listOf(suspense)
+        viewModel.submit("Suspense")
+        runCurrent()
+        assertEquals(listOf("Suspense"), viewModel.facets())
+
+        service.facets = null
+        service.facetsFailure = ServerError.NO_RESPONSE
+        val waiting = viewModel()
+        runCurrent()
+        service.facets = listOf(suspense)
+        waiting.onQueryChange("Suspense")
+        waiting.retry()
+        runCurrent()
+        assertEquals("等不到回应的，重试时也重新读", listOf("Suspense"), waiting.facets())
+    }
+
+    @Test
+    fun `人物搜得慢时，别的都没搜到就等它，不先说没有`() = runTest {
+        service.people["某人"] = listOf(Person("p1", "某人", image = null))
+        service.peopleAfterMillis = 4_000
+        val viewModel = viewModel()
+        viewModel.submit("某人")
+        advanceTimeBy(3_900)
+        runCurrent()
+        assertEquals(SearchContent.Loading, viewModel.uiState.value.content)
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals("某人", (viewModel.uiState.value.content as SearchContent.Results).people.single().name)
     }
 
     @Test

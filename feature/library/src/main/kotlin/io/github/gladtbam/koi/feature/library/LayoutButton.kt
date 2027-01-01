@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.library
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +18,7 @@ import io.github.gladtbam.koi.core.ui.SwitchListItem
 
 /**
  * 标题栏上的“布局”按钮：写着现在的布局，按下从右侧选。[landscape] 是家庭视频这类本来就用横图的库，没有海报可选。
- * [grouped] 是同一合集的电影现在合没合成一张；不能合的库为 null，没有这个开关。
+ * [grouped] 是同一合集的电影现在合没合成一张；不能合的库为 null，没有这个开关。[groupingChosen] 是用户选过，不是照服务器的。
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -25,6 +26,7 @@ internal fun LayoutButton(
     layout: LibraryLayout,
     landscape: Boolean,
     grouped: Boolean?,
+    groupingChosen: Boolean,
     onChange: ((LibraryView) -> LibraryView) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -56,7 +58,12 @@ internal fun LayoutButton(
                         checked = grouped,
                         onClick = { onChange { it.copy(groupCollections = !grouped) } },
                         headlineContent = { Text(stringResource(R.string.library_group_collections)) },
-                        supportingContent = { Text(stringResource(R.string.library_group_collections_detail)) },
+                        supportingContent = {
+                            Column {
+                                Text(stringResource(R.string.library_group_collections_detail))
+                                if (!groupingChosen) Text(stringResource(R.string.library_group_collections_default))
+                            }
+                        },
                     )
                 }
             }

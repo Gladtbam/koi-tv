@@ -35,7 +35,8 @@
     <string name="library_layout_list">列表</string>
     <string name="library_layout_list_detail">一行一部，带年份、评分和简介</string>
     <string name="library_group_collections">同一合集的电影合成一张</string>
-    <string name="library_group_collections_detail">按下后进入合集，再选里面的电影。没选过时按服务器的设置。</string>
+    <string name="library_group_collections_detail">按下后进入合集，再选里面的电影。</string>
+    <string name="library_group_collections_default">还没选过，现在按服务器的设置。</string>
     <string name="library_search">搜索</string>
 
     <!-- 筛选 -->

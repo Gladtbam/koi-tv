@@ -208,6 +208,7 @@ class LibraryViewModelTest {
         val viewModel = viewModel(BrowseKind.TV_SHOWS, opened = row)
         assertEquals(LibraryView(row.sort, row.filter, groupCollections = false), viewModel.uiState.value.view)
         assertEquals(row.sort to row.filter, service.requests.last().let { it.sort to it.filter })
+        assertEquals("服务器可能把剧集也归进合集", false, service.requests.last().groupCollections)
         viewModel.selectSort(BrowseSort.NAME)
         assertEquals(before, views)
     }

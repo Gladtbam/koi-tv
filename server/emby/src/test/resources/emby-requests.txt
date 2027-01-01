@@ -188,10 +188,10 @@ searchPeople
 GET /emby/Persons EnableImageTypes=Primary&EnableUserData=false&ImageTypeLimit=1&Limit=20&SearchTerm=小书痴 & 1&UserId=99
 
 searchNames
-GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&IncludeItemTypes=Movie,Series,Video,MusicVideo,BoxSet&Recursive=true&SortBy=SortName
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&GroupItemsIntoCollections=false&IncludeItemTypes=Movie,Series,Video,MusicVideo,BoxSet&Recursive=true&SortBy=SortName
 
 searchNames 一个媒体库
-GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&IncludeItemTypes=Movie,Series,Video,MusicVideo,BoxSet&ParentId=1&Recursive=true&SortBy=SortName
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&GroupItemsIntoCollections=false&IncludeItemTypes=Movie,Series,Video,MusicVideo,BoxSet&ParentId=1&Recursive=true&SortBy=SortName
 
 searchFacets GENRE
 GET /emby/Genres EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Movie,Series&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99

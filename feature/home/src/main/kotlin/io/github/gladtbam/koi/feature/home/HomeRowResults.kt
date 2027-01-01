@@ -11,14 +11,22 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 
-/** 自己加的行 [row] 里的前 [limit] 项。 */
+/** 自己加的行 [row] 里的前 [limit] 项。不把合集合成一张，服务器设了也不合：老合集里新加的电影会排到后面去。 */
 internal suspend fun MediaLibraryService.itemsOf(
     session: Session,
     row: CustomHomeRow,
     limit: Int,
 ): ServerResult<ItemPage> = browse(
     session,
-    BrowseQuery(row.parentId, row.kind, row.sort, row.filter, row.reversed, foldersFirst = row.inFolders),
+    BrowseQuery(
+        row.parentId,
+        row.kind,
+        row.sort,
+        row.filter,
+        row.reversed,
+        foldersFirst = row.inFolders,
+        groupCollections = false,
+    ),
     0,
     limit,
 )

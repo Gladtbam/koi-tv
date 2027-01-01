@@ -145,6 +145,7 @@ internal fun LibraryHeader(
                 layout = uiState.view.layout,
                 landscape = landscape,
                 grouped = uiState.grouped.takeIf { canGroup },
+                groupingChosen = uiState.view.groupCollections != null,
                 onChange = actions.onChangeView,
                 modifier = Modifier.staysInView().restorableFocus(memory = focusMemory, key = "layout"),
             )

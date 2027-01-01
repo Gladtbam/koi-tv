@@ -2,14 +2,15 @@ package io.github.gladtbam.koi.feature.search
 
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaLibraryService
-import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /**
  * 按名字和拼音找类型、制作公司和标签。服务器没有搜它们的接口，所以把名字都读来，由 Koi 自己找；一般几百个。
- * 三份名单各读各的，没读到的下次搜索时再读；一份读完再读下一份：服务器可能要很久，不能占着连接让别的请求等。
+ * 三份名单各读各的，没读到的再搜时重新读；一份读完再读下一份：服务器可能要很久，不能占着连接让别的请求等。
  *
  * [libraryId] 不为 null 时只找这个媒体库里的，[kind] 是它列的是什么；不是电影库或剧集库就没有这些。
  */
@@ -21,9 +22,8 @@ internal class FacetSearch(
     private val kind: BrowseKind,
 ) {
     private val tables = TitleFacet.Kind.entries.map { type ->
-        AccountTable(scope) { session ->
-            (libraryService.searchFacets(session, type, libraryId, kind) as? ServerResult.Success)
-                ?.let { indexBuilder.buildFacets(it.value) }
+        AccountTable(scope, TIMEOUT_RETRY_MS) { session ->
+            libraryService.searchFacets(session, type, libraryId, kind).mapSuccess { indexBuilder.buildFacets(it) }
         }
     }
 
@@ -32,23 +32,31 @@ internal class FacetSearch(
         if (kind in KINDS) tables.forEach { it.of(session) }
     }
 
-    suspend fun find(session: Session, query: String): List<TitleFacet> =
-        if (searches(query)) match(query, tables.map { it.of(session) }) else emptyList()
+    /** 没读到的名单，下次搜时重新读。 */
+    fun retryFailed() = tables.forEach { it.retryFailed() }
 
-    /** 只在已经读到的名单里找。 */
-    fun findLoaded(session: Session, query: String): List<TitleFacet> =
-        if (searches(query)) match(query, tables.map { it.loaded(session) }) else emptyList()
-
-    private fun searches(query: String) = kind in KINDS && FacetMatch.accepts(query)
+    /** 找到的。有的名单还要等时先给已经读到的里面有的，都读完再给一次全的。 */
+    fun find(session: Session, query: String): Flow<List<TitleFacet>> = flow {
+        if (kind !in KINDS || !FacetMatch.accepts(query)) return@flow
+        val lists = mutableListOf<List<IndexedFacet>>()
+        for (table in tables) {
+            if (lists.isNotEmpty() && table.loaded(session) == null) emit(match(query, lists))
+            table.of(session)?.let(lists::add)
+        }
+        emit(match(query, lists))
+    }
 
     /** 标签常把类型又写一遍，重名的只列前面的。 */
-    private fun match(query: String, lists: List<List<IndexedFacet>?>): List<TitleFacet> {
-        val all = lists.flatMap { it.orEmpty() }.distinctBy { it.facet.name.lowercase() }
+    private fun match(query: String, lists: List<List<IndexedFacet>>): List<TitleFacet> {
+        val all = lists.flatten().distinctBy { it.facet.name.lowercase() }
         return FacetMatch.find(all, query, AccountSearch.LIMIT)
     }
 
     private companion object {
         val KINDS = setOf(BrowseKind.ALL_TITLES, BrowseKind.MOVIES, BrowseKind.TV_SHOWS)
+
+        /** 服务器忙得没有回应时，每次搜索都再读的话更忙，没搜到时还要一次次地等。 */
+        const val TIMEOUT_RETRY_MS = 60_000L
     }
 }
 

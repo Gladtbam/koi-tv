@@ -2,18 +2,16 @@ package io.github.gladtbam.koi.feature.search
 
 import io.github.gladtbam.koi.core.data.OtherAccounts
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.Session
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
+import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -61,8 +59,8 @@ internal class SearchRun(
         val session = sessionRepository.activeSession.first() ?: return
         coroutineScope {
             launch { searchOthers(session, query) }
-            val matchingPeople = async { if (otherAccounts == null) emptyList() else accounts.people(session, query) }
-            val matchingFacets = async { facets.find(session, query) }
+            val extras = MutableStateFlow(Extras())
+            val searching = launch { searchExtras(session, query, extras) }
             val found = accounts.search(session, query)
             if (found.failure == ServerError.SESSION_EXPIRED) {
                 sessionRepository.expire(session)
@@ -70,18 +68,22 @@ internal class SearchRun(
                 return@coroutineScope
             }
             // 只是多出来的两行，不为它们一直等。之后再补上会把别的服务器的结果往下推
-            withTimeoutOrNull(EXTRAS_WAIT_MS) { joinAll(matchingPeople, matchingFacets) }
-            val people = matchingPeople.soFar { emptyList() }
-            // 别的都没搜到时，不能名单还没读完就说没有：要找的可能正是一个类型。读完的那几份里有了就不再等
-            if (found.rows.isEmpty() && found.failure == null && people.isEmpty()) {
+            withTimeoutOrNull(EXTRAS_WAIT_MS) { extras.first { it.isDone } }
+            // 别的都没搜到时，不能人物还没搜完、名单还没读完就说没有：要找的可能正是一个类型。有一样搜到了就不再等
+            if (found.rows.isEmpty() && found.failure == null) {
                 withTimeoutOrNull(NOTHING_WAIT_MS) {
-                    while (!matchingFacets.isCompleted && facets.findLoaded(session, query).isEmpty()) delay(LOOK_MS)
+                    combine(extras, uiState) { more, state -> more.isEnough || state.others.isNotEmpty() }.first { it }
+                }
+                // 别的服务器上有了，要等这个账号的搜完才显示，就再等一小会儿
+                if (uiState.value.others.isNotEmpty()) {
+                    withTimeoutOrNull(OTHERS_WAIT_MS) { extras.first { it.isEnough } }
                 }
             }
-            val extras = matchingFacets.soFar { facets.findLoaded(session, query) }
+            searching.cancel()
+            val (people, facets) = extras.value
             val content = when {
-                found.rows.isNotEmpty() || people.isNotEmpty() || extras.isNotEmpty() ->
-                    SearchContent.Results(found.rows, people, extras)
+                found.rows.isNotEmpty() || people.isNotEmpty() || facets.isNotEmpty() ->
+                    SearchContent.Results(found.rows, people, facets)
                 found.failure != null -> SearchContent.Error(found.failure)
                 else -> SearchContent.NoResults
             }
@@ -102,17 +104,35 @@ internal class SearchRun(
         }
     }
 
-    /** 找到的；还没找完就不等了，用 [otherwise]。 */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun <T> Deferred<List<T>>.soFar(otherwise: () -> List<T>): List<T> =
-        if (isCompleted) getCompleted() else otherwise().also { cancel() }
+    /** 当前账号上的人物和类型，到现在找到的。 */
+    private data class Extras(
+        val people: List<Person> = emptyList(),
+        val facets: List<TitleFacet> = emptyList(),
+        val isDone: Boolean = false,
+    ) {
+        /** 有一样搜到了，或者都搜完了。 */
+        val isEnough: Boolean get() = isDone || people.isNotEmpty() || facets.isNotEmpty()
+    }
+
+    private suspend fun searchExtras(session: Session, query: String, extras: MutableStateFlow<Extras>) {
+        coroutineScope {
+            launch { facets.find(session, query).collect { found -> extras.update { it.copy(facets = found) } } }
+            if (otherAccounts != null) {
+                val people = accounts.people(session, query)
+                extras.update { it.copy(people = people) }
+            }
+        }
+        extras.update { it.copy(isDone = true) }
+    }
 
     private companion object {
         /** 别的都搜好了还没搜到演职人员和类型时，再等这么久。平时一两百毫秒就有，第一次找类型要等名单。 */
         const val EXTRAS_WAIT_MS = 1_500L
 
-        /** 什么都没搜到、名单还没读完时，最多再等这么久。 */
+        /** 什么都没搜到、人物和名单还没好时，最多再等这么久。 */
         const val NOTHING_WAIT_MS = 15_000L
-        const val LOOK_MS = 250L
+
+        /** 这时别的服务器上已经搜到了，只再等这么久。 */
+        const val OTHERS_WAIT_MS = 3_000L
     }
 }
