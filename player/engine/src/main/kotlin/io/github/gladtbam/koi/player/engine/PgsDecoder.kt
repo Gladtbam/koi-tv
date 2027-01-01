@@ -2,17 +2,6 @@ package io.github.gladtbam.koi.player.engine
 
 import kotlin.math.roundToInt
 
-/** PGS 里要显示的一张图片：放在 [planeWidth]×[planeHeight] 的画布的哪里，[pixels] 是每个点的颜色，没有预乘透明度。 */
-internal class PgsImage(
-    val x: Int,
-    val y: Int,
-    val width: Int,
-    val height: Int,
-    val planeWidth: Int,
-    val planeHeight: Int,
-    val pixels: IntArray,
-)
-
 /**
  * 解码 PGS 字幕的一组组画面（display set），数据是 Matroska 里的写法：一段接一段，每段是类型 1 字节、长度 2 字节、内容。
  *
@@ -30,12 +19,22 @@ internal class PgsDecoder {
         var filled = 0
     }
 
+    /** [given] 是给出过的颜色：给的是透明时，也不能当作没给。 */
+    private class Palette {
+        val colors = IntArray(COLORS)
+        val given = BooleanArray(COLORS)
+    }
+
     private class Placed(val picture: Int, val x: Int, val y: Int, val crop: Crop?)
 
     private class Crop(val x: Int, val y: Int, val width: Int, val height: Int)
 
     private val pictures = HashMap<Int, Picture>()
-    private val palettes = HashMap<Int, IntArray>()
+    private val palettes = HashMap<Int, Palette>()
+
+    /** 从一段的中间读起时差的，见 [fillFrom]。自己读到的在后面，以自己的为准。 */
+    private var earlierPictures: Map<Int, Picture> = emptyMap()
+    private var earlierPalettes: Map<Int, Palette> = emptyMap()
     private var planeWidth = 0
     private var planeHeight = 0
     private var palette = 0
@@ -53,18 +52,16 @@ internal class PgsDecoder {
     private fun clear() {
         pictures.clear()
         palettes.clear()
+        earlierPictures = emptyMap()
+        earlierPalettes = emptyMap()
         placed = emptyList()
     }
 
-    /** 从一段的中间读起时，差的图片和调色板从 [earlier] 里补上，它读的是前面那几组。 */
+    /** 从一段的中间读起时，差的图片和调色板从 [earlier] 里补上，它读的是前面那几组。它每多读一组都要再补一次。 */
     fun fillFrom(earlier: PgsDecoder) {
         if (complete) return
-        earlier.pictures.forEach { (id, picture) -> pictures.putIfAbsent(id, picture) }
-        earlier.palettes.forEach { (id, colors) ->
-            val filled = colors.copyOf()
-            palettes[id]?.forEachIndexed { entry, color -> if (color != 0) filled[entry] = color }
-            palettes[id] = filled
-        }
+        earlierPictures = HashMap(earlier.pictures)
+        earlierPalettes = HashMap(earlier.palettes)
     }
 
     /**
@@ -121,11 +118,13 @@ internal class PgsDecoder {
     /** 一个调色板。同一个编号再给时只换给出的几个颜色。 */
     private fun readPalette(data: ByteArray, at: Int, size: Int) {
         if (size < PALETTE_HEADER) return
-        val colors = palettes.getOrPut(data.u8(at)) { IntArray(COLORS) }
+        val target = palettes.getOrPut(data.u8(at), ::Palette)
         // 先后没有规定，画布多大这时可能还不知道，以标清为界按已经知道的算
         val hd = planeHeight == 0 || planeHeight > SD_HEIGHT
         for (entry in at + PALETTE_HEADER..at + size - COLOR_BYTES step COLOR_BYTES) {
-            colors[data.u8(entry)] = color(
+            val index = data.u8(entry)
+            target.given[index] = true
+            target.colors[index] = color(
                 luma = data.u8(entry + 1),
                 cr = data.u8(entry + 2),
                 cb = data.u8(entry + 3),
@@ -170,8 +169,8 @@ internal class PgsDecoder {
     }
 
     private fun render(placed: Placed): PgsImage? {
-        val picture = pictures[placed.picture] ?: return null
-        val colors = palettes[palette] ?: return null
+        val picture = pictures[placed.picture] ?: earlierPictures[placed.picture] ?: return null
+        val colors = colors(palette) ?: return null
         // 没收全的不画，画出来也是半截
         if (planeWidth == 0 || planeHeight == 0 || picture.filled < picture.data.size) return null
         val pixels = pixels(picture, colors)
@@ -185,6 +184,13 @@ internal class PgsDecoder {
             pixels.copyInto(cropped, row * width, from, from + width)
         }
         return image(placed, width, height, cropped)
+    }
+
+    private fun colors(id: Int): IntArray? {
+        val own = palettes[id]
+        val earlier = earlierPalettes[id]
+        if (own == null || earlier == null) return (own ?: earlier)?.colors
+        return IntArray(COLORS) { if (own.given[it]) own.colors[it] else earlier.colors[it] }
     }
 
     private fun image(placed: Placed, width: Int, height: Int, pixels: IntArray) =
@@ -233,10 +239,13 @@ internal class PgsDecoder {
         /** 一组画面的开头这么多字节，[continuesEarlier] 看这些就够了。 */
         const val START_BYTES = 14
 
-        /** 以 [start] 开头的这一组画面要接着前面几组才画得出来：不是一段的开头，又有图片要放。 */
-        fun continuesEarlier(start: ByteArray): Boolean = start.size >= START_BYTES &&
+        /**
+         * 以 [start] 开头的这一组画面接着前面几组：不是一段的开头。要显示的（[shown]）正好是清屏的那组时，
+         * 用不着前面的；路过的清屏不一样，清掉的只是画面，它前面给过的图片后面还能用。
+         */
+        fun continuesEarlier(start: ByteArray, shown: Boolean): Boolean = start.size >= START_BYTES &&
             start.u8(0) == SEGMENT_COMPOSITION && start.u16(1) >= COMPOSITION_HEADER &&
-            !start.u8(SEGMENT_HEADER + 7).startsEpoch && start.u8(SEGMENT_HEADER + 10) > 0
+            !start.u8(SEGMENT_HEADER + 7).startsEpoch && (!shown || start.u8(SEGMENT_HEADER + 10) > 0)
 
         private val Int.startsEpoch: Boolean get() = this and (EPOCH_START or ACQUISITION_POINT) != 0
 

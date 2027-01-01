@@ -430,6 +430,8 @@ class SyncPlayTest {
     @Test
     fun `在组里时断线又连上，马上问服务器自己还在不在`() = runTest {
         val syncPlay = connected()
+        val toPlayer = mutableListOf<GroupPlayerEvent>()
+        backgroundScope.launch { syncPlay.playerEvents().collect { toPlayer += it } }
         // 第一次连上时不在组里，不用问
         service.events.emit(SyncPlayEvent.Connected)
         runCurrent()
@@ -443,9 +445,11 @@ class SyncPlayTest {
         service.events.emit(SyncPlayEvent.Connected)
         runCurrent()
         assertEquals(before + 1, service.pings)
+        assertEquals(emptyList<GroupPlayerEvent>(), toPlayer)
         service.pingError = null
         advanceTimeBy(SyncPlay.MEMBERSHIP_RETRY_MS + 1)
         assertEquals(before + 2, service.pings)
+        assertEquals(listOf(GroupPlayerEvent.Reconnected), toPlayer)
         // 组没有了，服务器回“不在任何组里”
         service.events.emit(SyncPlayEvent.Left)
         runCurrent()
@@ -453,18 +457,13 @@ class SyncPlayTest {
     }
 
     @Test
-    fun `组没有理会播放和跳转时，告诉播放页自己来`() = runTest {
+    fun `知道播放和跳转有没有送到`() = runTest {
         val syncPlay = connected()
+        assertFalse("不在组里", syncPlay.unpause().await())
         join()
-        val failed = mutableListOf<String>()
-        syncPlay.unpause { failed += "播放" }
-        runCurrent()
-        assertEquals(emptyList<String>(), failed)
-
+        assertTrue(syncPlay.unpause().await())
         service.playbackError = ServerError.UNREACHABLE
-        syncPlay.unpause { failed += "播放" }
-        syncPlay.seek(5_000) { failed += "跳转" }
-        runCurrent()
-        assertEquals(listOf("播放", "跳转"), failed)
+        assertFalse(syncPlay.unpause().await())
+        assertFalse(syncPlay.seek(5_000).await())
     }
 }

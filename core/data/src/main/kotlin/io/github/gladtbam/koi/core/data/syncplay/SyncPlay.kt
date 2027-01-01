@@ -13,17 +13,19 @@ import io.github.gladtbam.koi.core.model.SyncPlayCommand
 import io.github.gladtbam.koi.core.model.SyncPlayEvent
 import io.github.gladtbam.koi.core.model.SyncPlayGroup
 import io.github.gladtbam.koi.core.model.SyncPlayQueue
-import io.github.gladtbam.koi.core.model.SyncPlayQueueItem
 import io.github.gladtbam.koi.core.model.SyncPlayQueueReason
 import io.github.gladtbam.koi.core.model.SyncPlayService
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -42,38 +44,6 @@ import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** 这台设备在不在一起看的组里。 */
-sealed interface SyncPlayState {
-    data object Off : SyncPlayState
-
-    /** 在组 [group] 里。[queue] 是组的播放列表，还没开始播时为 null。 */
-    data class InGroup(val group: SyncPlayGroup, val queue: SyncPlayQueue? = null) : SyncPlayState
-}
-
-/** 要提示给用户的事。 */
-sealed interface SyncPlayNotice {
-    data class Joined(val groupName: String) : SyncPlayNotice
-
-    data object Left : SyncPlayNotice
-
-    data class UserJoined(val userName: String) : SyncPlayNotice
-
-    data class UserLeft(val userName: String) : SyncPlayNotice
-
-    data object GroupGone : SyncPlayNotice
-
-    data object LibraryAccessDenied : SyncPlayNotice
-}
-
-/** 交给播放页的事：换成播放列表里的一项，或者在某个时间播放、暂停、跳转、停止。 */
-sealed interface GroupPlayerEvent {
-    /** [toNext] 是往后换了一项，不是往回换、另外选了一集。 */
-    data class Load(val item: SyncPlayQueueItem, val startPositionMillis: Long, val toNext: Boolean = false) :
-        GroupPlayerEvent
-
-    data class Command(val command: SyncPlayCommand) : GroupPlayerEvent
-}
 
 /**
  * 一起看（Jellyfin 的 SyncPlay）。和手机遥控一样，Koi 在前台、有登录的账号时接收服务器的消息；
@@ -209,12 +179,15 @@ class SyncPlay internal constructor(
 
     /**
      * 断线后重新连上了，自己还当作在组里：服务器重启过的话，组已经没有了，播放、跳转都没人理。报一次延迟，
-     * 不在组里时服务器会回 [SyncPlayEvent.Left]。服务器刚起来时还答不上来，过一会儿再报。
+     * 不在组里时服务器会回 [SyncPlayEvent.Left]。服务器刚起来时还答不上来，过一会儿再报。报到了就让播放页重新跟上。
      */
     private suspend fun confirmMembership(current: Session) {
         repeat(MEMBERSHIP_TRIES) {
             if (_state.value !is SyncPlayState.InGroup) return
-            if (service.ping(current, clock.pingMillis) is ServerResult.Success) return
+            if (service.ping(current, clock.pingMillis) is ServerResult.Success) {
+                if (attachedPlayers.value > 0) toPlayer.tryEmit(GroupPlayerEvent.Reconnected)
+                return
+            }
             delay(MEMBERSHIP_RETRY_MS)
         }
     }
@@ -388,11 +361,9 @@ class SyncPlay internal constructor(
 
     fun pause() = send { service.pause(it) }
 
-    /** [onFailed] 在没送到、服务器不答应时调用：组反正不会动，由播放页自己播放。不一定在主线程上。 */
-    fun unpause(onFailed: () -> Unit = {}) = send(onFailed) { service.unpause(it) }
+    fun unpause() = send { service.unpause(it) }
 
-    /** [onFailed] 同 [unpause]。 */
-    fun seek(positionMillis: Long, onFailed: () -> Unit = {}) = send(onFailed) { service.seek(it, positionMillis) }
+    fun seek(positionMillis: Long) = send { service.seek(it, positionMillis) }
 
     /** 播放列表里有下一项时让组换到下一项，返回 true。 */
     fun next(): Boolean {
@@ -420,15 +391,13 @@ class SyncPlay internal constructor(
     /** 播放页开始跟着组播放时为 false；退出播放页、还留在组里时为 true，组不用等这台设备。 */
     fun setIgnoreWait(ignore: Boolean) = send { service.setIgnoreWait(it, ignore) }
 
-    private fun send(onFailed: () -> Unit = {}, request: suspend (Session) -> ServerResult<Unit>) {
-        if (_state.value !is SyncPlayState.InGroup) return
-        val current = session ?: return
-        scope.launch {
+    /** 结果是 true 表示送到了，服务器也答应；false 时组反正不会动。 */
+    private fun send(request: suspend (Session) -> ServerResult<Unit>): Deferred<Boolean> {
+        val current = session?.takeIf { _state.value is SyncPlayState.InGroup } ?: return CompletableDeferred(false)
+        return scope.async {
             val result = request(current)
-            if (result is ServerResult.Failure) {
-                log("一起看的请求失败：${result.error}")
-                onFailed()
-            }
+            if (result is ServerResult.Failure) log("一起看的请求失败：${result.error}")
+            result is ServerResult.Success
         }
     }
 

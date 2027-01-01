@@ -28,27 +28,26 @@ internal class LineBlock(
     /** [block] 里从第几个字节起是字幕的内容。 */
     private val dataStart: Int,
 ) {
-    /** 是图形字幕里的一组画面，而且要接着前面几组才画得出来，见 [PgsDecoder.continuesEarlier]。 */
-    val continuesEarlier: Boolean
-        get() {
-            if (dataStart >= block.size) return false
-            val start = ByteArray(PgsDecoder.START_BYTES)
-            // 常常用 zlib 压缩着，见 [KoiMatroskaExtractor]
-            if (block[dataStart] == ZLIB) {
-                val inflater = Inflater()
-                try {
-                    inflater.setInput(block, dataStart, block.size - dataStart)
-                    inflater.inflate(start)
-                } catch (_: DataFormatException) {
-                    return false
-                } finally {
-                    inflater.end()
-                }
-            } else {
-                block.copyInto(start, 0, dataStart, minOf(block.size, dataStart + start.size))
+    /** 是图形字幕里的一组画面，而且接着前面几组，见 [PgsDecoder.continuesEarlier]。 */
+    fun continuesEarlier(shown: Boolean): Boolean {
+        if (dataStart >= block.size) return false
+        val start = ByteArray(PgsDecoder.START_BYTES)
+        // 常常用 zlib 压缩着，见 [KoiMatroskaExtractor]
+        if (block[dataStart] == ZLIB) {
+            val inflater = Inflater()
+            try {
+                inflater.setInput(block, dataStart, block.size - dataStart)
+                inflater.inflate(start)
+            } catch (_: DataFormatException) {
+                return false
+            } finally {
+                inflater.end()
             }
-            return PgsDecoder.continuesEarlier(start)
+        } else {
+            block.copyInto(start, 0, dataStart, minOf(block.size, dataStart + start.size))
         }
+        return PgsDecoder.continuesEarlier(start, shown)
+    }
 
     private companion object {
         const val ZLIB: Byte = 0x78

@@ -84,12 +84,14 @@ internal class BufferStorage(
     override fun close() {
         if (closed) return
         closed = true
-        try {
-            synchronized(writer) { writer.close() }
-            synchronized(reader) { reader.close() }
-        } finally {
-            if (removable) TemporaryFiles.delete(file)
+        for (open in listOf(writer, reader)) {
+            try {
+                synchronized(open) { open.close() }
+            } catch (_: IOException) {
+                // U 盘已经拔掉了。存的都是临时的，没有要保住的
+            }
         }
+        if (removable) TemporaryFiles.delete(file)
     }
 
     companion object {

@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
 import android.os.SystemClock
-import androidx.media3.common.C
 import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.data.syncplay.GroupPlayerEvent
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
@@ -13,6 +12,7 @@ import io.github.gladtbam.koi.core.model.SyncPlayGroupState
 import io.github.gladtbam.koi.core.model.SyncPlayQueueItem
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,18 +52,19 @@ internal class GroupFollower(
 
     /** 下一次加载时要跟着的一项（组让换一项时先记下）。 */
     private var pendingItem: SyncPlayQueueItem? = null
-    private var lastCommand: SyncPlayCommand? = null
     private var commandJob: Job? = null
-    private var bufferingJob: Job? = null
     private var endedJob: Job? = null
 
     /** 播放器下次缓冲好时告诉组“准备好了”：刚加载、换了播放方式、组让跳转之后。 */
     private var awaitingReady = false
-    private var reportedBuffering = false
+    private val stall = GroupStall(syncPlay, scope, player)
+
+    /** 用户和组每动一次加一：知道没送到的时候，后来又动过的就不管了。 */
+    private var actions = 0
 
     /** 放不了，告诉过组不用等这台设备。 */
     private var gaveUp = false
-    private val catchUp = GroupCatchUp()
+    private val progress = GroupProgress(syncPlay.clock, elapsedRealtime)
 
     override val following: Boolean get() = item != null && syncPlay.state.value is SyncPlayState.InGroup
 
@@ -78,7 +79,8 @@ internal class GroupFollower(
         scope.launch {
             while (isActive) {
                 delay(GroupSync.DRIFT_CHECK_INTERVAL_MS)
-                correctDrift()
+                // 卡住过、还不知道组有没有在等时先不动
+                if (following && !stall.isReported) player()?.let(progress::correct)
             }
         }
         return scope.launch { syncPlay.playerEvents().collect(::onEvent) }
@@ -95,11 +97,10 @@ internal class GroupFollower(
             ?: ((syncPlay.state.value as? SyncPlayState.InGroup)?.queue?.current?.takeIf { it.itemId == itemId })
         pendingItem = null
         commandJob?.cancel()
-        bufferingJob?.cancel()
+        stall.reset()
         endedJob?.cancel()
-        lastCommand = null
-        catchUp.reset()
-        reportedBuffering = false
+        actions++
+        progress.reset()
         gaveUp = false
         val wasFollowing = following
         item = groupItem
@@ -131,39 +132,25 @@ internal class GroupFollower(
     fun onReady() {
         val current = item ?: return
         if (!following || isScreenBlank()) return
-        bufferingJob?.cancel()
-        if (awaitingReady || reportedBuffering) {
-            val stalled = reportedBuffering && !awaitingReady
-            awaitingReady = false
-            reportedBuffering = false
-            val p = player() ?: return
-            val position = p.currentPosition
-            if (stalled && p.playWhenReady) continueFrom(position, current)
-            syncPlay.ready(current.playlistItemId, position, isPlaying = p.playWhenReady)
+        if (awaitingReady) {
+            stall.reset()
+            return reportReady(current)
+        }
+        stall.end { p, groupWaited ->
+            if (groupWaited && p.playWhenReady) progress.continueFrom(p.currentPosition, current)
+            reportReady(current)
         }
     }
 
-    /**
-     * 卡住时告诉过组，大家停下来等。缓冲好后这台设备自己接着播，服务器让其他人等它播到他们停下的地方，再一起继续，
-     * 不会另外给它发指令：组的进度从这里重新算起。还按卡住之前的算，就会跳到所有人前面去。
-     * 服务器没有等、组已经先走了的话，会马上发来新的指令。
-     */
-    private fun continueFrom(position: Long, item: SyncPlayQueueItem) {
-        val now = syncPlay.clock.serverNow()
-        lastCommand = SyncPlayCommand(SyncPlayCommandType.UNPAUSE, now, now, position, item.playlistItemId)
-        catchUp.started(elapsedRealtime())
+    private fun reportReady(current: SyncPlayQueueItem) {
+        awaitingReady = false
+        val p = player() ?: return
+        syncPlay.ready(current.playlistItemId, p.currentPosition, isPlaying = p.playWhenReady)
     }
 
     fun onBuffering() {
         val current = item ?: return
-        if (!following || awaitingReady || bufferingJob?.isActive == true) return
-        bufferingJob = scope.launch {
-            delay(GroupSync.BUFFERING_REPORT_DELAY_MS)
-            val p = player() ?: return@launch
-            if (p.playbackState != Player.STATE_BUFFERING) return@launch
-            reportedBuffering = true
-            syncPlay.buffering(current.playlistItemId, p.currentPosition, isPlaying = p.playWhenReady)
-        }
+        if (following && !awaitingReady) stall.begin(current.playlistItemId)
     }
 
     /** 退出播放页时还在组里：组不用再等这台设备。 */
@@ -175,7 +162,7 @@ internal class GroupFollower(
 
     override fun play(): Boolean {
         if (!following) return false
-        syncPlay.unpause(onFailed = { scope.launch { player()?.play() } })
+        unlessDelivered(syncPlay.unpause()) { it.play() }
         return true
     }
 
@@ -183,14 +170,27 @@ internal class GroupFollower(
     override fun pause(): Boolean {
         if (!following) return false
         player()?.pause()
-        syncPlay.pause()
+        unlessDelivered(syncPlay.pause()) {}
         return true
     }
 
     override fun seekTo(positionMillis: Long): Boolean {
         if (!following) return false
-        syncPlay.seek(positionMillis, onFailed = { scope.launch { player()?.seekTo(positionMillis) } })
+        unlessDelivered(syncPlay.seek(positionMillis)) { it.seekTo(positionMillis) }
         return true
+    }
+
+    /**
+     * 组没有收到 [request]，不会有人动：只在这台电视上 [act]，也不再按组的进度纠正，不然马上又被拉回去。
+     * 组下次有指令时再跟上。
+     */
+    private fun unlessDelivered(request: Deferred<Boolean>, act: (Player) -> Unit) {
+        val action = ++actions
+        scope.launch {
+            if (request.await() || action != actions) return@launch
+            progress.reset()
+            player()?.let(act)
+        }
     }
 
     override fun next(): Boolean? = if (following) syncPlay.next() else null
@@ -232,7 +232,18 @@ internal class GroupFollower(
                 )
             }
             is GroupPlayerEvent.Command -> apply(event.command)
+            GroupPlayerEvent.Reconnected -> askAgain()
         }
+    }
+
+    /**
+     * 断线期间组暂停、跳转过的话，指令没收到：再说一次准备好了，服务器会把组现在的状态发来。
+     * 这期间用户在这台电视上自己动过的（见 [unlessDelivered]）不问，免得又被拉回去。
+     */
+    private fun askAgain() {
+        val current = item ?: return
+        if (!following || gaveUp || awaitingReady || stall.isReported || !progress.isKnown) return
+        if (player()?.playbackState == Player.STATE_READY) reportReady(current)
     }
 
     private fun apply(command: SyncPlayCommand) {
@@ -240,8 +251,9 @@ internal class GroupFollower(
         if (command.type != SyncPlayCommandType.STOP && command.playlistItemId != item?.playlistItemId) return
         val p = player() ?: return
         // 重发的同一条：还没到时间就等原来那次，过了时间就照样再执行一遍，纠正本地状态
-        if (GroupSync.isDuplicate(command, lastCommand) && syncPlay.clock.millisUntil(command.at) > 0) return
-        lastCommand = command
+        if (progress.isSame(command) && syncPlay.clock.millisUntil(command.at) > 0) return
+        actions++
+        progress.follow(command)
         commandJob?.cancel()
         when (command.type) {
             SyncPlayCommandType.UNPAUSE -> {
@@ -256,7 +268,6 @@ internal class GroupFollower(
                         player()?.play()
                     }
                 }
-                catchUp.started(elapsedRealtime())
             }
             SyncPlayCommandType.PAUSE -> {
                 p.pause()
@@ -276,24 +287,12 @@ internal class GroupFollower(
         }
     }
 
-    /** 播放中和组差得多时跳过去追上；跳转引起的短暂缓冲不告诉组。 */
-    private fun correctDrift() {
-        val command = lastCommand ?: return
-        if (!following || command.type != SyncPlayCommandType.UNPAUSE) return
-        val p = player() ?: return
-        if (!p.isPlaying || p.playbackState != Player.STATE_READY) return
-        val expected = GroupSync.expectedPosition(command, -syncPlay.clock.millisUntil(command.at))
-        val duration = p.duration.takeIf { it != C.TIME_UNSET }
-        catchUp.target(expected, p.currentPosition, duration, elapsedRealtime())?.let(p::seekTo)
-    }
-
     private fun stopFollowing() {
         item = null
         pendingItem = null
-        lastCommand = null
+        progress.reset()
         commandJob?.cancel()
-        bufferingJob?.cancel()
+        stall.reset()
         awaitingReady = false
-        reportedBuffering = false
     }
 }

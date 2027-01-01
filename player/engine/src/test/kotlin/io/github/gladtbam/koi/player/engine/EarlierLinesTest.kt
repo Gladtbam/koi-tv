@@ -242,6 +242,8 @@ class EarlierLinesTest {
                 sample(200, set(0x80, 1)),
                 sample(300, set(0, 1)),
                 sample(400, set(0, 1)),
+                sample(500, set(0, 0)),
+                sample(600, set(0, 1)),
             )
             val (file, offset) = file(sets.reduce(ByteArray::plus))
             fun shownAt(seconds: Double): List<Int> {
@@ -260,7 +262,9 @@ class EarlierLinesTest {
                 lines.onRestarted(position)
                 return generateSequence(lines::take).map { it.block[1] * 256 + (it.block[2].toInt() and 0xFF) }.toList()
             }
-            assertEquals(listOf(200, 300, 400), shownAt(12.0))
+            // 中间清过屏，前面给过的图片还能用
+            assertEquals(listOf(200, 300, 400, 500, 600), shownAt(12.0))
+            assertEquals(listOf(200, 300, 400), shownAt(10.45))
             assertEquals(listOf(200, 300), shownAt(10.35))
             // 一段的开头自己就够了，清屏的也是
             assertEquals(listOf(200), shownAt(10.25))

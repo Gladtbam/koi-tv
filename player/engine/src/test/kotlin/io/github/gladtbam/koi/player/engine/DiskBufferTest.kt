@@ -439,9 +439,13 @@ class DiskBufferTest {
     fun `等旧文件让出地方时可以中断`() {
         val tasks = LinkedBlockingQueue<Runnable>()
         BufferStorage(folder.root, 2, slotBytes = 1000) { available }.closeOn(tasks::add)
-        val waiting = threads.submit { TemporaryFiles.makeRoom(folder.root) }
-        assertThrows(TimeoutException::class.java) { waiting.get(50, TimeUnit.MILLISECONDS) }
-        waiting.cancel(true)
+        var error: Throwable? = null
+        val waiting = Thread { error = runCatching { TemporaryFiles.makeRoom(folder.root) }.exceptionOrNull() }
+        waiting.start()
+        waitUntil("没有等着") { waiting.state == Thread.State.TIMED_WAITING }
+        waiting.interrupt()
+        waiting.join(2_000)
+        assertTrue("中断后得到的是 $error", error is InterruptedIOException)
         tasks.take().run()
         TemporaryFiles.makeRoom(folder.root)
     }

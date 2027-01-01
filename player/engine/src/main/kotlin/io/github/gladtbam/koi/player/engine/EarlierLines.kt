@@ -180,7 +180,7 @@ internal class EarlierLines(
             while (!cancelled && blocks.size < MAX_CONTINUED) {
                 val block = LineFinder(reader).find(next) ?: break
                 blocks.addFirst(next to block)
-                if (!block.continuesEarlier) break
+                if (!block.continuesEarlier(shown = next == line)) break
                 next = index.before(next) ?: break
             }
             return blocks

@@ -102,12 +102,35 @@ class PgsDecoderTest {
     }
 
     @Test
+    fun `一组组补上时，以前面几组里最后给的为准`() {
+        val sets = listOf(
+            composition(0x80, at(0, 10, 20)) +
+                palette(intArrayOf(1, 235, 128, 128, 16), intArrayOf(2, 16, 128, 128, 255)) +
+                picture(0, 1, 1, *dot) + end,
+            composition(0, at(0, 10, 20)) + palette(intArrayOf(1, 235, 128, 128, 255)) + end,
+            composition(0, at(0, 10, 20)) + picture(0, 2, 1, 1, 2, 0, 0) + end,
+        )
+        // 自己读到的把 2 号颜色改成了透明的，不算没给
+        val moved = composition(0, at(0, 30, 40)) + palette(intArrayOf(2, 16, 128, 128, 0)) + end
+        assertTrue(decode(moved).isEmpty())
+        val earlier = PgsDecoder()
+        for (set in sets) {
+            earlier.decode(set, 0, set.size)
+            decoder.fillFrom(earlier)
+        }
+        assertArrayEquals(intArrayOf(white, 0), decode(moved).single().pixels.also { it[1] = it[1] and black })
+    }
+
+    @Test
     fun `看开头就知道要不要接着前面几组`() {
-        fun continues(data: ByteArray) = PgsDecoder.continuesEarlier(data.copyOf(PgsDecoder.START_BYTES))
+        fun continues(data: ByteArray, shown: Boolean = true) =
+            PgsDecoder.continuesEarlier(data.copyOf(PgsDecoder.START_BYTES), shown)
         assertTrue(continues(composition(0, at(0, 1, 1)) + end))
         assertFalse(continues(composition(0x80, at(0, 1, 1)) + end))
         assertFalse(continues(composition(0x40, at(0, 1, 1)) + end))
         assertFalse("清屏不用图片", continues(composition(0) + end))
+        assertTrue("路过的清屏不是一段的开头", continues(composition(0) + end, shown = false))
+        assertFalse(continues(composition(0x80) + end, shown = false))
         assertFalse("文字字幕", continues("1,0,Default,,0,0,0,,你好".toByteArray()))
         assertFalse(continues(ByteArray(0)))
     }

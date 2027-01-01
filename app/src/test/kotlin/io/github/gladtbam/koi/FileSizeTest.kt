@@ -27,7 +27,7 @@ class FileSizeTest {
             exceptions = mapOf(
                 "LanServer.kt" to 461,
                 "ServerAddresses.kt" to 457,
-                "SyncPlay.kt" to 446,
+                "SyncPlay.kt" to 415,
                 "GitHubUpdates.kt" to 409,
                 "SettingsSync.kt" to 387,
                 "PlaybackMemoryRepository.kt" to 374,

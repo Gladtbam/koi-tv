@@ -8,7 +8,6 @@ import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.syncplay.ServerClock
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
-import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerClockReading
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -30,6 +29,7 @@ import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -108,8 +108,11 @@ class GroupFollowerTest {
             playlistItemId: String,
         ) = done("卡住了")
 
-        override suspend fun unpause(session: Session) =
-            if (refusesPlayback) ServerResult.Failure(ServerError.UNREACHABLE) else done("播放")
+        override suspend fun unpause(session: Session) = done("播放")
+
+        override suspend fun pause(session: Session) = done("暂停")
+
+        override suspend fun seek(session: Session, positionMillis: Long) = done("跳转")
 
         override suspend fun nextItem(session: Session, playlistItemId: String) = done("下一项")
 
@@ -125,9 +128,11 @@ class GroupFollowerTest {
 
         override fun events(session: Session) = events
 
-        private fun done(request: String): ServerResult<Unit> {
+        private suspend fun done(request: String): ServerResult<Unit> {
             requests += request
-            return ServerResult.Success(Unit)
+            if (!unreachable) return ServerResult.Success(Unit)
+            delay(REQUEST_TIMEOUT_MS)
+            return ServerResult.Failure(ServerError.UNREACHABLE)
         }
     }
 
@@ -135,7 +140,9 @@ class GroupFollowerTest {
 
     /** 本地和服务器共用的时间。 */
     private var time: () -> Instant = Instant::now
-    private var refusesPlayback = false
+
+    /** 连不上服务器，请求过 [REQUEST_TIMEOUT_MS] 才失败。 */
+    private var unreachable = false
     private var finished = false
 
     /** 在组里跟着播 a，后面还有 b。 */
@@ -306,14 +313,90 @@ class GroupFollowerTest {
     }
 
     @Test
-    fun `服务器没有理会播放时，自己接着播`() = runTest {
+    fun `卡住时断了网，组没有等，恢复后跳过去追上`() = runTest {
         val (follower, fake) = playing()
-        events.emit(SyncPlayEvent.Command(SyncPlayCommand(SyncPlayCommandType.PAUSE, time(), time(), 20_000, "1")))
+        unreachable = true
+        stall(follower, fake, millis = 15_000)
+        unreachable = false
+        // 过几秒才知道没有送到，这期间先不动
+        assertEquals(emptyList<Long>(), fake.seeks)
+        advanceTimeBy(REQUEST_TIMEOUT_MS + 10_000)
+        assertEquals(1, fake.seeks.size)
+        assertEquals(testScheduler.currentTime - 500.0, fake.currentPosition.toDouble(), 50.0)
+        assertEquals(listOf("卡住了", "准备好了"), requests)
+    }
+
+    @Test
+    fun `刚告诉组卡住就好了，先后不会颠倒`() = runTest {
+        val (follower, fake) = playing()
+        unreachable = true
+        stall(follower, fake, millis = GroupSync.BUFFERING_REPORT_DELAY_MS + 1)
+        // 等结果时又卡住了，还是同一次
+        fake.state = Player.STATE_BUFFERING
+        follower.onBuffering()
+        advanceTimeBy(REQUEST_TIMEOUT_MS * 2)
+        expect("卡住了")
+        unreachable = false
+        fake.state = Player.STATE_READY
+        follower.onReady()
+        expect("准备好了")
+    }
+
+    @Test
+    fun `连不上服务器时跳转和播放只在这台电视上，不会又被拉回去`() = runTest {
+        val (follower, fake) = playing()
+        unreachable = true
+        assertTrue(follower.seekTo(600_000))
+        advanceTimeBy(REQUEST_TIMEOUT_MS)
         runCurrent()
-        assertFalse(fake.playWhenReady)
-        refusesPlayback = true
+        assertEquals(600_000, fake.currentPosition)
+        advanceTimeBy(60_000)
+        assertEquals(listOf(600_000L), fake.seeks)
+
+        assertTrue(follower.pause())
+        advanceTimeBy(30_000)
+        val paused = fake.currentPosition
         assertTrue(follower.play())
+        advanceTimeBy(REQUEST_TIMEOUT_MS)
         runCurrent()
         assertTrue(fake.playWhenReady)
+        advanceTimeBy(60_000)
+        assertEquals(listOf(600_000L), fake.seeks)
+        assertEquals(paused + 60_000, fake.currentPosition)
+    }
+
+    @Test
+    fun `连着按了几次，没送到的旧操作不盖掉后来的`() = runTest {
+        val (follower, fake) = playing()
+        unreachable = true
+        follower.play()
+        follower.pause()
+        advanceTimeBy(REQUEST_TIMEOUT_MS + 1)
+        assertFalse(fake.playWhenReady)
+
+        // 换成另一项以后，给上一项的跳转不管了
+        follower.seekTo(600_000)
+        follower.beginLoad("b")
+        advanceTimeBy(REQUEST_TIMEOUT_MS + 1)
+        assertEquals(emptyList<Long>(), fake.seeks)
+    }
+
+    @Test
+    fun `断线又连上时再说一次准备好了，用户自己动过的不说`() = runTest {
+        val (follower, _) = playing()
+        events.emit(SyncPlayEvent.Connected)
+        expect("准备好了")
+
+        unreachable = true
+        follower.seekTo(600_000)
+        advanceTimeBy(REQUEST_TIMEOUT_MS + 1)
+        unreachable = false
+        requests.clear()
+        events.emit(SyncPlayEvent.Connected)
+        expect()
+    }
+
+    private companion object {
+        const val REQUEST_TIMEOUT_MS = 4_000L
     }
 }
