@@ -21,7 +21,6 @@ private const val FRAME_STEP_SPINNER_DELAY_MS = 1_000L
 
 /**
  * 过 [controlBarSeconds] 秒没按键就收起控制栏；拖动停下来后跳过去；暂停久了显示片名和简介。
- * [interactions] 每次按键都变。
  */
 @Composable
 internal fun HideOverlays(
@@ -29,22 +28,21 @@ internal fun HideOverlays(
     overlays: PlayerOverlays,
     scrubber: Scrubber,
     controlBarSeconds: Int,
-    interactions: Int,
     groupWaiting: Boolean,
 ) {
     // 服务器说这个账号不能转码时没有画质可选了，开着的画质面板也收起
     LaunchedEffect(state.canPickQuality) {
         if (!state.canPickQuality && overlays.panel == SidePanel.Quality) overlays.panel = null
     }
-    HideControls(state, overlays, scrubber, controlBarSeconds, interactions)
+    HideControls(state, overlays, scrubber, controlBarSeconds)
     val stays = controlBarSeconds == 0
-    if (stays) MakeRoomForPrompts(state, overlays, interactions)
+    if (stays) MakeRoomForPrompts(state, overlays)
     val screenReaderOn = isScreenReaderOn()
     // 开着面板、在选章节或剧集、在拖动进度时不打扰；读屏开着时也不收起控制栏，念到一半焦点会被拿走
     val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && overlays.panel == null &&
         !overlays.info && !overlays.keyHelp && !overlays.frameStep && !overlays.locked && overlays.row == null &&
         scrubber.target == null && !(stays && overlays.controls)
-    LaunchedEffect(idlePaused, interactions) {
+    LaunchedEffect(idlePaused, overlays.interactions) {
         overlays.pauseInfo = false
         if (idlePaused) {
             delay(PAUSE_INFO_DELAY_MS)
@@ -62,13 +60,15 @@ internal fun HideOverlays(
  * 每个提示只收起一次，用户再打开就不动了。
  */
 @Composable
-private fun MakeRoomForPrompts(state: PlayerUiState.Ready, overlays: PlayerOverlays, interactions: Int) {
+private fun MakeRoomForPrompts(state: PlayerUiState.Ready, overlays: PlayerOverlays) {
     val prompt: Any? = state.autoSkipped ?: overlays.segment ?: state.subtitleOffer
     val spoken = isScreenReaderOn()
     var idle by remember { mutableStateOf(false) }
-    LaunchedEffect(interactions, spoken) {
+    LaunchedEffect(overlays.interactions, spoken) {
         idle = false
-        delay(controlsTimeoutMillis(PlaybackSettings().controlBarSeconds, spoken) ?: return@LaunchedEffect)
+        val timeout = controlsTimeoutMillis(PlaybackSettings().controlBarSeconds, spoken) ?: return@LaunchedEffect
+        // 上一集就开着、早就没在按键了的不用再等：自动跳过片尾后的提示只显示几秒
+        delay(overlays.idleIn(timeout))
         idle = true
     }
     var seen by remember(prompt) { mutableStateOf(prompt == null || !overlays.controls) }

@@ -13,7 +13,7 @@ internal class VideoSources(
     private val deviceTier: DeviceTier,
     private val memoryClass: Int,
 ) {
-    val downloadSpeed = DownloadSpeed()
+    val downloadSpeed = DownloadSpeed(isFilling = { storage?.isFilling() == true })
     val recovery = NetworkRecovery(onDownloaded = downloadSpeed::add)
 
     /** 打开了多连接加载时才有。 */
@@ -39,6 +39,9 @@ internal class VideoSources(
         downloadSpeed,
         RebufferPatience().takeIf { longerRebuffer },
         hold,
-        storage?.let { StorageAhead({ it.millisAhead(player.duration.coerceAtLeast(0)) }, it::isFilling) },
+        storage?.let {
+            StorageAhead({ it.millisAhead(player.duration.coerceAtLeast(0)) }, it::isFilling, it::isComplete)
+        },
+        isReconnecting = recovery.reconnecting::value,
     )
 }

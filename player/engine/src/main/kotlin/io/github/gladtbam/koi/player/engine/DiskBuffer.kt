@@ -129,6 +129,9 @@ internal class DiskBuffer(
     /** 还在下载；存满了、要等播放器读掉一些时不算。 */
     val isFilling: Boolean get() = lock.withLock { downloader?.waitsForRoom == false }
 
+    /** 播放器后面的都下载完了；不再用存储空间了为 null。 */
+    val isComplete: Boolean? get() = lock.withLock { if (unusable) null else missingFrom(position) == length }
+
     /** 可以在主线程上调用。 */
     override fun close() = lock.withLock {
         closed = true

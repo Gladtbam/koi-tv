@@ -88,7 +88,8 @@ class RebufferPatienceTest {
     private val hold = PlaybackHold()
     private var ahead = 0L
     private var isLoading = true
-    private val longer = LongerRebuffer(patience, hold, { ahead }, { isLoading }, isFilling = { false })
+    private var reconnecting = false
+    private val longer = LongerRebuffer(patience, hold, { ahead }, { isLoading }, { false }, { reconnecting })
 
     @Test
     fun `第一次卡住不拦着，连着卡住才拦，攒够了放开`() {
@@ -123,5 +124,22 @@ class RebufferPatienceTest {
         longer.onStalled()
         hold.isOn = false
         assertFalse(longer.stillWaits())
+    }
+
+    @Test
+    fun `连接断了时，攒够平时要的就先放，不干等一分钟`() {
+        repeat(3) { longer.onStalled() }
+        ahead = 12_000
+        assertTrue(longer.stillWaits())
+        time += RebufferPatience.STUCK_MS
+        assertTrue("只是一时没有数据", longer.stillWaits())
+        reconnecting = true
+        assertFalse(longer.stillWaits())
+
+        longer.onStalled()
+        ahead = 500
+        assertTrue(longer.stillWaits())
+        time += RebufferPatience.STUCK_MS
+        assertTrue("不够平时要的，放了也马上停", longer.stillWaits())
     }
 }

@@ -33,15 +33,17 @@ internal class RebufferPatience(private val now: () -> Long = SystemClock::elaps
     /**
      * 攒了 [aheadMillis]，可以接着放了：够了，等了 [MAX_WAIT_MS]，或者再等也不会更多。[isLoading] 是播放器还在往内存里读；
      * 内存占满了就不读了，[toStorage] 时后面的还在下载到存储空间里，那里满了或者下完了时为 false。
+     * [reconnecting] 是连接断了在重试：攒够平时要的就先放，放完以前也许就连上了。
      */
-    fun isEnough(aheadMillis: Long, isLoading: Boolean, toStorage: Boolean): Boolean {
+    fun isEnough(aheadMillis: Long, isLoading: Boolean, toStorage: Boolean, reconnecting: Boolean = false): Boolean {
         val time = now()
         if (aheadMillis > most) {
             most = aheadMillis
             grewAt = time
         }
+        val stuck = time - grewAt >= STUCK_MS
         return aheadMillis >= neededMillis || time - since >= MAX_WAIT_MS ||
-            (!isLoading && (!toStorage || time - grewAt >= STORAGE_STUCK_MS))
+            (!isLoading && (!toStorage || stuck)) || (reconnecting && stuck && aheadMillis >= USUAL_MS)
     }
 
     /** 离接着放还差多少，0 到 99。等到 [MAX_WAIT_MS] 也会接着放，所以收得很慢时按等了多久算。 */
@@ -59,14 +61,14 @@ internal class RebufferPatience(private val now: () -> Long = SystemClock::elaps
         const val RECENT_MS = 10 * 60_000L
         const val MAX_WAIT_MS = 60_000L
 
-        /** 还在往存储空间里下载，却这么久没有变多：连接断了，等也没有用。 */
-        const val STORAGE_STUCK_MS = 3_000L
+        /** 该变多却这么久没有变多：连接断了，等也没有用。 */
+        const val STUCK_MS = 3_000L
     }
 }
 
 /**
  * 连着卡住几次时用 [hold] 拦着播放器，攒够 [patience] 要的再放。[ahead] 是攒了多少毫秒，[isLoading] 是还在往内存里读，
- * [isFilling] 是还在往存储空间里下载。
+ * [isFilling] 是还在往存储空间里下载，[isReconnecting] 是连接断了在重试。
  */
 internal class LongerRebuffer(
     private val patience: RebufferPatience,
@@ -74,6 +76,7 @@ internal class LongerRebuffer(
     private val ahead: () -> Long,
     private val isLoading: () -> Boolean,
     private val isFilling: () -> Boolean,
+    private val isReconnecting: () -> Boolean,
 ) {
     /** 播着播着卡住了。要多攒一会儿时返回 true，之后隔一会儿用 [stillWaits] 看一眼。 */
     fun onStalled(): Boolean {
@@ -89,7 +92,7 @@ internal class LongerRebuffer(
         if (!hold.isOn) return false
         val millis = ahead()
         hold.isPlayable = millis >= RebufferPatience.USUAL_MS
-        if (patience.isEnough(millis, isLoading(), toStorage = isFilling())) hold.isOn = false
+        if (patience.isEnough(millis, isLoading(), toStorage = isFilling(), isReconnecting())) hold.isOn = false
         return hold.isOn
     }
 }

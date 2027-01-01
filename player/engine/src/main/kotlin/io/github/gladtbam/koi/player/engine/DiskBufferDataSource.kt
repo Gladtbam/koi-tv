@@ -142,6 +142,10 @@ internal class StorageBuffering(
     @Synchronized
     fun isFilling(): Boolean = buffer?.isFilling == true
 
+    /** 播放器后面的都下载完了；没有用上存储空间时为 null。 */
+    @Synchronized
+    fun isComplete(): Boolean? = buffer?.isComplete
+
     override fun close() {
         synchronized(this) { closed = true }
         leave()

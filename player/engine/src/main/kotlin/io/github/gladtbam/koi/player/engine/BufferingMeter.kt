@@ -16,8 +16,11 @@ data class BufferingState(
     val isLonger: Boolean = false,
 )
 
-/** 存储空间里的那一段：[millis] 是还有多长，[isFilling] 是还在不在往里下载。在主线程上读。 */
-internal class StorageAhead(val millis: () -> Long, val isFilling: () -> Boolean)
+/**
+ * 存储空间里的那一段：[millis] 是还有多长，[isFilling] 是还在不在往里下载，[isComplete] 是后面的都已经下载完了，
+ * 没有用上存储空间时为 null。在主线程上读。
+ */
+internal class StorageAhead(val millis: () -> Long, val isFilling: () -> Boolean, val isComplete: () -> Boolean?)
 
 /**
  * 缓冲到了哪一步，见 [BufferingState]。
@@ -32,9 +35,13 @@ internal class BufferingMeter(
     private val hold: PlaybackHold,
     /** 没有下载到存储空间时为 null。 */
     private val storage: StorageAhead?,
+    /** 连接断了，正在重试。 */
+    private val isReconnecting: () -> Boolean,
 ) {
     private val handler = Handler(player.applicationLooper)
-    private val longer = patience?.let { LongerRebuffer(it, hold, ::aheadMillis, player::isLoading, ::isFilling) }
+    private val longer = patience?.let {
+        LongerRebuffer(it, hold, ::aheadMillis, player::isLoading, ::isFilling, isReconnecting)
+    }
     private var rebuffering = false
     private var wasReady = false
 
@@ -70,8 +77,12 @@ internal class BufferingMeter(
         isLonger = hold.isOn,
     )
 
-    /** 下载时有多快，还没量到过时为 null。 */
-    val downloadSpeed: Long? get() = speed.whileDownloading()
+    /** 下载时有多快。还没量到过，或者后面的全读完了、不再下载时为 null，不能写成网速是 0。 */
+    val downloadSpeed: Long?
+        get() {
+            val complete = storage?.isComplete() ?: player.duration.let { it > 0 && player.bufferedPosition >= it }
+            return if (complete) null else speed.whileDownloading()
+        }
 
     private fun onStalled() {
         if (longer?.onStalled() == true) handler.post(::check)

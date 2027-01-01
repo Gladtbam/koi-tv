@@ -6,10 +6,8 @@ data class LoadingState(val bytesPerSecond: Long?, val bufferedMillis: Long, val
 /** 现在读得怎么样。在主线程上读。 */
 fun KoiPlayback.loading(): LoadingState {
     val ahead = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0) + storedMillis
-    // 后面的全读完了，不再下载，不能写成网速是 0
-    val complete = player.duration.let { it > 0 && player.currentPosition + ahead >= it }
     return LoadingState(
-        bytesPerSecond = bufferingMeter.downloadSpeed.takeUnless { complete },
+        bytesPerSecond = bufferingMeter.downloadSpeed,
         bufferedMillis = ahead,
         droppedFrames = player.videoDecoderCounters?.droppedBufferCount ?: 0,
     )

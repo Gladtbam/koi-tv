@@ -182,8 +182,6 @@ private fun PlaybackContent(
     val rootFocus = remember { FocusRequester() }
     val seekBarFocus = remember { FocusRequester() }
     val jumpFocus = remember { FocusRequester() }
-    // 每次按键加一，用来重新计算收起控制栏的时间
-    var interactions by remember { mutableIntStateOf(0) }
 
     val currentState by rememberUpdatedState(state)
     val currentBindings by rememberUpdatedState(keyBindings)
@@ -234,7 +232,7 @@ private fun PlaybackContent(
     }
     KeepScreenOn(state.isPlaying)
     TrackSkipSegments(state, player, actions, overlays, scrubber)
-    HideOverlays(state, overlays, scrubber, settings.controlBarSeconds, interactions, groupWaiting)
+    HideOverlays(state, overlays, scrubber, settings.controlBarSeconds, groupWaiting)
     CloseFrameStep(state, actions, overlays)
     val noAudioNotice = showsNoAudioNotice(state)
     ShowKeyHelp(state, actions, overlays, keys)
@@ -262,12 +260,12 @@ private fun PlaybackContent(
             .then(if (overlays.takesFocus || state.error != null) Modifier else Modifier.spokenAs(spokenTitle))
             .onPreviewKeyEvent { event ->
                 // 按住加速时不停地收到重复，不算在操作，控制栏照常收起
-                if (!state.fastWhileHeld) interactions++
+                if (!state.fastWhileHeld) overlays.touch()
                 event.toInput()?.let(keys::onPreviewKey) == true
             }
             .onKeyEvent { event -> event.toInput()?.let(keys::onKey) == true }
             .focusable()
-            .onPointerActivity { interactions++ }
+            .onPointerActivity { overlays.touch() }
             .pointerTap(keys::onTap),
     ) {
         if (overlays.pauseInfo) PauseInfoOverlay(state, logo)

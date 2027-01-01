@@ -189,6 +189,7 @@
     <string name="settings_dialogue_boost_detail">5.1、7.1 声道的音轨在电视喇叭上对白偏小时，抬高对白所在的中置声道。对立体声音轨和直接交给功放的杜比、DTS 不起作用</string>
     <string name="settings_pause_info">暂停时显示片名和简介</string>
     <string name="settings_pause_info_detail">暂停 5 秒后显示，按任意键收起</string>
+    <string name="settings_pause_info_detail_controls_stay">暂停并收起控制栏 5 秒后显示，按任意键收起</string>
     <string name="settings_playing_clock">播放时显示时钟</string>
     <string name="settings_playing_clock_off">关闭</string>
     <string name="settings_playing_clock_off_detail">只在打开控制栏时显示</string>

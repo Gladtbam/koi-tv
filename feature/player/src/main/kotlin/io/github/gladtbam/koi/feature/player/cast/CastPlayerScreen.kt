@@ -147,9 +147,6 @@ private fun CastContent(
     var feedback by remember { mutableStateOf<KeyFeedback?>(null) }
     var feedbackSerial by remember { mutableIntStateOf(0) }
 
-    // 每次按键加一，用来重新计算收起控制栏的时间
-    var interactions by remember { mutableIntStateOf(0) }
-
     val bindings = rememberKeyBindings(settings, LocalInterfaceEffects.current.simple)
     val currentState by rememberUpdatedState(state)
     val currentBindings by rememberUpdatedState(bindings)
@@ -174,7 +171,7 @@ private fun CastContent(
     }
 
     KeepScreenOn(state.isPlaying)
-    HideControls(state, overlays, scrubber, settings.controlBarSeconds, interactions)
+    HideControls(state, overlays, scrubber, settings.controlBarSeconds)
     LaunchedEffect(feedback) {
         if (feedback != null) {
             delay(KEY_FEEDBACK_MS)
@@ -201,12 +198,12 @@ private fun CastContent(
             // 上面有别的内容时不能有文字，不然读屏会把焦点从面板拉回画面
             .then(if (overlays.takesFocus || state.error != null) Modifier else Modifier.spokenAs(title))
             .onPreviewKeyEvent { event ->
-                interactions++
+                overlays.touch()
                 event.toInput()?.let(keys::onPreviewKey) == true
             }
             .onKeyEvent { event -> event.toInput()?.let(keys::onKey) == true }
             .focusable()
-            .onPointerActivity { interactions++ }
+            .onPointerActivity { overlays.touch() }
             .pointerTap(keys::onTap),
     ) {
         val cornerTaken = overlays.takesFocus || state.error != null

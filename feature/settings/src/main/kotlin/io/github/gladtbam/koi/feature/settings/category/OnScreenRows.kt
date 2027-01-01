@@ -24,7 +24,14 @@ internal fun LazyListScope.onScreenRows(
     item(key = "pauseInfo") {
         SwitchSettingRow(
             title = stringResource(R.string.settings_pause_info),
-            detail = stringResource(R.string.settings_pause_info_detail),
+            // 控制栏一直显示时，要先收起它
+            detail = stringResource(
+                if (playback.controlBarSeconds == 0) {
+                    R.string.settings_pause_info_detail_controls_stay
+                } else {
+                    R.string.settings_pause_info_detail
+                },
+            ),
             checked = playback.pauseInfo,
             onChange = { enabled -> onChange { it.copy(pauseInfo = enabled) } },
             modifier = Modifier.settingRow(focusMemory, "pauseInfo"),

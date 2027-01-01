@@ -1,8 +1,10 @@
 package io.github.gladtbam.koi.feature.player
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -107,6 +109,29 @@ internal class PlayerOverlays {
     /** 跳到指定时间的面板里已经输入的数字，见 [TimeEntry]。 */
     var typedTime by mutableStateOf("")
 
+    /** 每次按键加一，用来重新计算收起控制栏的时间。 */
+    var interactions by mutableIntStateOf(0)
+        private set
+
+    /** 最近一次按键是什么时候，换播放器时接着用。 */
+    private var touchedAt = 0L
+
+    /** 按了键，或者动了鼠标。 */
+    fun touch(now: Long = SystemClock.elapsedRealtime()) {
+        interactions++
+        touchedAt = now
+    }
+
+    /** 再过多久就有 [timeoutMillis] 没按键了；早就没在按了时为 0。 */
+    fun idleIn(timeoutMillis: Long, now: Long = SystemClock.elapsedRealtime()): Long =
+        (timeoutMillis - (now - touchedAt)).coerceIn(0, timeoutMillis)
+
+    /** 换了播放器，接着 [last] 的。[keepsControls]：控制栏设成了一直显示，原来开着的还开着。 */
+    fun continueFrom(last: PlayerOverlays, keepsControls: Boolean) {
+        controls = keepsControls && last.controls
+        touchedAt = last.touchedAt
+    }
+
     /** 方向键和确认键在用来移动焦点，不按绑定执行。 */
     val takesFocus: Boolean get() = controls || panel != null || info
 
@@ -186,9 +211,9 @@ internal class PlayerOverlays {
 internal fun rememberOverlays(playback: KoiPlayback?, keepsControls: Boolean): PlayerOverlays {
     val last = remember { arrayOfNulls<PlayerOverlays>(1) }
     return remember(playback) {
-        PlayerOverlays().also {
-            it.controls = keepsControls && last[0]?.controls == true
-            last[0] = it
+        PlayerOverlays().also { overlays ->
+            last[0]?.let { overlays.continueFrom(it, keepsControls) }
+            last[0] = overlays
         }
     }
 }

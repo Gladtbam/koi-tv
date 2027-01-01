@@ -71,16 +71,9 @@ private const val NO_AUDIO_NOTICE_MS = 8_000L
 
 /**
  * 过 [seconds] 秒没按键就收起控制栏，0 是不收起；拖动停下来后跳过去；按过一次返回键后过一会儿不算了。
- * [interactions] 每次按键都变。
  */
 @Composable
-internal fun HideControls(
-    status: PlaybackStatus,
-    overlays: PlayerOverlays,
-    scrubber: Scrubber,
-    seconds: Int,
-    interactions: Int,
-) {
+internal fun HideControls(status: PlaybackStatus, overlays: PlayerOverlays, scrubber: Scrubber, seconds: Int) {
     LaunchedEffect(scrubber.settling) {
         if (scrubber.settling != null) {
             delay(SCRUB_COMMIT_DELAY_MS)
@@ -89,7 +82,7 @@ internal fun HideControls(
     }
     val screenReaderOn = isScreenReaderOn()
     // 焦点在下方的章节、剧集里时不自动收起，等选好或者按返回键
-    LaunchedEffect(overlays.controls, status.isPlaying, scrubber.target, interactions, overlays.row) {
+    LaunchedEffect(overlays.controls, status.isPlaying, scrubber.target, overlays.interactions, overlays.row) {
         val timeout = controlsTimeoutMillis(seconds, screenReaderOn) ?: return@LaunchedEffect
         if (overlays.controls && status.isPlaying && scrubber.target == null && overlays.row == null) {
             delay(timeout)
