@@ -105,7 +105,12 @@ internal class KoiMediaSourceFactory(
             // 在读字幕的线程上调用，还没建任何 libass 字幕轨
             beforeSubtitleLoad()
             arrayOf(
-                KoiMatroskaExtractor(subtitleParserFactory, assHandler, fonts, externalSubtitle = declared),
+                KoiMatroskaExtractor(
+                    MatroskaSubtitleParsers(subtitleParserFactory),
+                    assHandler,
+                    fonts,
+                    externalSubtitle = declared,
+                ),
                 SupExtractor(declared) { addEmptyAssTrackIfDeclaredAss(format, declared) },
                 TextSubtitleExtractor { subtitleParserFactory.create(format).recordingCues(format.id, cueTimeline) },
             )

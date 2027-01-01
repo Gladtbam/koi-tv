@@ -35,6 +35,9 @@ internal class KoiPgsParser : SubtitleParser {
 
     override fun reset() = decoder.reset()
 
+    /** 见 [PgsDecoder.fillFrom]。 */
+    fun fillFrom(earlier: KoiPgsParser) = decoder.fillFrom(earlier.decoder)
+
     private fun cue(image: PgsImage): Cue = Cue.Builder()
         .setBitmap(Bitmap.createBitmap(image.pixels, image.width, image.height, Bitmap.Config.ARGB_8888))
         .setPosition(image.x.toFloat() / image.planeWidth)

@@ -6,7 +6,10 @@ import java.io.InterruptedIOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
@@ -381,10 +384,13 @@ class DiskBufferTest {
     fun `U 盘上的文件用完才删，拔盘留下的下次清掉`() {
         val left = folder.newFile("video-left.tmp")
         fun files() = folder.root.listFiles().orEmpty().toList()
-        val first = BufferStorage(folder.root, 2, slotBytes = 1000, removable = true) { available }
-        assertEquals(1, files().size)
+        // 量空间之前就清掉，不然小的 U 盘被它占满，量出来是 0
+        TemporaryFiles.makeRoom(folder.root)
         assertFalse(left.exists())
+        val first = BufferStorage(folder.root, 2, slotBytes = 1000, removable = true) { available }
         // 另一个视频同时在用的不能删
+        TemporaryFiles.makeRoom(folder.root)
+        assertEquals(1, files().size)
         val second = BufferStorage(folder.root, 2, slotBytes = 1000, removable = true) { available }
         assertEquals(2, files().size)
         val bytes = byteArrayOf(1, 2, 3)
@@ -407,6 +413,56 @@ class DiskBufferTest {
         assertEquals(gib - 32L * 1024 * 1024, BufferStorage.capacity(gib, removable = true))
         assertEquals(4 * gib - BufferStorage.SLOT_BYTES, BufferStorage.capacity(100 * gib, removable = true))
         assertEquals(0L, BufferStorage.capacity(200L * 1024 * 1024, removable = true))
+    }
+
+    @Test
+    fun `接着放下一集时，等上一集的文件让出地方再量空间`() {
+        val tasks = LinkedBlockingQueue<Runnable>()
+        val storage = BufferStorage(folder.root, 2, slotBytes = 1000, removable = true) { available }
+        storage.closeOn(tasks::add)
+        storage.closeOn(tasks::add)
+        assertEquals(1, tasks.size)
+        // 还没关好：等一会儿，等不到就不等了
+        TemporaryFiles.makeRoom(folder.root, maxMillis = 20)
+        assertEquals(1, folder.root.listFiles().orEmpty().size)
+
+        val next = threads.submit<Int> {
+            TemporaryFiles.makeRoom(folder.root)
+            folder.root.listFiles().orEmpty().size
+        }
+        assertThrows(TimeoutException::class.java) { next.get(50, TimeUnit.MILLISECONDS) }
+        tasks.take().run()
+        assertEquals(0, next.get(2, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `等旧文件让出地方时可以中断`() {
+        val tasks = LinkedBlockingQueue<Runnable>()
+        BufferStorage(folder.root, 2, slotBytes = 1000) { available }.closeOn(tasks::add)
+        val waiting = threads.submit { TemporaryFiles.makeRoom(folder.root) }
+        assertThrows(TimeoutException::class.java) { waiting.get(50, TimeUnit.MILLISECONDS) }
+        waiting.cancel(true)
+        tasks.take().run()
+        TemporaryFiles.makeRoom(folder.root)
+    }
+
+    @Test
+    fun `关文件很慢时，问缓冲了多少不用等`() {
+        val tasks = LinkedBlockingQueue<Runnable>()
+        storage = BufferStorage(folder.root, 200, slotBytes = 1000) { available }
+        val closing = AtomicBoolean()
+        // 下载照常开线程，关文件的那一次先留着不做
+        val buffer = DiskBuffer(storage, ::Download, { if (closing.get()) tasks.add(it) else threads.execute(it) })
+            .also { opened += it }
+        buffer.check(0, 10)
+        waitUntil("没有下载完") { buffer.bytesAhead() == file.size - 10 }
+        closing.set(true)
+        buffer.close()
+        assertEquals(1, tasks.size)
+        buffer.shareAhead
+        assertThrows(IOException::class.java) { buffer.read(ByteArray(10), 0, 10) }
+        tasks.take().run()
+        assertThrows(IOException::class.java) { storage.write(0, 0, ByteArray(1), 1) }
     }
 
     private companion object {

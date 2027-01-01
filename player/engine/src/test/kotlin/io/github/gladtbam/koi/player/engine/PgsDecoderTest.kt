@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.player.engine
 import kotlin.random.Random
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -79,6 +80,36 @@ class PgsDecoderTest {
         decode(composition(0x40, at(0, 10, 20)) + colors + picture(0, 1, 1, *dot) + end)
         decoder.reset()
         assertTrue(decode(composition(0, at(0, 10, 20)) + colors + end).isEmpty())
+    }
+
+    @Test
+    fun `从一段的中间读起时，差的从单独读来的那几组里补上`() {
+        val first = composition(0x80, at(0, 10, 20)) + colors + picture(0, 1, 1, *dot) + end
+        val earlier = PgsDecoder().apply { decode(first, 0, first.size) }
+        // 先读到了只换了一点颜色的一组，画不出来；补上以后，换过的颜色以后来的为准
+        assertTrue(decode(composition(0, at(0, 10, 20)) + palette(intArrayOf(1, 16, 128, 128, 255)) + end).isEmpty())
+        decoder.fillFrom(earlier)
+        assertEquals(black, decode(composition(0, at(0, 10, 20)) + end).single().pixels.single())
+
+        // 已经读到新的一段了，晚到的不算
+        assertTrue(decode(composition(0x80) + end).isEmpty())
+        decoder.fillFrom(earlier)
+        assertTrue(decode(composition(0, at(0, 10, 20)) + end).isEmpty())
+        // 跳转以后重新来过
+        decoder.reset()
+        decoder.fillFrom(earlier)
+        assertEquals(white, decode(composition(0, at(0, 10, 20)) + end).single().pixels.single())
+    }
+
+    @Test
+    fun `看开头就知道要不要接着前面几组`() {
+        fun continues(data: ByteArray) = PgsDecoder.continuesEarlier(data.copyOf(PgsDecoder.START_BYTES))
+        assertTrue(continues(composition(0, at(0, 1, 1)) + end))
+        assertFalse(continues(composition(0x80, at(0, 1, 1)) + end))
+        assertFalse(continues(composition(0x40, at(0, 1, 1)) + end))
+        assertFalse("清屏不用图片", continues(composition(0) + end))
+        assertFalse("文字字幕", continues("1,0,Default,,0,0,0,,你好".toByteArray()))
+        assertFalse(continues(ByteArray(0)))
     }
 
     @Test

@@ -40,6 +40,8 @@ internal class DiskBuffer(
         errors: Int,
     ) -> Long = { errors -> (1_000L shl errors.coerceAtMost(5)).coerceAtMost(30_000) },
     private val nanoTime: () -> Long = System::nanoTime,
+    /** 见 [StoragePace]。 */
+    private val neededBytesPerSecond: Long? = null,
 ) : Closeable {
     private val lock = ReentrantLock()
 
@@ -105,11 +107,15 @@ internal class DiskBuffer(
         }
         return lock.withLock {
             piece.readers--
-            if (succeeded) position += read else giveUp()
+            if (!succeeded) {
+                if (closed) throw IOException("播放已经结束")
+                giveUp()
+                return null
+            }
+            position += read
             // 读掉整整一块，可能就有地方接着下载了
             if (position == piece.end) changed.signalAll()
-            closeStorageWhenIdle()
-            read.takeIf { succeeded }
+            read
         }
     }
 
@@ -120,19 +126,13 @@ internal class DiskBuffer(
             if (unusable || total == 0L) 0.0 else (missingFrom(position) - position) / total.toDouble()
         }
 
-    /** 在主线程上调用，所以不在这里关存储空间里的文件：系统这时才收回那几 GB，慢的要等一阵。 */
+    /** 可以在主线程上调用。 */
     override fun close() = lock.withLock {
         closed = true
-        downloader?.cancelled = true
-        downloader = null
-        changed.signalAll()
-        executor.execute { lock.withLock { closeStorageWhenIdle() } }
+        stop()
     }
 
-    /**
-     * 存储空间马上要拿走了（拔 U 盘）：马上关掉文件，播放器改为自己去读。不等正在读写的线程，它们会得到一个错误；
-     * 下载的线程可能正卡在网络上，等它就来不及了。
-     */
+    /** 存储空间马上要拿走了（拔 U 盘）：播放器改为自己去读，返回时文件已经关好。 */
     fun abandon() {
         lock.withLock { giveUp() }
         storage.close()
@@ -140,17 +140,14 @@ internal class DiskBuffer(
 
     private fun giveUp() {
         unusable = true
+        stop()
+    }
+
+    private fun stop() {
         downloader?.cancelled = true
         downloader = null
         changed.signalAll()
-        closeStorageWhenIdle()
-    }
-
-    /** 还有线程在读写时，由最后一个来关。 */
-    private var writers = 0
-
-    private fun closeStorageWhenIdle() {
-        if ((closed || unusable) && writers == 0 && pieces.values.none { it.readers > 0 }) storage.close()
+        storage.closeOn(executor)
     }
 
     /** 等到 [ready]，途中保证有人在下载 [position] 往后的第一段空缺；下载不了时把错误交给播放器，由它决定重试多久。 */
@@ -194,8 +191,6 @@ internal class DiskBuffer(
         downloader = null
         val next = Downloader(wanted)
         executor.execute(next)
-        // 开起来了才算：它一开始就要等锁，不会在这之前结束
-        writers++
         downloader = next
         changed.signalAll()
     }
@@ -255,7 +250,7 @@ internal class DiskBuffer(
         var cancelled = false
         private val buffer = ByteArray(READ_BYTES)
         private var piece: Piece? = null
-        private val pace = StoragePace()
+        private val pace = StoragePace(neededBytesPerSecond)
 
         override fun run() {
             try {
@@ -286,7 +281,6 @@ internal class DiskBuffer(
             } finally {
                 lock.withLock {
                     finishPiece()
-                    writers--
                     if (downloader === this) {
                         downloader = null
                         // 碰到已经有的那一段了，接着下载它后面的
@@ -297,7 +291,6 @@ internal class DiskBuffer(
                         }
                     }
                     changed.signalAll()
-                    closeStorageWhenIdle()
                 }
             }
         }
@@ -340,7 +333,7 @@ internal class DiskBuffer(
                     target.filled += read
                     position += read
                     changed.signalAll()
-                    // 播放器在等，慢的却是写入：直接从服务器读还快些
+                    // 播放器在等，写入却跟不上：直接从服务器读还快些
                     if (waiting && pace.storageIsSlow) throw StorageException(IOException("存储空间写得太慢"))
                 }
             }

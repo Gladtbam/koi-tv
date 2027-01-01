@@ -99,7 +99,7 @@ internal class PlayingItem(
 
     /** 按播放方式 [method] 和设置怎么读视频。 */
     fun loading(method: PlayMethod, tuning: PlaybackTuning): VideoLoading = if (method == PlayMethod.DIRECT_PLAY) {
-        VideoLoading(parallelLoading, tuning.bufferToStorage, tuning.bufferVolumeId)
+        VideoLoading(parallelLoading, tuning.bufferToStorage, tuning.bufferVolumeId, version.bitrate)
     } else {
         VideoLoading()
     }

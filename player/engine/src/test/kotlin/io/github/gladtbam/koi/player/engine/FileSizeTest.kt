@@ -14,12 +14,11 @@ class FileSizeTest {
     /** 已经比 [LIMIT] 长的文件，各自不能再长。 */
     private val limits = mapOf(
         "AssPrerenderer.kt" to 564,
-        "DiskBuffer.kt" to 420,
+        "DiskBuffer.kt" to 411,
         "AssOverlayRenderer.kt" to 440,
         "KoiPlayback.kt" to 370,
-        "EarlierLines.kt" to 360,
         "ServerHttpDataSource.kt" to 355,
-        "KoiMatroskaExtractor.kt" to 355,
+        "KoiMatroskaExtractor.kt" to 336,
         "DeviceDecoderSupport.kt" to 350,
         "FrameAdvancer.kt" to 325,
         "KoiPlayerFactory.kt" to 303,

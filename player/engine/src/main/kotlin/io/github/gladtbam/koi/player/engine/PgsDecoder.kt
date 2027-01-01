@@ -41,11 +41,30 @@ internal class PgsDecoder {
     private var palette = 0
     private var placed: List<Placed> = emptyList()
 
+    /** 开始读以来见过一段的开头。没见过的话，前面给过的图片和调色板还差着。 */
+    private var complete = false
+
     /** 跳转以后：前面给过的都不算了。 */
     fun reset() {
+        clear()
+        complete = false
+    }
+
+    private fun clear() {
         pictures.clear()
         palettes.clear()
         placed = emptyList()
+    }
+
+    /** 从一段的中间读起时，差的图片和调色板从 [earlier] 里补上，它读的是前面那几组。 */
+    fun fillFrom(earlier: PgsDecoder) {
+        if (complete) return
+        earlier.pictures.forEach { (id, picture) -> pictures.putIfAbsent(id, picture) }
+        earlier.palettes.forEach { (id, colors) ->
+            val filled = colors.copyOf()
+            palettes[id]?.forEachIndexed { entry, color -> if (color != 0) filled[entry] = color }
+            palettes[id] = filled
+        }
     }
 
     /**
@@ -75,7 +94,10 @@ internal class PgsDecoder {
         if (size < COMPOSITION_HEADER) return
         planeWidth = data.u16(at)
         planeHeight = data.u16(at + 2)
-        if (data.u8(at + 7) and (EPOCH_START or ACQUISITION_POINT) != 0) reset()
+        if (data.u8(at + 7).startsEpoch) {
+            clear()
+            complete = true
+        }
         palette = data.u8(at + 9)
         val count = data.u8(at + 10)
         val objects = ArrayList<Placed>(count)
@@ -207,11 +229,21 @@ internal class PgsDecoder {
         return pixels
     }
 
-    private fun ByteArray.u8(at: Int): Int = this[at].toInt() and 0xFF
-
-    private fun ByteArray.u16(at: Int): Int = (u8(at) shl 8) or u8(at + 1)
-
     companion object {
+        /** 一组画面的开头这么多字节，[continuesEarlier] 看这些就够了。 */
+        const val START_BYTES = 14
+
+        /** 以 [start] 开头的这一组画面要接着前面几组才画得出来：不是一段的开头，又有图片要放。 */
+        fun continuesEarlier(start: ByteArray): Boolean = start.size >= START_BYTES &&
+            start.u8(0) == SEGMENT_COMPOSITION && start.u16(1) >= COMPOSITION_HEADER &&
+            !start.u8(SEGMENT_HEADER + 7).startsEpoch && start.u8(SEGMENT_HEADER + 10) > 0
+
+        private val Int.startsEpoch: Boolean get() = this and (EPOCH_START or ACQUISITION_POINT) != 0
+
+        private fun ByteArray.u8(at: Int): Int = this[at].toInt() and 0xFF
+
+        private fun ByteArray.u16(at: Int): Int = (u8(at) shl 8) or u8(at + 1)
+
         /** 这一组画面的状态，在 PCS 段内容的第 8 个字节：新的一段开始，或者重新给全所有内容。都不是时接着用前面的。 */
         const val EPOCH_START = 0x80
         const val ACQUISITION_POINT = 0x40

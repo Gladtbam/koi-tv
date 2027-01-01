@@ -46,4 +46,25 @@ class StoragePaceTest {
         run(16, network = 50.0, storage = 8.0)
         assertTrue(pace.storageIsSlow)
     }
+
+    @Test
+    fun `写得慢，但比片子的码率快得多时不算`() {
+        // 60 Mbps 的片子每秒 7.5 MB
+        val film = StoragePace(7_500_000)
+        fun run(storage: Double) = repeat(8 * 16) {
+            film.add(64 * 1024, 1_000_000, (64 * 1024 / (storage * 1024 * 1024) * 1e9).toLong())
+        }
+        run(storage = 16.0)
+        assertFalse(film.storageIsSlow)
+        run(storage = 8.0)
+        run(storage = 8.0)
+        assertTrue(film.storageIsSlow)
+    }
+
+    @Test
+    fun `码率再高，写得够快就不算`() {
+        val film = StoragePace(40_000_000)
+        repeat(8 * 16) { film.add(64 * 1024, 1_000_000, 3_000_000) }
+        assertFalse(film.storageIsSlow)
+    }
 }

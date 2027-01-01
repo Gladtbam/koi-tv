@@ -3,7 +3,13 @@ package io.github.gladtbam.koi.player.engine
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.io.RandomAccessFile
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * 存放下载到的视频的临时文件，分成 [slots] 个格子，每个 [slotBytes]。
@@ -49,10 +55,41 @@ internal class BufferStorage(
         reader.readFully(bytes, offset, count)
     }
 
+    private val leaving = AtomicBoolean()
+    private var closed = false
+
+    /**
+     * 交给 [executor] 去关，可以在主线程上调用，多叫几次也没关系。不等正在读写的线程，它们会得到一个错误：
+     * 下载的线程可能正卡在网络上。占着的地方很快空出来，放下一集时会等，见 [TemporaryFiles.makeRoom]。
+     */
+    fun closeOn(executor: Executor) {
+        if (!leaving.compareAndSet(false, true)) return
+        TemporaryFiles.leave()
+        val closing = Runnable {
+            try {
+                close()
+            } finally {
+                TemporaryFiles.left()
+            }
+        }
+        try {
+            executor.execute(closing)
+        } catch (_: OutOfMemoryError) {
+            closing.run()
+        }
+    }
+
+    /** 系统这时才收回占着的几 GB，慢的盘要等一阵。已经有别的线程在关的话，等它关好。 */
+    @Synchronized
     override fun close() {
-        synchronized(writer) { writer.close() }
-        synchronized(reader) { reader.close() }
-        if (removable) TemporaryFiles.delete(file)
+        if (closed) return
+        closed = true
+        try {
+            synchronized(writer) { writer.close() }
+            synchronized(reader) { reader.close() }
+        } finally {
+            if (removable) TemporaryFiles.delete(file)
+        }
     }
 
     companion object {
@@ -84,20 +121,50 @@ internal class BufferStorage(
     }
 }
 
-/** U 盘上的临时文件。播放中拔掉时来不及删，留在盘上，下次用这个盘时清掉。 */
+/** 存视频的临时文件。U 盘上的要用完才删：播放中拔掉、断电时来不及，留在盘上，下次用这个盘时清掉。 */
 internal object TemporaryFiles {
+    private val lock = ReentrantLock()
+    private val changed = lock.newCondition()
     private val inUse = mutableSetOf<File>()
 
-    @Synchronized
+    /** 播放结束了、正在后台关的有几个。 */
+    private var leaving = 0
+
     fun create(directory: File): File {
         directory.mkdirs()
-        directory.listFiles().orEmpty().filter { it !in inUse }.forEach(File::delete)
-        return File.createTempFile("video", null, directory).also { inUse += it }
+        return lock.withLock { File.createTempFile("video", null, directory).also { inUse += it } }
     }
 
-    @Synchronized
     fun delete(file: File) {
         file.delete()
-        inUse -= file
+        lock.withLock { inUse -= file }
     }
+
+    fun leave() = lock.withLock<Unit> { leaving++ }
+
+    fun left() = lock.withLock {
+        leaving--
+        changed.signalAll()
+    }
+
+    /**
+     * 量 [directory] 那里还有多少空间之前，先把 Koi 自己占着的让出来：接着放下一集时，上一集的几 GB 还在后台删，
+     * 最多等它 [maxMillis] 毫秒；以前留下的文件也清掉。慢的盘要几秒，不在主线程上调用。
+     */
+    @Throws(InterruptedIOException::class)
+    fun makeRoom(directory: File, maxMillis: Long = MAX_WAIT_MILLIS) {
+        val left = lock.withLock {
+            var nanos = TimeUnit.MILLISECONDS.toNanos(maxMillis)
+            try {
+                while (leaving > 0 && nanos > 0) nanos = changed.awaitNanos(nanos)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw InterruptedIOException()
+            }
+            directory.listFiles().orEmpty().filter { it !in inUse }
+        }
+        left.forEach(File::delete)
+    }
+
+    private const val MAX_WAIT_MILLIS = 5_000L
 }

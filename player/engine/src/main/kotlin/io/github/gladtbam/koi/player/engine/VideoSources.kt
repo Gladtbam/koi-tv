@@ -20,7 +20,7 @@ internal class VideoSources(
 
     /** 提前下载到存储空间里时才有。 */
     val storage: StorageBuffering? =
-        if (loading.toStorage) StorageBuffering(context, loading.volumeId) else null
+        if (loading.toStorage) StorageBuffering(context, loading.volumeId, loading.bitrate?.let { it / 8L }) else null
 
     val factory: DataSource.Factory = run {
         val video = http.video(recovery)

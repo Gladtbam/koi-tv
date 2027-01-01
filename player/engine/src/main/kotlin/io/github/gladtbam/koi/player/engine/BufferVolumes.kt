@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.BufferVolume
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -30,7 +31,7 @@ data class ConnectedVolume(val volume: BufferVolume, val bufferBytes: Long)
 object BufferVolumes {
 
     fun connected(context: Context): List<ConnectedVolume> = removable(context).map { (volume, directory) ->
-        ConnectedVolume(volume, BufferStorage.capacity(availableBytes(directory), removable = true))
+        ConnectedVolume(volume, bufferCapacity(directory, removable = true))
     }
 
     /** 插着哪些，插上、拔掉时更新。 */
@@ -55,39 +56,57 @@ object BufferVolumes {
      */
     fun measureWrite(context: Context, id: String): Long? {
         val directory = directory(context, id) ?: return null
-        if (!EjectSignal.hold()) return null
+        val test = WriteTest(directory)
+        val watch = EjectWatch.start(context, directory, onEject = test::stop) ?: return null
         return try {
-            writeSpeed(directory)
+            test.run()
         } catch (_: IOException) {
             null
         } finally {
-            EjectSignal.release()
+            watch.stop()
+            watch.filesClosed()
         }
     }
 
-    /** 随机数据：有的盘会压缩，全是 0 时快得不真实。 */
-    private fun writeSpeed(directory: File): Long {
-        val chunk = Random.nextBytes(TEST_CHUNK_BYTES)
-        return openTemporary(directory) { file ->
-            val started = System.nanoTime()
-            var written = 0L
-            var elapsed = 0L
-            while (written < TEST_BYTES && elapsed < TEST_MILLIS * NANOS_PER_MILLI) {
-                file.write(chunk)
-                file.fd.sync()
-                written += chunk.size
-                elapsed = System.nanoTime() - started
+    private class WriteTest(private val directory: File) {
+        private var open: RandomAccessFile? = null
+        private var stopped = false
+
+        /** 盘拔掉了：马上关掉文件，正在写的会得到一个错误。在主线程上调用，关文件可能要等一阵，所以另开一个线程。 */
+        @Synchronized
+        fun stop() {
+            stopped = true
+            val file = open ?: return
+            thread(name = "Koi:eject") { file.close() }
+        }
+
+        @Synchronized
+        private fun use(file: RandomAccessFile) {
+            if (stopped) throw IOException("盘拔掉了")
+            open = file
+        }
+
+        fun run(): Long {
+            // 随机数据：有的盘会压缩，全是 0 时快得不真实
+            val chunk = Random.nextBytes(TEST_CHUNK_BYTES)
+            val path = TemporaryFiles.create(directory)
+            try {
+                return RandomAccessFile(path, "rw").use { file ->
+                    use(file)
+                    val started = System.nanoTime()
+                    var written = 0L
+                    var elapsed = 0L
+                    while (written < TEST_BYTES && elapsed < TEST_MILLIS * NANOS_PER_MILLI) {
+                        file.write(chunk)
+                        file.fd.sync()
+                        written += chunk.size
+                        elapsed = System.nanoTime() - started
+                    }
+                    written * NANOS_PER_MILLI * 1_000 / elapsed.coerceAtLeast(1)
+                }
+            } finally {
+                TemporaryFiles.delete(path)
             }
-            written * NANOS_PER_MILLI * 1_000 / elapsed.coerceAtLeast(1)
-        }
-    }
-
-    private fun <T> openTemporary(directory: File, use: (RandomAccessFile) -> T): T {
-        val file = TemporaryFiles.create(directory)
-        return try {
-            RandomAccessFile(file, "rw").use(use)
-        } finally {
-            TemporaryFiles.delete(file)
         }
     }
 

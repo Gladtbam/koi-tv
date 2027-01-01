@@ -48,17 +48,32 @@ internal class SubtitleLineIndex(private val scaleNs: Long) {
             val timeUs = us(time)
             if (timeUs > positionUs || lines.values[start + 2] >= readFrom) continue
             val duration = lines.values[start + 1].takeIf { it != UNKNOWN }
-            val line =
-                { SubtitleLine(track, time, duration, lines.values[start + 2], lines.values[start + 3]) }
             when {
-                timeUs > fromUs -> next += line()
-                duration != null -> if (us(time + duration) > fromUs) shown += line()
-                fromUs - timeUs <= MAX_UNKNOWN_US && (latest == null || time >= latest.time) -> latest = line()
+                timeUs > fromUs -> next += lines.at(track, start)
+                duration != null -> if (us(time + duration) > fromUs) shown += lines.at(track, start)
+                fromUs - timeUs <= MAX_UNKNOWN_US && (latest == null || time >= latest.time) ->
+                    latest = lines.at(track, start)
             }
         }
         return (shown + listOfNotNull(latest)).sortedByDescending { it.time }.take(MAX_SHOWN) +
             next.sortedBy { it.time }.take(MAX_NEXT)
     }
+
+    /** 同一条轨道里紧挨着 [line] 的前一句。 */
+    fun before(line: SubtitleLine): SubtitleLine? {
+        val lines = tracks[line.track] ?: return null
+        val start = (0 until lines.count * FIELDS step FIELDS).filter { lines.values[it] < line.time }
+            .maxByOrNull { lines.values[it] } ?: return null
+        return lines.at(line.track, start)
+    }
+
+    private fun Lines.at(track: Int, start: Int) = SubtitleLine(
+        track,
+        time = values[start],
+        duration = values[start + 1].takeIf { it != UNKNOWN },
+        cluster = values[start + 2],
+        offset = values[start + 3],
+    )
 
     private fun us(time: Long): Long = time * scaleNs / 1_000
 

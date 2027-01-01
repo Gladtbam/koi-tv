@@ -3,7 +3,10 @@ package io.github.gladtbam.koi.player.engine
 import androidx.media3.common.C
 import androidx.media3.common.DataReader
 import androidx.media3.common.Format
+import androidx.media3.common.util.Log
 import androidx.media3.common.util.ParsableByteArray
+import androidx.media3.extractor.ExtractorOutput
+import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
 import java.io.EOFException
 import java.util.zip.DataFormatException
@@ -146,5 +149,25 @@ internal class ZlibTrackOutput(private val delegate: TrackOutput, private val on
 
         // 一张全屏 PGS 字幕解压后也只有几百 KB，超过这个数就当作坏数据
         const val MAX_SAMPLE_SIZE = 16 * 1024 * 1024
+    }
+}
+
+/** 给要解压的轨道换上 [ZlibTrackOutput]，顺便记下 [onSeekMap]。 */
+internal class ZlibExtractorOutput(
+    val delegate: ExtractorOutput,
+    private val zlibTracks: Set<Int>,
+    private val onSeekMap: (SeekMap) -> Unit,
+) : ExtractorOutput by delegate {
+    override fun seekMap(seekMap: SeekMap) {
+        onSeekMap(seekMap)
+        delegate.seekMap(seekMap)
+    }
+
+    override fun track(id: Int, type: Int): TrackOutput {
+        val output = delegate.track(id, type)
+        if (id !in zlibTracks) return output
+        return ZlibTrackOutput(output) {
+            Log.w("ZlibTrackOutput", "Track $id: a sample is not zlib data, passing it through unchanged")
+        }
     }
 }

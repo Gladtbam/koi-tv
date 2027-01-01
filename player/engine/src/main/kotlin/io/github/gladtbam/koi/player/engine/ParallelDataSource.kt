@@ -21,6 +21,8 @@ data class VideoLoading(
     val toStorage: Boolean = false,
     /** 放在哪个 U 盘或存储卡上，见 [BufferVolumes]；为 null 时放在自带的存储空间里。 */
     val volumeId: String? = null,
+    /** 片子的平均码率，bps，不知道时为 null。用来看存储空间写得够不够快。 */
+    val bitrate: Int? = null,
 )
 
 /**

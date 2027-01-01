@@ -4,6 +4,7 @@ import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.SeekPoint
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.zip.DeflaterOutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -219,6 +220,52 @@ class EarlierLinesTest {
         lines.move(20_000_000)
         assertEquals(0, waiting.size)
         assertEquals(4, readers.size)
+    }
+
+    @Test
+    fun `图形字幕要接着前面几组才画得出来时，那几组也读来，排在前面`() {
+        // 每组只写开头：第 8 个字节是状态，第 11 个是几张图片
+        fun set(state: Int, objects: Int) =
+            byteArrayOf(0x16, 0, 19, 7, 0x80.toByte(), 4, 56, 16, 0, 0, state.toByte(), 0, 0, objects.toByte()) +
+                ByteArray(8)
+        for (compressed in listOf(false, true)) {
+            fun sample(at: Int, bytes: ByteArray): ByteArray {
+                val head = byteArrayOf(0x83.toByte(), (at shr 8).toByte(), at.toByte(), 0)
+                if (!compressed) return element(MatroskaIds.SIMPLE_BLOCK, head + bytes)
+                val out = ByteArrayOutputStream()
+                DeflaterOutputStream(out).use { it.write(bytes) }
+                return element(MatroskaIds.SIMPLE_BLOCK, head + out.toByteArray())
+            }
+            val sets = listOf(
+                sample(0, set(0x80, 1)),
+                sample(100, set(0, 0)),
+                sample(200, set(0x80, 1)),
+                sample(300, set(0, 1)),
+                sample(400, set(0, 1)),
+            )
+            val (file, offset) = file(sets.reduce(ByteArray::plus))
+            fun shownAt(seconds: Double): List<Int> {
+                val lines = EarlierLines(connect = { Bytes(file) }, run = Runnable::run)
+                lines.start("https://nas.example.com/video.mkv")
+                lines.onSeekMap(seekMap)
+                lines.onIndex(
+                    index(
+                        *Array(sets.size) {
+                            SubtitleLine(3, 10_000L + it * 100, null, 37, offset + sets.take(it).sumOf(ByteArray::size))
+                        },
+                    ),
+                )
+                val position = (seconds * 1_000_000).toLong()
+                lines.select(listOf(3), position, nothingLoaded = true)
+                lines.onRestarted(position)
+                return generateSequence(lines::take).map { it.block[1] * 256 + (it.block[2].toInt() and 0xFF) }.toList()
+            }
+            assertEquals(listOf(200, 300, 400), shownAt(12.0))
+            assertEquals(listOf(200, 300), shownAt(10.35))
+            // 一段的开头自己就够了，清屏的也是
+            assertEquals(listOf(200), shownAt(10.25))
+            assertEquals(listOf(100), shownAt(10.15))
+        }
     }
 
     @Test

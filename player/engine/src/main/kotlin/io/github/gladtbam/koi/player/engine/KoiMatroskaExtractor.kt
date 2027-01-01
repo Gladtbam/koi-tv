@@ -10,8 +10,6 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
-import androidx.media3.extractor.SeekMap
-import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleExtractor
 import androidx.media3.extractor.text.SubtitleParser
@@ -39,13 +37,13 @@ import java.nio.ByteBuffer
  * 给了 [nestedSeekHead] 时，跳转索引列在文件末尾第二个 SeekHead 里的文件也能跳转，外面要包一层 [NestedSeekHeadExtractor]。
  */
 internal class KoiMatroskaExtractor(
-    subtitleParserFactory: SubtitleParser.Factory,
+    private val subtitleParsers: MatroskaSubtitleParsers,
     assHandler: AssHandler,
     private val fonts: PlaybackFonts,
     private val externalSubtitle: Format? = null,
     private val nestedSeekHead: NestedSeekHead? = null,
     private val earlierLines: EarlierLines? = null,
-) : AssMatroskaExtractor(subtitleParserFactory, assHandler) {
+) : AssMatroskaExtractor(subtitleParsers, assHandler) {
 
     private var attachmentName: String? = null
     private var attachmentMime: String? = null
@@ -99,6 +97,7 @@ internal class KoiMatroskaExtractor(
     override fun seek(position: Long, timeUs: Long) {
         super.seek(position, timeUs)
         clusterTime = null
+        subtitleParsers.reset()
         earlierLines?.onRestarted(timeUs)
     }
 
@@ -108,6 +107,7 @@ internal class KoiMatroskaExtractor(
      */
     private fun addEarlierLines(clusterTime: Long) {
         var line = earlierLines?.take() ?: return
+        subtitleParsers.addingEarlier = true
         while (true) {
             super.integerElement(MatroskaIds.CLUSTER_TIME, line.clusterTime)
             val input = DefaultExtractorInput(ByteArrayDataReader(line.block), 0, line.block.size.toLong())
@@ -121,6 +121,7 @@ internal class KoiMatroskaExtractor(
             }
             line = earlierLines.take() ?: break
         }
+        subtitleParsers.addingEarlier = false
         super.integerElement(MatroskaIds.CLUSTER_TIME, clusterTime)
     }
 
@@ -291,26 +292,6 @@ internal class KoiMatroskaExtractor(
         field.set(this, output)
     }
 
-    /** 给要解压的轨道换上 [ZlibTrackOutput]，顺便记下 [onSeekMap]。 */
-    private class ZlibExtractorOutput(
-        val delegate: ExtractorOutput,
-        private val zlibTracks: Set<Int>,
-        private val onSeekMap: (SeekMap) -> Unit,
-    ) : ExtractorOutput by delegate {
-        override fun seekMap(seekMap: SeekMap) {
-            onSeekMap(seekMap)
-            delegate.seekMap(seekMap)
-        }
-
-        override fun track(id: Int, type: Int): TrackOutput {
-            val output = delegate.track(id, type)
-            if (id !in zlibTracks) return output
-            return ZlibTrackOutput(output) {
-                Log.w(TAG, "Track $id: a sample is not zlib data, passing it through unchanged")
-            }
-        }
-    }
-
     companion object {
         private const val TAG = "KoiMatroskaExtractor"
 
@@ -339,7 +320,7 @@ internal class KoiMatroskaExtractor(
                             val nested = NestedSeekHead()
                             val matroska =
                                 KoiMatroskaExtractor(
-                                    subtitleParserFactory,
+                                    MatroskaSubtitleParsers(subtitleParserFactory),
                                     assHandler,
                                     fonts,
                                     nestedSeekHead = nested,
