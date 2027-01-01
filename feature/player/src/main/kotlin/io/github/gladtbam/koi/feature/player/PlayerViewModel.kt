@@ -143,7 +143,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 开始播放前要播放页切换的显示模式，见 [DisplayModeRequest]。 */
     val displayModeRequest: StateFlow<DisplayModeRequest?> = display.request
 
-    private val sourceChooser = SourceChooser(playerFactory, playbackService)
+    private val sourceChooser = SourceChooser(playerFactory.device, playbackService)
 
     private val exoPlayer: ExoPlayer? get() = stage.player
 

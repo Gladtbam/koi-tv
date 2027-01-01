@@ -52,11 +52,12 @@ class KoiPlayerFactory(
     private val serverRoutes: ServerRoutes,
     /** 这台设备 FFmpeg 软解跟不上的视频（见 [SoftwareDecodeKey]），判断能不能直接播放时不再软解它们。 */
     slowSoftwareDecoding: () -> Set<String> = { emptySet() },
-) : PlaybackDevice {
+) {
+    /** 这台设备能播什么。 */
+    val device = DevicePlayback(context, slowSoftwareDecoding)
+
     /** 调试版把字幕层每帧的耗时定期写进日志。 */
     private val isDebuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-
-    private val decoderSupport = DeviceDecoderSupport(slowSoftwareDecoding)
 
     private val debugVideoDecodeLoad = if (isDebuggable) {
         DebugLoadFile(File(context.filesDir, DEBUG_VIDEO_DECODE_FILE))
@@ -64,11 +65,6 @@ class KoiPlayerFactory(
         null
     }
 
-    // 账号不能让服务器转码视频时，软解跟不上也只能在本机播
-    private val decoderSupportIgnoringSlow = DeviceDecoderSupport()
-
-    private val toneMapping = ToneMappingSupport()
-    private val displayHdr = DisplayHdr(context)
     private val outputs = SoundOutputs(context)
 
     /** 声音从哪个设备出来，所有播放器共用。音画同步按正在用的那个取值。 */
@@ -76,121 +72,6 @@ class KoiPlayerFactory(
 
     /** 按现在的设置和用户选的设备，声音能分开送到几个音箱。要问系统的音频服务，不要在主线程调用。 */
     fun speakerOutput(tuning: PlaybackTuning): SpeakerOutput = SpeakerOutput.of(context, tuning, outputs.chosenDevice)
-
-    /** 第一次遇到 HDR 视频时要创建一次解码器来问它能不能转成 SDR，几十到上百毫秒。 */
-    override fun hdrOutput(version: MediaVersion, mode: HdrVideoMode, serverAllowed: Boolean): HdrOutput {
-        val video = version.video?.takeIf { it.dynamicRange.isHdr } ?: return HdrOutput.ORIGINAL
-        // 原样播放时也问：播放信息里要写明解码器能不能转，画面发灰时好知道该怎么设置
-        val converts =
-            decoderSupport.deviceDecoder(video, displayHdr.supportsDolbyVision())?.let { (decoder, mimeType) ->
-                toneMapping.supports(
-                    ToneMappingQuery(
-                        decoder = decoder,
-                        mimeType = mimeType,
-                        hlg = mimeType != MimeTypes.VIDEO_DOLBY_VISION &&
-                            (
-                                video.dynamicRange == DynamicRange.HLG ||
-                                    video.dynamicRange == DynamicRange.DOLBY_VISION_HLG
-                                ),
-                        uhd = isUhd(video.width ?: 0, video.height ?: 0),
-                    ),
-                )
-            } == true
-        return HdrOutput.choose(mode, displayHdr.supportsHdr(), converts, serverAllowed)
-    }
-
-    /**
-     * 不知道是不是 HDR 的视频（投屏来的），[create] 的 `convertHdr` 该给什么。给 true 也只转解码器转得了的 HDR 视频；
-     * 没有服务器可以帮忙转码。
-     */
-    fun convertsUnknownHdr(mode: HdrVideoMode): Boolean =
-        HdrOutput.choose(mode, displayHdr.supportsHdr(), decoderConverts = true, serverAllowed = false) ==
-            HdrOutput.SDR_ON_DEVICE
-
-    private fun support(options: DecodeOptions): DecoderSupport {
-        val device = if (options.avoidSlowSoftware) decoderSupport else decoderSupportIgnoringSlow
-        val base = when (options.decoding) {
-            VideoDecoding.AUTO -> device
-            VideoDecoding.SOFTWARE -> SoftwareOnlyDecoderSupport(device, device::softwareDecoding)
-            VideoDecoding.SERVER -> ServerOnlyDecoderSupport(device)
-        }
-        return if (options.hdrToSdr) SdrOnlyDecoderSupport(base) else base
-    }
-
-    override fun softwareDecoding(version: MediaVersion): DecodingAbility =
-        version.video?.let(decoderSupport::softwareDecoding) ?: DecodingAbility.UNSUPPORTED
-
-    override fun videoDecoding(version: MediaVersion, chosen: VideoDecoding, serverAllowed: Boolean): VideoDecoding =
-        when (chosen) {
-            VideoDecoding.AUTO -> VideoDecoding.AUTO
-            VideoDecoding.SOFTWARE ->
-                if (softwareDecoding(version) == DecodingAbility.UNSUPPORTED) {
-                    VideoDecoding.AUTO
-                } else {
-                    VideoDecoding.SOFTWARE
-                }
-            VideoDecoding.SERVER -> if (serverAllowed) VideoDecoding.SERVER else VideoDecoding.AUTO
-        }
-
-    override fun directPlayReason(
-        version: MediaVersion,
-        audioIndex: Int?,
-        quality: StreamQuality,
-        options: DecodeOptions,
-    ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, support(options), quality)
-
-    /**
-     * 这台设备怎么播 [version]，一部片有几个版本时用来挑。软解跟不上的不算能直接播放。
-     * [chosen] 是为这部剧选的解码方式，[serverAllowed] 是账号能不能让服务器转码视频。不要在主线程调用。
-     */
-    fun versionSupport(
-        version: MediaVersion,
-        audioIndex: Int?,
-        quality: StreamQuality,
-        hdrMode: HdrVideoMode,
-        chosen: VideoDecoding,
-        serverAllowed: Boolean,
-    ): VersionSupport {
-        val hdr = hdrOutput(version, hdrMode, serverAllowed)
-        val options = DecodeOptions(
-            hdrToSdr = hdr == HdrOutput.SDR_ON_SERVER,
-            decoding = videoDecoding(version, chosen, serverAllowed),
-        )
-        // 设置成不转换时，用户说了这台电视能显示 HDR，只是系统报得不对
-        val showsHdr = hdr == HdrOutput.ORIGINAL && (hdrMode == HdrVideoMode.ORIGINAL || displayHdr.supportsHdr())
-        return VersionSupport(
-            direct = directPlayReason(version, audioIndex, quality, options) == null,
-            reencodes = reencodesVideo(version, quality = quality, options = options),
-            losesHdr = version.video?.dynamicRange?.isHdr == true && !showsHdr,
-            software = options.decoding == VideoDecoding.SOFTWARE ||
-                version.video?.let(decoderSupport::decodeBy) == DecoderKind.FFMPEG,
-        )
-    }
-
-    override fun reencodesVideo(
-        version: MediaVersion,
-        failedVideo: Boolean,
-        quality: StreamQuality,
-        options: DecodeOptions,
-    ): Boolean = DirectPlayCheck.reencodesVideo(version, support(options), failedVideo, quality)
-
-    override fun transcodeRequest(
-        version: MediaVersion,
-        audioIndex: Int?,
-        failedVideo: Boolean,
-        failedAudio: Boolean,
-        quality: StreamQuality,
-        options: DecodeOptions,
-        avoidHevc: Boolean,
-    ): TranscodeRequest = DirectPlayCheck.transcodeRequest(
-        version,
-        audioIndex,
-        support(options),
-        failedVideo,
-        failedAudio,
-        quality,
-        avoidHevc,
-    )
 
     /**
      * 提前读 [url] 这个视频的开头（约 [PRELOAD_SECONDS] 秒，按码率 [bitrate] 算）和跳转索引，开始播放时给 [create] 用。
@@ -212,7 +93,7 @@ class KoiPlayerFactory(
         if (freeJavaMemory() < bytes * 4L) return null
         return try {
             runInterruptible(Dispatchers.IO) {
-                videoPreloader(httpDataSource(serverUrl, httpHeaders, serverRoutes, READ_TIMEOUT_MS)).load(url, bytes)
+                videoPreloader(HttpSources(context, serverRoutes, serverUrl, httpHeaders).video()).load(url, bytes)
             }
         } catch (e: IOException) {
             // 不用再读了、中断的时候也是 IOException
@@ -266,7 +147,7 @@ class KoiPlayerFactory(
         )
         val subtitleRenderConfig = SubtitleRenderConfig.of(deviceTier, tuning.subtitleResolution)
         // 叠加层渲染：视频照样直接交给硬件合成，HDR 不受影响；字幕由 Koi 自己的字幕层按视频帧来画
-        val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig(subtitleRenderConfig.maxPixels))
+        val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, deviceTier.assConfig(subtitleRenderConfig.maxPixels))
         // 换上 Koi 的 libass 消息回调，记下选字体的结果，播放信息里列出替代字体。要在渲染字幕之前装好，
         // 所以这里就创建 libass，不等读到 ASS 轨道；没有 ASS 字幕时多加载一个库，开销很小
         val fontLog = AssFontLog.install(assHandler.ass, substituteRules)
@@ -289,7 +170,7 @@ class KoiPlayerFactory(
         ).takeIf { tuning.fullDepthAudio }
         val dolbyDigitalOutput = DolbyDigitalOutput(enabled = tuning.dolbyDigital)
         val audioDelay = AudioDelay(outputs.current)
-        val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)
+        val hdrConverter = HdrConverter(device.toneMapping, enabled = convertHdr)
         val frameAdvancer = FrameAdvancer()
 
         // 视频能硬解就硬解，解不了时用 FFmpeg（[softwareVideo] 时先用 FFmpeg）；音频能直通就直通，其余一律用 FFmpeg 软解
@@ -319,76 +200,32 @@ class KoiPlayerFactory(
             // 加一个把播放位置交给 libass 的渲染器
             .withAssSupport(assHandler)
 
-        // 外层再包一层，本地文件和 content:// 地址也能播
-        fun DataSource.Factory.withLocalFiles() = if (networkOnly) this else DefaultDataSource.Factory(context, this)
-        val downloadSpeed = DownloadSpeed()
-        val networkRecovery = NetworkRecovery(onDownloaded = downloadSpeed::add)
-        // 别的设备给的地址不带用户给服务器填的请求头、不走代理，哪怕正好指着那台服务器
-        val routes = if (networkOnly) PlainRoutes(serverRoutes) else serverRoutes
-        val videoSource = httpDataSource(serverUrl, httpHeaders, routes, READ_TIMEOUT_MS, networkRecovery, networkOnly)
         val memoryClass = context.getSystemService(ActivityManager::class.java).memoryClass
         val bufferBytes = deviceTier.totalBufferMegabytes(tuning.bufferSize, memoryClass) * MIB
-        val parallel = if (loading.parallel) ParallelLoading(ParallelLimits.of(deviceTier, memoryClass)) else null
-        val storage = if (loading.toStorage) StorageBuffering(StorageBuffering.directory(context)) else null
-        val serverSource = parallel?.let { ParallelDataSource.Factory(videoSource, it) } ?: videoSource
-        val dataSource =
-            (storage?.let { DiskBufferDataSource.Factory(serverSource, it) } ?: serverSource).withLocalFiles()
-        // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
-        val attachmentSource =
-            httpDataSource(serverUrl, httpHeaders, routes, SUBTITLE_READ_TIMEOUT_MS, refusesThisDevice = networkOnly)
-        val subtitleDataSource = attachmentSource.withLocalFiles()
-        // 直接交给 libass，它自己有锁。经过 AssHandler 的话，建第一条字幕轨之前都先放在 Java 内存里，换播放内容时还会清掉
-        val playbackFonts = PlaybackFonts(assHandler.ass::addFont, PlaybackFonts.maxKeptBytes(memoryClass))
-        val fontHeapBytes = SubtitleFontLoader.heapBytes(memoryClass)
-        val fontLoader = SubtitleFontLoader(
+        val http = HttpSources(context, serverRoutes, serverUrl, httpHeaders, networkOnly)
+        val video = VideoSources(context, http, loading, deviceTier, memoryClass)
+        val subtitles = SubtitleSources(
+            http,
+            assHandler,
+            assParserFactory,
+            trackSelector,
+            subtitleDelays,
+            secondary,
             fonts,
             carriedFonts,
-            playbackFonts,
-            fontHeapBytes,
-            ServerFontDownload(attachmentSource, fontHeapBytes),
-        ).also { it.start() }
-        // MKV 里的 ASS 字幕和附件字体交给 libass，zlib 压缩的图形字幕先解压；外挂的 ASS 字幕也由 libass 解析，
-        // 服务器返回的是 MKS 时连同里面的字体
-        val cueTimeline = CueTimeline()
-        val lineSource =
-            httpDataSource(serverUrl, httpHeaders, routes, READ_TIMEOUT_MS, refusesThisDevice = networkOnly)
-        val earlierLines = EarlierLines(
-            connect = { HttpPieceReader(lineSource, it) },
-            delayUs = { track, positionUs ->
-                val isSecondary = trackSelector.isSecondary(track.toString())
-                (if (isSecondary) subtitleDelays.secondary else subtitleDelays.primary).atUs(positionUs)
-            },
+            memoryClass,
         )
-        val extractorsFactory = KoiMatroskaExtractor.extractorsFactory(
-            assParserFactory,
-            assHandler,
-            playbackFonts,
-            earlierLines,
-        )
-            .recordingCues(cueTimeline)
-            .withDolbyVisionBaseLayer { decoderSupport.playsDolbyVision(context, it, displayHdr.supportsDolbyVision()) }
-        val mediaSourceFactory = KoiMediaSourceFactory(
-            videoDataSourceFactory = preloaded?.let { PreloadedDataSource.Factory(dataSource, it) } ?: dataSource,
-            subtitleDataSourceFactory = subtitleDataSource,
-            extractorsFactory = extractorsFactory,
-            subtitleParserFactory = assParserFactory,
-            assHandler = assHandler,
-            fonts = playbackFonts,
-            cueTimeline = cueTimeline,
-            earlierLines = earlierLines,
-            subtitleDelay = { id ->
-                if (trackSelector.isSecondary(id)) subtitleDelays.secondary else subtitleDelays.primary
-            },
-            beforeSubtitleLoad = fontLoader::awaitLoaded,
-            onSubtitleLoaded = secondary::onSubtitleLoaded,
+        val mediaSources = subtitles.mediaSources(
+            video = preloaded?.let { PreloadedDataSource.Factory(video.factory, it) } ?: video.factory,
             bufferBytes = bufferBytes,
-        ).setLoadErrorHandlingPolicy(networkRecovery)
+            playsDolbyVision = { device.playsDolbyVision(context, it) },
+        ).setLoadErrorHandlingPolicy(video.recovery)
 
         val player = ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setTrackSelector(trackSelector)
-            .setLoadControl(loadControl(tuning.bufferSize, bufferBytes, memoryClass))
-            .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl(deviceTier, tuning.bufferSize, bufferBytes, memoryClass))
+            .setMediaSourceFactory(mediaSources)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -407,26 +244,8 @@ class KoiPlayerFactory(
             trackSelector.reselect()
         }
         outputFollower.start()
-        networkRecovery.attach(player)
-        // libass-android 按第一个选中的 ASS 轨道定当前字幕，第二条字幕也被播放器标成选中，
-        // 所以不让它直接听播放器，由这里转一手，轨道里去掉第二条。它听的就是下面这几个回调
-        player.removeListener(assHandler)
-        player.addListener(
-            object : Player.Listener {
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) =
-                    assHandler.onMediaItemTransition(mediaItem, reason)
-
-                override fun onTracksChanged(tracks: Tracks) = assHandler.select(
-                    trackSelector.withoutSecondary(tracks, player.trackSelectionParameters),
-                    assParserFactory,
-                )
-
-                override fun onSurfaceSizeChanged(width: Int, height: Int) =
-                    assHandler.onSurfaceSizeChanged(width, height)
-
-                override fun onVideoSizeChanged(videoSize: VideoSize) = assHandler.onVideoSizeChanged(videoSize)
-            },
-        )
+        video.recovery.attach(player)
+        AssTrackRelay(player, assHandler, trackSelector, assParserFactory).start()
         if (isDebuggable) player.addAnalyticsListener(DecoderLogger)
         if (preloaded != null) {
             player.addListener(
@@ -442,8 +261,8 @@ class KoiPlayerFactory(
         return KoiPlayback(
             player = player,
             assHandler = assHandler,
-            fontLoader = fontLoader,
-            playbackFonts = playbackFonts,
+            fontLoader = subtitles.fontLoader,
+            playbackFonts = subtitles.playbackFonts,
             subtitleRenderConfig = subtitleRenderConfig,
             logSubtitleStats = isDebuggable,
             // 调试版可以模拟慢设备：往这个文件里写一个毫秒数，字幕每帧额外花这么久
@@ -454,7 +273,7 @@ class KoiPlayerFactory(
             trackSelector = trackSelector,
             secondary = secondary,
             assTracks = assParserFactory,
-            cueTimeline = cueTimeline,
+            cueTimeline = subtitles.cueTimeline,
             speedControl = speedControl,
             outputFollower = outputFollower,
             audioEffects = audioEffects,
@@ -462,73 +281,12 @@ class KoiPlayerFactory(
             frames = FrameStepper(frameAdvancer, ExoSteppedPlayer(player, frameAdvancer)),
             dolbyDigital = dolbyDigitalOutput,
             hdrConverter = hdrConverter,
-            displayHdr = displayHdr,
-            bufferingMeter = BufferingMeter(player, downloadSpeed),
-            parallelLoading = parallel,
-            storage = storage,
-            reconnecting = networkRecovery.reconnecting,
+            displayHdr = device.displayHdr,
+            bufferingMeter = BufferingMeter(player, video.downloadSpeed),
+            parallelLoading = video.parallel,
+            storage = video.storage,
+            reconnecting = video.recovery.reconnecting,
         )
-    }
-
-    /** 让 libass-android 换成 [tracks] 里选中的字幕。 */
-    private fun AssHandler.select(tracks: Tracks, assTracks: KoiAssSubtitleParserFactory) {
-        // 它在这里遍历轨道表，读字幕的线程正好往里加时会抛异常；加一条只是一瞬间，再来一次就好
-        for (attempt in 1..SELECT_ATTEMPTS) {
-            try {
-                onTracksChanged(tracks)
-                break
-            } catch (e: ConcurrentModificationException) {
-                if (attempt == SELECT_ATTEMPTS) throw e
-            }
-        }
-        // 和它的选法一致：第一组选中的 ASS 字幕
-        val selected = tracks.groups.firstOrNull { group ->
-            group.isSelected && (0 until group.length).any { group.getTrackFormat(it).isAss }
-        }
-        assTracks.select(selected?.getTrackFormat(0)?.id)
-    }
-
-    /** [headers] 是登录请求头，只发给 [serverUrl] 这台服务器。 */
-    private fun httpDataSource(
-        serverUrl: String?,
-        headers: Map<String, String>,
-        routes: ServerRoutes,
-        readTimeoutMs: Int,
-        listener: TransferListener? = null,
-        refusesThisDevice: Boolean = false,
-    ) = ServerHttpDataSource.Factory(
-        serverUrl = serverUrl,
-        credentials = headers,
-        serverRoutes = routes,
-        userAgent = Util.getUserAgent(context, USER_AGENT_NAME),
-        connectTimeoutMs = CONNECT_TIMEOUT_MS,
-        readTimeoutMs = readTimeoutMs,
-        listener = listener,
-        refusesThisDevice = refusesThisDevice,
-    )
-
-    /**
-     * libass 的位图缓存默认 128 MB，对 1–2 GB 内存的盒子太大。
-     * 缓存只看档位，不跟着渲染分辨率加：设备的内存没有变多。分辨率选高了，缓存里放得下的特效少一些，
-     * 重画多了跟不上时由 [SubtitleLevelController] 降级。
-     */
-    private fun assConfig(maxPixels: Int): AssHandlerConfig {
-        val cacheMegabytes = when (deviceTier) {
-            DeviceTier.HIGH -> 128
-            DeviceTier.MID -> 64
-            DeviceTier.LOW -> 32
-        }
-        return AssHandlerConfig(cacheSize = cacheMegabytes, maxRenderPixels = maxPixels)
-    }
-
-    /** Media3 默认最多缓冲 50 秒，5 Mbps 的片子只要三十来 MB，缓冲再大也用不上。选了更大的缓冲时把时长一起放宽。 */
-    private fun loadControl(chosen: BufferSize, bytes: Int, memoryClass: Int): KoiLoadControl {
-        val limit = deviceTier.overflowMegabytes(chosen, memoryClass) * MIB
-        return when (chosen.takeIf { it in deviceTier.bufferSizes(memoryClass) } ?: BufferSize.AUTO) {
-            BufferSize.AUTO -> KoiLoadControl(bytes, limit)
-            BufferSize.LARGE -> KoiLoadControl(bytes, limit, LARGE_BUFFER_MS)
-            BufferSize.MAX -> KoiLoadControl(bytes, limit, MAX_BUFFER_MS)
-        }
     }
 
     private companion object {
@@ -538,14 +296,7 @@ class KoiPlayerFactory(
         /** 提前读这么长时间的画面，另加文件头。 */
         const val PRELOAD_SECONDS = 4
         const val PRELOAD_HEADER_BYTES = 1L * MIB
-        const val USER_AGENT_NAME = "Koi"
-        const val SELECT_ATTEMPTS = 5
-        const val CONNECT_TIMEOUT_MS = 15_000
-        const val READ_TIMEOUT_MS = 30_000
-        const val SUBTITLE_READ_TIMEOUT_MS = 120_000
         const val SEEK_INCREMENT_MS = 10_000L
-        const val LARGE_BUFFER_MS = 120_000
-        const val MAX_BUFFER_MS = 300_000
         const val DEBUG_SUBTITLE_LOAD_FILE = "debug/subtitle-extra-ms"
         const val DEBUG_VIDEO_DECODE_FILE = "debug/video-decode-extra-ms"
     }

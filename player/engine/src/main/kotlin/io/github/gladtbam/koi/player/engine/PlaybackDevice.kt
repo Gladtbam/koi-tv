@@ -17,7 +17,7 @@ data class DecodeOptions(
 )
 
 /**
- * 这台设备播一个文件的能力，播放页据此决定直接播放还是请服务器转。真实的是 [KoiPlayerFactory]，测试里用假的。
+ * 这台设备播一个文件的能力，播放页据此决定直接播放还是请服务器转。真实的是 [DevicePlayback]，测试里用假的。
  * 要查询设备的解码器，第一次几十到上百毫秒，不要在主线程调用。
  */
 interface PlaybackDevice {

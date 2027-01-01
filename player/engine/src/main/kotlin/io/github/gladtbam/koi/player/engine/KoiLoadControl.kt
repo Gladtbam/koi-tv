@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.upstream.DefaultAllocator
+import io.github.gladtbam.koi.core.model.BufferSize
 
 /**
  * 直连播放的高码率片源按字节限制缓冲（[targetBytes]），避免低内存设备被大缓冲撑爆；时长最多 [durationMs]。
@@ -44,3 +45,16 @@ internal class KoiLoadControl(
         const val NEARLY_EMPTY_US = 2_000_000L
     }
 }
+
+/** Media3 默认最多缓冲 50 秒，5 Mbps 的片子只要三十来 MB，缓冲再大也用不上。选了更大的缓冲时把时长一起放宽。 */
+internal fun loadControl(deviceTier: DeviceTier, chosen: BufferSize, bytes: Int, memoryClass: Int): KoiLoadControl {
+    val limit = deviceTier.overflowMegabytes(chosen, memoryClass) * 1024 * 1024
+    return when (chosen.takeIf { it in deviceTier.bufferSizes(memoryClass) } ?: BufferSize.AUTO) {
+        BufferSize.AUTO -> KoiLoadControl(bytes, limit)
+        BufferSize.LARGE -> KoiLoadControl(bytes, limit, LARGE_BUFFER_MS)
+        BufferSize.MAX -> KoiLoadControl(bytes, limit, MAX_BUFFER_MS)
+    }
+}
+
+private const val LARGE_BUFFER_MS = 120_000
+private const val MAX_BUFFER_MS = 300_000

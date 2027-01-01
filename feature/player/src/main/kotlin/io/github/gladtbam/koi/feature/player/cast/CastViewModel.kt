@@ -247,7 +247,7 @@ class CastViewModel @Inject constructor(
             val playback = playerFactory.create(
                 tuning = settings.toTuning(),
                 substituteRules = substituteRules,
-                convertHdr = playerFactory.convertsUnknownHdr(settings.hdrVideo),
+                convertHdr = playerFactory.device.convertsUnknownHdr(settings.hdrVideo),
                 softwareVideo = softwareVideo,
                 networkOnly = true,
             )

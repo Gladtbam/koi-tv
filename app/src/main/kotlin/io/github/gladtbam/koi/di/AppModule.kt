@@ -74,7 +74,7 @@ object AppModule {
     fun versionSupportCheck(playerFactory: KoiPlayerFactory): VersionSupportCheck =
         VersionSupportCheck { version, audioIndex, conditions ->
             withContext(Dispatchers.Default) {
-                playerFactory.versionSupport(
+                playerFactory.device.versionSupport(
                     version,
                     audioIndex,
                     conditions.quality,

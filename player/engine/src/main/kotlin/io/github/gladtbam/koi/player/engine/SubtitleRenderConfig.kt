@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
 import io.github.gladtbam.koi.core.model.SubtitleResolution
+import io.github.peerless2012.ass.media.AssHandlerConfig
 import kotlin.math.sqrt
 
 /** 选自动时 ASS 字幕渲染的分辨率：画面再大由 GPU 放大，几乎不花时间。 */
@@ -57,4 +58,18 @@ data class SubtitleSize(val width: Int, val height: Int) {
             return SubtitleSize(scaled(viewWidth), scaled(viewHeight))
         }
     }
+}
+
+/**
+ * libass 的位图缓存默认 128 MB，对 1–2 GB 内存的盒子太大。
+ * 缓存只看档位，不跟着渲染分辨率加：设备的内存没有变多。分辨率选高了，缓存里放得下的特效少一些，
+ * 重画多了跟不上时由 [SubtitleLevelController] 降级。
+ */
+internal fun DeviceTier.assConfig(maxPixels: Int): AssHandlerConfig {
+    val cacheMegabytes = when (this) {
+        DeviceTier.HIGH -> 128
+        DeviceTier.MID -> 64
+        DeviceTier.LOW -> 32
+    }
+    return AssHandlerConfig(cacheSize = cacheMegabytes, maxRenderPixels = maxPixels)
 }
