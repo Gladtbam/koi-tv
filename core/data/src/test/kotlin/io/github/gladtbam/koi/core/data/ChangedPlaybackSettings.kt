@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.core.model.NightSchedule
+import io.github.gladtbam.koi.core.model.PassthroughMode
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
@@ -16,6 +17,9 @@ import io.github.gladtbam.koi.core.model.SkipPreferences
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleResolution
+import io.github.gladtbam.koi.core.model.TextSubtitleColor
+import io.github.gladtbam.koi.core.model.TextSubtitleEdge
+import io.github.gladtbam.koi.core.model.TextSubtitleMargin
 import io.github.gladtbam.koi.core.model.TextSubtitleSize
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 
@@ -30,13 +34,26 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     bufferToStorage = true,
     bufferVolume = BufferVolume("3B36-190C", "U 盘"),
     secondarySubtitlePosition = SecondarySubtitlePosition.entries.last { it != SecondarySubtitlePosition.AVOID },
-    textSubtitleStyle = TextSubtitleStyle(size = TextSubtitleSize.LARGE),
-    subtitleLook = SubtitleLook(assSizePercent = 120),
+    textSubtitleStyle = TextSubtitleStyle(
+        size = TextSubtitleSize.LARGE,
+        margin = TextSubtitleMargin.HIGH,
+        edge = TextSubtitleEdge.SHADOW,
+        color = TextSubtitleColor.YELLOW,
+        font = "霞鹜文楷",
+        bold = true,
+    ),
+    subtitleLook = SubtitleLook(
+        assSizePercent = 120,
+        brightnessPercent = 80,
+        hdrBrightnessPercent = 50,
+        bitmapSizePercent = 130,
+    ),
     subtitleResolution = SubtitleResolution.P2160,
     slowSoftwareDecoding = setOf("vc1-1080"),
     hdrVideo = HdrVideoMode.entries.last { it != HdrVideoMode.AUTO },
     pictureBrightnessPercent = 60,
-    nightSchedule = NightSchedule(enabled = true, startHour = 23),
+    nightSchedule =
+    NightSchedule(enabled = true, startHour = 23, endHour = 6, brightnessPercent = 40, nightMode = false),
     remoteKeyBindings = mapOf(183 to "STOP"),
     remoteLongPressBindings = mapOf(23 to "NIGHT_MODE"),
     autoPlayNext = false,
@@ -60,17 +77,25 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     volumeLeveling = true,
     nightMode = true,
     dialogueBoost = DialogueBoost.entries.last { it != DialogueBoost.OFF },
-    audioPassthrough = AudioPassthrough(ac3 = false),
+    audioPassthrough = AudioPassthrough(
+        PassthroughMode.CUSTOM,
+        ac3 = false,
+        eAc3 = false,
+        dts = false,
+        dtsHd = false,
+        trueHd = false,
+    ),
     dolbyDigitalOutput = true,
     pcmChannels = PcmChannels.STEREO,
     fullDepthAudio = false,
     leadingSilence = LeadingSilence.ONE_SECOND,
     audioDelayMillis = 150,
     audioDelayByOutput = mapOf("ARC" to -50L),
-    languages = LanguagePreference(audio = "ja"),
-    skipPreferences = SkipPreferences(intro = SkipMode.AUTO),
+    languages =
+    LanguagePreference(audio = "ja", subtitle = "zh", hideOtherSubtitles = true, understood = setOf("en")),
+    skipPreferences = SkipPreferences(SkipMode.AUTO, SkipMode.AUTO, SkipMode.AUTO, askInFirstEpisode = true),
     recognizeOpenings = false,
     subtitleKeywords = listOf("简日", "特效"),
-    seekSeconds = SeekSeconds(back = 5),
+    seekSeconds = SeekSeconds(back = 5, forward = 60, step = 30),
     resumeRewindSeconds = 10,
 )

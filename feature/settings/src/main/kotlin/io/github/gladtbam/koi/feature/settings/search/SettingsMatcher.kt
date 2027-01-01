@@ -63,4 +63,8 @@ internal object SettingsMatcher {
 }
 
 /** 打开 [this] 时焦点放在哪一行；现在没有这一行、也没有决定它的那一行时为 null。 */
-internal fun SettingEntry.rowIn(shown: SettingsShown): String? = if (shown(shown)) row else controlledBy
+internal fun SettingEntry.rowIn(shown: SettingsShown): String? = when {
+    shown(shown) -> row
+    possible(shown) -> controlledBy
+    else -> null
+}

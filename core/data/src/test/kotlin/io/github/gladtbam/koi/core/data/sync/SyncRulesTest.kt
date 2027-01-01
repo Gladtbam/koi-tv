@@ -549,5 +549,71 @@ class SyncRulesTest {
         }
     }
 
+    /** 像 v0.34 以前写的：没有 HDR 画面的字幕亮度。 */
+    private fun JsonObject.withoutHdrBrightness(): JsonObject {
+        val subtitles = getValue("subtitles").jsonObject
+        val look = subtitles.getValue("subtitleLook").jsonObject - "hdrBrightnessPercent"
+        return JsonObject(this + ("subtitles" to JsonObject(subtitles + ("subtitleLook" to JsonObject(look)))))
+    }
+
+    private fun Server.forgetHdrBrightness() = edit("subtitles") {
+        it + ("subtitleLook" to JsonObject(it.getValue("subtitleLook").jsonObject - "hdrBrightnessPercent"))
+    }
+
+    private fun Tv.look() = settings.playback.subtitleLook
+
+    @Test
+    fun `两台电视先后更新，调过的 HDR 字幕亮度不被盖掉`() {
+        val (living, bedroom) = twoTvs()
+        living.change { it.copy(subtitleLook = SubtitleLook(brightnessPercent = 60)) }
+        living.sync()
+        living.sync()
+        bedroom.sync()
+        // 都还是旧版本时的样子：服务器上和记着的里面都没有这一项
+        server.forgetHdrBrightness()
+        for (tv in listOf(living, bedroom)) {
+            tv.progress = tv.progress.copy(synced = tv.progress.synced?.withoutHdrBrightness())
+        }
+        val writes = server.writes
+
+        // 更新了，什么都没改：不算改动，也不用写
+        assertFalse(living.hasChanges)
+        living.sync()
+        assertEquals(SubtitleLook(brightnessPercent = 60, hdrBrightnessPercent = 60), living.look())
+        assertEquals(writes, server.writes)
+
+        living.change { it.copy(subtitleLook = it.subtitleLook.copy(hdrBrightnessPercent = 30)) }
+        living.sync()
+        // 后更新的那台不能把它盖掉
+        assertFalse(bedroom.hasChanges)
+        bedroom.sync()
+        assertEquals(SubtitleLook(brightnessPercent = 60, hdrBrightnessPercent = 30), bedroom.look())
+        living.sync()
+        assertEquals(30, living.look().hdrBrightnessPercent)
+    }
+
+    @Test
+    fun `旧版本的电视改了亮度，HDR 画面的跟着变`() {
+        val (living, bedroom) = twoTvs()
+        server.forgetHdrBrightness()
+        server.edit("subtitles") {
+            val look = it.getValue("subtitleLook").jsonObject + ("brightnessPercent" to JsonPrimitive(40))
+            it + ("subtitleLook" to JsonObject(look))
+        }
+        living.sync()
+        assertEquals(SubtitleLook(brightnessPercent = 40, hdrBrightnessPercent = 40), living.look())
+        bedroom.sync()
+        assertEquals(living.settings, bedroom.settings)
+    }
+
+    @Test
+    fun `换回更新前存起来的账号，HDR 画面的字幕亮度和平时的一样`() {
+        val tv = Tv(server, "living")
+        tv.change { it.copy(subtitleLook = SubtitleLook(brightnessPercent = 60)) }
+        val parked = tv.rules.shared(tv.settings).withoutHdrBrightness()
+        val back = tv.rules.withShared(SyncedSettings(theme = "blue"), parked)
+        assertEquals(SubtitleLook(brightnessPercent = 60, hdrBrightnessPercent = 60), back.playback.subtitleLook)
+    }
+
     private fun row(name: String) = CustomHomeRow(parentId = "id-$name", name = name, kind = BrowseKind.entries.first())
 }

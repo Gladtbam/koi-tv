@@ -69,6 +69,12 @@ class SettingEntriesTest {
         assertEquals("understoodLanguages", row("understoodLanguages", subtitle(null)))
         assertEquals("subtitleLanguage", row("understoodLanguages", subtitle(LanguagePreference.SUBTITLES_OFF)))
 
+        // 插着 U 盘才有“缓冲位置”；没插时搜到了，打开的那一行也和它没关系
+        val buffering = PlaybackSettings(bufferToStorage = true)
+        assertEquals("bufferVolume", row("bufferVolume", SettingsShown(buffering, bufferPlaces = true)))
+        assertEquals("bufferToStorage", row("bufferVolume", SettingsShown(bufferPlaces = true)))
+        assertNull(row("bufferVolume", SettingsShown(buffering)))
+
         assertNull(row("quickConnect", fixed))
         assertEquals("quickConnect", row("quickConnect", SettingsShown(quickConnect = true)))
     }

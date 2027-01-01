@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.core.data
 
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
@@ -59,7 +58,6 @@ internal enum class SettingScope(val section: String?) {
             // 性能
             "bufferSize" to DEVICE,
             "bufferToStorage" to DEVICE,
-            "bufferVolume" to DEVICE,
             "subtitleResolution" to DEVICE,
             "slowSoftwareDecoding" to DEVICE,
             // 音响和房间
@@ -84,6 +82,8 @@ internal enum class SettingScope(val section: String?) {
             "posterColors" to DEVICE,
             // 打开后局域网里的设备都能投，不能因为另一台电视打开了就跟着打开
             "castReceiver" to THIS_TV,
+            // 盘插在哪台电视上就是哪台的
+            "bufferVolume" to THIS_TV,
         )
 
         /** 同步的几组和里面的字段。 */
@@ -96,20 +96,28 @@ internal enum class SettingScope(val section: String?) {
 
 /**
  * 从别的电视导入的设置 [imported] 换到这台上：不该换的几项留着这台自己的，[sameModel] 是型号相同。
- * [known] 是导出的那个版本有的设置，以后加的它没有，也留着这台自己的；为空时不知道，都换。
+ * [known] 是导出的那个版本有的设置，写法见 [fieldPaths]，以后加的它没有，也留着这台自己的。
  */
 internal fun PlaybackSettings.importing(
     imported: PlaybackSettings,
     sameModel: Boolean,
     known: Set<String> = emptySet(),
 ): PlaybackSettings {
-    val kept = SettingScope.OF_PLAYBACK_SETTINGS.filter { (field, scope) ->
-        scope == SettingScope.THIS_TV || (scope == SettingScope.DEVICE && !sameModel) ||
-            (known.isNotEmpty() && field !in known)
-    }.keys
-    val fields = AllFields.encodeToJsonElement(PlaybackSettings.serializer(), imported).jsonObject
-    val own = AllFields.encodeToJsonElement(PlaybackSettings.serializer(), this).jsonObject.filterKeys { it in kept }
-    return AllFields.decodeFromJsonElement(PlaybackSettings.serializer(), JsonObject(fields + own))
+    val serializer = PlaybackSettings.serializer()
+    val kept = SettingScope.OF_PLAYBACK_SETTINGS
+        .filterValues { it == SettingScope.THIS_TV || (it == SettingScope.DEVICE && !sameModel) }.keys
+    val all = serializer.descriptor.fieldPaths()
+    val missing = when {
+        known.any { '.' in it } -> all - known
+        // 更旧的版本什么都没记，里面没有的大项不知道是没改过还是那时还没有，都换
+        known.isEmpty() -> PARTS_ADDED_LATER
+        else -> all.filter { '.' !in it && it !in known }.toSet() + PARTS_ADDED_LATER
+    }
+    val fields = AllFields.encodeToJsonElement(serializer, keepMissing(serializer, this, imported, missing)).jsonObject
+    val own = AllFields.encodeToJsonElement(serializer, this).jsonObject.filterKeys { it in kept }
+    return AllFields.decodeFromJsonElement(serializer, JsonObject(fields + own))
 }
 
-private val AllFields = Json(StoredJson) { encodeDefaults = true }
+/** v0.34 以前导出的文件只记着有哪些大项，这几个小项是那以后加的。 */
+private val PARTS_ADDED_LATER =
+    setOf("skipPreferences.askInFirstEpisode", "subtitleLook.hdrBrightnessPercent", "subtitleLook.bitmapSizePercent")

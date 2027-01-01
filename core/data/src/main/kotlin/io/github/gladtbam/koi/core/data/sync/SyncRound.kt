@@ -38,20 +38,22 @@ internal class SyncRules(private val codec: SyncedSettingsCodec) {
     }
 
     /** 把记着的内容换成这个版本的写法：升级后多出来的字段，原来的记录里没有，和默认值一样就是没改过。 */
-    private fun upToDate(content: JsonObject): JsonObject = codec.rewriteRows(merge.complete(content, codec.defaults))
+    private fun upToDate(content: JsonObject): JsonObject =
+        codec.rewriteRows(merge.complete(codec.fillDerived(content), codec.defaults))
 
     /** [current] 是电视上现在的设置。[apply] 为 false 时电视上的先不动（正在播放），服务器上变了的留到下一次。 */
     fun plan(progress: SyncProgress, server: ServerSettings, current: SyncedSettings, apply: Boolean = true): SyncPlan {
         val local = codec.encode(current)
         val kept = progress.unconfirmed?.takeIf { server.writesOf(progress.tv) >= progress.writes } ?: progress.synced
         val base = kept?.let(::upToDate)
-        val merged = merge.merge(server.content, base, local)
+        val theirs = codec.fillDerived(server.content)
+        val merged = merge.merge(theirs, base, local)
         // 别的版本没写的、坏了的字段，用电视上的补齐
         val completed = merge.complete(merged, local)
         val settings = if (apply) codec.decode(completed, current) else current
         val result = codec.encode(settings)
 
-        val changed = merged.filter { (section, value) -> value != server.content[section] }.keys
+        val changed = merged.filter { (section, value) -> value != theirs[section] }.keys
         if (changed.isEmpty()) {
             return SyncPlan(settings, progress.copy(synced = result, unconfirmed = null), emptyMap(), local, completed)
         }
@@ -78,8 +80,10 @@ internal class SyncRules(private val codec: SyncedSettingsCodec) {
     fun shared(settings: SyncedSettings): JsonObject = JsonObject(codec.encode(settings) - SyncedSettingsCodec.HOME)
 
     /** 把 [shared] 存下的换到 [current] 上；存的时候还没有的字段用默认值。 */
-    fun withShared(current: SyncedSettings, shared: JsonObject): SyncedSettings =
-        codec.decode(JsonObject(merge.complete(shared, codec.defaults) - SyncedSettingsCodec.HOME), current)
+    fun withShared(current: SyncedSettings, shared: JsonObject): SyncedSettings = codec.decode(
+        JsonObject(merge.complete(codec.fillDerived(shared), codec.defaults) - SyncedSettingsCodec.HOME),
+        current,
+    )
 
     fun isSame(one: SyncedSettings, other: SyncedSettings): Boolean = codec.encode(one) == codec.encode(other)
 }

@@ -6,7 +6,7 @@ When you continue from where you left off, or resume after a pause of more than 
 
 ## Resume when Koi opens
 
-Turn on **Settings → Interface → Resume when Koi opens**, and Koi picks up what you didn't finish last time as soon as it opens. If you finished it, the next episode plays. Press Back to go to the home page. It is off by default, and you can combine it with **Open Koi when the TV starts**.
+Turn on **Settings → Interface → Resume when Koi opens**, and Koi picks up what you didn't finish last time as soon as it opens. If you finished it, the next episode plays. Press Back to go to the home page, or to the library you chose as the [page shown when Koi opens](appearance.md). It is off by default, and you can combine it with **Open Koi when the TV starts**.
 
 - An account with a PIN lock asks for the PIN first. With **Choose account at startup** on, you first choose who is watching.
 - If you come back within half an hour of leaving Koi, nothing plays by itself.

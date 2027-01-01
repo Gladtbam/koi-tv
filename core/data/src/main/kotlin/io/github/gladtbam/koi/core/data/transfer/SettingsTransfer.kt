@@ -16,7 +16,9 @@ import io.github.gladtbam.koi.core.data.SettingScope
 import io.github.gladtbam.koi.core.data.StoredJson
 import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.UiScaleSetting
+import io.github.gladtbam.koi.core.data.fieldPaths
 import io.github.gladtbam.koi.core.data.importing
+import io.github.gladtbam.koi.core.data.keepMissing
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.PosterSize
@@ -130,8 +132,10 @@ class SettingsTransfer internal constructor(
             app = APP,
             format = FORMAT,
             device = device,
-            playback = playbackSettings.settings.first(),
-            playbackFields = SettingScope.OF_PLAYBACK_SETTINGS.keys,
+            // 选的 U 盘只在这台电视上有用，导入时也不换，名称不用写给别人看
+            playback = playbackSettings.settings.first().copy(bufferVolume = null),
+            playbackFields = PlaybackSettings.serializer().descriptor.fieldPaths(),
+            homeFields = HomeLayout.serializer().descriptor.fieldPaths(),
             homeLayouts = layouts.mapValues { (_, layout) ->
                 layout.copy(customRows = layout.customRows.filter { it.isPlain })
             },
@@ -161,9 +165,11 @@ class SettingsTransfer internal constructor(
             current.importing(file.playback, sameModel = file.device == device, known = file.playbackFields).coerced()
         }
         val accounts = sessions.sessions.first().associate { hash(it.key) to it.key }
+        val missingInHome = HomeLayout.serializer().descriptor.fieldPaths() - file.homeFields
         for ((hash, written) in file.homeLayouts) {
             val layout = written.copy(customRows = file.homeRows[hash] ?: written.customRows)
-            accounts[hash]?.let { key -> homeLayouts.update(key) { layout.coerced() } }
+            val key = accounts[hash] ?: continue
+            homeLayouts.update(key) { keepMissing(HomeLayout.serializer(), it, layout, missingInHome).coerced() }
         }
         val styles = file.fontRules.styles.mapNotNull { (name, family) ->
             SubtitleFontStyle.entries.firstOrNull { it.name == name }?.let { it to family }
@@ -215,10 +221,22 @@ internal data class SettingsFile(
     val format: Int,
     val device: String = "",
     val playback: PlaybackSettings = PlaybackSettings(),
-    /** 导出的版本有哪几项播放设置：没写在 [playback] 里的是默认值，不在这里的是它还没有。v0.31 以前导出的文件没有这一项。 */
+    /**
+     * 导出的版本有哪几项播放设置，写法见 [fieldPaths]：没写在 [playback] 里的是默认值，不在这里的是它还没有。
+     * v0.31 以前导出的文件没有这一项，v0.35 以前的只写着大项。
+     */
     val playbackFields: Set<String> = emptySet(),
     /** 键是账号标识的 SHA-256。 */
     val homeLayouts: Map<String, HomeLayout> = emptyMap(),
+    /** 导出的版本的 [HomeLayout] 有哪几项。v0.35 以前没有写，那时有的是这几项。 */
+    val homeFields: Set<String> = setOf(
+        "rowOrder",
+        "hiddenRows",
+        "hiddenLibraries",
+        "customRows",
+        "mergeNextUp",
+        "screensaverExcluded",
+    ),
     /** 有 v0.22 读不懂的行的账号，自己加的所有行；[homeLayouts] 里只有它读得懂的几行，见 [CustomHomeRow.isPlain]。 */
     val homeRows: Map<String, List<CustomHomeRow>> = emptyMap(),
     val fontRules: FontRules = FontRules(),

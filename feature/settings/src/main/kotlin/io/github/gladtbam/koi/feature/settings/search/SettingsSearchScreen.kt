@@ -110,8 +110,7 @@ private fun settingsShown(
         quickConnect = quickConnectAvailable == true,
         localNetworkBlocked = localNetworkBlocked,
         bufferSizes = device.bufferSizes.size > 1,
-        bufferPlaces = uiState.playback.bufferToStorage &&
-            offersBufferPlaces(volumes, uiState.playback.bufferVolume),
+        bufferPlaces = offersBufferPlaces(volumes, uiState.playback.bufferVolume),
         updates = updates.status != UpdateStatus.Unavailable,
         errorReports = uiState.errorReportsAvailable,
     )

@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsSerializer
 import io.github.gladtbam.koi.core.data.SessionStores
+import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.data.StoredFontRulesSerializer
 import io.github.gladtbam.koi.core.data.StoredHomeLayoutsSerializer
 import io.github.gladtbam.koi.core.data.StoredSessionsSerializer
@@ -33,6 +34,8 @@ import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.SkipMode
+import io.github.gladtbam.koi.core.model.SkipPreferences
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleResolution
@@ -185,7 +188,7 @@ class SettingsTransferTest {
     }
 
     @Test
-    fun `换到同型号的电视，除了接收投屏都照原样恢复`() = runTest {
+    fun `换到同型号的电视，除了接收投屏和选的 U 盘都照原样恢复`() = runTest {
         val old = Tv("old").apply { customize() }
         val new = Tv("new").apply {
             sessions.setActive(xiaoming)
@@ -195,8 +198,11 @@ class SettingsTransferTest {
 
         assertEquals(SettingsImport.Done(skippedHomeLayouts = 0), new.transfer.import(old.transfer.export()))
 
-        // 接收投屏要在每台电视上自己打开
-        assertEquals(old.playback.settings.first().copy(castReceiver = false), new.playback.settings.first())
+        // 接收投屏要在每台电视上自己打开，盘插在哪台上就是哪台的
+        assertEquals(
+            old.playback.settings.first().copy(castReceiver = false, bufferVolume = null),
+            new.playback.settings.first(),
+        )
         assertEquals(HomeLayout(hiddenRows = setOf("next-up")), new.layouts.layout(xiaoming.key).first())
         // 旧电视上没改过的，新电视上也改回默认
         assertEquals(HomeLayout(), new.layouts.layout(xiaohong.key).first())
@@ -231,6 +237,46 @@ class SettingsTransferTest {
         assertEquals(PlaybackSettings().pauseInfo, settings.pauseInfo)
         // 导入的是一直用同一套的主题，要看得到它；别的几项留着
         assertEquals(ThemeSwitching("fixed", light = "mint", dayStartHour = 8), new.theme.switchings.value)
+    }
+
+    @Test
+    fun `v0_34 以前导出的文件里没有的小项，保持这台电视自己的`() = runTest {
+        val old = Tv("old").apply {
+            sessions.setActive(xiaoming)
+            playback.update { it.copy(subtitleLook = SubtitleLook(assSizePercent = 120)) }
+            layouts.update(xiaoming.key) { HomeLayout(hiddenRows = setOf("next-up")) }
+        }
+        val exported = old.transfer.export().decodeToString()
+        val older = exported.replace(Regex("\"homeFields\": \\[[^]]*],?\\s*"), "")
+            .replace(Regex("\"\\w+\\.\\w+\",?\\s*"), "")
+            .replace(Regex(",(\\s*])"), "$1")
+        assertTrue("\"subtitleLook\"" in older && !Regex("\\w\\.\\w").containsMatchIn(older) && "homeFields" !in older)
+        val start = StartLibrary("lib-1", "动画", BrowseKind.TV_SHOWS)
+        for (file in listOf(older, exported)) {
+            val new = Tv(if (file === older) "new" else "newer").apply {
+                sessions.setActive(xiaoming)
+                playback.update {
+                    it.copy(
+                        subtitleLook = SubtitleLook(hdrBrightnessPercent = 50, bitmapSizePercent = 130),
+                        skipPreferences = SkipPreferences(intro = SkipMode.AUTO, askInFirstEpisode = true),
+                    )
+                }
+                layouts.update(xiaoming.key) { HomeLayout(mergeNextUp = true, startLibrary = start) }
+            }
+            assertEquals(SettingsImport.Done(0), new.transfer.import(file.encodeToByteArray()))
+
+            val isOlder = file === older
+            val settings = new.playback.settings.first()
+            assertEquals(
+                if (isOlder) SubtitleLook(120, 100, 50, 130) else SubtitleLook(assSizePercent = 120),
+                settings.subtitleLook,
+            )
+            assertEquals(SkipPreferences(askInFirstEpisode = isOlder), settings.skipPreferences)
+            assertEquals(
+                HomeLayout(hiddenRows = setOf("next-up"), startLibrary = start.takeIf { isOlder }),
+                new.layouts.layout(xiaoming.key).first(),
+            )
+        }
     }
 
     @Test

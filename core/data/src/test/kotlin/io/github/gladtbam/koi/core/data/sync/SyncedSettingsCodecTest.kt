@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data.sync
 
+import io.github.gladtbam.koi.core.data.CHANGED_PLAYBACK_SETTINGS
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeRowView
@@ -32,6 +33,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncedSettingsCodecTest {
@@ -228,5 +230,29 @@ class SyncedSettingsCodecTest {
     fun `没有的组不动`() {
         assertEquals(customized, codec.decode(JsonObject(emptyMap()), customized))
         assertEquals(customized, codec.decode(JsonObject(mapOf("home" to JsonPrimitive("?"))), customized))
+    }
+
+    @Test
+    fun `旧版本没写的小项，补出来和读出来的一样`() {
+        val content = codec.encode(SyncedSettings(playback = CHANGED_PLAYBACK_SETTINGS))
+        val merge = SettingsMerge(codec.defaults)
+        var checked = 0
+        for ((section, fields) in content - SyncedSettingsCodec.HOME) {
+            for ((field, value) in fields.jsonObject) {
+                for (part in (value as? JsonObject).orEmpty().keys) {
+                    // 键随便取的映射表，少一个是删掉了
+                    if (codec.defaults.getValue(section).jsonObject[field] == JsonObject(emptyMap())) continue
+                    val older = JsonObject(value.jsonObject - part)
+                    val old = JsonObject(content + (section to JsonObject(fields.jsonObject + (field to older))))
+                    assertEquals(
+                        "$field.$part",
+                        codec.encode(codec.decode(old, SyncedSettings())),
+                        merge.complete(codec.fillDerived(old), codec.defaults),
+                    )
+                    checked++
+                }
+            }
+        }
+        assertTrue("$checked", checked > 15)
     }
 }

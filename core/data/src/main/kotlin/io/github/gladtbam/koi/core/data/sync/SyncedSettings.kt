@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.data.StoredJson
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.ThemeSwitching
 import io.github.gladtbam.koi.core.model.TitleDisplay
 import kotlinx.serialization.DeserializationStrategy
@@ -122,6 +123,21 @@ internal class SyncedSettingsCodec(
         return JsonObject(content + (HOME to JsonObject(home + (CUSTOM_ROWS to JsonObject(rewritten)))))
     }
 
+    /**
+     * 补上默认值跟着别的字段走的：HDR 画面的字幕亮度，没有另外调过时和平时的一样。旧版本写的里面没有它，
+     * 要在用 [defaults] 补缺的字段之前做，不然补成 100%，看上去就像有人改过。
+     */
+    fun fillDerived(content: JsonObject): JsonObject {
+        val section = SettingScope.SUBTITLES.section ?: return content
+        val subtitles = content[section] as? JsonObject ?: return content
+        val look = subtitles[SUBTITLE_LOOK] as? JsonObject ?: return content
+        val brightness = look[SubtitleLook::brightnessPercent.name]
+        val hdr = SubtitleLook::hdrBrightnessPercent.name
+        if (brightness == null || hdr in look) return content
+        val filled = JsonObject(look + (hdr to brightness))
+        return JsonObject(content + (section to JsonObject(subtitles + (SUBTITLE_LOOK to filled))))
+    }
+
     private fun decodeHome(content: JsonObject, onto: HomeLayout): HomeLayout {
         val rows = (content[CUSTOM_ROWS] as? JsonObject)?.mapNotNull { (key, row) -> decodeRow(key, row) }
         return decodeFields(HomeLayout.serializer(), onto, content - CUSTOM_ROWS).copy(
@@ -215,6 +231,7 @@ internal class SyncedSettingsCodec(
         /** 名字是最早只有带筛选的行时起的。 */
         private const val NEWER_ROW = "filtered"
         private const val CUSTOM_ROWS = "customRows"
+        private val SUBTITLE_LOOK = PlaybackSettings::subtitleLook.name
         private const val FONT_STYLES = "styles"
         private const val FONT_NAMES = "fonts"
         private const val THEME = "theme"

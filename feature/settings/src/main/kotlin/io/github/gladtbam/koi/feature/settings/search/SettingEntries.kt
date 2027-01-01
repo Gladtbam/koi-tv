@@ -22,6 +22,8 @@ internal class SettingEntry(
     val shown: (SettingsShown) -> Boolean = { true },
     /** 那一行现在没有时改到这一行：由它决定那一行有没有。没有这样的一行时搜不到。 */
     val controlledBy: String? = null,
+    /** 改了 [controlledBy] 那一行，这一行会不会有。不会有时搜不到。 */
+    val possible: (SettingsShown) -> Boolean = { true },
     /** 标题和说明里没有、但也该找得到的词。 */
     val words: String? = null,
 )
@@ -35,6 +37,7 @@ internal data class SettingsShown(
     val quickConnect: Boolean = false,
     val localNetworkBlocked: Boolean = false,
     val bufferSizes: Boolean = false,
+    /** 插着能放缓冲的 U 盘，或者以前选过。 */
     val bufferPlaces: Boolean = false,
     val updates: Boolean = false,
     val errorReports: Boolean = false,
@@ -332,8 +335,9 @@ private fun playbackEntries(): List<SettingEntry> {
             "bufferVolume",
             R.string.settings_buffer_place,
             R.string.settings_buffer_place_detail,
-            shown = { it.bufferPlaces },
+            shown = { it.playback.bufferToStorage && it.bufferPlaces },
             controlledBy = "bufferToStorage",
+            possible = { it.bufferPlaces },
         ),
         SettingEntry(
             SettingsCategory.PLAYBACK,
