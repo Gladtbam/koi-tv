@@ -2,7 +2,7 @@ package io.github.gladtbam.koi.feature.home
 
 import io.github.gladtbam.koi.core.model.AddedItem
 import io.github.gladtbam.koi.core.model.BrowseFilter
-import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
@@ -74,19 +74,15 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 
     override suspend fun browse(
         session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
+        query: BrowseQuery,
         startIndex: Int,
         limit: Int,
         details: Boolean,
-        reversed: Boolean,
-        foldersFirst: Boolean,
     ): ServerResult<ItemPage> {
-        browsed += Triple(parentId, sort, filter)
-        if (reversed) browsedReversed += parentId
-        if (foldersFirst) browsedFoldersFirst += parentId
+        val parentId = query.parentId
+        browsed += Triple(parentId, query.sort, query.filter)
+        if (query.reversed) browsedReversed += parentId
+        if (query.foldersFirst) browsedFoldersFirst += parentId
         browseGates[parentId]?.await()
         return pages[parentId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
     }

@@ -2,10 +2,7 @@ package io.github.gladtbam.koi.feature.search
 
 import io.github.gladtbam.koi.core.data.OtherAccounts
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
-import io.github.gladtbam.koi.core.data.text.NameInitials
-import io.github.gladtbam.koi.core.model.BrowseFilter
-import io.github.gladtbam.koi.core.model.BrowseKind
-import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
@@ -111,15 +108,10 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("搜索页用不到")
     override suspend fun browse(
         session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
+        query: BrowseQuery,
         startIndex: Int,
         limit: Int,
         details: Boolean,
-        reversed: Boolean,
-        foldersFirst: Boolean,
     ): ServerResult<ItemPage> = error("搜索页用不到")
 
     override suspend fun latestItems(

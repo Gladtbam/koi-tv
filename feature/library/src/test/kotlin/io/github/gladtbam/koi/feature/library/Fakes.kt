@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.FilterOptions
@@ -83,37 +84,26 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 
     override suspend fun browse(
         session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
+        query: BrowseQuery,
         startIndex: Int,
         limit: Int,
         details: Boolean,
-        reversed: Boolean,
-        foldersFirst: Boolean,
     ): ServerResult<ItemPage> {
-        requests += BrowseRequest(parentId, kind, sort, startIndex, limit, filter, details, reversed, foldersFirst)
+        requests += query.run {
+            BrowseRequest(parentId, kind, sort, startIndex, limit, filter, details, reversed, foldersFirst)
+        }
         hold?.await()
         failures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
-        val source = itemsFor(filter)
+        val source = itemsFor(query.filter)
         val page = source.drop(startIndex).take(limit)
         return ServerResult.Success(ItemPage(page, reportedTotal ?: source.size))
     }
 
-    override suspend fun browseNames(
-        session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
-        reversed: Boolean,
-        foldersFirst: Boolean,
-    ): ServerResult<List<BrowseName>> {
-        nameRequests += NameRequest(sort, filter, reversed, foldersFirst)
+    override suspend fun browseNames(session: Session, query: BrowseQuery): ServerResult<List<BrowseName>> {
+        nameRequests += query.run { NameRequest(sort, filter, reversed, foldersFirst) }
         namesFailure?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(
-            names ?: itemsFor(filter).map { BrowseName(it.id, it.type, it.name, sortName = null) },
+            names ?: itemsFor(query.filter).map { BrowseName(it.id, it.type, it.name, sortName = null) },
         )
     }
 

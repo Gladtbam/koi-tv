@@ -34,6 +34,21 @@ enum class BrowseKind {
     val wholeServer: Boolean get() = this == ALL_TITLES || this == FAVORITES
 }
 
+/**
+ * 媒体库页列哪些、怎么排。[MediaLibraryService.browse] 和 [MediaLibraryService.browseNames] 给同一个，顺序就一样。
+ */
+data class BrowseQuery(
+    /** 媒体库、合集或文件夹；[BrowseKind.wholeServer] 的不看它。 */
+    val parentId: String,
+    val kind: BrowseKind,
+    val sort: BrowseSort = BrowseSort.NAME,
+    val filter: BrowseFilter = BrowseFilter(),
+    /** 按 [sort] 反过来排，一样的仍按名称。 */
+    val reversed: Boolean = false,
+    /** 文件夹（和剧集）总是排在其他的前面，各自再按 [sort]；合集里电影和剧集混着排才对，不用它。 */
+    val foldersFirst: Boolean = false,
+)
+
 /** 媒体库页的排序方式。 */
 @Serializable
 enum class BrowseSort {

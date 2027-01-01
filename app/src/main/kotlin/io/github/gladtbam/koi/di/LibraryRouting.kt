@@ -1,10 +1,9 @@
 package io.github.gladtbam.koi.di
 
 import io.github.gladtbam.koi.core.model.AddedItem
-import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
-import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.FilterOptions
@@ -65,28 +64,15 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun browse(
         session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
+        query: BrowseQuery,
         startIndex: Int,
         limit: Int,
         details: Boolean,
-        reversed: Boolean,
-        foldersFirst: Boolean,
     ): ServerResult<ItemPage> = of(session)
-        .browse(session, parentId, kind, sort, filter, startIndex, limit, details, reversed, foldersFirst)
+        .browse(session, query, startIndex, limit, details)
 
-    override suspend fun browseNames(
-        session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
-        reversed: Boolean,
-        foldersFirst: Boolean,
-    ): ServerResult<List<BrowseName>> =
-        of(session).browseNames(session, parentId, kind, sort, filter, reversed, foldersFirst)
+    override suspend fun browseNames(session: Session, query: BrowseQuery): ServerResult<List<BrowseName>> =
+        of(session).browseNames(session, query)
 
     override suspend fun filterOptions(
         session: Session,

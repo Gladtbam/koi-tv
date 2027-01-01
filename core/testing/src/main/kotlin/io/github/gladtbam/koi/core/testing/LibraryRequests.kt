@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.testing
 
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -39,22 +40,26 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         add("randomBackdrops" to { randomBackdrops(session, 20) })
         add("randomBackdrops 一个媒体库" to { randomBackdrops(session, 20, id(1)) })
         BrowseSort.entries.forEach { sort ->
-            add("browse 剧集 $sort" to { browse(session, id(1), BrowseKind.TV_SHOWS, sort, BrowseFilter(), 60, 60) })
+            add("browse 剧集 $sort" to { browse(session, BrowseQuery(id(1), BrowseKind.TV_SHOWS, sort), 60, 60) })
             add(
                 "browse 电影 $sort 反过来" to {
-                    browse(session, id(1), BrowseKind.MOVIES, sort, BrowseFilter(), 0, 60, reversed = true)
+                    browse(session, BrowseQuery(id(1), BrowseKind.MOVIES, sort, reversed = true), 0, 60)
                 },
             )
         }
-        add("browse 电影 全部筛选" to { browse(session, id(1), BrowseKind.MOVIES, BrowseSort.DATE_ADDED, everything, 0, 60) })
+        add(
+            "browse 电影 全部筛选" to
+                { browse(session, BrowseQuery(id(1), BrowseKind.MOVIES, BrowseSort.DATE_ADDED, everything), 0, 60) },
+        )
         add(
             "browse 剧集 连载中" to {
                 browse(
                     session,
-                    id(1),
-                    BrowseKind.TV_SHOWS,
-                    BrowseSort.NAME,
-                    BrowseFilter(status = SeriesStatus.CONTINUING, hasSubtitles = true),
+                    BrowseQuery(
+                        id(1),
+                        BrowseKind.TV_SHOWS,
+                        filter = BrowseFilter(status = SeriesStatus.CONTINUING, hasSubtitles = true),
+                    ),
                     0,
                     60,
                 )
@@ -64,10 +69,11 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
             "browse 剧集 首播季度" to {
                 browse(
                     session,
-                    id(1),
-                    BrowseKind.TV_SHOWS,
-                    BrowseSort.NAME,
-                    BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER),
+                    BrowseQuery(
+                        id(1),
+                        BrowseKind.TV_SHOWS,
+                        filter = BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER),
+                    ),
                     0,
                     60,
                 )
@@ -77,10 +83,7 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
             "browse 剧集 一段年份" to {
                 browse(
                     session,
-                    id(1),
-                    BrowseKind.TV_SHOWS,
-                    BrowseSort.NAME,
-                    BrowseFilter(year = 2018, lastYear = 2020),
+                    BrowseQuery(id(1), BrowseKind.TV_SHOWS, filter = BrowseFilter(year = 2018, lastYear = 2020)),
                     0,
                     60,
                 )
@@ -88,42 +91,40 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         )
         add(
             "browse 列表视图" to {
-                browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(), 60, 60, details = true)
+                browse(session, BrowseQuery(id(1), BrowseKind.TV_SHOWS), 60, 60, details = true)
             },
         )
-        add("browse 所有作品" to { browse(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(), 0, 60) })
-        add("browse 收藏" to { browse(session, "", BrowseKind.FAVORITES, BrowseSort.NAME, BrowseFilter(), 0, 60) })
-        add("browse 文件夹" to { browse(session, id(1), BrowseKind.FOLDER, BrowseSort.NAME, BrowseFilter(), 0, 60) })
+        add("browse 所有作品" to { browse(session, BrowseQuery(id(1), BrowseKind.ALL_TITLES), 0, 60) })
+        add("browse 收藏" to { browse(session, BrowseQuery("", BrowseKind.FAVORITES), 0, 60) })
+        add("browse 文件夹" to { browse(session, BrowseQuery(id(1), BrowseKind.FOLDER), 0, 60) })
         add(
             "browse 文件夹在前" to {
                 browse(
                     session,
-                    id(1),
-                    BrowseKind.FOLDER,
-                    BrowseSort.YEAR,
-                    BrowseFilter(),
+                    BrowseQuery(id(1), BrowseKind.FOLDER, BrowseSort.YEAR, reversed = true, foldersFirst = true),
                     0,
                     60,
-                    reversed = true,
-                    foldersFirst = true,
                 )
             },
         )
-        add("browse 合集" to { browse(session, id(1), BrowseKind.COLLECTIONS, BrowseSort.NAME, BrowseFilter(), 0, 60) })
-        add("browseNames 电影 全部筛选" to { browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, everything) })
+        add("browse 合集" to { browse(session, BrowseQuery(id(1), BrowseKind.COLLECTIONS), 0, 60) })
+        add(
+            "browseNames 电影 全部筛选" to
+                { browseNames(session, BrowseQuery(id(1), BrowseKind.MOVIES, filter = everything)) },
+        )
         add(
             "browseNames 所有作品" to {
-                browseNames(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter())
+                browseNames(session, BrowseQuery(id(1), BrowseKind.ALL_TITLES))
             },
         )
         add(
             "browseNames 反过来" to {
-                browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, BrowseFilter(), reversed = true)
+                browseNames(session, BrowseQuery(id(1), BrowseKind.MOVIES, reversed = true))
             },
         )
         add(
             "browseNames 文件夹在前" to {
-                browseNames(session, id(1), BrowseKind.FOLDER, BrowseSort.NAME, BrowseFilter(), foldersFirst = true)
+                browseNames(session, BrowseQuery(id(1), BrowseKind.FOLDER, foldersFirst = true))
             },
         )
         add("filterOptions" to { filterOptions(session, id(1), BrowseKind.TV_SHOWS) })

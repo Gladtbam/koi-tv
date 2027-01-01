@@ -50,37 +50,23 @@ interface HomeLibrary {
 interface BrowseLibrary {
 
     /**
-     * 媒体库页的内容：媒体库、合集或文件夹 [parentId] 里按 [kind] 列出、符合 [filter] 的条目，按 [sort] 排序，
-     * 从第 [startIndex] 项开始取最多 [limit] 项。[parentId] 不存在时返回 [ServerError.ITEM_NOT_FOUND]。
-     * [foldersFirst] 为 true 时文件夹（和剧集）总是排在其他的前面，各自再按 [sort]；合集里电影和剧集混着排才对，不用它。
-     * [details] 为 true 时带上简介、评分和集数，数据量大约翻倍。[reversed] 为 true 时按 [sort] 反过来排，一样的仍按名称。
+     * 媒体库页的内容：[query] 列出的条目，从第 [startIndex] 项开始取最多 [limit] 项。
+     * 媒体库、合集或文件夹不存在时返回 [ServerError.ITEM_NOT_FOUND]。
+     * [details] 为 true 时带上简介、评分和集数，数据量大约翻倍。
      */
     suspend fun browse(
         session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
+        query: BrowseQuery,
         startIndex: Int,
         limit: Int,
         details: Boolean = false,
-        reversed: Boolean = false,
-        foldersFirst: Boolean = false,
     ): ServerResult<ItemPage>
 
     /**
      * 和 [browse] 同样的条件列出全部条目的名称，顺序也一样，第 i 项就是 [browse] 从 0 数的第 i 项。
      * 只带名称，不带图片和观看记录，用来做字母跳转。
      */
-    suspend fun browseNames(
-        session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
-        reversed: Boolean = false,
-        foldersFirst: Boolean = false,
-    ): ServerResult<List<BrowseName>>
+    suspend fun browseNames(session: Session, query: BrowseQuery): ServerResult<List<BrowseName>>
 
     /** 媒体库 [parentId] 里按 [kind] 列出的条目可以按哪些条件筛选。类型以外的读不到时当作没有。 */
     suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions>

@@ -11,7 +11,7 @@ import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
-import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SeriesStatus
@@ -148,7 +148,8 @@ class CalendarViewModel @AssistedInject constructor(
         val today = LocalDate.now()
         val ongoing = async {
             val continuing = BrowseFilter(status = SeriesStatus.CONTINUING)
-            libraryService.browse(session, libraryId, BrowseKind.TV_SHOWS, BrowseSort.NAME, continuing, 0, MAX_ONGOING)
+            libraryService
+                .browse(session, BrowseQuery(libraryId, BrowseKind.TV_SHOWS, filter = continuing), 0, MAX_ONGOING)
         }
         // 日期按当地的算，东边的时区已经是明天了
         val from = today.minusDays(UPDATING_DAYS + RHYTHM_DAYS)

@@ -1,9 +1,9 @@
 package io.github.gladtbam.koi.server.emby
 
-import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseLibrary
 import io.github.gladtbam.koi.core.model.BrowseName
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.FilterOptions
@@ -29,20 +29,15 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
 
     override suspend fun browse(
         session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
+        query: BrowseQuery,
         startIndex: Int,
         limit: Int,
         details: Boolean,
-        reversed: Boolean,
-        foldersFirst: Boolean,
     ): ServerResult<ItemPage> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val result = items(
             session,
             "/Users/${urlEncode(session.userId)}/Items",
-            CARD_QUERY + browseQuery(parentId, kind, filter, sortFields(kind, sort, reversed, foldersFirst)) + mapOf(
+            CARD_QUERY + conditions(query) + mapOf(
                 "StartIndex" to startIndex,
                 "Limit" to limit,
                 "Fields" to if (details) "$WORK_FIELDS,Overview" else WORK_FIELDS,
@@ -56,29 +51,22 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         )
     }
 
-    override suspend fun browseNames(
-        session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
-        reversed: Boolean,
-        foldersFirst: Boolean,
-    ): ServerResult<List<BrowseName>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-        val result = items(
-            session,
-            "/Users/${urlEncode(session.userId)}/Items",
-            browseQuery(parentId, kind, filter, sortFields(kind, sort, reversed, foldersFirst)) + mapOf(
-                "Fields" to "SortName",
-                "EnableImages" to false,
-                "EnableUserData" to false,
-                "EnableTotalRecordCount" to false,
-            ),
-        )
-        ServerResult.Success(
-            result.items.map { BrowseName(it.id, it.type.toMediaType(), it.name.orEmpty(), it.sortName) },
-        )
-    }
+    override suspend fun browseNames(session: Session, query: BrowseQuery): ServerResult<List<BrowseName>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val result = items(
+                session,
+                "/Users/${urlEncode(session.userId)}/Items",
+                conditions(query) + mapOf(
+                    "Fields" to "SortName",
+                    "EnableImages" to false,
+                    "EnableUserData" to false,
+                    "EnableTotalRecordCount" to false,
+                ),
+            )
+            ServerResult.Success(
+                result.items.map { BrowseName(it.id, it.type.toMediaType(), it.name.orEmpty(), it.sortName) },
+            )
+        }
 
     override suspend fun filterOptions(
         session: Session,
@@ -113,17 +101,14 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
     }
 
     /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
-    private fun browseQuery(
-        parentId: String,
-        kind: BrowseKind,
-        filter: BrowseFilter,
-        order: Pair<String, String>,
-    ): Map<String, Any?> {
+    private fun conditions(query: BrowseQuery): Map<String, Any?> {
+        val kind = query.kind
+        val filter = query.filter
         // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
         val itemTypes = kind.itemTypes()
-        val (sortBy, sortOrder) = order
+        val (sortBy, sortOrder) = sortFields(query)
         return mapOf(
-            "ParentId" to parentId.takeUnless { kind.wholeServer },
+            "ParentId" to query.parentId.takeUnless { kind.wholeServer },
             "Recursive" to (itemTypes != null),
             "IncludeItemTypes" to itemTypes,
             "Filters" to listOfNotNull(
@@ -159,13 +144,10 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
     private fun Set<String>.anyOf(): String? = joinToString("|").ifEmpty { null }
 
     /** 排序字段和各自的方向。数值相同或者没有数值时按名称排，翻页时顺序才稳定。 */
-    private fun sortFields(
-        kind: BrowseKind,
-        sort: BrowseSort,
-        reversed: Boolean,
-        foldersFirst: Boolean,
-    ): Pair<String, String> {
-        val direction = if (sort.ascending != reversed) "Ascending" else "Descending"
+    private fun sortFields(query: BrowseQuery): Pair<String, String> {
+        val kind = query.kind
+        val sort = query.sort
+        val direction = if (sort.ascending != query.reversed) "Ascending" else "Descending"
         val field = when (sort) {
             BrowseSort.NAME -> null
             // 剧集按最近一次加入新集的时间，追的剧更新了会排到前面
@@ -175,7 +157,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
             BrowseSort.LAST_PLAYED -> if (kind == BrowseKind.TV_SHOWS) "SeriesDatePlayed" else "DatePlayed"
             BrowseSort.RUNTIME -> "Runtime"
         }
-        val folders = if (foldersFirst) "IsFolder" else null
+        val folders = if (query.foldersFirst) "IsFolder" else null
         return listOfNotNull(folders, field, "SortName").joinToString(",") to
             listOfNotNull(folders?.let { "Ascending" }, direction, field?.let { "Ascending" }).joinToString(",")
     }

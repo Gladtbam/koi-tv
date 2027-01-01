@@ -1,9 +1,9 @@
 package io.github.gladtbam.koi.server.jellyfin
 
-import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseLibrary
 import io.github.gladtbam.koi.core.model.BrowseName
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.FilterOptions
@@ -36,20 +36,15 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
 
     override suspend fun browse(
         session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
+        query: BrowseQuery,
         startIndex: Int,
         limit: Int,
         details: Boolean,
-        reversed: Boolean,
-        foldersFirst: Boolean,
     ): ServerResult<ItemPage> = callInFolder(session) { api ->
         val result = api.cards(
             session,
             "/Items",
-            ITEMS_CARD_QUERY + browseQuery(parentId, kind, filter, sortFields(kind, sort, reversed, foldersFirst)) +
+            ITEMS_CARD_QUERY + conditions(query) +
                 mapOf("startIndex" to startIndex, "limit" to limit, "enableTotalRecordCount" to true) +
                 if (details) mapOf("fields" to DETAIL_FIELDS) else emptyMap(),
         )
@@ -61,25 +56,18 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
         )
     }
 
-    override suspend fun browseNames(
-        session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
-        reversed: Boolean,
-        foldersFirst: Boolean,
-    ): ServerResult<List<BrowseName>> = callInFolder(session) { api ->
-        val result = api.cards(
-            session,
-            "/Items",
-            NAMES_QUERY + browseQuery(parentId, kind, filter, sortFields(kind, sort, reversed, foldersFirst)) +
-                ("fields" to listOf(ItemFields.SORT_NAME)),
-        )
-        ServerResult.Success(
-            result.items.map { BrowseName(it.id.toString(), it.type.toMediaType(), it.name.orEmpty(), it.sortName) },
-        )
-    }
+    override suspend fun browseNames(session: Session, query: BrowseQuery): ServerResult<List<BrowseName>> =
+        callInFolder(session) { api ->
+            val result = api.cards(
+                session,
+                "/Items",
+                NAMES_QUERY + conditions(query) + ("fields" to listOf(ItemFields.SORT_NAME)),
+            )
+            val names = result.items.map {
+                BrowseName(it.id.toString(), it.type.toMediaType(), it.name.orEmpty(), it.sortName)
+            }
+            ServerResult.Success(names)
+        }
 
     override suspend fun filterOptions(
         session: Session,
@@ -124,17 +112,14 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
     }
 
     /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
-    private fun browseQuery(
-        parentId: String,
-        kind: BrowseKind,
-        filter: BrowseFilter,
-        order: Pair<List<ItemSortBy>, List<SortOrder>>,
-    ): Map<String, Any?> {
+    private fun conditions(query: BrowseQuery): Map<String, Any?> {
+        val kind = query.kind
+        val filter = query.filter
         // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
         val itemTypes = kind.itemTypes()
-        val (sortBy, sortOrder) = order
+        val (sortBy, sortOrder) = sortFields(query)
         return mapOf(
-            "parentId" to parentId.takeUnless { kind.wholeServer },
+            "parentId" to query.parentId.takeUnless { kind.wholeServer },
             "includeItemTypes" to itemTypes,
             "recursive" to (itemTypes != null),
             "filters" to listOfNotNull(
@@ -166,13 +151,10 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
     }
 
     /** 排序字段和各自的方向。一样时再按名称排，翻页时顺序才稳定。 */
-    private fun sortFields(
-        kind: BrowseKind,
-        sort: BrowseSort,
-        reversed: Boolean,
-        foldersFirst: Boolean,
-    ): Pair<List<ItemSortBy>, List<SortOrder>> {
-        val direction = if (sort.ascending != reversed) SortOrder.ASCENDING else SortOrder.DESCENDING
+    private fun sortFields(query: BrowseQuery): Pair<List<ItemSortBy>, List<SortOrder>> {
+        val kind = query.kind
+        val sort = query.sort
+        val direction = if (sort.ascending != query.reversed) SortOrder.ASCENDING else SortOrder.DESCENDING
         val field = when (sort) {
             BrowseSort.NAME -> null
             // 剧集按最近一次加入新集的时间，追的剧更新了会排到前面
@@ -184,7 +166,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
                 if (kind == BrowseKind.TV_SHOWS) ItemSortBy.SERIES_DATE_PLAYED else ItemSortBy.DATE_PLAYED
             BrowseSort.RUNTIME -> ItemSortBy.RUNTIME
         }
-        val folders = ItemSortBy.IS_FOLDER.takeIf { foldersFirst }
+        val folders = ItemSortBy.IS_FOLDER.takeIf { query.foldersFirst }
         return listOfNotNull(folders, field, ItemSortBy.SORT_NAME) to
             listOfNotNull(folders?.let { SortOrder.ASCENDING }, direction, field?.let { SortOrder.ASCENDING })
     }

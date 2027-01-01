@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.server.emby
 
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -154,17 +155,14 @@ class EmbyLibraryTest {
             officialRating = "TV-14",
             hasSubtitles = false,
         )
-        service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.LAST_PLAYED, filter, startIndex = 0, limit = 60)
-        service.browse(session, "lib", BrowseKind.MOVIES, BrowseSort.RATING, BrowseFilter(), startIndex = 0, limit = 60)
         service.browse(
             session,
-            "lib",
-            BrowseKind.MOVIES,
-            BrowseSort.RUNTIME,
-            BrowseFilter(),
+            BrowseQuery("lib", BrowseKind.TV_SHOWS, BrowseSort.LAST_PLAYED, filter),
             startIndex = 0,
             limit = 60,
         )
+        service.browse(session, BrowseQuery("lib", BrowseKind.MOVIES, BrowseSort.RATING), startIndex = 0, limit = 60)
+        service.browse(session, BrowseQuery("lib", BrowseKind.MOVIES, BrowseSort.RUNTIME), startIndex = 0, limit = 60)
 
         val (filtered, plain, shortest) = requests
         assertEquals(
@@ -187,10 +185,7 @@ class EmbyLibraryTest {
         for (details in listOf(false, true)) {
             service.browse(
                 session,
-                "lib",
-                BrowseKind.TV_SHOWS,
-                BrowseSort.NAME,
-                BrowseFilter(),
+                BrowseQuery("lib", BrowseKind.TV_SHOWS),
                 startIndex = 60,
                 limit = 60,
                 details = details,
@@ -210,7 +205,7 @@ class EmbyLibraryTest {
     @Test
     fun `选了首播季度时按首播日期筛选，不再按年份`() = runBlocking {
         val filter = BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER)
-        service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.NAME, filter, startIndex = 0, limit = 60)
+        service.browse(session, BrowseQuery("lib", BrowseKind.TV_SHOWS, filter = filter), startIndex = 0, limit = 60)
 
         val request = requests.single()
         assertNull(request.queryParameter("Years"))
@@ -222,10 +217,7 @@ class EmbyLibraryTest {
     fun `看同类时列出整个服务器上的电影和剧集`() = runBlocking {
         service.browse(
             session,
-            "",
-            BrowseKind.ALL_TITLES,
-            BrowseSort.NAME,
-            BrowseFilter(genreIds = setOf("4186")),
+            BrowseQuery("", BrowseKind.ALL_TITLES, filter = BrowseFilter(genreIds = setOf("4186"))),
             startIndex = 0,
             limit = 60,
         )

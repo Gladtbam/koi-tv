@@ -1,8 +1,7 @@
 package io.github.gladtbam.koi.core.testing
 
-import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
-import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -31,9 +30,9 @@ class BrokenAnswers(
         "nextUp" to { library.nextUp(session, 12) },
         "suggestions" to { library.suggestions(session, 12) },
         "browse" to {
-            library.browse(session, ID, BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(), 0, 60, details = true)
+            library.browse(session, BrowseQuery(ID, BrowseKind.TV_SHOWS), 0, 60, details = true)
         },
-        "browseNames" to { library.browseNames(session, ID, BrowseKind.MOVIES, BrowseSort.NAME, BrowseFilter()) },
+        "browseNames" to { library.browseNames(session, BrowseQuery(ID, BrowseKind.MOVIES)) },
         "filterOptions" to { library.filterOptions(session, ID, BrowseKind.TV_SHOWS) },
         "facetCounts" to { library.facetCounts(session, ID, BrowseKind.TV_SHOWS) },
         "upcomingEpisodes" to { library.upcomingEpisodes(session, ID, 100) },

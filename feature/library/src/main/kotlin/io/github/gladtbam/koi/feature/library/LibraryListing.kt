@@ -2,9 +2,9 @@ package io.github.gladtbam.koi.feature.library
 
 import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.data.LibraryView
-import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseLibrary
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
 
@@ -16,28 +16,17 @@ internal class LibraryListing(
     private val facet: TitleFacet?,
     private val inFolders: Boolean,
 ) {
-    suspend fun items(session: Session, view: LibraryView, start: Int, limit: Int) = library.browse(
-        session,
-        parentId,
-        view.kindOf(kind),
-        view.sort,
-        view.filter.withFacet(),
-        start,
-        limit,
-        details = view.layout == LibraryLayout.LIST,
-        reversed = view.reversed,
-        foldersFirst = view.foldersFirst(inFolders),
-    )
+    suspend fun items(session: Session, view: LibraryView, start: Int, limit: Int) =
+        library.browse(session, view.query(), start, limit, details = view.layout == LibraryLayout.LIST)
 
-    suspend fun names(session: Session, view: LibraryView) = library.browseNames(
-        session,
-        parentId,
-        view.kindOf(kind),
-        view.sort,
-        view.filter.withFacet(),
-        view.reversed,
-        view.foldersFirst(inFolders),
-    )
+    suspend fun names(session: Session, view: LibraryView) = library.browseNames(session, view.query())
 
-    private fun BrowseFilter.withFacet(): BrowseFilter = facet?.narrow(this) ?: this
+    private fun LibraryView.query() = BrowseQuery(
+        parentId,
+        kindOf(kind),
+        sort,
+        facet?.narrow(filter) ?: filter,
+        reversed,
+        foldersFirst(inFolders),
+    )
 }

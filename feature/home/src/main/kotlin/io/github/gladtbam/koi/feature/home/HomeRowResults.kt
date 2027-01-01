@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.home
 
 import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -17,14 +18,9 @@ internal suspend fun MediaLibraryService.itemsOf(
     limit: Int,
 ): ServerResult<ItemPage> = browse(
     session,
-    row.parentId,
-    row.kind,
-    row.sort,
-    row.filter,
+    BrowseQuery(row.parentId, row.kind, row.sort, row.filter, row.reversed, foldersFirst = row.inFolders),
     0,
     limit,
-    reversed = row.reversed,
-    foldersFirst = row.inFolders,
 )
 
 /** [result] 为 null 表示这一行不显示，没有向服务器要；这次没读到时用 [fallback] 里原来的那一行。 */
