@@ -86,9 +86,8 @@ class FileSizeTest {
         ),
         "feature/settings" to Limits(
             exceptions = mapOf(
-                "SettingEntries.kt" to 397,
                 "FontsScreen.kt" to 442,
-                "PlaybackSettingsPage.kt" to 339,
+                "PlaybackSettingsPage.kt" to 325,
                 "FontRulesSections.kt" to 327,
                 "TextSubtitleStyleScreen.kt" to 319,
             ),

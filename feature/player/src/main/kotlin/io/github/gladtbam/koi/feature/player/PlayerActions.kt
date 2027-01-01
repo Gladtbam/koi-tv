@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.player
 import androidx.compose.ui.graphics.ImageBitmap
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.PictureBrightness
@@ -40,6 +41,8 @@ interface LiveAdjustments {
 
     /** 画面调暗到 [percent]，见 [PictureBrightness]。 */
     fun setPictureBrightness(percent: Int)
+
+    fun setLoadingDisplay(display: LoadingDisplay)
 }
 
 /** 右下角提示外挂字幕对不上时能做的，见 [SubtitleOffer]。 */

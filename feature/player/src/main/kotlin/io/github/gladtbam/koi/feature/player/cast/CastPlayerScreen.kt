@@ -34,6 +34,7 @@ import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.designsystem.onPointerActivity
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackText
@@ -49,12 +50,13 @@ import io.github.gladtbam.koi.feature.player.Hints
 import io.github.gladtbam.koi.feature.player.KEY_FEEDBACK_MS
 import io.github.gladtbam.koi.feature.player.KeepScreenOn
 import io.github.gladtbam.koi.feature.player.KeyFeedback
+import io.github.gladtbam.koi.feature.player.LoadingLine
 import io.github.gladtbam.koi.feature.player.OnVideoPanelTheme
 import io.github.gladtbam.koi.feature.player.PictureDim
 import io.github.gladtbam.koi.feature.player.PlaybackActions
 import io.github.gladtbam.koi.feature.player.PlayerHint
 import io.github.gladtbam.koi.feature.player.PlayerOverlays
-import io.github.gladtbam.koi.feature.player.PlayingClockOverlay
+import io.github.gladtbam.koi.feature.player.PlayingCorner
 import io.github.gladtbam.koi.feature.player.R
 import io.github.gladtbam.koi.feature.player.Scrubber
 import io.github.gladtbam.koi.feature.player.SidePanel
@@ -202,7 +204,8 @@ private fun CastContent(
             .onPointerActivity { interactions++ }
             .pointerTap(keys::onTap),
     ) {
-        PlayingClockOverlay(settings.playingClock, hidden = overlays.takesFocus || state.error != null)
+        val cornerTaken = overlays.takesFocus || state.error != null
+        PlayingCorner(settings.playingClock, settings.loadingDisplay, playback, hidden = cornerTaken)
         if (overlays.controls && overlays.panel == null) {
             CastControls(
                 state = state,
@@ -217,6 +220,7 @@ private fun CastContent(
                 onSeekBy = scrubber::seekBy,
                 onOpenPanel = overlays::openPanel,
                 onBottomBarTop = onControlsTopChange,
+                belowClock = { if (settings.loadingDisplay != LoadingDisplay.OFF) LoadingLine(playback) },
             )
             DisposableEffect(Unit) { onDispose { onControlsTopChange(null) } }
         }

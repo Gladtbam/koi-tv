@@ -262,4 +262,12 @@
     <string name="ui_key_space">Space</string>
     <string name="ui_key_delete">Delete</string>
     <string name="ui_key_clear">Clear</string>
+    <string name="ui_loading_display">Network speed during playback</string>
+    <string name="ui_loading_display_detail">Network speed, buffered time and dropped frames, in the top right corner</string>
+    <string name="ui_loading_display_off">Off</string>
+    <string name="ui_loading_display_off_detail">The speed is still shown while playback stops to buffer</string>
+    <string name="ui_loading_display_controls">With the control bar</string>
+    <string name="ui_loading_display_controls_detail">Below the time when the control bar is open</string>
+    <string name="ui_loading_display_always">Always</string>
+    <string name="ui_loading_display_always_detail">Small translucent text while the video plays</string>
 </resources>

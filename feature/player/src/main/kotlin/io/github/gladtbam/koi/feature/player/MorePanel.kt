@@ -22,8 +22,11 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
+import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.ui.ActionListItem
+import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.loadingDisplayText
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -45,12 +48,14 @@ internal fun MorePanel(
     onScreenshotSubtitlesChange: (Boolean) -> Unit,
     onChildLock: () -> Unit,
     onOpenScreenshots: () -> Unit,
+    loadingDisplay: LoadingDisplay,
+    onOpenLoadingDisplay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val initialFocus = remember { FocusRequester() }
     val firstFocus = remember { FocusRequester() }
     FocusOnOpen(initialFocus, firstFocus)
-    val opener = from?.takeIf { it == SidePanel.Screenshots || it == SidePanel.Handover } ?: SidePanel.About
+    val opener = from?.takeIf { it in OPENED_FROM_MORE } ?: SidePanel.About
     fun focusedAfter(panel: SidePanel) = if (panel == opener) Modifier.focusRequester(initialFocus) else Modifier
     val title = stringResource(R.string.player_more)
     PanelColumn(title, modifier, rememberPanelListState(rowOf(opener, isEpisode = item.seriesId != null))) {
@@ -86,11 +91,35 @@ internal fun MorePanel(
         actionItem("screenshots", R.string.player_screenshots, onOpenScreenshots, focusedAfter(SidePanel.Screenshots)) {
             screenshotCountText(screenshots.count)
         }
+        val loading = focusedAfter(SidePanel.LoadingDisplay)
+        actionItem("loading-display", UiR.string.ui_loading_display, onOpenLoadingDisplay, loading) {
+            stringResource(loadingDisplayText(loadingDisplay).first)
+        }
         actionItem("child-lock", R.string.player_child_lock, onChildLock) {
             stringResource(R.string.player_child_lock_detail)
         }
     }
 }
+
+/** 从“更多”里打开的几页，返回时焦点回到打开它的那一行。 */
+private val OPENED_FROM_MORE =
+    setOf(SidePanel.About, SidePanel.Handover, SidePanel.Screenshots, SidePanel.LoadingDisplay)
+
+/** 选什么时候显示网速和缓冲。 */
+@Composable
+internal fun LoadingDisplayPanel(
+    selected: LoadingDisplay,
+    onSelect: (LoadingDisplay) -> Unit,
+    modifier: Modifier = Modifier,
+) = SingleChoicePanel(
+    title = stringResource(UiR.string.ui_loading_display),
+    options = LoadingDisplay.entries,
+    selected = selected,
+    onSelect = onSelect,
+    headline = { stringResource(loadingDisplayText(it).first) },
+    modifier = modifier,
+    supporting = { stringResource(loadingDisplayText(it).second) },
+)
 
 /** 打开 [opener] 的是面板里的第几行。界面调大时后面几行一开始不在屏幕上，要先滚到那里，焦点才放得过去。 */
 private fun rowOf(opener: SidePanel, isEpisode: Boolean): Int {
@@ -98,6 +127,7 @@ private fun rowOf(opener: SidePanel, isEpisode: Boolean): Int {
     return when (opener) {
         SidePanel.Handover -> 2 + favorites
         SidePanel.Screenshots -> 6 + favorites
+        SidePanel.LoadingDisplay -> 7 + favorites
         else -> 1
     }
 }

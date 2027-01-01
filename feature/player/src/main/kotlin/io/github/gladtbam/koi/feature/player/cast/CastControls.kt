@@ -44,13 +44,14 @@ internal fun CastControls(
     onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
     onOpenPanel: (SidePanel) -> Unit,
     onBottomBarTop: (Float) -> Unit,
+    belowClock: @Composable () -> Unit = {},
 ) {
     val progress = rememberOsdProgress(player, scrubber.target)
     val simple = LocalInterfaceEffects.current.simple
     // 从进度条按下键先到播放暂停
     val playFocus = remember { FocusRequester() }
     OsdFrame(
-        clock = { Clock(progress.remainingMillis, speed = 1f, sleepTimer = null) },
+        clock = { Clock(progress.remainingMillis, speed = 1f, sleepTimer = null, belowClock) },
         title = {
             val cast = stringResource(R.string.player_cast)
             OsdTitle(state.title ?: cast, MaterialTheme.typography.headlineMedium)

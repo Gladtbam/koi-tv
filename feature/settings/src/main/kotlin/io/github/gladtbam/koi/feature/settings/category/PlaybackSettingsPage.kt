@@ -12,11 +12,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.loadingDisplayText
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
@@ -176,6 +179,16 @@ internal fun PlaybackSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "playingClock"),
             )
         }
+        item {
+            OptionSettingRow(
+                title = stringResource(UiR.string.ui_loading_display),
+                options = LoadingDisplay.entries,
+                selected = uiState.playback.loadingDisplay,
+                text = ::loadingDisplayText,
+                onSelect = { display -> viewModel.updatePlayback { it.copy(loadingDisplay = display) } },
+                modifier = Modifier.settingRow(focusMemory, "loadingDisplay"),
+            )
+        }
         nightRows(
             uiState.playback.nightSchedule,
             onChange = { change -> viewModel.updatePlayback { it.copy(nightSchedule = change(it.nightSchedule)) } },
@@ -305,35 +318,4 @@ internal fun PlaybackSettingsPage(
             )
         }
     }
-}
-
-/** “续播时后退”可以选的秒数，0 是不退。 */
-private val RESUME_REWIND_OPTIONS = listOf(0, 5, 10, 30)
-
-@Composable
-private fun bufferSizeText(size: BufferSize): String = stringResource(
-    when (size) {
-        BufferSize.AUTO -> R.string.settings_buffer_auto
-        BufferSize.LARGE -> R.string.settings_buffer_large
-        BufferSize.MAX -> R.string.settings_buffer_max
-    },
-)
-
-private fun skipModeText(mode: SkipMode): Pair<Int, Int> = when (mode) {
-    SkipMode.ASK -> R.string.settings_skip_ask to R.string.settings_skip_ask_detail
-    SkipMode.AUTO -> R.string.settings_skip_auto to R.string.settings_skip_auto_detail
-    SkipMode.NEVER -> R.string.settings_skip_never to R.string.settings_skip_never_detail
-}
-
-private fun playingClockText(clock: PlayingClock): Pair<Int, Int> = when (clock) {
-    PlayingClock.OFF -> R.string.settings_playing_clock_off to R.string.settings_playing_clock_off_detail
-    PlayingClock.ON_THE_HOUR -> R.string.settings_playing_clock_hour to R.string.settings_playing_clock_hour_detail
-    PlayingClock.ALWAYS -> R.string.settings_playing_clock_always to R.string.settings_playing_clock_always_detail
-}
-
-private fun hdrVideoText(mode: HdrVideoMode): Pair<Int, Int> = when (mode) {
-    HdrVideoMode.AUTO -> R.string.hdr_video_auto to R.string.hdr_video_auto_detail
-    HdrVideoMode.ORIGINAL -> R.string.hdr_video_original to R.string.hdr_video_original_detail
-    HdrVideoMode.SDR_ON_DEVICE -> R.string.hdr_video_device to R.string.hdr_video_device_detail
-    HdrVideoMode.SDR_ON_SERVER -> R.string.hdr_video_sdr to R.string.hdr_video_sdr_detail
 }

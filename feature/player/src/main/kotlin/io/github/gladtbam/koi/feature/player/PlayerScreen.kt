@@ -42,8 +42,8 @@ import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.designsystem.onPointerActivity
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.PictureBrightness
-import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.rememberTitleLogo
 import io.github.gladtbam.koi.core.ui.spokenAs
@@ -116,7 +116,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
                             playback = it,
                             actions = viewModel,
                             keyBindings = keyBindings,
-                            seekSeconds = settings.seekSeconds,
+                            settings = settings,
                             keyFeedback = keyFeedback,
                             onKeyFeedback = { make ->
                                 keyFeedbackSerial++
@@ -169,7 +169,7 @@ private fun PlaybackContent(
     playback: KoiPlayback,
     actions: PlayerActions,
     keyBindings: KeyBindings,
-    seekSeconds: SeekSeconds,
+    settings: PlaybackSettings,
     keyFeedback: KeyFeedback?,
     onKeyFeedback: (make: (Int) -> KeyFeedback) -> Unit,
     subtitlePage: LanPageState,
@@ -194,7 +194,7 @@ private fun PlaybackContent(
     val currentState by rememberUpdatedState(state)
     val currentBindings by rememberUpdatedState(keyBindings)
     val currentSimple by rememberUpdatedState(LocalInterfaceEffects.current.simple)
-    val currentSeekSeconds by rememberUpdatedState(seekSeconds)
+    val currentSeekSeconds by rememberUpdatedState(settings.seekSeconds)
     val currentOnExit by rememberUpdatedState(onExit)
     val currentOnKeyFeedback by rememberUpdatedState(onKeyFeedback)
     val root = LocalView.current
@@ -266,8 +266,9 @@ private fun PlaybackContent(
             .pointerTap(keys::onTap),
     ) {
         if (overlays.pauseInfo) PauseInfoOverlay(state, logo)
-        PlayingClockOverlay(state.playingClock, hidden = overlays.takesFocus || overlays.keyHelp || state.error != null)
-        if (overlays.keyHelp) KeyHelpOverlay(RemoteKeyBindings.help(keyBindings), seekSeconds)
+        val cornerTaken = overlays.takesFocus || overlays.keyHelp || state.error != null
+        PlayingCorner(state.playingClock, settings.loadingDisplay, playback, hidden = cornerTaken)
+        if (overlays.keyHelp) KeyHelpOverlay(RemoteKeyBindings.help(keyBindings), settings.seekSeconds)
         if (overlays.controls && overlays.panel == null) {
             PlayerControls(
                 state = state,
@@ -280,7 +281,7 @@ private fun PlaybackContent(
                 onSeekBarCenter = { if (scrubber.target != null) scrubber.commit() else actions.togglePlay() },
                 onTogglePlay = actions::togglePlay,
                 onStop = onExit,
-                seekSeconds = seekSeconds,
+                seekSeconds = settings.seekSeconds,
                 onSeekBy = scrubber::seekBy,
                 onPreviousEpisode = actions::playPreviousEpisode,
                 onNextEpisode = actions::playNextEpisode,
@@ -298,6 +299,7 @@ private fun PlaybackContent(
                 },
                 loadThumbnail = actions::thumbnail,
                 onBottomBarTop = onControlsTopChange,
+                belowClock = { if (settings.loadingDisplay != LoadingDisplay.OFF) LoadingLine(playback) },
             )
             DisposableEffect(Unit) { onDispose { onControlsTopChange(null) } }
         }
@@ -316,6 +318,7 @@ private fun PlaybackContent(
             screenshots = screenshots,
             onScreenshot = { actions.screenshots.take(capture) },
             jumpFocus = jumpFocus,
+            loadingDisplay = settings.loadingDisplay,
         )
         val notice = state.notice
         if (!overlays.info &&

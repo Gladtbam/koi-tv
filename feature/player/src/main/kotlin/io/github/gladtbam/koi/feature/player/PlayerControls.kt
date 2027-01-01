@@ -67,6 +67,8 @@ internal fun PlayerControls(
     loadThumbnail: suspend (Int) -> ImageBitmap?,
     onBottomBarTop: (Float) -> Unit,
     storedMillis: () -> Long,
+    /** 右上角时间下面的一行，网速和缓冲。 */
+    belowClock: @Composable () -> Unit = {},
 ) {
     val progress = rememberOsdProgress(player, scrubber.target, storedMillis)
     val item = state.item
@@ -111,7 +113,7 @@ internal fun PlayerControls(
         modifier = Modifier.fillMaxSize().clipToBounds().osdRowsPointer(rows, row, onRowChange),
         content = {
             OsdFrame(
-                clock = { Clock(progress.remainingMillis, speed = state.playbackSpeed, sleepTimer = state.sleepTimer) },
+                clock = { Clock(progress.remainingMillis, state.playbackSpeed, state.sleepTimer, belowClock) },
                 title = { PlayerTitles(state, logo) },
                 bottom = {
                     OsdSeekBar(

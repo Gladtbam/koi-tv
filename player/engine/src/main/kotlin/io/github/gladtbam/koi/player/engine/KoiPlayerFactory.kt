@@ -224,7 +224,7 @@ class KoiPlayerFactory(
         val player = ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setTrackSelector(trackSelector)
-            .setLoadControl(loadControl(deviceTier, tuning.bufferSize, bufferBytes, memoryClass))
+            .setLoadControl(video.loadControl(tuning.bufferSize, bufferBytes))
             .setMediaSourceFactory(mediaSources)
             .setAudioAttributes(
                 AudioAttributes.Builder()

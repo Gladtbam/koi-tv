@@ -43,13 +43,16 @@ internal enum class SidePanel {
 
     /** 在其他设备上继续看，从“更多”进入。 */
     Handover,
+
+    /** 什么时候显示网速和缓冲，从“更多”进入。 */
+    LoadingDisplay,
     ;
 
     val parent: SidePanel?
         get() = when (this) {
             LocalSubtitles, SubtitleSearch -> Subtitles
             SubtitleLanguages -> SubtitleSearch
-            Screenshots, About, Handover -> More
+            Screenshots, About, Handover, LoadingDisplay -> More
             PersonWorks -> About
             else -> null
         }

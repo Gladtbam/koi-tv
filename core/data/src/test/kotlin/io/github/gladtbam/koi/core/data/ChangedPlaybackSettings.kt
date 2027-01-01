@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.BufferVolume
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.LeadingSilence
+import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.NightSchedule
 import io.github.gladtbam.koi.core.model.PassthroughMode
 import io.github.gladtbam.koi.core.model.PcmChannels
@@ -63,6 +64,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     showMissingEpisodes = true,
     pauseInfo = false,
     playingClock = PlayingClock.ALWAYS,
+    loadingDisplay = LoadingDisplay.ALWAYS,
     screenshotSubtitles = false,
     castReceiver = true,
     resumeOnOpen = true,

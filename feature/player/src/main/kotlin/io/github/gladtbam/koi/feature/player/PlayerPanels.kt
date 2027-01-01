@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.feature.player.about.AboutPanel
 import io.github.gladtbam.koi.feature.player.about.PersonWorksPanel
@@ -38,6 +39,7 @@ internal fun BoxScope.PlayerPanels(
     onScreenshot: () -> Unit,
     /** 跳到指定时间面板里的“跳转”按钮。 */
     jumpFocus: FocusRequester,
+    loadingDisplay: LoadingDisplay,
 ) = OnVideoPanelTheme {
     if (overlays.info) {
         PlaybackInfoPanel(
@@ -151,8 +153,11 @@ internal fun BoxScope.PlayerPanels(
             onScreenshotSubtitlesChange = actions.screenshots::setWithSubtitles,
             onChildLock = actions::lockForChild,
             onOpenScreenshots = { openInner(SidePanel.Screenshots) },
+            loadingDisplay = loadingDisplay,
+            onOpenLoadingDisplay = { openInner(SidePanel.LoadingDisplay) },
             modifier = end,
         )
+        SidePanel.LoadingDisplay -> LoadingDisplayPanel(loadingDisplay, actions.adjust::setLoadingDisplay, end)
         SidePanel.Handover -> HandoverPanel(actions.handover, recorded = state.recorded, modifier = end)
         SidePanel.Screenshots -> ScreenshotsPanel(
             page = screenshots.page,

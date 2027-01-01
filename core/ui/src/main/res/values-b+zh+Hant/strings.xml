@@ -255,4 +255,12 @@
     <string name="ui_key_space">空格</string>
     <string name="ui_key_delete">刪除</string>
     <string name="ui_key_clear">清空</string>
+    <string name="ui_loading_display">播放時顯示網速和緩衝</string>
+    <string name="ui_loading_display_detail">在右上角顯示網速、緩衝的時間長度和掉格數</string>
+    <string name="ui_loading_display_off">關閉</string>
+    <string name="ui_loading_display_off_detail">停下來緩衝時仍然顯示網速</string>
+    <string name="ui_loading_display_controls">開啟控制列時</string>
+    <string name="ui_loading_display_controls_detail">寫在控制列的時間下面</string>
+    <string name="ui_loading_display_always">一直顯示</string>
+    <string name="ui_loading_display_always_detail">控制列收起時也顯示，半透明的小字</string>
 </resources>

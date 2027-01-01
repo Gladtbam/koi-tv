@@ -5,8 +5,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +37,8 @@ class MorePanelTest {
                 onScreenshotSubtitlesChange = {},
                 onChildLock = {},
                 onOpenScreenshots = {},
+                loadingDisplay = LoadingDisplay.OFF,
+                onOpenLoadingDisplay = {},
             )
         }
     }
@@ -43,8 +47,14 @@ class MorePanelTest {
     fun 从查看截图返回_焦点在打开它的那一行() {
         show(SidePanel.Screenshots)
         screen.assertFocused(string(R.string.player_screenshots))
-        screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
+        repeat(2) { screen.press(KeyEvent.KEYCODE_DPAD_DOWN) }
         screen.assertFocused(string(R.string.player_child_lock))
+    }
+
+    @Test
+    fun 选好什么时候显示网速后返回_焦点在打开它的那一行() {
+        show(SidePanel.LoadingDisplay)
+        screen.assertFocused(string(UiR.string.ui_loading_display))
     }
 
     @Test

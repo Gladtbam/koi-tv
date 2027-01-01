@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.player.engine
 
 import android.os.Handler
-import android.os.SystemClock
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultLoadControl
 
@@ -16,57 +15,6 @@ data class BufferingState(
     val rebuffering: Boolean,
     val isLonger: Boolean = false,
 )
-
-/** 最近 [WINDOW_MS] 里从网络下载的速度。[add] 在读取线程上调用，其余在主线程上。 */
-internal class DownloadSpeed(private val now: () -> Long = SystemClock::elapsedRealtime) {
-    /** 每格 [SLOT_MS] 收到的字节，按时间轮着用。 */
-    private val bytes = LongArray(SLOTS)
-    private val slots = LongArray(SLOTS) { -1 }
-    private var startedAt = now()
-
-    /** [startedAt] 以来收到的字节。 */
-    private var received = 0L
-
-    @Synchronized
-    fun add(count: Int) {
-        val slot = now() / SLOT_MS
-        val index = (slot % SLOTS).toInt()
-        if (slots[index] != slot) {
-            slots[index] = slot
-            bytes[index] = 0
-        }
-        bytes[index] += count.toLong()
-        received += count
-    }
-
-    /** 从现在开始量，之前的不算。 */
-    @Synchronized
-    fun restart() {
-        slots.fill(-1)
-        startedAt = now()
-        received = 0
-    }
-
-    /** 从 [restart] 到现在平均多快。 */
-    @Synchronized
-    fun average(): Long = received * 1000 / (now() - startedAt).coerceAtLeast(SLOT_MS)
-
-    @Synchronized
-    fun bytesPerSecond(): Long {
-        val time = now()
-        val newest = time / SLOT_MS
-        val total = slots.indices.sumOf { if (slots[it] > newest - SLOTS) bytes[it] else 0 }
-        // 最早的一格还在，最新的一格还没过完
-        val span = time - maxOf(startedAt, (newest - SLOTS + 1) * SLOT_MS)
-        return if (span < SLOT_MS) 0 else total * 1000 / span
-    }
-
-    companion object {
-        private const val SLOT_MS = 250L
-        private const val SLOTS = 12
-        const val WINDOW_MS = SLOT_MS * SLOTS
-    }
-}
 
 /**
  * 缓冲到了哪一步，见 [BufferingState]。
@@ -117,6 +65,9 @@ internal class BufferingMeter(
         rebuffering = rebuffering,
         isLonger = hold.isOn,
     )
+
+    /** 下载时有多快，很久没有下载时为 null。 */
+    val downloadSpeed: Long? get() = speed.whileDownloading()
 
     private fun onStalled() {
         patience ?: return

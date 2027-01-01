@@ -19,6 +19,8 @@ internal class KoiLoadControl(
     private val limitBytes: Int,
     durationMs: Int = DEFAULT_MAX_BUFFER_MS,
     private val allocator: DefaultAllocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+    /** 播放器现在要不要接着读，见 [DownloadSpeed.onWanted]。 */
+    private val onWanted: (Boolean) -> Unit = {},
 ) : DefaultLoadControl(
     allocator,
     // 网络上的和本地文件用一样的数
@@ -36,9 +38,11 @@ internal class KoiLoadControl(
     DEFAULT_BACK_BUFFER_DURATION_MS,
     DEFAULT_RETAIN_BACK_BUFFER_FROM_KEYFRAME,
 ) {
-    override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean =
-        (parameters.bufferedDurationUs < NEARLY_EMPTY_US && allocator.totalBytesAllocated < limitBytes) ||
-            super.shouldContinueLoading(parameters)
+    override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
+        val nearlyEmpty =
+            parameters.bufferedDurationUs < NEARLY_EMPTY_US && allocator.totalBytesAllocated < limitBytes
+        return (nearlyEmpty || super.shouldContinueLoading(parameters)).also(onWanted)
+    }
 
     private companion object {
         /** 卡住后要攒够 2 秒才接着播，见 [DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS]。 */
@@ -47,12 +51,18 @@ internal class KoiLoadControl(
 }
 
 /** Media3 默认最多缓冲 50 秒，5 Mbps 的片子只要三十来 MB，缓冲再大也用不上。选了更大的缓冲时把时长一起放宽。 */
-internal fun loadControl(deviceTier: DeviceTier, chosen: BufferSize, bytes: Int, memoryClass: Int): KoiLoadControl {
+internal fun loadControl(
+    deviceTier: DeviceTier,
+    chosen: BufferSize,
+    bytes: Int,
+    memoryClass: Int,
+    onWanted: (Boolean) -> Unit,
+): KoiLoadControl {
     val limit = deviceTier.overflowMegabytes(chosen, memoryClass) * 1024 * 1024
     return when (chosen.takeIf { it in deviceTier.bufferSizes(memoryClass) } ?: BufferSize.AUTO) {
-        BufferSize.AUTO -> KoiLoadControl(bytes, limit)
-        BufferSize.LARGE -> KoiLoadControl(bytes, limit, LARGE_BUFFER_MS)
-        BufferSize.MAX -> KoiLoadControl(bytes, limit, MAX_BUFFER_MS)
+        BufferSize.AUTO -> KoiLoadControl(bytes, limit, onWanted = onWanted)
+        BufferSize.LARGE -> KoiLoadControl(bytes, limit, LARGE_BUFFER_MS, onWanted = onWanted)
+        BufferSize.MAX -> KoiLoadControl(bytes, limit, MAX_BUFFER_MS, onWanted = onWanted)
     }
 }
 

@@ -20,6 +20,8 @@ If it is still stuck after 10 seconds, or stops three times within two minutes, 
 
 It also shows how fast the film needs to load and how fast it actually does. This speed test only downloads random data and never reads extra parts of the film.
 
+You can also show the network speed, the buffered time and the number of dropped frames in the top right corner, for example "3.2 MB/s · 48 s buffered · Dropped frames: 0". Choose this in **Settings → Playback → Network speed during playback**, or under **More** in the player controls: **With the control bar** puts it below the time, and **Always** keeps it on the screen as small see-through text while the controls are hidden. It is off by default. The speed is measured while Koi is downloading: once the buffer is full, Koi only downloads a short part now and then, and the pauses in between don't count. Nothing is shown after a long time without downloads or when the whole video has been downloaded.
+
 If your network speed varies and playback often stops to buffer, choose a larger value in **Settings → Playback → Buffer size**. The available sizes depend on the device's memory, and each one shows how much memory it uses.
 
 Koi keeps a short stretch of what you have already watched in memory. When you go back ten seconds or so, it plays right away without buffering again. For videos with a very high bitrate, TV boxes with little memory keep less.

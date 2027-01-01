@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.BufferVolume
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.LeadingSilence
+import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.NightSchedule
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PictureBrightness
@@ -99,6 +100,8 @@ data class PlaybackSettings(
     val screenshotSubtitles: Boolean = true,
     /** 播放时右上角的小时钟什么时候显示。 */
     val playingClock: PlayingClock = PlayingClock.OFF,
+    /** 播放时右上角的网速和缓冲什么时候显示。 */
+    val loadingDisplay: LoadingDisplay = LoadingDisplay.OFF,
     /** 接收手机投来的视频（DLNA），见 dlna 包的 CastReceiver。打开后局域网里的设备都能投，所以默认关着。 */
     val castReceiver: Boolean = false,
     /** 打开 Koi 时接着上次看的播放，见 [ResumeOnOpen]。 */

@@ -46,7 +46,7 @@ class KoiPlayback internal constructor(
     dolbyDigital: DolbyDigitalOutput,
     hdrConverter: HdrConverter,
     displayHdr: DisplayHdr,
-    private val bufferingMeter: BufferingMeter,
+    internal val bufferingMeter: BufferingMeter,
     /** 播放中断网、正在重新连接，见 [NetworkRecovery]。画面不一定停了：缓冲够时还在播。 */
     val reconnecting: StateFlow<Boolean>,
     /** 用户为这台服务器打开了多连接加载时才有。 */

@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.PlayMethod
@@ -88,6 +89,10 @@ internal class LiveSettings(
     /** 改对白增强的档位，记进设置，以后播放都按它。 */
     override fun setDialogueBoost(level: DialogueBoost) {
         scope.launch { settings.update { it.copy(dialogueBoost = level) } }
+    }
+
+    override fun setLoadingDisplay(display: LoadingDisplay) {
+        scope.launch { settings.update { it.copy(loadingDisplay = display) } }
     }
 
     /** 开关统一各片音量，记进设置，以后播放都按它。 */
