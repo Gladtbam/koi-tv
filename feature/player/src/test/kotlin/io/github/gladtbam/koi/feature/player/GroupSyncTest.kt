@@ -5,7 +5,6 @@ import io.github.gladtbam.koi.core.model.SyncPlayCommandType
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -55,15 +54,6 @@ class GroupSyncTest {
     fun `播放中组应在的位置随时间往后推`() {
         assertEquals(65_000, GroupSync.expectedPosition(command(), 5_000))
         assertEquals(60_000, GroupSync.expectedPosition(command(), -300))
-    }
-
-    @Test
-    fun `差距大时才跳过去追上，两次追赶之间要隔一会儿`() {
-        val cooled = GroupSync.CORRECTION_COOLDOWN_MS
-        assertNull(GroupSync.correction(70_000, 69_200, cooled))
-        assertEquals(70_000L, GroupSync.correction(70_000, 68_800, cooled))
-        assertEquals(70_000L, GroupSync.correction(70_000, 71_500, cooled))
-        assertNull(GroupSync.correction(70_000, 68_000, cooled - 1))
     }
 
     @Test

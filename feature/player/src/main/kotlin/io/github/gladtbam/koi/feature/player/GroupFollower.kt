@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import android.os.SystemClock
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.data.syncplay.GroupPlayerEvent
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
@@ -26,12 +27,6 @@ import kotlinx.coroutines.launch
 internal object GroupSync {
     /** 本地位置和组差这么多以内不跳：跳一次要重新缓冲，比这点差距更打扰。 */
     const val SEEK_TOLERANCE_MS = 400L
-
-    /** 播放中差这么多才跳过去追上（用户选的“差距大时跳转”）。 */
-    const val DRIFT_CORRECTION_MS = 1_000L
-
-    /** 两次追赶之间至少隔这么久，弱设备跳一次要缓冲一会儿。 */
-    const val CORRECTION_COOLDOWN_MS = 5_000L
 
     /** 播放中卡住超过这么久才告诉组（组会暂停等这台设备），短暂的卡顿不打扰别人。 */
     const val BUFFERING_REPORT_DELAY_MS = 3_000L
@@ -62,12 +57,6 @@ internal object GroupSync {
     /** 播放中组应该在的位置。 */
     fun expectedPosition(command: SyncPlayCommand, millisSinceCommand: Long): Long =
         command.positionMillis + millisSinceCommand.coerceAtLeast(0)
-
-    /** 播放中要不要跳过去追上组，要的话返回跳到哪。 */
-    fun correction(expectedMillis: Long, localMillis: Long, millisSinceLastCorrection: Long): Long? =
-        expectedMillis.takeIf {
-            abs(it - localMillis) >= DRIFT_CORRECTION_MS && millisSinceLastCorrection >= CORRECTION_COOLDOWN_MS
-        }
 
     /** 和上一条指令是不是同一条（服务器有时会重发）。 */
     fun isDuplicate(command: SyncPlayCommand, previous: SyncPlayCommand?): Boolean = previous != null &&
@@ -117,7 +106,7 @@ internal class GroupFollower(
 
     /** 放不了，告诉过组不用等这台设备。 */
     private var gaveUp = false
-    private var lastCorrectionAt = Long.MIN_VALUE / 2
+    private val catchUp = GroupCatchUp()
 
     override val following: Boolean get() = item != null && syncPlay.state.value is SyncPlayState.InGroup
 
@@ -152,6 +141,7 @@ internal class GroupFollower(
         bufferingJob?.cancel()
         endedJob?.cancel()
         lastCommand = null
+        catchUp.reset()
         reportedBuffering = false
         gaveUp = false
         val wasFollowing = following
@@ -295,7 +285,7 @@ internal class GroupFollower(
                         player()?.play()
                     }
                 }
-                lastCorrectionAt = elapsedRealtime()
+                catchUp.started(elapsedRealtime())
             }
             SyncPlayCommandType.PAUSE -> {
                 p.pause()
@@ -322,11 +312,8 @@ internal class GroupFollower(
         val p = player() ?: return
         if (!p.isPlaying || p.playbackState != Player.STATE_READY) return
         val expected = GroupSync.expectedPosition(command, -syncPlay.clock.millisUntil(command.at))
-        val now = elapsedRealtime()
-        GroupSync.correction(expected, p.currentPosition, now - lastCorrectionAt)?.let {
-            lastCorrectionAt = now
-            p.seekTo(it)
-        }
+        val duration = p.duration.takeIf { it != C.TIME_UNSET }
+        catchUp.target(expected, p.currentPosition, duration, elapsedRealtime())?.let(p::seekTo)
     }
 
     private fun stopFollowing() {
