@@ -280,7 +280,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
         val result = api.cards(
             session,
             "/Items",
-            ITEMS_CARD_QUERY + mapOf(
+            COLLECTIONS_QUERY + mapOf(
                 "recursive" to true,
                 "includeItemTypes" to listOf(BaseItemKind.BOX_SET),
                 "sortBy" to listOf(ItemSortBy.SORT_NAME),

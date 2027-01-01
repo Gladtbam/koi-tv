@@ -35,5 +35,8 @@ internal val CARD_QUERY = mapOf(
 /** 同上，给 /Items 这几个接口用。 */
 internal val ITEMS_CARD_QUERY = CARD_QUERY + ("enableImages" to true)
 
+/** 列合集：不写里面有几集，服务器要逐个数，不用要。 */
+internal val COLLECTIONS_QUERY = ITEMS_CARD_QUERY + ("fields" to listOf(ItemFields.ORIGINAL_TITLE))
+
 /** 只要名称或者 ID，不要图片和观看记录。 */
 internal val NAMES_QUERY = mapOf("enableImages" to false, "enableUserData" to false, "enableTotalRecordCount" to false)

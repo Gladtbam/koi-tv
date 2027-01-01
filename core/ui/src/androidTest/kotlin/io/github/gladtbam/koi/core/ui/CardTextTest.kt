@@ -45,11 +45,14 @@ class CardTextTest {
             soFar = pluralStringResource(R.plurals.ui_episodes_so_far, 12, 12)
             Row {
                 PosterCard(running, onClick = {})
+                PosterCard(running.copy(id = "y"), onClick = {}, episodesSoFar = false)
                 PosterCard(running.copy(id = "e", productionYear = 2019, continuing = false), onClick = {})
                 PosterCard(running.copy(id = "u", productionYear = 2021, episodeCount = null), onClick = {})
             }
         }
         screen.node(soFar).assertIsDisplayed()
+        // 按年份排序的页面上，连载中的也写年份
+        screen.node("2024").assertIsDisplayed()
         screen.node("2019").assertIsDisplayed()
         screen.node("2021").assertIsDisplayed()
         assertEquals(true, "12" in soFar)

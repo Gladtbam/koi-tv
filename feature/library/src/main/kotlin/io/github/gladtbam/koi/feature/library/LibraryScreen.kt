@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -19,28 +19,25 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Surface
 import io.github.gladtbam.koi.core.data.HomeRowView
-import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
-import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.LoadErrorMessage
+import io.github.gladtbam.koi.core.ui.LoadingFocus
+import io.github.gladtbam.koi.core.ui.PageFocus
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
@@ -160,9 +157,12 @@ internal fun LibraryScreenContent(
     var focusedItemId by remember(uiState.view) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val filterEmpty = content == LibraryContent.Empty && uiState.filter.isActive
-    // 刚进来还在读的时候，页面上只有标题栏的按钮能拿焦点，系统会自动放上去，读完就不再去第一张卡片了
-    var everLoaded by remember { mutableStateOf(content != LibraryContent.Loading) }
-    SideEffect { if (content != LibraryContent.Loading) everLoaded = true }
+    val loading = content == LibraryContent.Loading
+    val pageFocus = remember { PageFocus() }
+    val takesFocus = pageFocus.takesFocus(content)
+    // 刚进来、或者按了重试还在读的时候，页面上只有标题栏的按钮能拿焦点，系统会自动放上去，读完就不再去第一张卡片了
+    var headerWaits by remember { mutableStateOf(loading) }
+    LaunchedEffect(loading) { if (!loading) headerWaits = false }
 
     if (content is LibraryContent.Items || content == LibraryContent.Empty) {
         // 换排序时焦点在排序按钮上，内容换了也不去动它
@@ -171,6 +171,7 @@ internal fun LibraryScreenContent(
             key = uiState.sort,
             // 记住的卡片没了（比如“没看过”里刚看完的那部），默认的第一张又滚出了屏幕：放到屏幕上的第一张
             onNotRestored = { gridFocus.tryRequestFocus() },
+            takesFocus = takesFocus,
         ) {
             val items = content as? LibraryContent.Items ?: return@RestoreFocusEffect
             val id = focusMemory.restoreKey?.removePrefix(ITEM_FOCUS_PREFIX) ?: return@RestoreFocusEffect
@@ -201,7 +202,10 @@ internal fun LibraryScreenContent(
         }
     }
 
-    Surface(modifier = modifier.fillMaxSize().announced(title)) {
+    Surface(
+        modifier = modifier.fillMaxSize().onFocusChanged { pageFocus.onChanged(it.hasFocus) }.announced(title),
+    ) {
+        LoadingFocus(pageFocus, loading = loading, takesFocus = takesFocus)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -226,7 +230,7 @@ internal fun LibraryScreenContent(
             Column {
                 LibraryHeader(
                     title = title,
-                    acceptsFocus = everLoaded,
+                    acceptsFocus = !loading || !headerWaits,
                     totalCount = (content as? LibraryContent.Items)?.totalCount,
                     kind = kind,
                     wholeLibrary = wholeLibrary,
@@ -268,17 +272,25 @@ internal fun LibraryScreenContent(
                                 actions.onChangeFilter { BrowseFilter() }
                             }
                                 .takeUnless { filterOpen },
+                            takesFocus = takesFocus,
                         )
                     } else {
                         StatusMessage(text = stringResource(R.string.library_empty))
                     }
-                    is LibraryContent.Error -> LoadErrorMessage(content.error, actions.onRetry)
+                    is LibraryContent.Error -> LoadErrorMessage(
+                        error = content.error,
+                        onRetry = {
+                            headerWaits = true
+                            actions.onRetry()
+                        },
+                        takesFocus = takesFocus,
+                    )
                     is LibraryContent.Items -> Box(modifier = Modifier.fillMaxSize()) {
                         ItemGrid(
                             content = content,
                             landscape = landscape,
                             layout = uiState.view.layout,
-                            showRuntime = uiState.sort == BrowseSort.RUNTIME,
+                            sort = uiState.sort,
                             cellMinWidth = posterSize.gridCellMinWidth(landscape),
                             gridState = gridState,
                             gridFocus = gridFocus,
@@ -321,29 +333,3 @@ internal fun LibraryScreenContent(
 
 /** 背景图再压暗的程度：网格里的标题、年份压在上面要看得清。 */
 internal const val BACKDROP_DIM = 0.65f
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun LibraryPreview() {
-    val items = (1..14).map { index ->
-        MediaItem(
-            id = "$index",
-            type = if (index % 3 == 0) MediaType.SERIES else MediaType.MOVIE,
-            name = "条目 $index",
-            productionYear = 2010 + index,
-            unplayedCount = if (index % 3 == 0) index else null,
-        )
-    }
-    KoiTheme {
-        LibraryScreenContent(
-            uiState = LibraryUiState(
-                view = LibraryView(filter = BrowseFilter(played = PlayedFilter.UNPLAYED)),
-                content = LibraryContent.Items(items = items, totalCount = 120, nextIndex = items.size),
-            ),
-            kind = BrowseKind.MOVIES,
-            title = "电影",
-            landscape = false,
-            actions = LibraryActions.NONE,
-        )
-    }
-}

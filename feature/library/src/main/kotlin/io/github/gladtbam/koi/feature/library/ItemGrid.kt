@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
@@ -73,8 +74,8 @@ internal fun ItemGrid(
     content: LibraryContent.Items,
     landscape: Boolean,
     layout: LibraryLayout,
-    /** 按片长排序时海报下面写片长。 */
-    showRuntime: Boolean,
+    /** 海报下面写排序用的那一样：按片长排时写片长，按年份排时连载中的剧也写年份。 */
+    sort: BrowseSort,
     cellMinWidth: Dp,
     gridState: LazyGridState,
     gridFocus: FocusRequester,
@@ -272,7 +273,8 @@ internal fun ItemGrid(
                         onClick = { actions.onItemClick(item) },
                         modifier = cardModifier,
                         fillWidth = true,
-                        showRuntime = showRuntime,
+                        showRuntime = sort == BrowseSort.RUNTIME,
+                        episodesSoFar = sort != BrowseSort.YEAR,
                         onLongClick = { actions.onItemMenu(item) },
                     )
                 }

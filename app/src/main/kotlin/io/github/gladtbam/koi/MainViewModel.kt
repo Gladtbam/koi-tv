@@ -24,9 +24,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 sealed interface AuthState {
@@ -67,7 +68,7 @@ class MainViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val authState: StateFlow<AuthState> = gate.state
-        .mapLatest { state ->
+        .transformLatest { state ->
             if (state is AccountGateState.Entered) {
                 // 开了设置同步的账号有自己的一套设置，显示页面之前换上
                 settingsSync.activate(state.account)
@@ -75,10 +76,12 @@ class MainViewModel @Inject constructor(
                 prepare(state.account)
             }
             when (state) {
-                AccountGateState.SignedOut -> AuthState.LoggedOut
-                AccountGateState.Choosing -> AuthState.ChoosingAccount
-                is AccountGateState.Entered ->
-                    AuthState.LoggedIn(state.account, homeLayouts.layout(state.account).first().startLibrary)
+                AccountGateState.SignedOut -> emit(AuthState.LoggedOut)
+                AccountGateState.Choosing -> emit(AuthState.ChoosingAccount)
+                // 进去以后在设置里改了打开时进入哪一页，也马上知道：接着播放上次没看完的时，按返回键回到那一页
+                is AccountGateState.Entered -> emitAll(
+                    homeLayouts.layout(state.account).map { AuthState.LoggedIn(state.account, it.startLibrary) },
+                )
             }
         }
         .distinctUntilChanged()

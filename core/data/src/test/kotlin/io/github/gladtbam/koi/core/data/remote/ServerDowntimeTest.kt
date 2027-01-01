@@ -79,6 +79,20 @@ class ServerDowntimeTest {
     }
 
     @Test
+    fun `反复连上又断开、一直答不上来，也只从说要重启算起`() = runTest {
+        start()
+        receive(ServerChange.GoingDown(ServerDown.RESTARTING))
+        ready = false
+        repeat(4) {
+            advanceTimeBy(ServerDowntime.EXPIRE_MS / 4 - 1)
+            assertEquals(ServerDown.RESTARTING, downtime.down.value)
+            receive(ServerChange.Connected)
+        }
+        advanceTimeBy(5)
+        assertNull(downtime.down.value)
+    }
+
+    @Test
     fun `过了很久还没恢复，不再说是在重启`() = runTest {
         start()
         receive(ServerChange.GoingDown(ServerDown.STOPPED))

@@ -33,7 +33,9 @@ import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.LoadErrorMessage
+import io.github.gladtbam.koi.core.ui.LoadingFocus
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
+import io.github.gladtbam.koi.core.ui.PageFocus
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
@@ -107,7 +109,8 @@ internal fun HomeScreenContent(
             pageFocus.onChanged(it.hasFocus)
         }.announced(stringResource(R.string.home_title)),
     ) {
-        LoadingFocus(uiState.content, takesFocus)
+        val hasButtons = uiState.content != HomeContent.NothingToShow && uiState.content != HomeContent.AllRowsHidden
+        LoadingFocus(pageFocus, uiState.content == HomeContent.Loading, takesFocus, holds = hasButtons)
         when (val content = uiState.content) {
             HomeContent.Loading -> HomeSkeleton(uiState.accountName, uiState.serverName)
             HomeContent.NothingToShow -> StatusMessage(

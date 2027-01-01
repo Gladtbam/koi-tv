@@ -34,3 +34,6 @@ internal val CARD_QUERY: Map<String, Any?> = mapOf(
     "ImageTypeLimit" to 1,
     "Fields" to WORK_FIELDS,
 )
+
+/** 列合集：不写里面有几集，服务器要逐个数，不用要。 */
+internal val COLLECTIONS_QUERY = CARD_QUERY + ("Fields" to CARD_FIELDS)

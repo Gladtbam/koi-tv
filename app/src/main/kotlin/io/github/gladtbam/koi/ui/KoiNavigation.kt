@@ -193,7 +193,7 @@ internal fun KoiNavigation(
             play(request)
         }
     }
-    StartPageGoneEffect(startPage, backStack, navigationViewModel)
+    StartPageGoneEffect(root, startPage, backStack, navigationViewModel)
     // 不是用户在这里按出来的换页，开着的面板先收起
     fun closePanels() {
         syncPlayPanelOpen = false

@@ -137,7 +137,7 @@
     <string name="settings_language_simplified_chinese" translatable="false">简体中文</string>
     <string name="settings_language_traditional_chinese" translatable="false">繁體中文</string>
     <string name="settings_resume_on_open">Resume when Koi opens</string>
-    <string name="settings_resume_on_open_detail">Picks up what you watched last, or plays the next episode. Back returns to the home page, or to the library chosen in “Page shown when Koi opens”</string>
+    <string name="settings_resume_on_open_detail">Picks up what you watched last, or plays the next episode. Back returns to the home page, or to the library chosen in \"Page shown when Koi opens\"</string>
     <string name="settings_start_on_boot">Open Koi when the TV starts</string>
     <string name="settings_start_on_boot_detail">Goes straight to Koi after the TV or box is powered on, but not when it wakes from standby</string>
     <string name="settings_start_on_boot_blocked">Koi isn\'t allowed to display over other apps yet, so it can\'t open when the TV starts. Press OK to continue setup.</string>

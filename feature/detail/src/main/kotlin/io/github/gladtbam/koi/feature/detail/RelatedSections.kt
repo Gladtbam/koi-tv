@@ -5,8 +5,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.SuggestionChip
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.ItemDetail
@@ -73,7 +71,6 @@ internal fun LazyListScope.relatedSections(
 }
 
 /** 类型、制作公司和标签一行，点了列出服务器上的同类；没有时不显示。 */
-@OptIn(ExperimentalTvMaterial3Api::class)
 private fun LazyListScope.facetSection(
     facets: List<TitleFacet>,
     focusMemory: FocusMemory,
@@ -83,7 +80,7 @@ private fun LazyListScope.facetSection(
     item(key = "facets") {
         CardRow(title = stringResource(R.string.detail_facets), modifier = Modifier.showWholeOnFocus()) {
             items(facets, key = { "${it.kind}/${it.id}" }) { facet ->
-                SuggestionChip(
+                DetailSuggestionChip(
                     onClick = { onOpenFacet(facet) },
                     modifier = Modifier.restorableFocus(focusMemory, "facet/${facet.kind}/${facet.id}"),
                 ) { Text(facet.name) }

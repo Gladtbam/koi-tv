@@ -144,7 +144,7 @@ personItems
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&limit=100&personIds=00000000-0000-0000-0000-000000000009&recursive=true&sortBy=ProductionYear&sortBy=PremiereDate&sortBy=SortName&sortOrder=Descending&sortOrder=Descending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 
 collections
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=BoxSet&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=BoxSet&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 
 collectionItemIds
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&parentId=00000000-0000-0000-0000-000000000010&sortBy=ProductionYear&sortBy=PremiereDate&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099

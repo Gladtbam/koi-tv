@@ -9,7 +9,9 @@ import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
+import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -118,6 +120,23 @@ class NavigationViewModelTest {
 
         answer = ServerResult.Failure(ServerError.UNREACHABLE)
         assertFalse(viewModel().isLibraryGone("movies"))
+    }
+
+    @Test
+    fun `打开 Koi 时进入的媒体库改了名字，存着的跟着改，没读到和没有了时不动`() = runTest {
+        val start = StartLibrary("movies", "旧名字", BrowseKind.MOVIES)
+        val saved = HomeLayout(hiddenRows = setOf("next-up"), startLibrary = start)
+        homeLayouts.layouts.value = mapOf(koi.key to saved)
+        viewModel()
+        assertEquals(saved.copy(startLibrary = start.copy(name = "电影")), homeLayouts.layouts.value[koi.key])
+
+        for (other in listOf(ServerResult.Success(listOf(shows)), ServerResult.Failure(ServerError.UNREACHABLE))) {
+            homeLayouts.layouts.value = mapOf(koi.key to saved)
+            answer = other
+            mediaLibraries.drop(koi)
+            viewModel()
+            assertEquals(saved, homeLayouts.layouts.value[koi.key])
+        }
     }
 
     @Test

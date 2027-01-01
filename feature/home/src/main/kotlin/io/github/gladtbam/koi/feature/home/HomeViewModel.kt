@@ -72,10 +72,11 @@ class HomeViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            // 在设置里改了首页的行：回到首页时已经按新的布局排好。只改了侧栏、屏保时不用重新读，连着移动几次只读一遍
+            // 在设置里改了首页的行：回到首页时已经按新的布局排好。只改了侧栏、屏保、打开时进入哪一页时不用重新读，
+            // 连着移动几次只读一遍
             val session = sessionRepository.activeSession.first() ?: return@launch
             homeLayouts.layout(session.key)
-                .map { it.copy(hiddenLibraries = emptySet(), screensaverExcluded = emptySet()) }
+                .map { it.copy(hiddenLibraries = emptySet(), screensaverExcluded = emptySet(), startLibrary = null) }
                 .distinctUntilChanged()
                 .drop(1)
                 .debounce(LAYOUT_SETTLE_MS)

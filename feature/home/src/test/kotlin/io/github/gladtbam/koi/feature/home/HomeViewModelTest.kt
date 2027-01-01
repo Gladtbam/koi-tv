@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.data.NextUp
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.Rewatch
 import io.github.gladtbam.koi.core.data.Rewatches
+import io.github.gladtbam.koi.core.data.StartLibrary
 import io.github.gladtbam.koi.core.model.AddedItem
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -247,13 +248,15 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `只改了侧栏、屏保时首页不重新读，连着改几次只读一遍`() = runTest {
+    fun `只改了侧栏、屏保、打开时进入哪一页时首页不重新读，连着改几次只读一遍`() = runTest {
         viewModel()
         val before = service.favoritesRequested
 
         homeLayouts.update(testSession.key) { it.withLibraryShown(movies.id, false) }
         advanceUntilIdle()
         homeLayouts.update(testSession.key) { it.copy(screensaverExcluded = setOf(movies.id)) }
+        advanceUntilIdle()
+        homeLayouts.update(testSession.key) { it.copy(startLibrary = StartLibrary.of(movies)) }
         advanceUntilIdle()
         assertEquals(before, service.favoritesRequested)
 

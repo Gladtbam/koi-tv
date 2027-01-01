@@ -108,6 +108,12 @@ data class HomeLayout(
     /** 导入的文件可能被改过：去掉重复的行，自己加的行也不能多得离谱。 */
     fun coerced(): HomeLayout = copy(customRows = customRows.distinctBy { it.key }.take(MAX_CUSTOM_ROWS))
 
+    /** 打开 Koi 时进入的媒体库在服务器上改了名字时跟着改。[libraries] 里没有它时不动，可能只是这次没给这个账号看。 */
+    fun withCurrentStart(libraries: List<MediaLibrary>): HomeLayout {
+        val current = libraries.firstOrNull { it.id == startLibrary?.id }?.let(StartLibrary::of) ?: return this
+        return copy(startLibrary = current)
+    }
+
     fun isLibraryShown(id: String): Boolean = id !in hiddenLibraries
 
     fun withLibraryShown(id: String, shown: Boolean): HomeLayout =

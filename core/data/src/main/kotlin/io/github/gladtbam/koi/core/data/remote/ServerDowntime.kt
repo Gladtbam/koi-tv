@@ -10,6 +10,8 @@ import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,12 +70,17 @@ class ServerDowntime internal constructor(
         }
     }
 
-    private suspend fun watch() {
+    private suspend fun watch() = coroutineScope {
+        // 单独计时：刚起来的服务器可能反复连上又断开，不能每连上一次就从头算
+        var expiry: Job? = null
         changes.filter { it is ServerChange.GoingDown || it == ServerChange.Connected }.collectLatest { change ->
             if (change is ServerChange.GoingDown) {
+                expiry?.cancel()
                 _down.value = change.down
-                delay(EXPIRE_MS)
-                _down.value = null
+                expiry = launch {
+                    delay(EXPIRE_MS)
+                    _down.value = null
+                }
             } else {
                 // 刚起来的 Jellyfin 先接受连接，准备好之前对每个请求都回 503：页面这时重试只会再失败一次，之后也不再试
                 withTimeoutOrNull(EXPIRE_MS) { awaitReady() }

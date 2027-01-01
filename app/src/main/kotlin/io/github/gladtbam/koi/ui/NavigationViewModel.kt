@@ -80,7 +80,14 @@ class NavigationViewModel @Inject constructor(
                 shownAccount = session.key
                 failed = false
                 when (val loaded = mediaLibraries.get(session)) {
-                    is ServerResult.Success -> emit(loaded.value.filter { it.type.browseKind != null })
+                    is ServerResult.Success -> {
+                        emit(loaded.value.filter { it.type.browseKind != null })
+                        // 打开 Koi 时进入的那一页，标题是存下来的
+                        val layout = homeLayouts.layout(session.key).first()
+                        if (layout.withCurrentStart(loaded.value) != layout) {
+                            homeLayouts.update(session.key) { it.withCurrentStart(loaded.value) }
+                        }
+                    }
                     is ServerResult.Failure -> failed = true
                 }
             }

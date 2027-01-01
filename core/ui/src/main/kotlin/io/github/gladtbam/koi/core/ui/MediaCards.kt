@@ -69,6 +69,8 @@ fun PosterCard(
     isNew: Boolean = false,
     /** 片名下面写片长，不写年份。 */
     showRuntime: Boolean = false,
+    /** 连载中的剧写出到第几集了，不写年份。 */
+    episodesSoFar: Boolean = true,
     onLongClick: (() -> Unit)? = null,
 ) {
     CardWithCaption(
@@ -77,7 +79,7 @@ fun PosterCard(
         fillWidth = fillWidth,
         title = workTitle(item),
         subtitle = item.runTimeMillis?.takeIf { showRuntime }?.let { durationText(it) }
-            ?: item.cardSubtitle(includeEpisodeName = false, episodesSoFar = true),
+            ?: item.cardSubtitle(includeEpisodeName = false, episodesSoFar = episodesSoFar),
         state = spokenList(
             if (isNew) stringResource(R.string.ui_spoken_new) else null,
             item.unplayedCount?.takeIf {

@@ -167,7 +167,7 @@ internal class DlnaHttpServer(
     private fun control(service: UpnpService, request: LanServer.Request, input: InputStream): Response {
         val length = request.headers["content-length"]?.toLongOrNull() ?: return Response(411)
         if (length !in 0..MAX_BODY_BYTES) return Response(413)
-        val body = readBody(input, length.toInt()) ?: return Response(400)
+        val body = LanServer.readBody(input, length.toInt()) ?: return Response(400)
         return try {
             val call = Soap.parse(String(body, Charsets.UTF_8)) ?: return Response(400)
             val action = service.action(call.action) ?: throw UpnpException(UpnpException.INVALID_ACTION)
@@ -175,19 +175,6 @@ internal class DlnaHttpServer(
         } catch (e: UpnpException) {
             Response(500, Soap.fault(e), controlHeaders)
         }
-    }
-
-    /** 收全 [length] 字节；断开了，或者一直慢慢地发时返回 null。 */
-    private fun readBody(input: InputStream, length: Int): ByteArray? {
-        val deadline = System.nanoTime() + BODY_NANOS
-        val body = ByteArray(length)
-        var filled = 0
-        while (filled < length) {
-            val read = input.read(body, filled, length - filled)
-            if (read < 0 || System.nanoTime() > deadline) return null
-            filled += read
-        }
-        return body
     }
 
     private fun eventService(request: LanServer.Request): UpnpService? =
@@ -230,7 +217,6 @@ internal class DlnaHttpServer(
         const val MAX_CONNECTIONS = 6
         const val IDLE_THREAD_SECONDS = 15L
         const val SOCKET_TIMEOUT_MS = 10_000
-        const val BODY_NANOS = 15_000_000_000L
 
         /** 地址和 DIDL-Lite 一般几 KB，转义后会变长。 */
         const val MAX_BODY_BYTES = 128L * 1024

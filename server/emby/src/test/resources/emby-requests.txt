@@ -144,7 +144,7 @@ personItems
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=Movie,Series,Episode,Video,MusicVideo&Limit=100&PersonIds=9&Recursive=true&SortBy=ProductionYear,PremiereDate,SortName&SortOrder=Descending,Descending,Ascending
 
 collections
-GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle,RecursiveItemCount,Status&ImageTypeLimit=1&IncludeItemTypes=BoxSet&Recursive=true&SortBy=SortName&SortOrder=Ascending
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle&ImageTypeLimit=1&IncludeItemTypes=BoxSet&Recursive=true&SortBy=SortName&SortOrder=Ascending
 
 collectionItemIds
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&ParentId=10&SortBy=ProductionYear,PremiereDate,SortName&SortOrder=Ascending

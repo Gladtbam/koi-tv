@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.gladtbam.koi.core.data.LibraryLayout
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.HeldScrolling
@@ -58,7 +59,7 @@ class ItemGridFocusTest {
         ),
         landscape = false,
         layout = LibraryLayout.entries.first(),
-        showRuntime = false,
+        sort = BrowseSort.NAME,
         cellMinWidth = cell,
         gridState = grid,
         gridFocus = requester,

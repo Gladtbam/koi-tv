@@ -230,11 +230,11 @@ abstract class LanServer internal constructor(
      * 解码失败的异常信息里带着原文，也不往外抛。
      */
     internal fun receiveForm(request: Request, input: InputStream): Map<String, String>? {
-        val length = request.headers["content-length"]?.toLongOrNull()?.takeIf { it <= MAX_FORM_BYTES } ?: return null
+        val length =
+            request.headers["content-length"]?.toLongOrNull()?.takeIf { it in 0..MAX_FORM_BYTES } ?: return null
         val type = request.headers["content-type"].orEmpty().substringBefore(';').trim()
         if (!type.equals("application/x-www-form-urlencoded", ignoreCase = true)) return null
-        val body = input.readBytes()
-        if (body.size < length) return null
+        val body = readBody(input, length.toInt()) ?: return null
         return try {
             String(body, Charsets.ISO_8859_1).split('&').filter { it.isNotEmpty() }.associate { field ->
                 URLDecoder.decode(field.substringBefore('='), "UTF-8") to URLDecoder.decode(
@@ -352,6 +352,7 @@ abstract class LanServer internal constructor(
         const val SOCKET_TIMEOUT_MS = 30_000
         const val MAX_REQUEST_HEADER_BYTES = 16 * 1024
         const val REQUEST_HEADER_NANOS = 15_000_000_000L
+        const val BODY_NANOS = 15_000_000_000L
         const val DISCARD_NANOS = 20_000_000_000L
         const val MAX_FIELD_BYTES = 64L * 1024
         const val MAX_FORM_BYTES = 16L * 1024
@@ -415,6 +416,22 @@ abstract class LanServer internal constructor(
                 }
             }.toMap()
             return Request(parts[0], parts[1].substringBefore('?'), headers)
+        }
+
+        /**
+         * 收全 [length] 字节；断开了，或者 [BODY_NANOS] 还没收完时返回 null：一直慢慢地发的连接会占着名额。
+         * 只给很短的内容用。接收投屏的服务（dlna 包）也用它。
+         */
+        fun readBody(input: InputStream, length: Int, nanoTime: () -> Long = System::nanoTime): ByteArray? {
+            val deadline = nanoTime() + BODY_NANOS
+            val body = ByteArray(length)
+            var filled = 0
+            while (filled < length) {
+                val read = input.read(body, filled, length - filled)
+                if (read < 0 || nanoTime() > deadline) return null
+                filled += read
+            }
+            return body
         }
 
         /**

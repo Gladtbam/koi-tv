@@ -36,7 +36,9 @@ import io.github.gladtbam.koi.core.model.WatchedItem
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.LoadErrorMessage
+import io.github.gladtbam.koi.core.ui.LoadingFocus
 import io.github.gladtbam.koi.core.ui.LocalHeldScrolling
+import io.github.gladtbam.koi.core.ui.PageFocus
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.announced
@@ -89,7 +91,19 @@ internal fun WatchHistoryContent(
     modifier: Modifier = Modifier,
 ) {
     var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.library_history))) {
+    val pageFocus = remember { PageFocus() }
+    val takesFocus = pageFocus.takesFocus(uiState)
+    Surface(
+        modifier = modifier.fillMaxSize()
+            .onFocusChanged { pageFocus.onChanged(it.hasFocus) }
+            .announced(stringResource(R.string.library_history)),
+    ) {
+        LoadingFocus(
+            pageFocus,
+            loading = uiState == WatchHistoryUiState.Loading,
+            takesFocus = takesFocus,
+            holds = (uiState as? WatchHistoryUiState.Loaded)?.days?.isEmpty() != true,
+        )
         Box(modifier = Modifier.fillMaxSize()) {
             FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
             Column {
@@ -110,11 +124,11 @@ internal fun WatchHistoryContent(
                         text = stringResource(R.string.library_loading),
                         loading = true,
                     )
-                    is WatchHistoryUiState.Error -> LoadErrorMessage(uiState.error, onRetry)
+                    is WatchHistoryUiState.Error -> LoadErrorMessage(uiState.error, onRetry, takesFocus = takesFocus)
                     is WatchHistoryUiState.Loaded -> if (uiState.days.isEmpty()) {
                         StatusMessage(text = stringResource(R.string.library_history_empty))
                     } else {
-                        HistoryList(uiState, onLoadMore, onRetryLoadMore, onOpenItem, onItemMenu) {
+                        HistoryList(uiState, takesFocus, onLoadMore, onRetryLoadMore, onOpenItem, onItemMenu) {
                             focusedBackdrop = it
                         }
                     }
@@ -127,6 +141,8 @@ internal fun WatchHistoryContent(
 @Composable
 private fun HistoryList(
     state: WatchHistoryUiState.Loaded,
+    /** 显示出来时要不要把焦点放到第一项（或者上次那一项）上。 */
+    takesFocus: Boolean,
     onLoadMore: () -> Unit,
     onRetryLoadMore: () -> Unit,
     onOpenItem: (String) -> Unit,
@@ -138,7 +154,7 @@ private fun HistoryList(
     val listState = rememberLazyListState()
     val listFocus = remember { FocusRequester() }
     // 上次那一项没了（在详情页标记为没看过）、第一项又不在屏幕上时，放到屏幕上的某一项
-    RestoreFocusEffect(focusMemory, Unit, onNotRestored = { listFocus.tryRequestFocus() })
+    RestoreFocusEffect(focusMemory, Unit, onNotRestored = { listFocus.tryRequestFocus() }, takesFocus = takesFocus)
     val ids = remember(state.days) { state.days.flatMap { day -> day.items.map { it.item.id } } }
     var focusedIndex by remember { mutableIntStateOf(0) }
     var focusedId by remember { mutableStateOf<String?>(null) }

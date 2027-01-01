@@ -250,7 +250,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         val result = items(
             session,
             "/Users/${urlEncode(session.userId)}/Items",
-            CARD_QUERY + mapOf(
+            COLLECTIONS_QUERY + mapOf(
                 "Recursive" to true,
                 "IncludeItemTypes" to "BoxSet",
                 "SortBy" to "SortName",
