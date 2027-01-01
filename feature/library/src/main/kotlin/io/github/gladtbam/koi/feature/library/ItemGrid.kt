@@ -45,10 +45,6 @@ import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.LocalHeldScrolling
-import io.github.gladtbam.koi.core.ui.MediaRow
-import io.github.gladtbam.koi.core.ui.PosterCard
-import io.github.gladtbam.koi.core.ui.ThumbCard
-import io.github.gladtbam.koi.core.ui.durationText
 import io.github.gladtbam.koi.core.ui.paced
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -251,34 +247,7 @@ internal fun ItemGrid(
                             onItemFocused(item.id)
                         }
                     }
-                if (layout == LibraryLayout.LIST) {
-                    MediaRow(
-                        item,
-                        landscape = landscape,
-                        onClick = { actions.onItemClick(item) },
-                        modifier = cardModifier,
-                        onLongClick = { actions.onItemMenu(item) },
-                    )
-                } else if (landscape) {
-                    ThumbCard(
-                        item,
-                        onClick = { actions.onItemClick(item) },
-                        modifier = cardModifier,
-                        fillWidth = true,
-                        onLongClick = { actions.onItemMenu(item) },
-                    )
-                } else {
-                    PosterCard(
-                        item,
-                        onClick = { actions.onItemClick(item) },
-                        modifier = cardModifier,
-                        fillWidth = true,
-                        note = item.runTimeMillis?.takeIf { sort == BrowseSort.RUNTIME }?.let { durationText(it) },
-                        episodesSoFar = sort != BrowseSort.YEAR,
-                        alwaysRating = sort == BrowseSort.RATING,
-                        onLongClick = { actions.onItemMenu(item) },
-                    )
-                }
+                GridCard(item, layout, landscape, sort, actions, cardModifier)
             }
             if (content.loadingMore || content.loadMoreFailed) {
                 item(key = FOOTER_KEY, span = { GridItemSpan(maxLineSpan) }) {

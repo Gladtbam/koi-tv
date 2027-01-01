@@ -56,7 +56,6 @@ class FileSizeTest {
         ),
         "feature/library" to Limits(
             exceptions = mapOf(
-                "ItemGrid.kt" to 311,
                 "WatchHistoryScreen.kt" to 308,
                 "LibraryViewModel.kt" to 198,
             ),

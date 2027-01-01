@@ -27,6 +27,15 @@
     <string name="library_order_shortest">短的在前</string>
     <string name="library_order_longest">长的在前</string>
     <string name="library_folders">文件夹</string>
+    <string name="library_layout">布局</string>
+    <string name="library_layout_by">布局：%1$s</string>
+    <string name="library_layout_posters">海报</string>
+    <string name="library_layout_landscape">横图</string>
+    <string name="library_layout_landscape_detail">横版的大图，没有时用背景图或海报代替</string>
+    <string name="library_layout_list">列表</string>
+    <string name="library_layout_list_detail">一行一部，带年份、评分和简介</string>
+    <string name="library_group_collections">同一合集的电影合成一张</string>
+    <string name="library_group_collections_detail">按下后进入合集，再选里面的电影</string>
     <string name="library_search">搜索</string>
 
     <!-- 筛选 -->
@@ -85,7 +94,6 @@
     <string name="library_load_earlier_failed">前面的内容加载失败。</string>
     <!-- 类型和制作公司总览 -->
     <string name="library_facets">分类</string>
-    <string name="library_list_view">列表视图</string>
     <string name="library_facets_title">类型和制作公司</string>
     <string name="library_facets_genres">类型</string>
     <string name="library_facets_studios">制作公司</string>

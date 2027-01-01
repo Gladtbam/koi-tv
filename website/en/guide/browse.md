@@ -79,9 +79,19 @@ When there are many options (studios, for example), press Left or Right to move 
 
 Turn on **Folders** to the right of the title of a movie or series library to go through the folders on your server one level at a time, folders first, instead of seeing the whole library as one wall of posters. This suits libraries you have sorted into folders yourself. Select it again to go back. Each library remembers its own choice. In this view only the current folder is listed, you can filter by watched status and favorites only, and it can't be added to the home page.
 
-## List view
+## View: posters, landscape pictures or a list
 
-When you turn on **List view** to the right of the library title, the posters change to one title per line: the poster on the left, and the year, rating, number of episodes and two lines of the overview on the right. You can choose something without opening each details page. Press it again to go back to posters. This is remembered for each library and separately for each account. Lists opened from a library's categories follow that library, and lists of similar titles opened from a details page are remembered on their own.
+**View**, to the right of the library title, offers three layouts:
+
+- **Posters**: the default poster wall.
+- **Landscape pictures**: wide pictures, most of them with the title on them. If a title has none, Koi uses a backdrop, or the poster cropped to fit. Home video libraries always use landscape pictures and have no poster option.
+- **List**: one title per line, with the poster on the left and the year, rating, number of episodes and two lines of the overview on the right, so you can choose something without opening each details page.
+
+This is remembered for each library and separately for each account. Lists opened from a library's categories follow that library, and lists of similar titles opened from a details page have their own setting.
+
+### Group movies by collection
+
+In a movie library there is one more switch at the bottom of **View**. When it is on, movies in the same collection show up as one card; press it to open the collection and choose a movie. Movies without a collection are listed as usual. Sorting and filters still work, and the number below the title counts the grouped cards. Movies are not grouped while you browse by folder. If the server itself is set to group movies into collections, the switch is already on, and you can turn it off here. The rows on the home page don't change.
 
 ## Browse similar titles
 

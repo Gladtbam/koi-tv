@@ -97,6 +97,18 @@ GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableU
 browseNames 文件夹在前
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&ParentId=1&Recursive=false&SortBy=IsFolder,SortName&SortOrder=Ascending,Ascending
 
+browse 电影 合集合成一张
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&GroupItemsIntoCollections=true&ImageTypeLimit=1&IncludeItemTypes=Movie&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+
+browseNames 电影 合集合成一张
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&GroupItemsIntoCollections=true&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending
+
+browse 电影 合集分开列
+GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&GroupItemsIntoCollections=false&ImageTypeLimit=1&IncludeItemTypes=Movie&Limit=60&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&StartIndex=0
+
+browseNames 电影 合集分开列
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&GroupItemsIntoCollections=false&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending
+
 filterOptions
 GET /emby/Genres EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99
 GET /emby/OfficialRatings EnableImages=false&EnableTotalRecordCount=false&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Ascending&UserId=99

@@ -80,7 +80,7 @@ class PageLoadingFocusTest {
         onOpenFacets = {},
         onToggleHomeRow = {},
         onSelectSort = {},
-        onSelectLayout = {},
+        onChangeView = {},
         onSelectFolders = {},
         onChangeFilter = {},
         onLoadFilterOptions = {},

@@ -28,7 +28,6 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.ui.FocusMemory
@@ -50,6 +49,10 @@ internal fun LibraryHeader(
     wholeLibrary: Boolean,
     /** 可以换成按文件夹看。 */
     hasFolders: Boolean,
+    /** 本来就用横图的库。 */
+    landscape: Boolean,
+    /** 可以把同一合集的电影合成一张。 */
+    canGroup: Boolean,
     acceptsFocus: Boolean,
     focusMemory: FocusMemory,
     filterChipFocus: FocusRequester,
@@ -60,7 +63,6 @@ internal fun LibraryHeader(
     onClearFilter: () -> Unit,
 ) {
     val filter = uiState.filter
-    val layout = uiState.view.layout
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -139,10 +141,11 @@ internal fun LibraryHeader(
                     modifier = Modifier.staysInView().restorableFocus(memory = focusMemory, key = "folders"),
                 )
             }
-            ToggleChip(
-                text = stringResource(R.string.library_list_view),
-                checked = layout == LibraryLayout.LIST,
-                onChange = { actions.onSelectLayout(if (it) LibraryLayout.LIST else LibraryLayout.POSTERS) },
+            LayoutButton(
+                layout = uiState.view.layout,
+                landscape = landscape,
+                grouped = uiState.grouped.takeIf { canGroup },
+                onChange = actions.onChangeView,
                 modifier = Modifier.staysInView().restorableFocus(memory = focusMemory, key = "layout"),
             )
             SortButton(

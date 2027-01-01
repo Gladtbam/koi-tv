@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -140,6 +141,8 @@ fun <T> ChoicePanel(
     dimBehind: Boolean = true,
     showSelection: Boolean = true,
     multiple: Boolean = false,
+    /** 接在选项下面的，比如相关的开关。 */
+    footer: LazyListScope.() -> Unit = {},
 ) {
     SidePanelDialog(title = title, onDismiss = onDismiss, dimBehind = dimBehind) {
         val firstFocus = remember { FocusRequester() }
@@ -216,6 +219,7 @@ fun <T> ChoicePanel(
                         multiple = multiple,
                     )
                 }
+                footer()
             }
         }
     }

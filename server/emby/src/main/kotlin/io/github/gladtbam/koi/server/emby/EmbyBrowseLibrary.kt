@@ -135,6 +135,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
             "HasSubtitles" to filter.hasSubtitles,
             // 这个参数只认逗号
             "AudioLanguages" to filter.audioLanguages.sorted().joinToString(",").ifEmpty { null },
+            "GroupItemsIntoCollections" to query.groupCollections,
             "SortBy" to sortBy,
             "SortOrder" to sortOrder,
         )

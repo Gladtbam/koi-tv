@@ -27,3 +27,6 @@ internal fun LibraryView.inFolders(): LibraryView {
         reversed = reversed && sortable,
     )
 }
+
+/** 能不能把同一合集的电影合成一张：只有电影库整理好的列表能，按文件夹看时不能。 */
+internal fun LibraryView.canGroup(library: BrowseKind): Boolean = library == BrowseKind.MOVIES && !folders

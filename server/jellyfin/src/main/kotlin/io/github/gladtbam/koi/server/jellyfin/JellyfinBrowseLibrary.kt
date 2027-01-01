@@ -145,6 +145,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
             "officialRatings" to filter.officialRating?.let(::listOf),
             "hasSubtitles" to filter.hasSubtitles,
             "audioLanguages" to filter.audioLanguages.sorted().ifEmpty { null },
+            "collapseBoxSetItems" to query.groupCollections,
             "sortBy" to sortBy,
             "sortOrder" to sortOrder,
         )

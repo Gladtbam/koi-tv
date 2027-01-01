@@ -42,7 +42,7 @@ class BackToTopTest {
         onOpenFacets = {},
         onToggleHomeRow = {},
         onSelectSort = {},
-        onSelectLayout = {},
+        onChangeView = {},
         onSelectFolders = {},
         onChangeFilter = {},
         onLoadFilterOptions = {},

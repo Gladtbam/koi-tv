@@ -7,10 +7,13 @@ import io.github.gladtbam.koi.core.model.BrowseSort
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
-/** 媒体库页怎么排：海报墙，或者一行一部、带简介的列表。 */
-enum class LibraryLayout { POSTERS, LIST }
+/** 媒体库页怎么排：海报墙，一行一部、带简介的列表，或者横图。旧版本不认识 [LANDSCAPE]，当作海报墙。 */
+enum class LibraryLayout { POSTERS, LIST, LANDSCAPE }
 
-/** 媒体库页上选的排序、筛选和布局。[reversed] 是按 [sort] 反过来排，[folders] 是按服务器的文件夹一层层看。 */
+/**
+ * 媒体库页上选的排序、筛选和布局。[reversed] 是按 [sort] 反过来排，[folders] 是按服务器的文件夹一层层看，
+ * [groupCollections] 是同一合集的电影合成一张，没选过时为 null，见 [io.github.gladtbam.koi.core.model.BrowseQuery]。
+ */
 @Serializable
 data class LibraryView(
     val sort: BrowseSort = BrowseSort.NAME,
@@ -18,6 +21,7 @@ data class LibraryView(
     val layout: LibraryLayout = LibraryLayout.POSTERS,
     val reversed: Boolean = false,
     val folders: Boolean = false,
+    val groupCollections: Boolean? = null,
 )
 
 /**

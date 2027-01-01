@@ -8,7 +8,6 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowView
-import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.data.LibraryViewRepository
 import io.github.gladtbam.koi.core.data.PlaybackEvents
@@ -141,8 +140,8 @@ class LibraryViewModel @AssistedInject constructor(
     fun changeFilter(change: (BrowseFilter) -> BrowseFilter) =
         _uiState.value.view.let { select(it.copy(filter = change(it.filter))) }
 
-    /** 换成列表要重新读一遍：海报墙没有请求简介和集数。 */
-    fun selectLayout(layout: LibraryLayout) = select(_uiState.value.view.copy(layout = layout))
+    /** 换布局，或者把合集合成一张。都要重新读一遍：列表要的简介和集数，海报墙没有请求。 */
+    fun changeView(change: (LibraryView) -> LibraryView) = select(change(_uiState.value.view))
 
     private fun select(view: LibraryView) {
         if (view == _uiState.value.view) return

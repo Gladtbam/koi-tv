@@ -97,6 +97,18 @@ GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&
 browseNames 文件夹在前
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=IsFolder&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 
+browse 电影 合集合成一张
+GET /Items collapseBoxSetItems=true&enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+
+browseNames 电影 合集合成一张
+GET /Items collapseBoxSetItems=true&enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&includeItemTypes=Movie&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
+
+browse 电影 合集分开列
+GET /Items collapseBoxSetItems=false&enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+
+browseNames 电影 合集分开列
+GET /Items collapseBoxSetItems=false&enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&includeItemTypes=Movie&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
+
 filterOptions
 GET /Genres enableImages=false&enableTotalRecordCount=false&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 GET /Items/Filters includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099

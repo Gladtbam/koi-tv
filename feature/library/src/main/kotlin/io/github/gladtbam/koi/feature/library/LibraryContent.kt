@@ -23,6 +23,11 @@ data class LibraryUiState(
 ) {
     val sort: BrowseSort get() = view.sort
     val filter: BrowseFilter get() = view.filter
+
+    /** 同一合集的电影现在是不是合成一张。没选过时服务器按自己的设置列：列出来的有合集（[MediaType.FOLDER]）就是合了。 */
+    val grouped: Boolean
+        get() = view.groupCollections
+            ?: (content as? LibraryContent.Items)?.items.orEmpty().any { it.type == MediaType.FOLDER }
 }
 
 /** 字母跳转后要获得焦点的条目。[serial] 每次跳转都不同，连着跳到同一项也会再放一次焦点。 */

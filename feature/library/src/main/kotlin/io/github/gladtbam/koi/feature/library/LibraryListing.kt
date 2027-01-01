@@ -28,5 +28,6 @@ internal class LibraryListing(
         facet?.narrow(filter) ?: filter,
         reversed,
         foldersFirst(inFolders),
+        groupCollections.takeIf { facet == null && canGroup(kind) },
     )
 }

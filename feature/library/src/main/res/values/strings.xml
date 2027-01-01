@@ -29,6 +29,15 @@
     <string name="library_order_shortest">Shortest first</string>
     <string name="library_order_longest">Longest first</string>
     <string name="library_folders">Folders</string>
+    <string name="library_layout">View</string>
+    <string name="library_layout_by">View: %1$s</string>
+    <string name="library_layout_posters">Posters</string>
+    <string name="library_layout_landscape">Landscape pictures</string>
+    <string name="library_layout_landscape_detail">Wide pictures. A backdrop or the poster is used when there is none</string>
+    <string name="library_layout_list">List</string>
+    <string name="library_layout_list_detail">One title per line with year, rating and overview</string>
+    <string name="library_group_collections">Group movies by collection</string>
+    <string name="library_group_collections_detail">Movies in the same collection become one card that opens the collection</string>
     <string name="library_search">Search</string>
 
     <!-- Filters -->
@@ -88,7 +97,6 @@
     <string name="library_load_earlier_failed">Couldn\'t load earlier items.</string>
     <!-- 类型和制作公司总览 -->
     <string name="library_facets">Categories</string>
-    <string name="library_list_view">List view</string>
     <string name="library_facets_title">Categories</string>
     <string name="library_facets_genres">Genres</string>
     <string name="library_facets_studios">Studios</string>

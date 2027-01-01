@@ -33,7 +33,8 @@ data class NameRequest(
     val filter: BrowseFilter,
     val reversed: Boolean = false,
     val foldersFirst: Boolean = false,
-)
+    override val groupCollections: Boolean? = null,
+) : GroupedRequest
 
 data class BrowseRequest(
     val parentId: String,
@@ -45,7 +46,13 @@ data class BrowseRequest(
     val details: Boolean = false,
     val reversed: Boolean = false,
     val foldersFirst: Boolean = false,
-)
+    override val groupCollections: Boolean? = null,
+) : GroupedRequest
+
+/** 内容和名单的请求要一样：合不合成一张。 */
+interface GroupedRequest {
+    val groupCollections: Boolean?
+}
 
 /** 测试里的首字母：拉丁字母取大写，其他都归到 #，不用 ICU。 */
 fun testInitial(name: String): Char = name.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
@@ -90,7 +97,18 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         details: Boolean,
     ): ServerResult<ItemPage> {
         requests += query.run {
-            BrowseRequest(parentId, kind, sort, startIndex, limit, filter, details, reversed, foldersFirst)
+            BrowseRequest(
+                parentId,
+                kind,
+                sort,
+                startIndex,
+                limit,
+                filter,
+                details,
+                reversed,
+                foldersFirst,
+                groupCollections,
+            )
         }
         hold?.await()
         failures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
@@ -100,7 +118,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     }
 
     override suspend fun browseNames(session: Session, query: BrowseQuery): ServerResult<List<BrowseName>> {
-        nameRequests += query.run { NameRequest(sort, filter, reversed, foldersFirst) }
+        nameRequests += query.run { NameRequest(sort, filter, reversed, foldersFirst, groupCollections) }
         namesFailure?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(
             names ?: itemsFor(query.filter).map { BrowseName(it.id, it.type, it.name, sortName = null) },

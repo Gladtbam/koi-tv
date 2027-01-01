@@ -68,6 +68,8 @@ fun PosterCard(
     episodesSoFar: Boolean = true,
     /** 年份旁边写评分；为 false 时看设置。 */
     alwaysRating: Boolean = false,
+    /** 用横版的图，没有时把海报裁成横的；片名和角标都一样。 */
+    landscape: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
     val title = workTitle(item)
@@ -84,8 +86,8 @@ fun PosterCard(
         else -> progressText(item)
     }
     CardWithCaption(
-        width = PosterWidth,
-        height = PosterHeight,
+        width = if (landscape) ThumbWidth else PosterWidth,
+        height = if (landscape) ThumbHeight else PosterHeight,
         fillWidth = fillWidth,
         title = title,
         subtitle = subtitle,
@@ -94,7 +96,7 @@ fun PosterCard(
         onLongClick = onLongClick,
         modifier = modifier.playsOnPlayKey(item),
     ) {
-        MediaImage(image = item.poster, fallbackText = title)
+        MediaImage(image = item.thumb?.takeIf { landscape } ?: item.poster, fallbackText = title)
         if (isNew) NewBadge()
         unplayed?.let { Badge(it.toString(), Modifier.align(Alignment.TopEnd).padding(6.dp)) }
         if (played) PlayedBadge()

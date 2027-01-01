@@ -127,6 +127,12 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
                 browseNames(session, BrowseQuery(id(1), BrowseKind.FOLDER, foldersFirst = true))
             },
         )
+        for (grouped in listOf(true, false)) {
+            val query = BrowseQuery(id(1), BrowseKind.MOVIES, groupCollections = grouped)
+            val how = if (grouped) "合集合成一张" else "合集分开列"
+            add("browse 电影 $how" to { browse(session, query, 0, 60) })
+            add("browseNames 电影 $how" to { browseNames(session, query) })
+        }
         add("filterOptions" to { filterOptions(session, id(1), BrowseKind.TV_SHOWS) })
         add("filterOptions 电影" to { filterOptions(session, id(1), BrowseKind.MOVIES) })
         add("facetCounts" to { facetCounts(session, id(1), BrowseKind.TV_SHOWS) })

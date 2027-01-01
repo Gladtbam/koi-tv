@@ -47,6 +47,8 @@ data class BrowseQuery(
     val reversed: Boolean = false,
     /** 文件夹（和剧集）总是排在其他的前面，各自再按 [sort]；合集里电影和剧集混着排才对，不用它。 */
     val foldersFirst: Boolean = false,
+    /** 同一合集的电影只列出那个合集；false 是一部部列，null 按服务器上的设置。只用在电影库。 */
+    val groupCollections: Boolean? = null,
 )
 
 /** 媒体库页的排序方式。 */

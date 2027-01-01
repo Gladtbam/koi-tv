@@ -119,7 +119,7 @@ class LibraryViewModelTest {
     fun `换成列表时从头重读，带上简介，下次进来还是列表`() = runTest {
         service.items = movies(150)
         val viewModel = viewModel()
-        viewModel.selectLayout(LibraryLayout.LIST)
+        viewModel.changeView { it.copy(layout = LibraryLayout.LIST) }
         viewModel.loadMore()
         assertEquals(listOf(0 to false, 0 to true, 60 to true), service.requests.map { it.startIndex to it.details })
         assertEquals(LibraryView(layout = LibraryLayout.LIST), views.values.single())
@@ -133,11 +133,37 @@ class LibraryViewModelTest {
         // 从这个媒体库打开的同类页面也用列表，在那里换不影响媒体库
         val facet = viewModel(BrowseKind.ALL_TITLES, TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
         assertEquals(LibraryLayout.LIST, facet.uiState.value.view.layout)
-        facet.selectLayout(LibraryLayout.POSTERS)
+        facet.changeView { it.copy(layout = LibraryLayout.POSTERS) }
         assertEquals(LibraryView(layout = LibraryLayout.LIST), views.values.single())
 
-        viewModel.selectLayout(LibraryLayout.POSTERS)
+        viewModel.changeView { it.copy(layout = LibraryLayout.POSTERS) }
         assertEquals(false, service.requests.last().details)
+    }
+
+    @Test
+    fun `同一合集的电影合成一张，只有电影库整理好的列表这样问服务器`() = runTest {
+        service.items = movies(3) + item("c1", MediaType.FOLDER)
+        val viewModel = viewModel()
+        assertEquals(null, service.requests.last().groupCollections)
+        assertTrue("没选过，服务器自己合了", viewModel.uiState.value.grouped)
+
+        viewModel.changeView { it.copy(groupCollections = false) }
+        assertEquals(false, service.requests.last().groupCollections)
+        assertFalse(viewModel.uiState.value.grouped)
+        viewModel.changeView { it.copy(groupCollections = true) }
+        assertEquals(
+            listOf(true, true),
+            listOf(service.requests, service.nameRequests).map { it.last().groupCollections },
+        )
+
+        // 下次进来照旧；按文件夹看时列的是文件夹，不合
+        service.requests.clear()
+        val again = viewModel()
+        assertEquals(true, service.requests.single().groupCollections)
+        again.selectFolders(true)
+        assertEquals(null, service.requests.last().groupCollections)
+        viewModel(BrowseKind.TV_SHOWS)
+        assertEquals(null, service.requests.last().groupCollections)
     }
 
     @Test
@@ -146,7 +172,7 @@ class LibraryViewModelTest {
         val first = viewModel(BrowseKind.ALL_TITLES, facet, parentId = "")
         first.selectSort(BrowseSort.YEAR)
         assertEquals(LibraryView(), views.values.single())
-        first.selectLayout(LibraryLayout.LIST)
+        first.changeView { it.copy(layout = LibraryLayout.LIST) }
         assertEquals(
             LibraryView(layout = LibraryLayout.LIST),
             viewModel(BrowseKind.ALL_TITLES, facet, parentId = "").uiState.value.view,

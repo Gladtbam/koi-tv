@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -61,7 +62,8 @@ internal fun LibraryBody(
                 landscape = landscape,
                 layout = uiState.view.layout,
                 sort = uiState.sort,
-                cellMinWidth = posterSize.gridCellMinWidth(landscape),
+                cellMinWidth = posterSize
+                    .gridCellMinWidth(landscape || uiState.view.layout == LibraryLayout.LANDSCAPE),
                 gridState = gridState,
                 gridFocus = gridFocus,
                 focusMemory = focusMemory,

@@ -1,7 +1,7 @@
 package io.github.gladtbam.koi.feature.library
 
 import androidx.compose.runtime.Stable
-import io.github.gladtbam.koi.core.data.LibraryLayout
+import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -17,7 +17,8 @@ internal class LibraryActions(
     val onOpenFacets: () -> Unit,
     val onToggleHomeRow: () -> Unit,
     val onSelectSort: (BrowseSort) -> Unit,
-    val onSelectLayout: (LibraryLayout) -> Unit,
+    /** 换布局，或者把合集合成一张。 */
+    val onChangeView: ((LibraryView) -> LibraryView) -> Unit,
     val onSelectFolders: (Boolean) -> Unit,
     val onChangeFilter: ((BrowseFilter) -> BrowseFilter) -> Unit,
     val onLoadFilterOptions: () -> Unit,
@@ -41,7 +42,7 @@ internal class LibraryActions(
             onOpenFacets = {},
             onToggleHomeRow = {},
             onSelectSort = {},
-            onSelectLayout = {},
+            onChangeView = {},
             onSelectFolders = {},
             onChangeFilter = {},
             onLoadFilterOptions = {},
