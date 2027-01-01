@@ -61,9 +61,9 @@ class FileSizeTest {
         "feature/library" to Limits(
             exceptions = mapOf(
                 "FilterPanel.kt" to 358,
-                "LibraryScreen.kt" to 335,
+                "LibraryScreen.kt" to 333,
                 "ItemGrid.kt" to 317,
-                "WatchHistoryScreen.kt" to 310,
+                "WatchHistoryScreen.kt" to 308,
                 "LibraryViewModel.kt" to 224,
             ),
         ),

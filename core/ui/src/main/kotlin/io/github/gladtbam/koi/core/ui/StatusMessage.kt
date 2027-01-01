@@ -89,6 +89,8 @@ fun StatusMessage(
     secondaryAction: StatusAction? = null,
     loading: Boolean = false,
     takesFocus: Boolean = true,
+    /** 为 false 时读屏不念：焦点在 [LoadingFocus] 上，已经念过了。 */
+    spoken: Boolean = true,
     /** 按钮下面的内容，不能获得焦点。 */
     footer: @Composable () -> Unit = {},
 ) {
@@ -104,7 +106,10 @@ fun StatusMessage(
         }
     }
     Box(
-        modifier = modifier.fillMaxSize().spokenNow(text, delayMillis = if (loading) LOADING_SPEECH_DELAY_MS else 300),
+        modifier = modifier.fillMaxSize().spokenNow(
+            text = text.takeIf { spoken },
+            delayMillis = if (loading) LOADING_SPEECH_DELAY_MS else 300,
+        ),
         contentAlignment = Alignment.Center,
     ) {
         Column(

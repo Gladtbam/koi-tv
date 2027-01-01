@@ -101,7 +101,7 @@ internal fun HomeScreenContent(
     onTakeOver: (PlayingElsewhere) -> Unit = {},
 ) {
     val pageFocus = remember { PageFocus() }
-    val takesFocus = pageFocus.takesFocus(uiState.content)
+    val takesFocus = pageFocus.takesFocus(uiState.content::class)
     // 简洁界面的侧栏里没有媒体库
     val simple = LocalInterfaceEffects.current.simple
     Surface(

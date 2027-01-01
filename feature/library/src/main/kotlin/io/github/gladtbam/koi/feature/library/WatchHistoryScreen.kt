@@ -92,7 +92,8 @@ internal fun WatchHistoryContent(
 ) {
     var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
     val pageFocus = remember { PageFocus() }
-    val takesFocus = pageFocus.takesFocus(uiState)
+    val nothing = (uiState as? WatchHistoryUiState.Loaded)?.days?.isEmpty() == true
+    val takesFocus = pageFocus.takesFocus(uiState::class to nothing)
     Surface(
         modifier = modifier.fillMaxSize()
             .onFocusChanged { pageFocus.onChanged(it.hasFocus) }
@@ -102,7 +103,7 @@ internal fun WatchHistoryContent(
             pageFocus,
             loading = uiState == WatchHistoryUiState.Loading,
             takesFocus = takesFocus,
-            holds = (uiState as? WatchHistoryUiState.Loaded)?.days?.isEmpty() != true,
+            holds = !nothing,
         )
         Box(modifier = Modifier.fillMaxSize()) {
             FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
@@ -120,10 +121,7 @@ internal fun WatchHistoryContent(
                     )
                 }
                 when (uiState) {
-                    WatchHistoryUiState.Loading -> StatusMessage(
-                        text = stringResource(R.string.library_loading),
-                        loading = true,
-                    )
+                    WatchHistoryUiState.Loading -> PageLoading()
                     is WatchHistoryUiState.Error -> LoadErrorMessage(uiState.error, onRetry, takesFocus = takesFocus)
                     is WatchHistoryUiState.Loaded -> if (uiState.days.isEmpty()) {
                         StatusMessage(text = stringResource(R.string.library_history_empty))

@@ -1,7 +1,10 @@
 package io.github.gladtbam.koi.feature.library
 
 import android.os.SystemClock
+import android.view.KeyEvent.KEYCODE_BACK
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
+import android.view.KeyEvent.KEYCODE_DPAD_DOWN
+import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -19,16 +22,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.gladtbam.koi.core.data.LibraryView
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.WatchedItem
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -155,6 +161,54 @@ class PageLoadingFocusTest {
     }
 
     @Test
+    fun 文件夹开头全是打不开的_读到能打开的以后焦点在第一部上() {
+        val photos = LibraryContent.Items(emptyList(), totalCount = 90, nextIndex = 60)
+        showLibrary()
+        for (content in listOf(photos, photos.copy(loadingMore = true))) {
+            change { library = library.copy(content = content) }
+            screen.assertFocused(LOADING)
+        }
+        change { library = library.copy(content = films) }
+        screen.assertFocused("第 0 部")
+    }
+
+    @Test
+    fun 全是打不开的_接着读失败了_能移到重试上() {
+        showLibrary()
+        change {
+            library = library.copy(
+                content = LibraryContent.Items(emptyList(), totalCount = 90, nextIndex = 60, loadMoreFailed = true),
+            )
+        }
+        assertFalse("焦点停在看不见的地方", screen.hasFocus(LOADING))
+        if (screen.hasFocus("侧栏")) screen.press(KEYCODE_DPAD_RIGHT)
+        if (!screen.hasFocus(RETRY)) screen.press(KEYCODE_DPAD_DOWN)
+        screen.assertFocused(RETRY)
+    }
+
+    @Test
+    fun 筛不出内容时打开筛选又关上_焦点在清除筛选上() {
+        library = library.copy(view = LibraryView(filter = BrowseFilter(played = PlayedFilter.UNPLAYED)))
+        showLibrary()
+        change { sidebar.requestFocus() }
+        change { library = library.copy(content = LibraryContent.Empty) }
+        assertStaysInSidebar()
+        screen.tap(UNPLAYED)
+        screen.press(KEYCODE_BACK)
+        screen.assertFocused(CLEAR)
+    }
+
+    @Test
+    fun 出错时开着筛选_自己重试时关上_焦点在页面上() {
+        showLibrary()
+        change { library = library.copy(content = LibraryContent.Error(ServerError.UNREACHABLE)) }
+        screen.tap(FILTER)
+        change { library = library.copy(content = LibraryContent.Loading) }
+        screen.press(KEYCODE_BACK)
+        screen.assertFocused(FILTER)
+    }
+
+    @Test
     fun 换了排序重新读_焦点留在标题栏的按钮上() {
         library = library.copy(content = films)
         showLibrary()
@@ -182,6 +236,15 @@ class PageLoadingFocusTest {
     }
 
     @Test
+    fun 观看历史是空的_焦点在侧栏上时有了内容也不抢() {
+        showHistory()
+        change { watched = history.copy(days = emptyList()) }
+        change { sidebar.requestFocus() }
+        change { watched = history }
+        assertStaysInSidebar()
+    }
+
+    @Test
     fun 观看历史一直等着的_失败在重试上_读到了在第一项上() {
         showHistory()
         screen.assertFocused(LOADING)
@@ -196,5 +259,8 @@ class PageLoadingFocusTest {
     private companion object {
         const val LOADING = "Loading"
         const val RETRY = "Retry"
+        const val FILTER = "Filter"
+        const val UNPLAYED = "Unwatched"
+        const val CLEAR = "Clear filters"
     }
 }

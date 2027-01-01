@@ -43,18 +43,23 @@ class PageFocus {
         this.hasFocus = hasFocus
     }
 
+    /** 页面上没有能获得焦点的控件，焦点已经到左侧导航上了：以后有了内容也不抢过来。 */
+    internal fun onNothingFocusable() {
+        if (!hasFocus) left = true
+    }
+
     /**
-     * 显示的内容换了一种（[content] 的类型变了）、换了主题（页面重新挂上去，焦点会丢）时，新的内容要不要去要焦点：
-     * 用户等的时候已经移到左侧导航上了，就不能抢过来。
+     * 显示的内容换了一种（[shown] 变了，比如从“正在读”到“读到了”）、换了主题（页面重新挂上去，焦点会丢）时，
+     * 新的内容要不要去要焦点：用户等的时候已经移到左侧导航上了，就不能抢过来。
      */
     @Composable
-    fun takesFocus(content: Any): Boolean {
+    fun takesFocus(shown: Any): Boolean {
         val theme = KoiTheme.style
-        val takesFocus = remember(content::class, theme) {
+        val takesFocus = remember(shown, theme) {
             swapping = true
             !left
         }
-        LaunchedEffect(content::class, theme) {
+        LaunchedEffect(shown, theme) {
             withFrameNanos { }
             swapping = false
         }
@@ -75,11 +80,13 @@ class PageFocus {
 fun LoadingFocus(page: PageFocus, loading: Boolean, takesFocus: Boolean, holds: Boolean = true) {
     val requester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(loading, KoiTheme.style) {
-        if (!loading || !takesFocus) return@LaunchedEffect
+    LaunchedEffect(loading, holds, KoiTheme.style) {
         withFrameNanos { }
-        // 焦点还在页面别的控件上（比如换了排序，在排序按钮上）时不动它
-        if (!page.hasFocus) requester.tryRequestFocus()
+        when {
+            // 焦点还在页面别的控件上（比如换了排序，在排序按钮上）时不动它
+            loading -> if (takesFocus && !page.hasFocus) requester.tryRequestFocus()
+            !holds -> page.onNothingFocusable()
+        }
     }
     // 焦点移走以后就去掉，不然读屏会停在一个什么都没有的地方
     if (!loading && !(focused && holds)) return

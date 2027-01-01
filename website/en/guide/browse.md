@@ -40,7 +40,7 @@ In **Next up** and **Recently added** on the home page, movies and series added 
 
 Cards in **Continue watching** show how much is left, such as “25 min left”. If the server doesn't know the length, nothing is shown.
 
-Posters of series that are still running show the number of episodes so far, such as “12 episodes so far”, instead of the year. Specials are counted too. Ended series still show the year.
+Posters of series that are still running show the number of episodes so far, such as “12 episodes so far”, instead of the year. Specials are counted too. Ended series still show the year, and so do running ones when the library is sorted by year.
 
 ## Continue from another device
 

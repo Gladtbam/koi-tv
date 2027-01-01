@@ -63,6 +63,11 @@ sealed interface LibraryContent {
     }
 }
 
+/** 还没有可以显示的：正在读，或者读到的全是打不开的（文件夹里开头都是照片），还在接着读后面的。 */
+internal val LibraryContent.isWaiting: Boolean
+    get() = this == LibraryContent.Loading ||
+        (this is LibraryContent.Items && items.isEmpty() && !loadMoreFailed && !loadEarlierFailed)
+
 /** 从服务器列表的第 [start] 项读到的一段。 */
 internal fun ItemPage.toContent(start: Int): LibraryContent {
     val received = start + items.size

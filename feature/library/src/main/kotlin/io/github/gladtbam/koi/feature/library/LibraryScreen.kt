@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -157,14 +157,18 @@ internal fun LibraryScreenContent(
     var focusedItemId by remember(uiState.view) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val filterEmpty = content == LibraryContent.Empty && uiState.filter.isActive
-    val loading = content == LibraryContent.Loading
+    val loading = content.isWaiting
+    val shown = if (loading) LibraryContent.Loading::class else content::class
     val pageFocus = remember { PageFocus() }
-    val takesFocus = pageFocus.takesFocus(content)
-    // 刚进来、或者按了重试还在读的时候，页面上只有标题栏的按钮能拿焦点，系统会自动放上去，读完就不再去第一张卡片了
-    var headerWaits by remember { mutableStateOf(loading) }
-    LaunchedEffect(loading) { if (!loading) headerWaits = false }
+    // 关上筛选面板以后焦点一定在页面上，不管之前有没有移到左侧导航上
+    var filterClosed by remember(shown) { mutableStateOf(false) }
+    val takesFocus = pageFocus.takesFocus(shown) || filterClosed
+    // 刚进来、或者失败后重试还在读的时候，页面上只有标题栏的按钮能拿焦点，系统会自动放上去，读完就不再去第一张卡片了
+    val before = remember { arrayOf<LibraryContent?>(null) }
+    val headerWaits = remember(loading) { loading && (before[0] == null || before[0] is LibraryContent.Error) }
+    SideEffect { if (!loading) before[0] = content }
 
-    if (content is LibraryContent.Items || content == LibraryContent.Empty) {
+    if (!loading && content !is LibraryContent.Error) {
         // 换排序时焦点在排序按钮上，内容换了也不去动它
         RestoreFocusEffect(
             memory = focusMemory,
@@ -193,6 +197,7 @@ internal fun LibraryScreenContent(
 
     fun closeFilter() {
         filterOpen = false
+        filterClosed = true
         // 筛完没有内容时，焦点交给“清除筛选”按钮；否则回到筛选按钮
         if (!filterEmpty) {
             scope.launch {
@@ -205,7 +210,9 @@ internal fun LibraryScreenContent(
     Surface(
         modifier = modifier.fillMaxSize().onFocusChanged { pageFocus.onChanged(it.hasFocus) }.announced(title),
     ) {
-        LoadingFocus(pageFocus, loading = loading, takesFocus = takesFocus)
+        // 一张卡片都没有、接着读又失败了：焦点放到标题栏上，能往下移到“重试”
+        val hasCards = (content as? LibraryContent.Items)?.items?.isEmpty() != true
+        LoadingFocus(pageFocus, loading = loading, takesFocus = takesFocus, holds = hasCards)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -230,7 +237,7 @@ internal fun LibraryScreenContent(
             Column {
                 LibraryHeader(
                     title = title,
-                    acceptsFocus = !loading || !headerWaits,
+                    acceptsFocus = !headerWaits || filterClosed,
                     totalCount = (content as? LibraryContent.Items)?.totalCount,
                     kind = kind,
                     wholeLibrary = wholeLibrary,
@@ -260,10 +267,7 @@ internal fun LibraryScreenContent(
                     },
                 )
                 when (content) {
-                    LibraryContent.Loading -> StatusMessage(
-                        text = stringResource(R.string.library_loading),
-                        loading = true,
-                    )
+                    LibraryContent.Loading -> PageLoading()
                     LibraryContent.Empty -> if (uiState.filter.isActive) {
                         StatusMessage(
                             text = stringResource(R.string.library_filter_empty),
@@ -277,14 +281,8 @@ internal fun LibraryScreenContent(
                     } else {
                         StatusMessage(text = stringResource(R.string.library_empty))
                     }
-                    is LibraryContent.Error -> LoadErrorMessage(
-                        error = content.error,
-                        onRetry = {
-                            headerWaits = true
-                            actions.onRetry()
-                        },
-                        takesFocus = takesFocus,
-                    )
+                    is LibraryContent.Error ->
+                        LoadErrorMessage(content.error, actions.onRetry, takesFocus = takesFocus && !filterOpen)
                     is LibraryContent.Items -> Box(modifier = Modifier.fillMaxSize()) {
                         ItemGrid(
                             content = content,

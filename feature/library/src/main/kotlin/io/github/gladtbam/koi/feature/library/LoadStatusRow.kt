@@ -14,6 +14,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.restorableFocus
 
 /** 网格和列表首尾的一行：正在读前一页或下一页，或者读失败时的重试按钮，它在 [focusMemory] 里的 key 是 [LOAD_RETRY_KEY]。 */
@@ -49,3 +50,7 @@ internal fun LoadStatusRow(
 }
 
 internal const val LOAD_RETRY_KEY = "retry"
+
+/** 整页正在读。焦点在 LoadingFocus 上，读屏由它念，这里不再念一遍。 */
+@Composable
+internal fun PageLoading() = StatusMessage(stringResource(R.string.library_loading), loading = true, spoken = false)
