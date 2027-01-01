@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.feature.settings.legal
 
+import io.github.gladtbam.koi.core.ui.Paragraph
+
 /** 设置里能看的两份文档，原文在仓库的 docs/legal，构建时放进 assets 的 legal/ 目录。 */
 enum class LegalDocument(internal val fileName: String) {
     PRIVACY("privacy"),

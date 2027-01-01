@@ -35,6 +35,7 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.SettingsListPage
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -46,7 +47,6 @@ import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
-import io.github.gladtbam.koi.feature.settings.SettingsListPage
 
 /**
  * 设置里的遥控器按键：列出各个键在播放页做什么，按下一行先选“按一下”或“长按”，再从右侧选操作。

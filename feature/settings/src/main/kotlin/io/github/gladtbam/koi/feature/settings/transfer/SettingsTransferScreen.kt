@@ -23,12 +23,12 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.ui.LanAddress
+import io.github.gladtbam.koi.core.ui.Paragraph
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
-import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
 
 @Composable

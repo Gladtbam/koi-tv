@@ -47,6 +47,7 @@ import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.PhoneInputButton
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.SettingsListPage
 import io.github.gladtbam.koi.core.ui.connectionText
 import io.github.gladtbam.koi.core.ui.focusLine
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -54,7 +55,6 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
-import io.github.gladtbam.koi.feature.settings.SettingsListPage
 import io.github.gladtbam.koi.feature.settings.category.SwitchSettingRow
 
 /** 设置里的“服务器地址”：按下一个地址，从右侧选优先使用、上移、下移或删除；下面可以测速、自动选最快的和添加新地址。 */

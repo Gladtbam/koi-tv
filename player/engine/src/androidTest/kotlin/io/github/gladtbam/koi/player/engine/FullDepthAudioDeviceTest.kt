@@ -77,6 +77,7 @@ class FullDepthAudioDeviceTest {
                     dolbyDigital = false,
                     fullDepthAudio = fullDepth,
                     LeadingSilence.OFF,
+                    longerRebuffer = true,
                 ),
             )
             playback.player.addAnalyticsListener(

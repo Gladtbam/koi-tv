@@ -220,34 +220,33 @@ internal fun ColumnScope.OsdSeekBar(
     }
 }
 
-/** 快退、播放暂停、停止、快进。[onStop] 为 null 时没有停止按钮。 */
+/** 快退、播放暂停、停止、快进。[canStop] 为 false 时没有停止按钮。 */
 @Composable
 internal fun RowScope.TransportButtons(
     wantsToPlay: Boolean,
     seekSeconds: SeekSeconds,
     playFocus: FocusRequester,
-    onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
-    onTogglePlay: () -> Unit,
-    onStop: (() -> Unit)?,
+    transport: TransportActions,
+    canStop: Boolean,
 ) {
     OsdButton(
         icon = KoiIcons.SeekBack,
         label = stringResource(R.string.player_seek_back, seekSeconds.back.toString()),
-        onClick = { onSeekBy(false, seekSeconds.backMillis) },
+        onClick = { transport.onSeekBy(false, seekSeconds.backMillis) },
         number = seekSeconds.back,
     )
     OsdButton(
         icon = if (wantsToPlay) KoiIcons.Pause else KoiIcons.PlayArrow,
         label = stringResource(if (wantsToPlay) R.string.player_pause else R.string.player_play),
-        onClick = onTogglePlay,
+        onClick = transport.onTogglePlay,
         size = PLAY_BUTTON_SIZE,
         modifier = Modifier.focusRequester(playFocus),
     )
-    if (onStop != null) OsdButton(KoiIcons.Stop, stringResource(R.string.player_stop), onStop)
+    if (canStop) OsdButton(KoiIcons.Stop, stringResource(R.string.player_stop), transport.onStop)
     OsdButton(
         icon = KoiIcons.SeekForward,
         label = stringResource(R.string.player_seek_forward, seekSeconds.forward.toString()),
-        onClick = { onSeekBy(true, seekSeconds.forwardMillis) },
+        onClick = { transport.onSeekBy(true, seekSeconds.forwardMillis) },
         number = seekSeconds.forward,
     )
 }

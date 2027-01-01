@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.feature.player.OsdTitle
 import io.github.gladtbam.koi.feature.player.R
 import io.github.gladtbam.koi.feature.player.Scrubber
 import io.github.gladtbam.koi.feature.player.SidePanel
+import io.github.gladtbam.koi.feature.player.TransportActions
 import io.github.gladtbam.koi.feature.player.TransportButtons
 import io.github.gladtbam.koi.feature.player.rememberOsdProgress
 
@@ -37,12 +38,8 @@ internal fun CastControls(
     player: Player,
     scrubber: Scrubber,
     seekBarFocus: FocusRequester,
-    onScrub: (forward: Boolean, repeatCount: Int) -> Unit,
-    onSeekBarCenter: () -> Unit,
-    onTogglePlay: () -> Unit,
-    onStop: () -> Unit,
+    transport: TransportActions,
     seekSeconds: SeekSeconds,
-    onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
     onOpenPanel: (SidePanel) -> Unit,
     onBottomBarTop: (Float) -> Unit,
     belowClock: @Composable () -> Unit = {},
@@ -66,8 +63,8 @@ internal fun CastControls(
                 scrubber = scrubber,
                 focusRequester = seekBarFocus,
                 downTarget = playFocus,
-                onScrub = onScrub,
-                onCenter = onSeekBarCenter,
+                onScrub = transport.onScrub,
+                onCenter = transport.onSeekBarCenter,
                 onTop = onBottomBarTop,
             )
             Row(
@@ -75,14 +72,7 @@ internal fun CastControls(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
             ) {
-                TransportButtons(
-                    state.wantsToPlay,
-                    seekSeconds,
-                    playFocus,
-                    onSeekBy,
-                    onTogglePlay,
-                    onStop.takeUnless { simple },
-                )
+                TransportButtons(state.wantsToPlay, seekSeconds, playFocus, transport, canStop = !simple)
                 Spacer(modifier = Modifier.weight(1f))
                 if (state.subtitleOptions.isNotEmpty() && !simple) {
                     OsdButton(

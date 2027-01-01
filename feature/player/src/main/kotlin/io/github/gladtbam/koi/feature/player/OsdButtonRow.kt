@@ -43,11 +43,7 @@ internal fun OsdButtonRow(
     rowFocus: FocusRequester,
     below: OsdRow?,
     onRowChange: (OsdRow?) -> Unit,
-    onTogglePlay: () -> Unit,
-    onStop: () -> Unit,
-    onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
-    onPreviousEpisode: () -> Unit,
-    onNextEpisode: () -> Unit,
+    transport: TransportActions,
     onOpen: (ControlButton) -> Unit,
     onOpenMore: () -> Unit,
 ) {
@@ -88,23 +84,16 @@ internal fun OsdButtonRow(
                     state.queuedPrevious -> R.string.player_previous_item
                     else -> R.string.player_previous_episode
                 }
-                OsdButton(KoiIcons.SkipPrevious, stringResource(label), onPreviousEpisode)
+                OsdButton(KoiIcons.SkipPrevious, stringResource(label), transport.onPreviousEpisode)
             }
-            TransportButtons(
-                state.wantsToPlay,
-                seekSeconds,
-                playFocus,
-                onSeekBy,
-                onTogglePlay,
-                onStop.takeUnless { simple },
-            )
+            TransportButtons(state.wantsToPlay, seekSeconds, playFocus, transport, canStop = !simple)
             if (canGoNext) {
                 val label = when {
                     item.part?.let { it.number < it.count } == true -> R.string.player_next_part
                     state.queuedNext -> R.string.player_next_item
                     else -> R.string.player_next_episode
                 }
-                OsdButton(KoiIcons.SkipNext, stringResource(label), onNextEpisode)
+                OsdButton(KoiIcons.SkipNext, stringResource(label), transport.onNextEpisode)
             }
             if (!simple) {
                 Spacer(modifier = Modifier.weight(1f))

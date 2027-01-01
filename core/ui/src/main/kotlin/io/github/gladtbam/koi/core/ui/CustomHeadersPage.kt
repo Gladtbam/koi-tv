@@ -2,13 +2,9 @@ package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -36,11 +32,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.HeaderProblem
 import io.github.gladtbam.koi.core.model.HeaderRules
@@ -91,90 +85,71 @@ fun CustomHeadersPage(
     val addButton = remember { FocusRequester() }
 
     val title = stringResource(R.string.ui_headers_title)
-    Surface(modifier = modifier.fillMaxSize().announced(title)) {
-        Column(
-            modifier = Modifier.padding(
-                start = KoiDimens.SafeAreaHorizontal,
-                end = KoiDimens.SafeAreaHorizontal,
-                top = KoiDimens.SafeAreaVertical,
-            ),
-        ) {
-            Text(text = title, style = MaterialTheme.typography.headlineMedium)
-            // 删除上面的一行时，结果可能在屏幕外，读屏也要念，所以不放在列表里
-            state.result?.let { key(it) { Spacer(Modifier.spokenNow(it.text())) } }
-            Text(
-                text = intro,
-                modifier = Modifier.padding(vertical = 4.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    SettingsListPage(
+        title = title,
+        intro = intro,
+        focusMemory = focusMemory,
+        modifier = modifier,
+        result = { state.result?.let { key(it) { Spacer(Modifier.spokenNow(it.text())) } } },
+    ) {
+        if (names == null) return@SettingsListPage
+        items(names, key = { "header/$it" }) { header ->
+            ActionListItem(
+                onClick = { editing = header },
+                modifier = Modifier.restorableFocus(
+                    focusMemory,
+                    key = "header/$header",
+                    isDefault = header == names.first(),
+                ),
+                headlineContent = { Text(header, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                supportingContent = { Text(stringResource(R.string.ui_headers_value_hidden)) },
             )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .focusMemoryContainer(focusMemory),
-                contentPadding = PaddingValues(top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (names == null) return@LazyColumn
-                items(names, key = { "header/$it" }) { header ->
-                    ActionListItem(
-                        onClick = { editing = header },
-                        modifier = Modifier.restorableFocus(
-                            focusMemory,
-                            key = "header/$header",
-                            isDefault = header == names.first(),
-                        ),
-                        headlineContent = { Text(header, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(stringResource(R.string.ui_headers_value_hidden)) },
-                    )
-                }
-                item(key = "name") {
-                    KoiTextField(
-                        state = name,
-                        label = stringResource(R.string.ui_headers_name),
-                        placeholder = stringResource(R.string.ui_headers_name_placeholder),
-                        keyboardType = KeyboardType.Ascii,
-                        modifier = Modifier.padding(top = 8.dp).restorableFocus(
-                            focusMemory,
-                            key = "name",
-                            isDefault = names.isEmpty(),
-                        ),
-                    )
-                }
-                item(key = "value") {
-                    KoiTextField(
-                        state = value,
-                        label = stringResource(R.string.ui_headers_value),
-                        keyboardType = KeyboardType.Ascii,
-                        imeAction = ImeAction.Done,
-                        onImeAction = add,
-                        modifier = Modifier.restorableFocus(focusMemory, key = "value"),
-                    )
-                }
-                item(key = "add") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.focusLine(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(
-                                onClick = add,
-                                modifier = Modifier.focusRequester(addButton).restorableFocus(focusMemory, key = "add"),
-                            ) {
-                                Text(stringResource(R.string.ui_headers_add))
-                            }
-                            PhoneInputButton(
-                                form = {
-                                    mapOf(PhoneField.HEADER_NAME to name.text.toString(), PhoneField.HEADER_VALUE to "")
-                                },
-                                onFilled = { filled ->
-                                    filled[PhoneField.HEADER_NAME]?.let(name::setTextAndPlaceCursorAtEnd)
-                                    filled[PhoneField.HEADER_VALUE]?.let(value::setTextAndPlaceCursorAtEnd)
-                                    addButton.tryRequestFocus()
-                                },
-                            )
-                        }
-                        // 和按钮放在同一项里：单独一项时，界面调大后它在屏幕外，列表根本不会排它
-                        state.result?.let { ResultText(it) }
+        }
+        item(key = "name") {
+            KoiTextField(
+                state = name,
+                label = stringResource(R.string.ui_headers_name),
+                placeholder = stringResource(R.string.ui_headers_name_placeholder),
+                keyboardType = KeyboardType.Ascii,
+                modifier = Modifier.padding(top = 8.dp).restorableFocus(
+                    focusMemory,
+                    key = "name",
+                    isDefault = names.isEmpty(),
+                ),
+            )
+        }
+        item(key = "value") {
+            KoiTextField(
+                state = value,
+                label = stringResource(R.string.ui_headers_value),
+                keyboardType = KeyboardType.Ascii,
+                imeAction = ImeAction.Done,
+                onImeAction = add,
+                modifier = Modifier.restorableFocus(focusMemory, key = "value"),
+            )
+        }
+        item(key = "add") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.focusLine(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = add,
+                        modifier = Modifier.focusRequester(addButton).restorableFocus(focusMemory, key = "add"),
+                    ) {
+                        Text(stringResource(R.string.ui_headers_add))
                     }
+                    PhoneInputButton(
+                        form = {
+                            mapOf(PhoneField.HEADER_NAME to name.text.toString(), PhoneField.HEADER_VALUE to "")
+                        },
+                        onFilled = { filled ->
+                            filled[PhoneField.HEADER_NAME]?.let(name::setTextAndPlaceCursorAtEnd)
+                            filled[PhoneField.HEADER_VALUE]?.let(value::setTextAndPlaceCursorAtEnd)
+                            addButton.tryRequestFocus()
+                        },
+                    )
                 }
+                // 和按钮放在同一项里：单独一项时，界面调大后它在屏幕外，列表根本不会排它
+                state.result?.let { ResultText(it) }
             }
         }
     }

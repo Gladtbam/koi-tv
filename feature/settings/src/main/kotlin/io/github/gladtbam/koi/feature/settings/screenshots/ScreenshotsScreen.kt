@@ -33,6 +33,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import io.github.gladtbam.koi.core.data.screenshots.Screenshot
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.Paragraph
 import io.github.gladtbam.koi.core.ui.belowCardBorder
 import io.github.gladtbam.koi.core.ui.cardFocusBorder
 import io.github.gladtbam.koi.core.ui.clockFormat
@@ -41,7 +42,6 @@ import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenList
-import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.category.SettingsPage
 import io.github.gladtbam.koi.feature.settings.category.settingRow

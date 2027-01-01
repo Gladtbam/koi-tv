@@ -84,4 +84,44 @@ class RebufferPatienceTest {
         assertEquals(99, patience.percent(60_000))
         assertEquals(0, RebufferPatience { time }.apply { onStalled() }.percent(-300))
     }
+
+    private val hold = PlaybackHold()
+    private var ahead = 0L
+    private var isLoading = true
+    private val longer = LongerRebuffer(patience, hold, { ahead }, { isLoading }, isFilling = { false })
+
+    @Test
+    fun `第一次卡住不拦着，连着卡住才拦，攒够了放开`() {
+        assertFalse(longer.onStalled())
+        assertFalse(hold.isOn)
+        time += 60_000
+        assertTrue(longer.onStalled())
+        assertTrue(hold.isOn && !hold.isPlayable)
+        ahead = 3_000
+        assertTrue(longer.stillWaits())
+        assertTrue("平时这样就接着放了", hold.isPlayable)
+        ahead = 10_000
+        assertFalse(longer.stillWaits())
+        assertFalse(hold.isOn)
+    }
+
+    @Test
+    fun `等满一分钟、内存满了、别处放开了都不再拦`() {
+        longer.onStalled()
+        longer.onStalled()
+        time += RebufferPatience.MAX_WAIT_MS
+        assertFalse(longer.stillWaits())
+        assertFalse(hold.isOn)
+
+        longer.onStalled()
+        assertTrue(longer.stillWaits())
+        isLoading = false
+        assertFalse(longer.stillWaits())
+        assertFalse(hold.isOn)
+
+        // 跳转了、出错了：由别人放开
+        longer.onStalled()
+        hold.isOn = false
+        assertFalse(longer.stillWaits())
+    }
 }

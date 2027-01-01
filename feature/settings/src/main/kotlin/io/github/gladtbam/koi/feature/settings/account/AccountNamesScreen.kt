@@ -19,12 +19,12 @@ import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.SettingsListPage
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.RenameDialog
-import io.github.gladtbam.koi.feature.settings.SettingsListPage
 
 /** 设置里的“账号名称和顺序”：按下一个账号，从右侧选改名或上下移动；面板不收起，可以连续移动。 */
 @Composable

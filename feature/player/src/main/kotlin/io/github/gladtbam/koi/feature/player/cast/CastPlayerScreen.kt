@@ -71,6 +71,7 @@ import io.github.gladtbam.koi.feature.player.rememberKeyBindings
 import io.github.gladtbam.koi.feature.player.showsNoAudioNotice
 import io.github.gladtbam.koi.feature.player.subtitleVariant
 import io.github.gladtbam.koi.feature.player.toInput
+import io.github.gladtbam.koi.feature.player.transportActions
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -168,6 +169,10 @@ private fun CastContent(
         )
     }
 
+    val transport = remember {
+        transportActions(scrubber, keys::scrub, actions::togglePlay, onStop = { currentOnExit() })
+    }
+
     KeepScreenOn(state.isPlaying)
     HideControls(state, overlays, scrubber, settings.controlBarSeconds, interactions)
     LaunchedEffect(feedback) {
@@ -212,12 +217,8 @@ private fun CastContent(
                 player = player,
                 scrubber = scrubber,
                 seekBarFocus = seekBarFocus,
-                onScrub = keys::scrub,
-                onSeekBarCenter = { if (scrubber.target != null) scrubber.commit() else actions.togglePlay() },
-                onTogglePlay = actions::togglePlay,
-                onStop = onExit,
+                transport = transport,
                 seekSeconds = settings.seekSeconds,
-                onSeekBy = scrubber::seekBy,
                 onOpenPanel = overlays::openPanel,
                 onBottomBarTop = onControlsTopChange,
                 belowClock = { if (settings.loadingDisplay != LoadingDisplay.OFF) LoadingLine(playback) },

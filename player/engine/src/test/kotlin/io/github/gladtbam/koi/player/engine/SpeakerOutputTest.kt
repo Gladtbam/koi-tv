@@ -28,6 +28,7 @@ class SpeakerOutputTest {
             dolbyDigital,
             fullDepthAudio = true,
             LeadingSilence.OFF,
+            longerRebuffer = true,
         ),
         reported,
         supportsAc3,

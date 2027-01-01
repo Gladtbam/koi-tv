@@ -217,6 +217,17 @@ private fun PlaybackContent(
         )
     }
 
+    val transport = remember {
+        transportActions(
+            scrubber,
+            onScrub = keys::scrub,
+            onTogglePlay = actions::togglePlay,
+            onStop = { currentOnExit() },
+            onPreviousEpisode = actions::playPreviousEpisode,
+            onNextEpisode = actions::playNextEpisode,
+        )
+    }
+
     LaunchedEffect(locked) {
         if (locked) scrubber.cancel()
         overlays.showLock(locked)
@@ -271,14 +282,8 @@ private fun PlaybackContent(
                 scrubber = scrubber,
                 storedMillis = { playback.storedMillis },
                 seekBarFocus = seekBarFocus,
-                onScrub = keys::scrub,
-                onSeekBarCenter = { if (scrubber.target != null) scrubber.commit() else actions.togglePlay() },
-                onTogglePlay = actions::togglePlay,
-                onStop = onExit,
+                transport = transport,
                 settings = settings,
-                onSeekBy = scrubber::seekBy,
-                onPreviousEpisode = actions::playPreviousEpisode,
-                onNextEpisode = actions::playNextEpisode,
                 onOpen = overlays::open,
                 onOpenMore = { overlays.openPanel(SidePanel.More) },
                 row = overlays.row,

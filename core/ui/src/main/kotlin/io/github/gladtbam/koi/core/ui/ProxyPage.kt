@@ -2,13 +2,9 @@ package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.input.TextFieldState
@@ -33,11 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.PhoneField
 import io.github.gladtbam.koi.core.model.ProxyType
@@ -126,116 +120,98 @@ fun ProxyPage(
     val save = { onSave(ProxyInput(type, address.text.toString(), user.text.toString(), password.text.toString())) }
 
     val title = stringResource(R.string.ui_proxy_title)
-    Surface(modifier = modifier.fillMaxSize().announced(title)) {
-        Column(
-            modifier = Modifier.padding(
-                start = KoiDimens.SafeAreaHorizontal,
-                end = KoiDimens.SafeAreaHorizontal,
-                top = KoiDimens.SafeAreaVertical,
-            ),
-        ) {
-            Text(text = title, style = MaterialTheme.typography.headlineMedium)
-            state.result?.let { key(it) { Spacer(Modifier.spokenNow(it.text())) } }
-            Text(
-                text = intro,
-                modifier = Modifier.padding(vertical = 4.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    SettingsListPage(
+        title = title,
+        intro = intro,
+        focusMemory = focusMemory,
+        modifier = modifier,
+        result = { state.result?.let { key(it) { Spacer(Modifier.spokenNow(it.text())) } } },
+    ) {
+        if (!state.loaded) return@SettingsListPage
+        item(key = "type") {
+            ChoiceSettingRow(
+                title = stringResource(R.string.ui_proxy_type),
+                value = type.label,
+                options = ProxyType.entries,
+                isSelected = { it == type },
+                label = { it.label },
+                onSelect = { type = it },
+                modifier = Modifier.restorableFocus(focusMemory, key = "type", isDefault = true),
             )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .focusMemoryContainer(focusMemory),
-                contentPadding = PaddingValues(top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (!state.loaded) return@LazyColumn
-                item(key = "type") {
-                    ChoiceSettingRow(
-                        title = stringResource(R.string.ui_proxy_type),
-                        value = type.label,
-                        options = ProxyType.entries,
-                        isSelected = { it == type },
-                        label = { it.label },
-                        onSelect = { type = it },
-                        modifier = Modifier.restorableFocus(focusMemory, key = "type", isDefault = true),
-                    )
-                }
-                item(key = "address") {
-                    KoiTextField(
-                        state = address,
-                        label = stringResource(R.string.ui_proxy_address),
-                        placeholder = stringResource(R.string.ui_proxy_address_placeholder),
-                        keyboardType = KeyboardType.Uri,
-                        modifier = Modifier.padding(top = 8.dp).restorableFocus(focusMemory, key = "address"),
-                    )
-                }
-                item(key = "user") {
-                    KoiTextField(
-                        state = user,
-                        label = stringResource(R.string.ui_proxy_user),
-                        placeholder = stringResource(R.string.ui_proxy_optional),
-                        modifier = Modifier.restorableFocus(focusMemory, key = "user"),
-                    )
-                }
-                item(key = "password") {
-                    KoiTextField(
-                        state = password,
-                        label = stringResource(R.string.ui_proxy_password),
-                        placeholder = stringResource(
-                            if (state.saved?.hasPassword == true) {
-                                R.string.ui_proxy_password_kept
-                            } else {
-                                R.string.ui_proxy_optional
-                            },
+        }
+        item(key = "address") {
+            KoiTextField(
+                state = address,
+                label = stringResource(R.string.ui_proxy_address),
+                placeholder = stringResource(R.string.ui_proxy_address_placeholder),
+                keyboardType = KeyboardType.Uri,
+                modifier = Modifier.padding(top = 8.dp).restorableFocus(focusMemory, key = "address"),
+            )
+        }
+        item(key = "user") {
+            KoiTextField(
+                state = user,
+                label = stringResource(R.string.ui_proxy_user),
+                placeholder = stringResource(R.string.ui_proxy_optional),
+                modifier = Modifier.restorableFocus(focusMemory, key = "user"),
+            )
+        }
+        item(key = "password") {
+            KoiTextField(
+                state = password,
+                label = stringResource(R.string.ui_proxy_password),
+                placeholder = stringResource(
+                    if (state.saved?.hasPassword == true) {
+                        R.string.ui_proxy_password_kept
+                    } else {
+                        R.string.ui_proxy_optional
+                    },
+                ),
+                secure = true,
+                imeAction = ImeAction.Done,
+                onImeAction = save,
+                modifier = Modifier.restorableFocus(focusMemory, key = "password"),
+            )
+        }
+        item(key = "actions") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.focusLine(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = save,
+                        modifier = Modifier.focusRequester(saveButton).restorableFocus(
+                            focusMemory,
+                            key = "save",
                         ),
-                        secure = true,
-                        imeAction = ImeAction.Done,
-                        onImeAction = save,
-                        modifier = Modifier.restorableFocus(focusMemory, key = "password"),
+                    ) {
+                        Text(stringResource(R.string.ui_proxy_save))
+                    }
+                    if (state.saved != null) {
+                        // 清除后这个按钮会消失，先把焦点交给“保存”
+                        OutlinedButton(
+                            onClick = {
+                                saveButton.tryRequestFocus()
+                                onRemove()
+                            },
+                        ) { Text(stringResource(R.string.ui_proxy_remove)) }
+                    }
+                    PhoneInputButton(
+                        form = {
+                            mapOf(
+                                PhoneField.PROXY_ADDRESS to "",
+                                PhoneField.PROXY_USER to user.text.toString(),
+                                PhoneField.PROXY_PASSWORD to "",
+                            )
+                        },
+                        onFilled = { filled ->
+                            filled[PhoneField.PROXY_ADDRESS]?.let(address::setTextAndPlaceCursorAtEnd)
+                            filled[PhoneField.PROXY_USER]?.let(user::setTextAndPlaceCursorAtEnd)
+                            filled[PhoneField.PROXY_PASSWORD]?.let(password::setTextAndPlaceCursorAtEnd)
+                            saveButton.tryRequestFocus()
+                        },
                     )
                 }
-                item(key = "actions") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.focusLine(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(
-                                onClick = save,
-                                modifier = Modifier.focusRequester(saveButton).restorableFocus(
-                                    focusMemory,
-                                    key = "save",
-                                ),
-                            ) {
-                                Text(stringResource(R.string.ui_proxy_save))
-                            }
-                            if (state.saved != null) {
-                                // 清除后这个按钮会消失，先把焦点交给“保存”
-                                OutlinedButton(
-                                    onClick = {
-                                        saveButton.tryRequestFocus()
-                                        onRemove()
-                                    },
-                                ) { Text(stringResource(R.string.ui_proxy_remove)) }
-                            }
-                            PhoneInputButton(
-                                form = {
-                                    mapOf(
-                                        PhoneField.PROXY_ADDRESS to "",
-                                        PhoneField.PROXY_USER to user.text.toString(),
-                                        PhoneField.PROXY_PASSWORD to "",
-                                    )
-                                },
-                                onFilled = { filled ->
-                                    filled[PhoneField.PROXY_ADDRESS]?.let(address::setTextAndPlaceCursorAtEnd)
-                                    filled[PhoneField.PROXY_USER]?.let(user::setTextAndPlaceCursorAtEnd)
-                                    filled[PhoneField.PROXY_PASSWORD]?.let(password::setTextAndPlaceCursorAtEnd)
-                                    saveButton.tryRequestFocus()
-                                },
-                            )
-                        }
-                        // 和按钮放在同一项里：单独一项时，界面调大后它在屏幕外，列表根本不会排它
-                        state.result?.let { ResultText(it) }
-                    }
-                }
+                // 和按钮放在同一项里：单独一项时，界面调大后它在屏幕外，列表根本不会排它
+                state.result?.let { ResultText(it) }
             }
         }
     }

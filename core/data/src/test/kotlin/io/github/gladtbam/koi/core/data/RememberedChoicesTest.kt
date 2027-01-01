@@ -12,6 +12,9 @@ import io.github.gladtbam.koi.core.testing.testSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.descriptors.elementNames
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -124,6 +127,18 @@ class RememberedChoicesTest {
         remember(AlignedSubtitle(timing = null, settled = true))
         memory.rememberSubtitleDelay(testSession, "e1", "v1", 0)
         memory.rememberVolumeBoost(testSession, "series", 6)
+        remembered.forget(testSession, episode, null)
+        assertEquals(PlaybackMemory(), store.data.value)
+    }
+
+    @Test
+    fun `按剧记的每一种都列得出来、清得掉，以后加了新的也不能漏`() = runTest {
+        rememberEverything()
+        memory.rememberAlignedSubtitle(testSession, "e1", "v1", "chi", AlignedSubtitle(SubtitleTiming(200, 0)))
+        val saved = Json.encodeToJsonElement(PlaybackMemory.serializer(), store.data.value).jsonObject
+        // 响度是自动量的，不是选的
+        val names = PlaybackMemory.serializer().descriptor.elementNames.toSet() - "loudness"
+        assertEquals("rememberEverything 里补上", names, saved.filterValues { it.jsonObject.isNotEmpty() }.keys)
         remembered.forget(testSession, episode, null)
         assertEquals(PlaybackMemory(), store.data.value)
     }

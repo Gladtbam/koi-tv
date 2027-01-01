@@ -34,6 +34,7 @@ internal class BufferingMeter(
     private val storage: StorageAhead?,
 ) {
     private val handler = Handler(player.applicationLooper)
+    private val longer = patience?.let { LongerRebuffer(it, hold, ::aheadMillis, player::isLoading, ::isFilling) }
     private var rebuffering = false
     private var wasReady = false
 
@@ -73,30 +74,20 @@ internal class BufferingMeter(
     val downloadSpeed: Long? get() = speed.whileDownloading()
 
     private fun onStalled() {
-        patience ?: return
-        patience.onStalled()
-        if (!patience.isLonger) return
-        hold.isPlayable = false
-        hold.isOn = true
-        handler.post(::check)
+        if (longer?.onStalled() == true) handler.post(::check)
     }
 
     /** 隔一会儿看一眼攒够了没有。 */
     private fun check() {
-        if (!hold.isOn || patience == null) return
-        val ahead = aheadMillis()
-        hold.isPlayable = ahead >= RebufferPatience.USUAL_MS
-        if (patience.isEnough(ahead, player.isLoading, toStorage = storage?.isFilling() == true)) {
-            letGo()
-        } else {
-            handler.postDelayed(::check, CHECK_MS)
-        }
+        if (longer?.stillWaits() == true) handler.postDelayed(::check, CHECK_MS)
     }
 
     private fun letGo() {
         hold.isOn = false
         handler.removeCallbacksAndMessages(null)
     }
+
+    private fun isFilling(): Boolean = storage?.isFilling() == true
 
     /** 照现在的速度，攒好的还能放多久。 */
     private fun aheadMillis(): Long {

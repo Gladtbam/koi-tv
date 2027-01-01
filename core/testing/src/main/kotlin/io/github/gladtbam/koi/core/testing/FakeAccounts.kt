@@ -4,7 +4,6 @@ import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.AccountLockSettings
 import io.github.gladtbam.koi.core.data.SessionRepository
-import io.github.gladtbam.koi.core.data.SettingsLock
 import io.github.gladtbam.koi.core.data.certificates.certificateAt
 import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.model.ServerCertificate
@@ -13,7 +12,6 @@ import io.github.gladtbam.koi.core.model.Session
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -116,37 +114,6 @@ class FakeAccountGate(private val sessions: SessionRepository, val pins: Mutable
 
     override suspend fun setAskOnStart(enabled: Boolean) {
         lock.value = lock.value.copy(askOnStart = enabled)
-    }
-
-    override fun setForeground(visible: Boolean) = Unit
-}
-
-/** 设置锁，[pin] 为 null 时没有设。 */
-class FakeSettingsLock(pin: String? = null) : SettingsLock {
-    private val saved = MutableStateFlow(pin)
-    private val unlocked = MutableStateFlow(false)
-    override val enabled: Flow<Boolean> = saved.map { it != null }
-    override val locked: Flow<Boolean> = combine(saved, unlocked) { pin, unlocked -> pin != null && !unlocked }
-
-    override suspend fun unlock(pin: String): PinCheck {
-        if (pin != saved.value) return PinCheck.Wrong
-        unlocked.value = true
-        return PinCheck.Right
-    }
-
-    override fun relock() {
-        unlocked.value = false
-    }
-
-    override suspend fun setPin(pin: String) {
-        unlocked.value = true
-        saved.value = pin
-    }
-
-    override suspend fun clearPin(pin: String): PinCheck {
-        if (pin != saved.value) return PinCheck.Wrong
-        saved.value = null
-        return PinCheck.Right
     }
 
     override fun setForeground(visible: Boolean) = Unit

@@ -64,6 +64,36 @@ internal class RebufferPatience(private val now: () -> Long = SystemClock::elaps
     }
 }
 
+/**
+ * 连着卡住几次时用 [hold] 拦着播放器，攒够 [patience] 要的再放。[ahead] 是攒了多少毫秒，[isLoading] 是还在往内存里读，
+ * [isFilling] 是还在往存储空间里下载。
+ */
+internal class LongerRebuffer(
+    private val patience: RebufferPatience,
+    private val hold: PlaybackHold,
+    private val ahead: () -> Long,
+    private val isLoading: () -> Boolean,
+    private val isFilling: () -> Boolean,
+) {
+    /** 播着播着卡住了。要多攒一会儿时返回 true，之后隔一会儿用 [stillWaits] 看一眼。 */
+    fun onStalled(): Boolean {
+        patience.onStalled()
+        if (!patience.isLonger) return false
+        hold.isPlayable = false
+        hold.isOn = true
+        return true
+    }
+
+    /** 还要接着等；够了就放开，返回 false。 */
+    fun stillWaits(): Boolean {
+        if (!hold.isOn) return false
+        val millis = ahead()
+        hold.isPlayable = millis >= RebufferPatience.USUAL_MS
+        if (patience.isEnough(millis, isLoading(), toStorage = isFilling())) hold.isOn = false
+        return hold.isOn
+    }
+}
+
 /** 先不让播放器接着放：打开时视频渲染器说自己还没准备好。主线程上打开，播放线程上读。 */
 internal class PlaybackHold {
     @Volatile

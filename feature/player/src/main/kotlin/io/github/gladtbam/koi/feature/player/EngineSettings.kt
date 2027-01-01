@@ -17,6 +17,8 @@ internal fun PlaybackSettings.toTuning() = PlaybackTuning(
     dolbyDigital = dolbyDigitalOutput,
     fullDepthAudio = fullDepthAudio,
     leadingSilence = leadingSilence,
+    // 没有设置可以关，只有跟着一起看的组时不多攒，见 [inGroup]
+    longerRebuffer = true,
 )
 
 /**

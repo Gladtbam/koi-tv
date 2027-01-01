@@ -106,7 +106,11 @@ class TextFitsTest(private val language: AppLanguage) {
             UiR.string.ui_control_sleep_timer to emptyList(),
             UiR.string.ui_control_jump_to_time to emptyList(),
             UiR.string.ui_control_info to emptyList(),
-            PlayerR.string.player_more to listOf(PlayerR.string.player_about, PlayerR.string.player_screenshots),
+            PlayerR.string.player_more to listOf(
+                PlayerR.string.player_about,
+                PlayerR.string.player_screenshots,
+                UiR.string.ui_loading_display,
+            ),
         )
 
         /** 会离开 Koi，或者退出账号的几行。 */

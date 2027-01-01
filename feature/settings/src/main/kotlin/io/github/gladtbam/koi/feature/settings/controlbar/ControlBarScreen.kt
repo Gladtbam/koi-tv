@@ -21,12 +21,12 @@ import io.github.gladtbam.koi.core.model.ControlBarLayout
 import io.github.gladtbam.koi.core.model.ControlButton
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.SettingsListPage
 import io.github.gladtbam.koi.core.ui.controlButtonText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
-import io.github.gladtbam.koi.feature.settings.SettingsListPage
 import io.github.gladtbam.koi.feature.settings.arrange.ArrangedRow
 import io.github.gladtbam.koi.feature.settings.arrange.RowAction
 import io.github.gladtbam.koi.feature.settings.arrange.RowActionPanel
