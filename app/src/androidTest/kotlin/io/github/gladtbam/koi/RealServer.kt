@@ -6,10 +6,21 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 测试用的真的 Jellyfin，由 scripts/setup-test-jellyfin.py 准备好。这里从 Koi 外面看它、动它：
- * 管理员看 Koi 报告了什么、让它重启，另一个成员开组。
+ * 测试用的真的服务器，由 scripts/setup-test-server.py 准备好。这里从 Koi 外面看它、动它：
+ * 管理员看 Koi 报告了什么、让它重启，另一个成员做别的。
  */
-internal class RealJellyfin(val address: String) {
+internal abstract class RealServer(val address: String) {
+
+    /** 接口都在这个地址下面。 */
+    protected open val api: String get() = address
+
+    /** 登录的请求头，和 Koi 的写法一样，只是设备不同。 */
+    protected abstract fun credentials(device: String, token: String?): Map<String, String>
+
+    /** [member] 看到的影片 [film]。 */
+    protected abstract fun itemPath(member: Member, film: String): String
+
+    protected abstract fun userDataPath(member: Member, film: String): String
 
     /** 登录后的一个人，像另一台设备上的客户端。 */
     inner class Member(private val name: String, password: String) {
@@ -23,21 +34,13 @@ internal class RealJellyfin(val address: String) {
 
         fun post(path: String, body: JSONObject = JSONObject()): String = request("POST", path, token, body)
 
-        /** 登录的请求头和 Koi 的写法一样，只是设备不同。 */
         private fun request(method: String, path: String, token: String?, body: JSONObject? = null): String {
-            val connection = URL(address + path).openConnection() as HttpURLConnection
+            val connection = URL(api + path).openConnection() as HttpURLConnection
             try {
                 connection.requestMethod = method
                 connection.connectTimeout = TIMEOUT_MILLIS
                 connection.readTimeout = TIMEOUT_MILLIS
-                val credentials = listOfNotNull(
-                    "Client=\"Koi test\"",
-                    "Device=\"$name\"",
-                    "DeviceId=\"koi-test-$name\"",
-                    "Version=\"1\"",
-                    token?.let { "Token=\"$it\"" },
-                )
-                connection.setRequestProperty("Authorization", "MediaBrowser " + credentials.joinToString())
+                credentials(name, token).forEach(connection::setRequestProperty)
                 if (body != null) {
                     connection.doOutput = true
                     connection.setRequestProperty("Content-Type", "application/json")
@@ -51,21 +54,21 @@ internal class RealJellyfin(val address: String) {
         }
     }
 
-    private val admin = Member("admin", "admin-password")
-    val koi = Member(USER, PASSWORD)
+    private val admin by lazy { Member("admin", "admin-password") }
+    val koi by lazy { Member(USER, PASSWORD) }
     val guest by lazy { Member(GUEST, "guest-password") }
 
     /** 叫 [name] 的影片；没有时为 null。 */
-    fun film(name: String): String? = JSONObject(admin.get("/Items?recursive=true&includeItemTypes=Movie"))
+    fun film(name: String): String? = JSONObject(admin.get("/Items?Recursive=true&IncludeItemTypes=Movie"))
         .getJSONArray("Items").objects().firstOrNull { it.getString("Name") == name }?.getString("Id")
 
     /** [film] 在 Koi 登录的账号下看到了哪里，毫秒。 */
     fun watchedMillis(film: String): Long =
-        JSONObject(koi.get("/Items/$film")).getJSONObject("UserData").getLong("PlaybackPositionTicks") / TICKS
+        JSONObject(koi.get(itemPath(koi, film))).getJSONObject("UserData").getLong("PlaybackPositionTicks") / TICKS
 
     fun forgetProgress(film: String) {
         val nothing = JSONObject().put("PlaybackPositionTicks", 0).put("Played", false)
-        koi.post("/UserItems/$film/UserData", nothing)
+        koi.post(userDataPath(koi, film), nothing)
     }
 
     /** Koi 报告给服务器的：正在放什么、放到哪里。没有在放时为 null。 */
@@ -84,32 +87,59 @@ internal class RealJellyfin(val address: String) {
     private fun sessions() = JSONArray(admin.get("/Sessions")).objects()
         .filter { it.optString("UserName") == USER && it.optString("Client") == "Koi" }
 
-    /** 一起看的组 [name] 里有谁，没有这个组时为空。 */
-    fun groupMembers(name: String): Set<String> = JSONArray(guest.get("/SyncPlay/List")).objects()
-        .filter { it.getString("GroupName") == name }
-        .flatMap { group -> group.getJSONArray("Participants").let { names -> List(names.length(), names::getString) } }
-        .toSet()
-
     fun restart() {
         admin.post("/System/Restart")
     }
 
     fun isUp(): Boolean = runCatching { admin.get("/System/Info") }.isSuccess
 
-    private fun JSONArray.objects(): List<JSONObject> = List(length(), ::getJSONObject)
+    protected fun JSONArray.objects(): List<JSONObject> = List(length(), ::getJSONObject)
 
     data class Playing(val film: String, val millis: Long, val paused: Boolean)
 
     companion object {
-        /** 和 scripts/setup-test-jellyfin.py 里的一致。 */
+        /** 和 scripts/setup-test-server.py 里的一致。 */
         const val USER = "koi"
         const val PASSWORD = "koi-password"
         const val GUEST = "guest"
         const val FILM = "测试影片"
         const val DOOMED = "待删除的影片"
 
-        /** Jellyfin 的时间单位是 100 纳秒。 */
+        /** 两种服务器的时间单位都是 100 纳秒。 */
         const val TICKS = 10_000L
         private const val TIMEOUT_MILLIS = 10_000
+
+        internal fun client(device: String) =
+            "Client=\"Koi test\", Device=\"$device\", DeviceId=\"koi-test-$device\", Version=\"1\""
     }
+}
+
+internal class RealJellyfin(address: String) : RealServer(address) {
+
+    override fun credentials(device: String, token: String?): Map<String, String> {
+        val signedIn = token?.let { ", Token=\"$it\"" }.orEmpty()
+        return mapOf("Authorization" to "MediaBrowser ${client(device)}$signedIn")
+    }
+
+    override fun itemPath(member: Member, film: String) = "/Items/$film"
+
+    override fun userDataPath(member: Member, film: String) = "/UserItems/$film/UserData"
+
+    /** 一起看的组 [name] 里有谁，没有这个组时为空。 */
+    fun groupMembers(name: String): Set<String> = JSONArray(guest.get("/SyncPlay/List")).objects()
+        .filter { it.getString("GroupName") == name }
+        .flatMap { group -> group.getJSONArray("Participants").let { names -> List(names.length(), names::getString) } }
+        .toSet()
+}
+
+internal class RealEmby(address: String) : RealServer(address) {
+
+    override val api: String get() = "$address/emby"
+
+    override fun credentials(device: String, token: String?): Map<String, String> =
+        mapOf("X-Emby-Authorization" to "Emby ${client(device)}") + listOfNotNull(token?.let { "X-Emby-Token" to it })
+
+    override fun itemPath(member: Member, film: String) = "/Users/${member.userId}/Items/$film"
+
+    override fun userDataPath(member: Member, film: String) = "${itemPath(member, film)}/UserData"
 }

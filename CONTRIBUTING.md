@@ -34,15 +34,15 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew :app:connectedE2eAndroidTest
 ```
 
-假服务器只会按我们以为的那样回应，所以还有 `RealJellyfinTest`：连着真的 Jellyfin 登录、播放、删除影片、重启服务器、和另一个成员一起看，再到服务器上看记下了什么。没给服务器地址时它自动跳过；CI 用 `scripts/start-test-jellyfin.sh` 在容器里开一个。自己跑时要有 Docker：
+假服务器只会按我们以为的那样回应，所以还有 `RealJellyfinTest` 和 `RealEmbyTest`：连着真的 Jellyfin、Emby 登录、播放、删除影片、重启服务器，Jellyfin 的还和另一个成员一起看，再到服务器上看记下了什么。没给服务器地址时自动跳过；CI 用 `scripts/start-test-server.sh` 在容器里开一个。自己跑时要有 Docker，Emby 的把下面的 jellyfin 换成 emby、类名换成 `RealEmbyTest`：
 
 ```bash
-scripts/start-test-jellyfin.sh
+scripts/start-test-server.sh jellyfin
 ./gradlew :app:connectedE2eAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.gladtbam.koi.RealJellyfinTest -Pandroid.testInstrumentationRunnerArguments.jellyfin=http://10.0.2.2:8096
 docker rm --force koi-jellyfin
 ```
 
-没有 Docker 时，从 Jellyfin 官网下载它的程序，用空的数据目录启动，再用 `scripts/setup-test-jellyfin.py` 设置。影片会真的删掉，所以每次都要重新准备；这个脚本不能用在平时看片的服务器上。
+没有 Docker 时，从 Jellyfin 或 Emby 的官网下载程序，用空的数据目录启动，再用 `scripts/setup-test-server.py` 设置。影片会真的删掉，所以每次都要重新准备；这个脚本不能用在平时看片的服务器上。
 
 正式版开启了代码混淆和资源压缩，相关问题只在正式版构建时出现。CI 也会构建正式版，提交前可以先在本地跑一遍：
 
