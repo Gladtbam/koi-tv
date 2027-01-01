@@ -20,7 +20,7 @@ class FileSizeTest {
         "app" to Limits(
             exceptions = mapOf(
                 "ServerRouting.kt" to 461,
-                "KoiNavigation.kt" to 380,
+                "KoiNavigation.kt" to 200,
             ),
         ),
         "core/data" to Limits(

@@ -18,8 +18,11 @@ import io.github.gladtbam.koi.navigation.FacetsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LibraryKey
+import io.github.gladtbam.koi.navigation.LoginHeadersKey
 import io.github.gladtbam.koi.navigation.PersonKey
+import io.github.gladtbam.koi.navigation.PhoneLoginKey
 import io.github.gladtbam.koi.navigation.SearchKey
+import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.SettingsKey
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -45,6 +48,16 @@ class KoiBackStackTest {
         stack.openItem("b")
         stack.openAfterPlay(FinishedTitle("koi", "b", "乙"))
         assertEquals(listOf(home, ItemDetailKey("a"), ItemDetailKey("b"), AfterPlayKey("b", "乙")), stack)
+    }
+
+    @Test
+    fun `添加完账号回到设置，登录的几页都不留`() {
+        stack += SettingsKey
+        stack += ServerSelectKey
+        stack += LoginHeadersKey
+        stack += PhoneLoginKey("http://192.168.1.10:8096")
+        stack.leaveLogin()
+        assertEquals(listOf(home, SettingsKey), stack)
     }
 
     @Test

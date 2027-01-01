@@ -26,7 +26,11 @@ import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LegalDocumentKey
 import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LicensesKey
+import io.github.gladtbam.koi.navigation.LoginHeadersKey
+import io.github.gladtbam.koi.navigation.LoginKey
+import io.github.gladtbam.koi.navigation.LoginProxyKey
 import io.github.gladtbam.koi.navigation.PersonKey
+import io.github.gladtbam.koi.navigation.PhoneLoginKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.ScreensaverSettingsKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
@@ -97,6 +101,13 @@ internal fun MutableList<NavKey>.openTopLevel(key: NavKey?) {
     Snapshot.withMutableSnapshot {
         while (size > 1) removeAt(lastIndex)
         if (key != null) add(key)
+    }
+}
+
+/** 登录流程结束，退回到打开它的那一页。 */
+internal fun MutableList<NavKey>.leaveLogin() {
+    removeAll {
+        it is ServerSelectKey || it is LoginHeadersKey || it is LoginProxyKey || it is LoginKey || it is PhoneLoginKey
     }
 }
 

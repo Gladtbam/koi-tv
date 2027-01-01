@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.feature.login.PhoneLoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.soundtest.SoundTestScreen
 import io.github.gladtbam.koi.feature.settings.SettingsCategoryScreen
+import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.feature.settings.account.AccountNamesScreen
 import io.github.gladtbam.koi.feature.settings.connection.ConnectionScreen
 import io.github.gladtbam.koi.feature.settings.device.DeviceCapabilitiesScreen
@@ -54,6 +55,7 @@ import io.github.gladtbam.koi.navigation.ServerProxyKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.ServerWakeKey
 import io.github.gladtbam.koi.navigation.SettingsCategoryKey
+import io.github.gladtbam.koi.navigation.SettingsKey
 import io.github.gladtbam.koi.navigation.SettingsSearchKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
 import io.github.gladtbam.koi.navigation.SoundTestKey
@@ -93,8 +95,20 @@ internal fun EntryProviderScope<NavKey>.loginEntries(
     }
 }
 
-/** 设置里各个分类和下一层的页面。 */
-internal fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<NavKey>, context: Context) {
+/** 设置首页、各个分类和下一层的页面。 */
+internal fun EntryProviderScope<NavKey>.settingsEntries(
+    backStack: MutableList<NavKey>,
+    side: SideNavigation,
+    context: Context,
+) {
+    entry<SettingsKey> {
+        side.Page(TopLevel.Settings) {
+            SettingsScreen(
+                onOpenCategory = { backStack.openOnce(SettingsCategoryKey(it)) },
+                onSearch = { backStack.openOnce(SettingsSearchKey) },
+            )
+        }
+    }
     entry<SettingsCategoryKey> { key ->
         SettingsCategoryScreen(
             category = key.category,
