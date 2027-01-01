@@ -18,7 +18,7 @@ import java.util.Date
 internal fun watchTimesText(detail: ItemDetail): String? {
     val item = detail.item
     // 没有能播放的文件时看不了
-    val remaining = item.remainingMillis.takeIf { detail.partCount <= 1 && detail.versions.isNotEmpty() }
+    val remaining = item.remainingMillis.takeIf { detail.versions.isNotEmpty() }
     val ends = remaining?.let {
         val resumes = item.resumePositionMillis != null
         stringResource(if (resumes) R.string.detail_ends_at_resumed else R.string.detail_ends_at, endTimeText(it))

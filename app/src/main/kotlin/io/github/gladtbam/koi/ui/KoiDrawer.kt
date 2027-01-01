@@ -11,12 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusDirection
@@ -103,11 +99,13 @@ fun KoiDrawerScaffold(
     val select: (TopLevel) -> Unit = { target ->
         if (target == selected) focusManager.moveFocus(FocusDirection.Right) else onSelect(target)
     }
-    // 刚离开组时焦点还在“一起看”上，等导航收起再去掉它
-    val inUse = drawerState.currentValue == DrawerValue.Open || syncPlayPanelOpen
-    var keepsSyncPlay by remember { mutableStateOf(false) }
-    LaunchedEffect(inSyncPlayGroup, inUse) { if (inSyncPlayGroup || !inUse) keepsSyncPlay = inSyncPlayGroup }
-    val shown = items.listed(simple, canSyncPlay = syncPlayLabel != null, inSyncPlayGroup || keepsSyncPlay)
+    val syncPlay = remember { SyncPlayItem() }
+    syncPlay.update(
+        syncPlayLabel,
+        inSyncPlayGroup,
+        inUse = drawerState.currentValue == DrawerValue.Open || syncPlayPanelOpen,
+    )
+    val shown = items.listed(simple, canSyncPlay = syncPlay.label != null, keepsSyncPlay = syncPlay.stays)
     val entrance = shown.entrance(selected)
     // 收起时导航那一列露出的是这里的背景，和页面一样
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -136,7 +134,7 @@ fun KoiDrawerScaffold(
                             val target = item.target
                             DrawerItem(
                                 icon = item.icon,
-                                label = if (target == null) syncPlayLabel.orEmpty() else item.label(),
+                                label = if (target == null) syncPlay.label.orEmpty() else item.label(),
                                 selected = if (target == null) inSyncPlayGroup else target == selected,
                                 onClick = { if (target == null) onOpenSyncPlay() else select(target) },
                                 modifier = if (item == entrance) Modifier.focusRequester(selectedItem) else Modifier,
@@ -169,6 +167,26 @@ fun KoiDrawerScaffold(
                 }
             }
         }
+    }
+}
+
+/**
+ * 导航里的“一起看”。离开组、账号暂时不能用一起看（电视刚从后台回来，还没重新问服务器）时，焦点可能还在它上面，
+ * 等导航收起、面板关掉再去掉它。
+ */
+internal class SyncPlayItem {
+    /** 显示的文字，为 null 时不列。 */
+    var label: String? = null
+        private set
+
+    /** 设成了不显示也列出来。 */
+    var stays = false
+        private set
+
+    /** 组合时调用，同样的参数调用几次都一样。[inUse] 是导航或者它的面板开着。 */
+    fun update(label: String?, inGroup: Boolean, inUse: Boolean) {
+        this.label = label ?: this.label.takeIf { inUse }
+        stays = inGroup || (stays && inUse)
     }
 }
 

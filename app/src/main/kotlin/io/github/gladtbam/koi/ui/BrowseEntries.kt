@@ -103,8 +103,8 @@ internal fun EntryProviderScope<NavKey>.browseEntries(
                 } else {
                     null
                 },
-                onOpenUpcoming = { backStack.openOnce(UpcomingKey(key.parentId, key.name)) },
-                onOpenFacets = { backStack.openOnce(FacetsKey(key.parentId, key.name, key.kind)) },
+                onOpenUpcoming = { backStack.openOnce(UpcomingKey(key.parentId, libraries().nameOf(key))) },
+                onOpenFacets = { backStack.openOnce(FacetsKey(key.parentId, libraries().nameOf(key), key.kind)) },
             )
         }
         if (key.topLevel) side.Page(TopLevel.Library(key.parentId), screen) else screen()

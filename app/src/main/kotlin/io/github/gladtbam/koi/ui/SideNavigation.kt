@@ -61,7 +61,8 @@ internal class SideNavigation(
         if (accountPanelOpen && accounts.isNotEmpty()) {
             AccountPanel(viewModel = accountSwitch, onDismiss = { accountPanelOpen = false })
         }
-        if (syncPlayPanelOpen && syncPlayLabel() != null) {
+        // 不看账号现在能不能用一起看：电视刚从后台回来时还没问到，面板不能关掉又自己打开
+        if (syncPlayPanelOpen) {
             SyncPlayPanel(viewModel = syncPlay, onDismiss = { syncPlayPanelOpen = false })
         }
     }

@@ -49,8 +49,12 @@ internal class TrackChoices(
     /** 正在存这一页选的音轨和字幕。 */
     private var saving: Job? = null
 
-    /** 为这部剧记下的版本，没选过时为 null。 */
+    /** 为这部剧记下的版本，没选过时为 null。[savingVersion] 存好以后才是准的。 */
+    @Volatile
     private var rememberedVersion: VersionTraits? = null
+
+    /** 正在存这一页选的版本。 */
+    private var savingVersion: Job? = null
 
     /** 用户在这一页自己选过版本。 */
     private var versionPicked = false
@@ -91,9 +95,12 @@ internal class TrackChoices(
         val version = detail.versions.getOrNull(index) ?: return
         versionPicked = true
         page.updatePlayable { it.withVersion(it.detail, version) }
-        applicationScope.launch {
+        val before = savingVersion
+        savingVersion = applicationScope.launch {
+            // 连着换两次时按先后存
+            before?.join()
             val session = page.session() ?: return@launch
-            versionChooser.remember(session, detail, version)
+            rememberedVersion = versionChooser.remember(session, detail, version)
         }
     }
 
@@ -153,6 +160,7 @@ internal class TrackChoices(
         val changed = preference != trackPreference || local.selected?.trackIndex != localSubtitleIndex
         trackPreference = preference
         localSubtitleIndex = local.selected?.trackIndex
+        savingVersion?.join()
         val version = playbackMemory.version(session, item.trackPreferenceGroup)
         val versionChanged = version != rememberedVersion
         rememberedVersion = version
@@ -173,6 +181,7 @@ internal class TrackChoices(
     suspend fun chooseAgain(session: Session) {
         val detail = page.playable?.detail ?: return
         saving?.join()
+        savingVersion?.join()
         versionPicked = false
         rememberedVersion = playbackMemory.version(session, detail.item.trackPreferenceGroup)
         trackPreference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)

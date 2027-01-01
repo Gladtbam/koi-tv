@@ -178,10 +178,30 @@ class DetailViewModelTest {
         viewModel.selectVersion(1)
         comeBack()
         assertEquals("720p", viewModel.playable().version?.id)
-
         memory.versions.clear()
         comeBack()
         assertEquals("1080p", viewModel.playable().version?.id)
+
+        // 选了以后还没离开过这一页，就到上面一页清除了
+        viewModel.selectVersion(1)
+        memory.versions.clear()
+        comeBack()
+        assertEquals("1080p", viewModel.playable().version?.id)
+    }
+
+    @Test
+    fun `两个版本看起来一样时，自己选的第二个回来后还是它`() = runTest {
+        val twins = listOf(version("a"), version("b")).map { it.copy(name = "同名") }
+        service.details["movie"] = ServerResult.Success(detail(movie, twins))
+        val shown = MutableStateFlow(true)
+        val viewModel = viewModel("movie", shown)
+        viewModel.selectVersion(1)
+        assertEquals(1, memory.versions.size)
+        shown.value = false
+        shown.value = true
+        assertEquals("b", viewModel.playable().version?.id)
+        playbackEvents.onUserDataChanged("movie")
+        assertEquals("b", viewModel.playable().version?.id)
     }
 
     @Test

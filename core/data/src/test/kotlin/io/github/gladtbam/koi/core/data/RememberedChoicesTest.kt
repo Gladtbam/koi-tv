@@ -114,20 +114,22 @@ class RememberedChoicesTest {
     }
 
     @Test
-    fun `外挂字幕说过不要对齐的，不算对齐过，全部清除时也忘掉`() = runTest {
-        suspend fun remember(aligned: AlignedSubtitle) =
-            memory.rememberAlignedSubtitle(testSession, "e1", "v1", "chi", aligned)
-        remember(AlignedSubtitle(timing = null, settled = true))
-        assertEquals(emptyList<RememberedChoice>(), of(episode))
-        memory.rememberSubtitleDelay(testSession, "e1", "v1", 500)
-        assertEquals(listOf(RememberedChoice.SubtitleTime(500, aligned = false)), of(episode))
+    fun `外挂字幕说过不要对齐的，和对齐过的分开列、分开清除`() = runTest {
+        suspend fun remember(subtitle: String, aligned: AlignedSubtitle) =
+            memory.rememberAlignedSubtitle(testSession, "e1", "v1", subtitle, aligned)
+        val time = RememberedChoice.SubtitleTime(0, aligned = true)
+        val declined = RememberedChoice.NoAlignment
+        remember("chi", AlignedSubtitle(timing = null, settled = true))
+        assertEquals("只记了这一样也列得出来", listOf(declined), of(episode))
+        // 对齐以后又自己调回原来的
+        remember("chi", AlignedSubtitle(SubtitleTiming(0, 0), settled = true))
+        assertEquals(listOf(declined), of(episode))
+        remember("eng", AlignedSubtitle(SubtitleTiming(0, 40)))
+        assertEquals(listOf(time, declined), of(episode))
 
-        remember(AlignedSubtitle(SubtitleTiming(200, 0)))
-        assertEquals(listOf(RememberedChoice.SubtitleTime(500, aligned = true)), of(episode))
-        remember(AlignedSubtitle(timing = null, settled = true))
-        memory.rememberSubtitleDelay(testSession, "e1", "v1", 0)
-        memory.rememberVolumeBoost(testSession, "series", 6)
-        remembered.forget(testSession, episode, null)
+        remembered.forget(testSession, episode, time)
+        assertEquals(listOf(declined), of(episode))
+        remembered.forget(testSession, episode, declined)
         assertEquals(PlaybackMemory(), store.data.value)
     }
 
@@ -135,6 +137,7 @@ class RememberedChoicesTest {
     fun `按剧记的每一种都列得出来、清得掉，以后加了新的也不能漏`() = runTest {
         rememberEverything()
         memory.rememberAlignedSubtitle(testSession, "e1", "v1", "chi", AlignedSubtitle(SubtitleTiming(200, 0)))
+        memory.rememberAlignedSubtitle(testSession, "e1", "v1", "eng", AlignedSubtitle(timing = null, settled = true))
         val saved = Json.encodeToJsonElement(PlaybackMemory.serializer(), store.data.value).jsonObject
         // 响度是自动量的，不是选的
         val names = PlaybackMemory.serializer().descriptor.elementNames.toSet() - "loudness"

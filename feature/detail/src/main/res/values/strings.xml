@@ -106,6 +106,8 @@
     <string name="detail_remembered_aligned">Aligned</string>
     <string name="detail_remembered_earlier">%1$s s earlier</string>
     <string name="detail_remembered_later">%1$s s later</string>
+    <string name="detail_remembered_alignment">Alignment of external subtitles</string>
+    <string name="detail_remembered_no_alignment">Don\'t ask again</string>
     <string name="detail_remembered_drift">Subtitles drifting out of sync</string>
     <string name="detail_remembered_corrected">Corrected</string>
     <string name="detail_refresh_fill">Add missing metadata</string>

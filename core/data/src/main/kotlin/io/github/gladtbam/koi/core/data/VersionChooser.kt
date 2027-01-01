@@ -72,14 +72,12 @@ class VersionChooser @Inject constructor(
             ?: best(session, detail, quality, qualityPicked)
     }
 
-    /** 用户选了 [version]，按剧记下；选的正是自动会挑的那个时不记，以后照旧自动挑。 */
-    suspend fun remember(session: Session, detail: ItemDetail, version: MediaVersion) {
+    /** 用户选了 [version]，按剧记下；选的正是自动会挑的那个时不记，以后照旧自动挑。返回记下的，不记时为 null。 */
+    suspend fun remember(session: Session, detail: ItemDetail, version: MediaVersion): VersionTraits? {
         val automatic = best(session, detail).id == version.id
-        playbackMemory.rememberVersion(
-            session,
-            detail.item.trackPreferenceGroup,
-            version.versionTraits().takeUnless { automatic },
-        )
+        val traits = version.versionTraits().takeUnless { automatic }
+        playbackMemory.rememberVersion(session, detail.item.trackPreferenceGroup, traits)
+        return traits
     }
 
     private suspend fun best(

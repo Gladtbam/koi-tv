@@ -102,6 +102,8 @@
     <string name="detail_remembered_aligned">已對齊</string>
     <string name="detail_remembered_earlier">提前 %1$s 秒</string>
     <string name="detail_remembered_later">延後 %1$s 秒</string>
+    <string name="detail_remembered_alignment">外掛字幕對齊</string>
+    <string name="detail_remembered_no_alignment">不再提示</string>
     <string name="detail_remembered_drift">字幕越播越偏</string>
     <string name="detail_remembered_corrected">已校正</string>
     <string name="detail_refresh_fill">補全缺少的資料</string>

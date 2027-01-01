@@ -110,6 +110,7 @@ private fun RememberedChoice.title(): String = stringResource(
         is RememberedChoice.Subtitle -> R.string.detail_subtitles
         is RememberedChoice.SecondarySubtitle -> R.string.detail_remembered_second_subtitle
         is RememberedChoice.SubtitleTime -> R.string.detail_remembered_subtitle_time
+        RememberedChoice.NoAlignment -> R.string.detail_remembered_alignment
         RememberedChoice.SubtitleDrift -> R.string.detail_remembered_drift
         is RememberedChoice.Picture -> UiR.string.ui_picture_size
         is RememberedChoice.Decoding -> UiR.string.ui_video_decoding
@@ -130,6 +131,7 @@ private fun RememberedChoice.value(): String = when (this) {
         delayMillis < 0 -> stringResource(R.string.detail_remembered_earlier, seconds(delayMillis))
         else -> stringResource(R.string.detail_remembered_later, seconds(delayMillis))
     }
+    RememberedChoice.NoAlignment -> stringResource(R.string.detail_remembered_no_alignment)
     RememberedChoice.SubtitleDrift -> stringResource(R.string.detail_remembered_corrected)
     is RememberedChoice.Picture -> stringResource(pictureSizeText(size))
     is RememberedChoice.Decoding -> stringResource(videoDecodingText(decoding))

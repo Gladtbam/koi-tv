@@ -24,6 +24,9 @@ sealed interface RememberedChoice {
     /** 这一个文件的字幕提前或延后了多少；[aligned] 是外挂字幕另外对齐过。 */
     data class SubtitleTime(val delayMillis: Long, val aligned: Boolean) : RememberedChoice
 
+    /** 这一个文件的外挂字幕说过不要对齐，不再提示。 */
+    data object NoAlignment : RememberedChoice
+
     /** 字幕越播越偏的校正。 */
     data object SubtitleDrift : RememberedChoice
 
@@ -55,7 +58,6 @@ internal class DataStoreRememberedChoices(private val dataStore: DataStore<Playb
         dataStore.updateData { memory ->
             if (choice != null) return@updateData memory.without(choice, session, item)
             memory.choices(session, item).fold(memory) { left, one -> left.without(one, session, item) }
-                .withoutAlignments(session, item)
         }
     }
 
@@ -64,8 +66,7 @@ internal class DataStoreRememberedChoices(private val dataStore: DataStore<Playb
         val files = fileKeys(session, item)
         val preference = tracks[key]?.preference
         val delay = subtitleDelays.entries.firstOrNull { it.key.startsWith(files) }?.value?.delayMillis ?: 0
-        // 提示了对不上、用户说不要对齐的也记在里面，没有单独的时间，不算对齐过
-        val aligned = alignedSubtitles.any { (key, value) -> key.startsWith(files) && value.delayMillis != null }
+        val alignments = alignedSubtitles.filterKeys { it.startsWith(files) }.values
         return listOfNotNull(
             versions[key]?.let { RememberedChoice.Version(it.version) },
             preference?.audio?.let { RememberedChoice.Audio(it) },
@@ -75,7 +76,8 @@ internal class DataStoreRememberedChoices(private val dataStore: DataStore<Playb
                 else -> preference.subtitle?.let { RememberedChoice.Subtitle(it) }
             },
             preference?.secondarySubtitle?.let { RememberedChoice.SecondarySubtitle(it) },
-            if (delay != 0L || aligned) RememberedChoice.SubtitleTime(delay, aligned) else null,
+            RememberedChoice.SubtitleTime(delay, alignments.any { it.isAligned }).takeIf { delay != 0L || it.aligned },
+            RememberedChoice.NoAlignment.takeIf { alignments.any { !it.isAligned } },
             subtitleDrifts[key]?.let { RememberedChoice.SubtitleDrift },
             pictureSizes[key]?.size?.takeIf { it != PictureSize.ORIGINAL }?.let { RememberedChoice.Picture(it) },
             videoDecodings[key]?.decoding?.takeIf { it != VideoDecoding.AUTO }?.let { RememberedChoice.Decoding(it) },
@@ -94,7 +96,15 @@ internal class DataStoreRememberedChoices(private val dataStore: DataStore<Playb
             is RememberedChoice.SecondarySubtitle -> withTracks(key) { it.copy(secondarySubtitle = null) }
             is RememberedChoice.SubtitleTime -> copy(
                 subtitleDelays = subtitleDelays.filterKeys { !it.startsWith(files) },
-            ).withoutAlignments(session, item)
+                alignedSubtitles = alignedSubtitles.filterNot { (key, value) ->
+                    key.startsWith(files) && value.isAligned
+                },
+            )
+            RememberedChoice.NoAlignment -> copy(
+                alignedSubtitles = alignedSubtitles.filterNot { (key, value) ->
+                    key.startsWith(files) && !value.isAligned
+                },
+            )
             RememberedChoice.SubtitleDrift -> copy(subtitleDrifts = subtitleDrifts - key)
             is RememberedChoice.Picture -> copy(pictureSizes = pictureSizes - key)
             is RememberedChoice.Decoding -> copy(videoDecodings = videoDecodings - key)
@@ -103,11 +113,9 @@ internal class DataStoreRememberedChoices(private val dataStore: DataStore<Playb
         }
     }
 
-    /** 外挂字幕对齐过、不要对齐的都忘掉，以后对不上时再提示。 */
-    private fun PlaybackMemory.withoutAlignments(session: Session, item: MediaItem): PlaybackMemory {
-        val files = fileKeys(session, item)
-        return copy(alignedSubtitles = alignedSubtitles.filterKeys { !it.startsWith(files) })
-    }
+    /** 对齐过。提示时说了不要对齐的没有单独的时间，对齐后又自己调回 0 的也一样，都只是不再提示。 */
+    private val RememberedAlignment.isAligned: Boolean
+        get() = delayMillis != null && (delayMillis != 0L || driftPpm != 0)
 
     /** 什么都没剩时整条删掉。 */
     private fun PlaybackMemory.withTracks(key: String, change: (TrackPreference) -> TrackPreference): PlaybackMemory {

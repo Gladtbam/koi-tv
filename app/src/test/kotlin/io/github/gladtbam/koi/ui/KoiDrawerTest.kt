@@ -27,6 +27,22 @@ class KoiDrawerTest {
     }
 
     @Test
+    fun `导航开着时离开了组、暂时不能用一起看，收起以后才去掉`() {
+        val item = SyncPlayItem()
+        fun update(label: String?, inGroup: Boolean, inUse: Boolean): Pair<String?, Boolean> {
+            // 组合可能重来几次
+            repeat(2) { item.update(label, inGroup, inUse) }
+            return item.label to item.stays
+        }
+        assertEquals("一起看" to false, update("一起看", inGroup = false, inUse = false))
+        assertEquals("组" to true, update("组", inGroup = true, inUse = true))
+        assertEquals("一起看" to true, update("一起看", inGroup = false, inUse = true))
+        assertEquals("一起看" to true, update(null, inGroup = false, inUse = true))
+        assertEquals(null to false, update(null, inGroup = false, inUse = false))
+        assertEquals("本来就没有的不列", null to false, update(null, inGroup = false, inUse = true))
+    }
+
+    @Test
     fun `简洁界面只有搜索和首页，在组里时还有一起看`() {
         assertEquals(listOf("search", "home"), items().keys(simple = true))
         assertEquals(listOf("search"), items("home").keys(simple = true))

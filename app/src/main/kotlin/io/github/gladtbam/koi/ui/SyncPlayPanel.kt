@@ -38,11 +38,13 @@ fun SyncPlayPanel(viewModel: SyncPlayViewModel, onDismiss: () -> Unit) {
 
     val inGroup = state as? SyncPlayState.InGroup
     // 打开时、离开后都读一次，可以加入别的组。播放时组没有了，回到还开着的面板上，打开时读到的也已经旧了
-    LaunchedEffect(inGroup == null) { if (inGroup == null) viewModel.loadGroups() }
-    val options: List<SyncPlayOption> = if (inGroup != null) {
-        listOf(SyncPlayOption.Leave)
-    } else {
-        buildList {
+    // 电视刚从后台回来时还连不上，等问到这个账号能不能用一起看了再读
+    val ready = access != SyncPlayAccess.NONE
+    LaunchedEffect(inGroup == null, ready) { if (inGroup == null && ready) viewModel.loadGroups() }
+    val options: List<SyncPlayOption> = when {
+        inGroup != null -> listOf(SyncPlayOption.Leave)
+        !ready -> emptyList()
+        else -> buildList {
             if (access == SyncPlayAccess.CREATE_AND_JOIN) add(SyncPlayOption.Create)
             (groups as? GroupList.Loaded)?.groups?.forEach { add(SyncPlayOption.Join(it)) }
         }
@@ -59,7 +61,7 @@ fun SyncPlayPanel(viewModel: SyncPlayViewModel, onDismiss: () -> Unit) {
             ),
             inGroup.group.participants.joinToString(stringResource(R.string.syncplay_name_separator)),
         )
-        groups is GroupList.Loading -> stringResource(R.string.syncplay_loading)
+        !ready || groups is GroupList.Loading -> stringResource(R.string.syncplay_loading)
         groups is GroupList.Failed -> stringResource(R.string.syncplay_load_failed)
         (groups as? GroupList.Loaded)?.groups?.isEmpty() == true -> stringResource(R.string.syncplay_no_groups)
         else -> stringResource(R.string.syncplay_intro)
