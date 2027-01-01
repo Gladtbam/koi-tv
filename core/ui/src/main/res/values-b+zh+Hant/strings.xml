@@ -14,6 +14,10 @@
     <plurals name="ui_episode_count">
         <item quantity="other">%1$d 集</item>
     </plurals>
+    <plurals name="ui_episodes_so_far">
+        <item quantity="other">連載中 · 已有 %1$d 集</item>
+    </plurals>
+    <string name="ui_series_continuing">連載中</string>
     <string name="ui_new">新</string>
     <string name="ui_not_played">未看</string>
     <string name="ui_episode_missing">缺少</string>

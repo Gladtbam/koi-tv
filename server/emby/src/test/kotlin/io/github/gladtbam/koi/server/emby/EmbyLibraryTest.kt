@@ -109,10 +109,13 @@ class EmbyLibraryTest {
     )
 
     @Test
-    fun `卡片列表请求年份，卡片上显示得出来`() = runBlocking {
+    fun `卡片列表请求年份、集数和是不是连载中，卡片上显示得出来`() = runBlocking {
         val result = service.favorites(session, limit = 10)
 
-        assertEquals("ProductionYear,OriginalTitle", requests.single().queryParameter("Fields"))
+        assertEquals(
+            "ProductionYear,OriginalTitle,RecursiveItemCount,Status",
+            requests.single().queryParameter("Fields"),
+        )
         val item = (result as ServerResult.Success).value.single()
         assertEquals(MediaType.MOVIE, item.type)
         assertEquals(2019, item.productionYear)
@@ -179,7 +182,7 @@ class EmbyLibraryTest {
     }
 
     @Test
-    fun `列表视图另外要简介、评分和集数，海报墙不要`() = runBlocking {
+    fun `列表视图另外要简介和评分，海报墙不要`() = runBlocking {
         for (details in listOf(false, true)) {
             service.browse(
                 session,
@@ -195,8 +198,8 @@ class EmbyLibraryTest {
 
         assertEquals(
             listOf(
-                "ProductionYear,OriginalTitle",
-                "ProductionYear,OriginalTitle,Overview,CommunityRating,RecursiveItemCount",
+                "ProductionYear,OriginalTitle,RecursiveItemCount,Status",
+                "ProductionYear,OriginalTitle,RecursiveItemCount,Status,Overview,CommunityRating",
             ),
             requests.map { it.queryParameter("Fields") },
         )

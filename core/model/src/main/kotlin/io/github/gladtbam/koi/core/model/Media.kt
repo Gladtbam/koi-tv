@@ -76,8 +76,10 @@ data class MediaItem(
     val inParts: Boolean = false,
     /** 观众评分，0 到 10。 */
     val communityRating: Float? = null,
-    /** 剧集一共有多少集，只有列表视图会请求。 */
+    /** 剧集一共有多少集，特别篇也算；服务器没给时为 null。 */
     val episodeCount: Int? = null,
+    /** 剧集还在连载。 */
+    val continuing: Boolean = false,
     /** 简介。列表请求一般不带，只有单集列表和列表视图会带上。 */
     val overview: String? = null,
     /** 播放进度，0 到 1；没开始看时为 null。 */

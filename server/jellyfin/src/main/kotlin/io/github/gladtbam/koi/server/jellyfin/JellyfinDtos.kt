@@ -40,6 +40,8 @@ internal data class CardItemDto(
     @SerialName("CommunityRating") val communityRating: Float? = null,
     /** 剧集里一共有几集，请求里要带 fields=RecursiveItemCount 才有。 */
     @SerialName("RecursiveItemCount") val recursiveItemCount: Int? = null,
+    /** 剧集是连载中还是完结了。 */
+    @SerialName("Status") val status: String? = null,
     @SerialName("SeriesId") val seriesId: UUID? = null,
     @SerialName("SeriesName") val seriesName: String? = null,
     @SerialName("SeasonId") val seasonId: UUID? = null,

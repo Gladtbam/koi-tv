@@ -18,7 +18,8 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 
 /**
- * 媒体库列表视图里的一行：左边是海报（[landscape] 时是横版图片），右边是片名，年份、评分、集数或片长、看了多少，和两行简介。
+ * 媒体库列表视图里的一行：左边是海报（[landscape] 时是横版图片），右边是片名，年份、是不是连载中、评分、集数或片长、看了多少，
+ * 和两行简介。
  * [onLongClick] 在按住确认键时调用，用来打开卡片菜单。
  */
 @Composable
@@ -32,6 +33,7 @@ fun MediaRow(
     val facts = joinWithDot(
         listOfNotNull(
             item.cardSubtitle(includeEpisodeName = true),
+            if (item.continuing) stringResource(R.string.ui_series_continuing) else null,
             item.communityRating?.let { stringResource(R.string.ui_rating, it) },
             item.episodeCount?.let { pluralStringResource(R.plurals.ui_episode_count, it, it) },
             // 剧集的片长是一集的，和集数放在一起容易误会

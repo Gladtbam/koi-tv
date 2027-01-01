@@ -77,7 +77,7 @@ fun PosterCard(
         fillWidth = fillWidth,
         title = workTitle(item),
         subtitle = item.runTimeMillis?.takeIf { showRuntime }?.let { durationText(it) }
-            ?: item.cardSubtitle(includeEpisodeName = false),
+            ?: item.cardSubtitle(includeEpisodeName = false, episodesSoFar = true),
         state = spokenList(
             if (isNew) stringResource(R.string.ui_spoken_new) else null,
             item.unplayedCount?.takeIf {
@@ -365,11 +365,18 @@ internal fun progressText(item: MediaItem): String? =
 
 /** 卡片副标题：单集显示季和集（横版卡片再加集名），季显示第几季，其他显示年份，设置里选了时再加原名。 */
 @Composable
-internal fun MediaItem.cardSubtitle(includeEpisodeName: Boolean): String? {
+internal fun MediaItem.cardSubtitle(includeEpisodeName: Boolean, episodesSoFar: Boolean = false): String? {
     // 最近添加里，一季一次加了几集时列的是这一季。标题写剧名，见 [workTitle]
     if (type == MediaType.SEASON && seriesName != null) return name
     if (type != MediaType.EPISODE) {
-        return joinWithDot(listOfNotNull(productionYear?.toString(), addedOriginalTitle(this))).ifEmpty { null }
+        val soFar = episodeCount?.takeIf { episodesSoFar && continuing }
+        return joinWithDot(
+            listOfNotNull(
+                // 一行放不下两样。连载中的剧更想知道出到第几集了
+                soFar?.let { pluralStringResource(R.plurals.ui_episodes_so_far, it, it) } ?: productionYear?.toString(),
+                addedOriginalTitle(this),
+            ),
+        ).ifEmpty { null }
     }
     val code = episodeCode(this)
     return when {

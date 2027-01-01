@@ -34,6 +34,7 @@ import io.github.gladtbam.koi.server.common.CardImage
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import io.github.gladtbam.koi.server.common.backdropOf
 import io.github.gladtbam.koi.server.common.imageUrl
+import io.github.gladtbam.koi.server.common.isContinuing
 import io.github.gladtbam.koi.server.common.mediaItem
 import io.github.gladtbam.koi.server.common.normalizedChapters
 import io.github.gladtbam.koi.server.common.trackLanguage
@@ -83,6 +84,7 @@ internal fun CardItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
     partCount = partCount,
     communityRating = communityRating,
     recursiveItemCount = recursiveItemCount,
+    status = status,
     overview = overview,
     playbackPositionTicks = userData?.playbackPositionTicks,
     playedPercentage = userData?.playedPercentage,
@@ -132,7 +134,7 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCar
     // 和人物的生卒日期一样按日历日期取，不受本机时区影响
     premiereDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
     endYear = endDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate()?.year,
-    continuing = status.equals("Continuing", ignoreCase = true),
+    continuing = isContinuing(status),
     backdrop = backdropOf { card.cardImage(baseUrl, it) },
     // 没有文件的单集也给一个空壳版本，放不了
     versions = mediaSources.orEmpty().filter {

@@ -43,6 +43,7 @@ fun mediaItem(
     partCount: Int?,
     communityRating: Float?,
     recursiveItemCount: Int?,
+    status: String?,
     overview: String?,
     playbackPositionTicks: Long?,
     playedPercentage: Double?,
@@ -77,6 +78,7 @@ fun mediaItem(
         inParts = (partCount ?: 1) > 1,
         communityRating = communityRating?.takeIf { it > 0 },
         episodeCount = recursiveItemCount?.takeIf { type == MediaType.SERIES && it > 0 },
+        continuing = type == MediaType.SERIES && isContinuing(status),
         overview = overview?.takeIf { it.isNotBlank() },
         progress = playedPercentage?.takeIf { position > 0 }?.let { (it / 100).toFloat().coerceIn(0f, 1f) },
         resumePositionMillis = (position / TICKS_PER_MILLISECOND).takeIf { it > 0 },
@@ -122,3 +124,6 @@ fun imageUrl(baseUrl: String, itemId: String, type: String, tag: String, index: 
 }
 
 fun urlEncode(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+/** 服务器给的剧集状态 [status] 是不是还在连载。 */
+fun isContinuing(status: String?): Boolean = status.equals("Continuing", ignoreCase = true)

@@ -2,13 +2,13 @@ libraries
 GET /UserViews includeHidden=false&userId=00000000-0000-0000-0000-000000000099
 
 resumeItems
-GET /UserItems/Resume enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&excludeActiveSessions=false&fields=OriginalTitle&imageTypeLimit=1&limit=12&mediaTypes=Video&userId=00000000-0000-0000-0000-000000000099
+GET /UserItems/Resume enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&excludeActiveSessions=false&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=12&mediaTypes=Video&userId=00000000-0000-0000-0000-000000000099
 
 nextUp
-GET /Shows/NextUp enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableResumable=false&enableRewatching=false&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&limit=12&userId=00000000-0000-0000-0000-000000000099
+GET /Shows/NextUp enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableResumable=false&enableRewatching=false&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=12&userId=00000000-0000-0000-0000-000000000099
 
 favorites
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&filters=IsFavorite&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&limit=24&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&filters=IsFavorite&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&limit=24&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 
 suggestions
 GET /Items/Suggestions enableTotalRecordCount=false&limit=20&type=Movie&type=Series&userId=00000000-0000-0000-0000-000000000099
@@ -20,46 +20,46 @@ randomBackdrops 一个媒体库
 GET /Items enableImageTypes=Backdrop&enableImageTypes=Logo&enableImages=true&enableTotalRecordCount=false&enableUserData=false&imageTypeLimit=1&imageTypes=Backdrop&includeItemTypes=Movie&includeItemTypes=Series&limit=20&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=Random&userId=00000000-0000-0000-0000-000000000099
 
 browse 剧集 NAME
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
 browse 剧集 DATE_ADDED
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=DateLastContentAdded&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=DateLastContentAdded&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
 browse 剧集 YEAR
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=ProductionYear&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=ProductionYear&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
 browse 剧集 RATING
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=CommunityRating&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=CommunityRating&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
 browse 剧集 LAST_PLAYED
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SeriesDatePlayed&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SeriesDatePlayed&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
 browse 剧集 RUNTIME
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=Runtime&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=Runtime&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
 browse 电影 全部筛选
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&filters=IsUnplayed&filters=IsFavorite&genreIds=00000000-0000-0000-0000-000000000002&genreIds=00000000-0000-0000-0000-000000000012&hasSubtitles=false&imageTypeLimit=1&includeItemTypes=Movie&is4K=true&limit=60&officialRatings=PG-13&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=DateCreated&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=0&studioIds=00000000-0000-0000-0000-000000000003&tags=%E7%99%BE%E5%90%88&userId=00000000-0000-0000-0000-000000000099&years=2019
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&filters=IsUnplayed&filters=IsFavorite&genreIds=00000000-0000-0000-0000-000000000002&genreIds=00000000-0000-0000-0000-000000000012&hasSubtitles=false&imageTypeLimit=1&includeItemTypes=Movie&is4K=true&limit=60&officialRatings=PG-13&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=DateCreated&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=0&studioIds=00000000-0000-0000-0000-000000000003&tags=%E7%99%BE%E5%90%88&userId=00000000-0000-0000-0000-000000000099&years=2019
 
 browse 剧集 连载中
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&hasSubtitles=true&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&seriesStatus=Continuing&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&hasSubtitles=true&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&seriesStatus=Continuing&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 剧集 首播季度
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Series&limit=60&maxPremiereDate=2025-03-21T23%3A59%3A59Z&minPremiereDate=2024-12-22T00%3A00%3A00Z&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&maxPremiereDate=2025-03-21T23%3A59%3A59Z&minPremiereDate=2024-12-22T00%3A00%3A00Z&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 列表视图
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=Overview&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
 browse 所有作品
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&limit=60&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&limit=60&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 收藏
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&filters=IsFavorite&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&limit=60&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&filters=IsFavorite&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&limit=60&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 文件夹
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 合集
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=BoxSet&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=BoxSet&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browseNames 电影 全部筛选
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&filters=IsUnplayed&filters=IsFavorite&genreIds=00000000-0000-0000-0000-000000000002&genreIds=00000000-0000-0000-0000-000000000012&hasSubtitles=false&includeItemTypes=Movie&is4K=true&officialRatings=PG-13&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&studioIds=00000000-0000-0000-0000-000000000003&tags=%E7%99%BE%E5%90%88&userId=00000000-0000-0000-0000-000000000099&years=2019
@@ -76,16 +76,16 @@ facetCounts
 GET /Items collapseBoxSetItems=false&enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=Genres&fields=Studios&includeItemTypes=Series&limit=1000&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 upcomingEpisodes
-GET /Shows/Upcoming enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&limit=100&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
+GET /Shows/Upcoming enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=100&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
 
 watchHistory
-GET /Items collapseBoxSetItems=false&enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&limit=50&recursive=true&sortBy=DatePlayed&sortOrder=Descending&startIndex=50&userId=00000000-0000-0000-0000-000000000099
+GET /Items collapseBoxSetItems=false&enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&limit=50&recursive=true&sortBy=DatePlayed&sortOrder=Descending&startIndex=50&userId=00000000-0000-0000-0000-000000000099
 
 recentlyAdded
 GET /Items collapseBoxSetItems=false&enableImages=false&enableTotalRecordCount=false&enableUserData=true&fields=DateCreated&filters=IsUnplayed&includeItemTypes=Movie&includeItemTypes=Episode&includeItemTypes=Video&isMissing=false&limit=200&recursive=true&sortBy=DateCreated&sortOrder=Descending&userId=00000000-0000-0000-0000-000000000099
 
 latestItems
-GET /Items/Latest enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&groupItems=true&imageTypeLimit=1&limit=16&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
+GET /Items/Latest enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&groupItems=true&imageTypeLimit=1&limit=16&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
 
 itemDetail
 GET /Items/00000000-0000-0000-0000-000000000004 userId=00000000-0000-0000-0000-000000000099
@@ -103,30 +103,30 @@ GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&
 GET /Shows/00000000-0000-0000-0000-000000000004/Seasons enableImages=false&enableUserData=false&isMissing=false&userId=00000000-0000-0000-0000-000000000099
 
 nextEpisode
-GET /Shows/00000000-0000-0000-0000-000000000004/Episodes enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&isMissing=false&limit=2&startItemId=00000000-0000-0000-0000-000000000006&userId=00000000-0000-0000-0000-000000000099
+GET /Shows/00000000-0000-0000-0000-000000000004/Episodes enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&isMissing=false&limit=2&startItemId=00000000-0000-0000-0000-000000000006&userId=00000000-0000-0000-0000-000000000099
 
 previousEpisode
 GET /Shows/00000000-0000-0000-0000-000000000004/Episodes enableImages=false&enableUserData=false&isMissing=false&userId=00000000-0000-0000-0000-000000000099
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&ids=00000000-0000-0000-0000-000000000007&imageTypeLimit=1&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&ids=00000000-0000-0000-0000-000000000007&imageTypeLimit=1&userId=00000000-0000-0000-0000-000000000099
 
 seriesNextUp
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Episode&limit=1&parentId=00000000-0000-0000-0000-000000000004&recursive=true&sortBy=DatePlayed&sortOrder=Descending&userId=00000000-0000-0000-0000-000000000099
-GET /Shows/NextUp enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableResumable=true&enableRewatching=false&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&limit=1&seriesId=00000000-0000-0000-0000-000000000004&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Episode&limit=1&parentId=00000000-0000-0000-0000-000000000004&recursive=true&sortBy=DatePlayed&sortOrder=Descending&userId=00000000-0000-0000-0000-000000000099
+GET /Shows/NextUp enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableResumable=true&enableRewatching=false&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=1&seriesId=00000000-0000-0000-0000-000000000004&userId=00000000-0000-0000-0000-000000000099
 
 search MOVIES
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Movie&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
 
 search SERIES
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Series&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Series&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
 
 search EPISODES
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Episode&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Episode&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
 
 search VIDEOS
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Video&includeItemTypes=MusicVideo&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Video&includeItemTypes=MusicVideo&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
 
 search COLLECTIONS
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=BoxSet&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=BoxSet&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
 
 searchPeople
 GET /Persons enableImageTypes=Primary&enableImages=true&enableUserData=false&imageTypeLimit=1&limit=20&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
@@ -135,22 +135,22 @@ searchNames
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&recursive=true&sortBy=SortName&userId=00000000-0000-0000-0000-000000000099
 
 itemsByIds
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&ids=00000000-0000-0000-0000-000000000006&ids=00000000-0000-0000-0000-000000000007&imageTypeLimit=1&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&ids=00000000-0000-0000-0000-000000000006&ids=00000000-0000-0000-0000-000000000007&imageTypeLimit=1&userId=00000000-0000-0000-0000-000000000099
 
 person
 GET /Items/00000000-0000-0000-0000-000000000009 userId=00000000-0000-0000-0000-000000000099
 
 personItems
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&limit=100&personIds=00000000-0000-0000-0000-000000000009&recursive=true&sortBy=ProductionYear&sortBy=PremiereDate&sortBy=SortName&sortOrder=Descending&sortOrder=Descending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&limit=100&personIds=00000000-0000-0000-0000-000000000009&recursive=true&sortBy=ProductionYear&sortBy=PremiereDate&sortBy=SortName&sortOrder=Descending&sortOrder=Descending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 
 collections
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=BoxSet&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&includeItemTypes=BoxSet&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 
 collectionItemIds
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&parentId=00000000-0000-0000-0000-000000000010&sortBy=ProductionYear&sortBy=PremiereDate&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 
 similarItems
-GET /Items/00000000-0000-0000-0000-000000000006/Similar fields=OriginalTitle&limit=16&userId=00000000-0000-0000-0000-000000000099
+GET /Items/00000000-0000-0000-0000-000000000006/Similar fields=OriginalTitle&fields=RecursiveItemCount&limit=16&userId=00000000-0000-0000-0000-000000000099
 
 extras
 GET /Items/00000000-0000-0000-0000-000000000006/LocalTrailers userId=00000000-0000-0000-0000-000000000099

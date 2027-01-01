@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.assertIsDisplayed
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -26,6 +28,31 @@ class CardTextTest {
         }
         screen.node("某部剧").assertIsDisplayed()
         screen.node("第 2 季").assertIsDisplayed()
+    }
+
+    @Test
+    fun 连载中的剧写有几集_完结的和不知道几集的写年份() {
+        val running = MediaItem(
+            id = "r",
+            type = MediaType.SERIES,
+            name = "连载的",
+            productionYear = 2024,
+            episodeCount = 12,
+            continuing = true,
+        )
+        var soFar = ""
+        screen.show {
+            soFar = pluralStringResource(R.plurals.ui_episodes_so_far, 12, 12)
+            Row {
+                PosterCard(running, onClick = {})
+                PosterCard(running.copy(id = "e", productionYear = 2019, continuing = false), onClick = {})
+                PosterCard(running.copy(id = "u", productionYear = 2021, episodeCount = null), onClick = {})
+            }
+        }
+        screen.node(soFar).assertIsDisplayed()
+        screen.node("2019").assertIsDisplayed()
+        screen.node("2021").assertIsDisplayed()
+        assertEquals(true, "12" in soFar)
     }
 
     @Test

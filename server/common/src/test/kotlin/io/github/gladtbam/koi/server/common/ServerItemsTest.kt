@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -19,13 +20,14 @@ class ServerItemsTest {
         lastNumber: Int? = null,
         rating: Float? = null,
         partCount: Int? = null,
+        status: String? = null,
     ): MediaItem = mediaItem(
         id = "id", type = type, name = "译名", originalTitle = originalTitle, seriesId = "series", seriesName = null,
         seasonId = "season",
         indexNumber = 3, indexNumberEnd = lastNumber, parentIndexNumber = 2, productionYear = null, runTimeTicks = null,
         partCount = partCount,
         communityRating = rating,
-        recursiveItemCount = 24, overview = " ",
+        recursiveItemCount = 24, status = status, overview = " ",
         playbackPositionTicks = positionTicks, playedPercentage = playedPercentage, played = null, favorite = null,
         unplayedItemCount = 5, screenshotPrimary = screenshotPrimary,
     ) { image -> ItemImage(image.name, blurHash = null).takeIf { image in images } }
@@ -56,6 +58,15 @@ class ServerItemsTest {
             listOf(movie.seasonNumber, movie.episodeNumber, movie.seasonId, movie.unplayedCount),
         )
         assertNull(movie.overview)
+    }
+
+    @Test
+    fun `连载中的剧集才标连载中`() {
+        assertEquals(
+            listOf(true, false, false),
+            listOf("Continuing", "Ended", null).map { item(MediaType.SERIES, status = it).continuing },
+        )
+        assertFalse(item(MediaType.SEASON, status = "Continuing").continuing)
     }
 
     @Test

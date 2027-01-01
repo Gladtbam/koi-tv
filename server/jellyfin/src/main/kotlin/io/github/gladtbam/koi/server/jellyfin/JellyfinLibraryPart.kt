@@ -24,12 +24,12 @@ internal abstract class JellyfinLibraryPart(private val clients: JellyfinClients
     }
 }
 
-/** 卡片的列表都带上：要观看记录和原名，图片只要卡片用得到的几种，各一张。另外要字段的是单集列表，用不到原名。 */
+/** 卡片的列表都带上：要观看记录、原名和剧集有几集，图片只要卡片用得到的几种，各一张。另外要字段的是单集列表，用不到这两个。 */
 internal val CARD_QUERY = mapOf(
     "enableUserData" to true,
     "enableImageTypes" to listOf(ImageType.PRIMARY, ImageType.THUMB, ImageType.BACKDROP),
     "imageTypeLimit" to 1,
-    "fields" to listOf(ItemFields.ORIGINAL_TITLE),
+    "fields" to listOf(ItemFields.ORIGINAL_TITLE, ItemFields.RECURSIVE_ITEM_COUNT),
 )
 
 /** 同上，给 /Items 这几个接口用。 */

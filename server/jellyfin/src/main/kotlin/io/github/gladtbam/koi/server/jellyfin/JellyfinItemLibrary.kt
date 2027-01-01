@@ -67,7 +67,10 @@ internal class JellyfinItemLibrary(clients: JellyfinClients) :
                 api.cards(
                     session,
                     "/Items/$itemId/Similar",
-                    mapOf("limit" to limit, "fields" to listOf(ItemFields.ORIGINAL_TITLE)),
+                    mapOf(
+                        "limit" to limit,
+                        "fields" to listOf(ItemFields.ORIGINAL_TITLE, ItemFields.RECURSIVE_ITEM_COUNT),
+                    ),
                 )
             ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }

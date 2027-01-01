@@ -15,6 +15,11 @@
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
+    <plurals name="ui_episodes_so_far">
+        <item quantity="one">%1$d episode so far</item>
+        <item quantity="other">%1$d episodes so far</item>
+    </plurals>
+    <string name="ui_series_continuing">Ongoing</string>
     <string name="ui_new">New</string>
     <string name="ui_not_played">Not watched</string>
     <string name="ui_episode_missing">Missing</string>

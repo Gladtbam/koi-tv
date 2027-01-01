@@ -40,6 +40,8 @@ In **Next up** and **Recently added** on the home page, movies and series added 
 
 Cards in **Continue watching** show how much is left, such as “25 min left”. If the server doesn't know the length, nothing is shown.
 
+Posters of series that are still running show the number of episodes so far, such as “12 episodes so far”, instead of the year. Specials are counted too. Ended series still show the year.
+
 ## Continue from another device
 
 When the same account is playing something on a phone, a computer or another TV, the top right corner of the home page shows the title, the name of the device and the current position. Press Up from the first row to move to it, then press OK. The TV continues from that position, and the other device stops. Up to two devices are shown.
