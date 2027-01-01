@@ -23,6 +23,12 @@
         <item quantity="other">%1$d left in the series</item>
     </plurals>
     <string name="detail_left_time">%1$s, about %2$s</string>
+    <string name="detail_ends_at">Ends at %1$s if you start now</string>
+    <string name="detail_ends_at_resumed">Ends at %1$s if you continue now</string>
+    <string name="detail_ends_at_episode">One episode now ends at %1$s</string>
+    <string name="detail_last_watched">Last watched on %1$s</string>
+    <string name="detail_last_watched_today">Last watched today</string>
+    <string name="detail_last_watched_yesterday">Last watched yesterday</string>
     <string name="detail_restart">Play from start</string>
     <string name="detail_play_unrecorded">Play without saving progress</string>
     <string name="detail_go_to_series">Go to show</string>

@@ -19,6 +19,12 @@
         <item quantity="other">整部影集還有 %1$d 集未看</item>
     </plurals>
     <string name="detail_left_time">%1$s，約 %2$s</string>
+    <string name="detail_ends_at">現在開始看，%1$s 結束</string>
+    <string name="detail_ends_at_resumed">現在接著看，%1$s 結束</string>
+    <string name="detail_ends_at_episode">現在看一集，%1$s 結束</string>
+    <string name="detail_last_watched">上次觀看：%1$s</string>
+    <string name="detail_last_watched_today">上次觀看：今天</string>
+    <string name="detail_last_watched_yesterday">上次觀看：昨天</string>
     <string name="detail_restart">從頭播放</string>
     <string name="detail_play_unrecorded">播放但不記錄</string>
     <string name="detail_go_to_series">前往影集</string>

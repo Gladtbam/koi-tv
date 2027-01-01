@@ -146,6 +146,10 @@ The details pages of movies and episodes also have **File details**. It lists th
 
 Below the year and rating, a series page shows how many episodes you haven't watched and roughly how long they take, for example **6 episodes left to watch, about 2 h 20 min**. For an episode you are partway through, only the remaining time counts. With several seasons, it is about the selected season and changes when you select another one. If other seasons have unwatched episodes too, the number left in the whole series follows. Specials listed within a season count toward that season. The separate specials season is not part of the number for the whole series.
 
+## When it ends and when you last watched it
+
+Below the rating, the details page of a movie or episode shows when it would end if you started now, for example **Ends at 10:41 PM if you start now**. For something you have started, only the remaining part counts. A series page shows the time for the episode on the main button. If you have watched the title before, the date is shown too. Times use the system's 12-hour or 24-hour format and update every minute. They are left out when the server doesn't know the length and for movies split into several files.
+
 ## Overview of each season
 
 When you move to a season, the overview above changes to the one for that season. When you move to an episode, it shows the one for that episode. If the server has no overview for the season, the one for the whole series is shown.

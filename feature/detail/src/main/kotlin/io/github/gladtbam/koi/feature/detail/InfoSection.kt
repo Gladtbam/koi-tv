@@ -52,7 +52,7 @@ internal fun InfoSection(
     /** 从下面移上来时焦点先到这个按钮，之后回到上次停留的按钮。 */
     buttonsEntry: FocusRequester,
     modifier: Modifier = Modifier,
-    /** 基本信息下面的一行，剧集写还剩多少没看。 */
+    /** 基本信息下面的一行：还剩多少没看，现在开始看几点结束，上次什么时候看的。 */
     progress: String? = null,
     overview: String? = detail.overview,
     /** 为 true 时简介固定占 [OVERVIEW_LINES] 行，换成别的简介时下面的内容不会跳动。 */

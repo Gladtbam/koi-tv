@@ -35,6 +35,7 @@ import io.github.gladtbam.koi.core.ui.FocusRestoringRow
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.episodeCode
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.seasonName
 
@@ -81,7 +82,12 @@ internal fun SeriesContent(
                     // 从季或单集那一排按上键回到“播放”，和电影页一样
                     buttonsEntry = if (target != null) playFocus else FocusRequester.Default,
                     actionFailed = actionFailed,
-                    progress = state.left?.let { episodesLeftText(it, namesSeason = state.shownSeasons.size > 1) },
+                    progress = joinWithDot(
+                        listOfNotNull(
+                            state.left?.let { episodesLeftText(it, namesSeason = state.shownSeasons.size > 1) },
+                            episodeEndText(target),
+                        ),
+                    ).ifEmpty { null },
                     overview = state.shownOverview(focusedEpisode, focusedSeason),
                     // 简介在剧集、季和单集之间换来换去，占的行数固定，下面的单集那一排不会上下跳
                     reserveOverviewLines = hasEpisodes || state.shownSeasons.size > 1,
