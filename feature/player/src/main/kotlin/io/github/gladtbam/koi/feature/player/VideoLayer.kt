@@ -57,8 +57,8 @@ import io.github.gladtbam.koi.player.engine.SubtitlePlacement
 internal data class VideoLook(
     /** SRT 等文字字幕的样式。 */
     val textStyle: TextSubtitleStyle = TextSubtitleStyle(),
-    /** 字幕调暗到百分之几。 */
-    val brightnessPercent: Int = SubtitleLook.DEFAULT_PERCENT,
+    /** 字幕的大小和亮度。 */
+    val subtitles: SubtitleLook = SubtitleLook(),
     val pictureSize: PictureSize = PictureSize.ORIGINAL,
     /** 上下有黑边时，对白放到下方的黑边里。 */
     val subtitlesInBlackBar: Boolean = false,
@@ -70,7 +70,7 @@ internal data class VideoLook(
 
 internal fun PlayerUiState.Ready.videoLook() = VideoLook(
     textStyle = textSubtitleStyle,
-    brightnessPercent = subtitleLook.brightnessPercent,
+    subtitles = subtitleLook,
     pictureSize = pictureSize,
     subtitlesInBlackBar = subtitlesInBlackBar,
 )
@@ -103,6 +103,8 @@ internal fun BoxScope.VideoLayer(
     val presentationState = rememberPresentationState(player)
     val cues by rememberCues(player)
     val secondaryCues by playback.secondarySubtitleCues.collectAsState()
+    val showsHdr by playback.diagnostics.showsHdr.collectAsState()
+    val brightness = look.subtitles.brightness(showsHdr)
     val libassLayouts = playback.libassSubtitleLayouts.collectAsState()
     // 没有 Media3 画的字幕时，libass 字幕挪来挪去和这里无关，不用跟着重组
     val libass by remember {
@@ -153,14 +155,14 @@ internal fun BoxScope.VideoLayer(
         views = views,
         typeface = typeface,
         textStyle = look.textStyle,
-        brightnessPercent = look.brightnessPercent,
+        brightnessPercent = brightness,
         metrics = metrics,
         modifier = Modifier.centered(alignTo = { layoutOn(it).fit }) { layoutOn(it).cueLayer },
     )
     FullFrameBitmapSubtitles(
         placed.fullFrame,
         views,
-        look.brightnessPercent,
+        brightness,
         Modifier.fillMaxSize().onSizeChanged { screenSize = it },
     )
 }

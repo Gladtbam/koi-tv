@@ -47,7 +47,7 @@ class SyncedSettingsCodecTest {
         playback = PlaybackSettings(
             secondarySubtitlePosition = SecondarySubtitlePosition.entries.last(),
             textSubtitleStyle = TextSubtitleStyle(size = TextSubtitleSize.LARGE),
-            subtitleLook = SubtitleLook(assSizePercent = 120, brightnessPercent = 70),
+            subtitleLook = SubtitleLook(assSizePercent = 120, brightnessPercent = 70, hdrBrightnessPercent = 50),
             remoteKeyBindings = mapOf(183 to "STOP", 184 to "SOMETHING_NEW"),
             remoteLongPressBindings = mapOf(23 to "NIGHT_MODE"),
             autoPlayNext = false,

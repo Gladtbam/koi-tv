@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import io.github.peerless2012.ass.media.AssHandler
+import kotlinx.coroutines.flow.StateFlow
 
 /** 播放信息浮层和诊断报告用的数据，见 [PlaybackDiagnostics.snapshot]。 */
 data class DiagnosticsSnapshot(
@@ -123,6 +124,7 @@ class PlaybackDiagnostics internal constructor(
     private val dolbyDigital: DolbyDigitalOutput,
     private val hdrConverter: HdrConverter,
     private val displayHdr: DisplayHdr,
+    hdrPicture: HdrPicture,
     /** 正在用几个连接读视频。 */
     private val connections: () -> Int,
     private val storedMillis: () -> Long,
@@ -131,6 +133,9 @@ class PlaybackDiagnostics internal constructor(
     /** 播放器当前的轨道，去掉了第二条字幕，见 [KoiTrackSelector.withoutSecondary]。 */
     private val currentTracks: () -> Tracks,
 ) {
+    /** 画面正按 HDR 显示，见 [HdrPicture]。字幕的亮度按它用不同的值。 */
+    val showsHdr: StateFlow<Boolean> = hdrPicture.shown
+
     private var videoDecoder: String? = null
     private var audioDecoder: String? = null
     private var audioOutput: AudioSink.AudioTrackConfig? = null
@@ -197,20 +202,14 @@ class PlaybackDiagnostics internal constructor(
 
     private fun video(format: Format): VideoDiagnostics {
         val counters = player.videoDecoderCounters?.apply { ensureUpdated() }
-        val color = format.colorInfo
-        val hdr = when {
-            format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"
-            color?.colorTransfer == C.COLOR_TRANSFER_ST2084 -> "HDR10"
-            color?.colorTransfer == C.COLOR_TRANSFER_HLG -> "HLG"
-            else -> null
-        }
+        val hdr = format.hdrName()
         val decoder = videoDecoder?.let { DecoderInfo(it, MediaLabels.decoderKind(it)) }
         return VideoDiagnostics(
             codec = MediaLabels.codec(format.sampleMimeType, format.codecs),
             width = format.width,
             height = format.height,
             frameRate = format.frameRate.takeIf { it > 0 },
-            bitDepth = color?.lumaBitdepth?.takeIf { it > 0 },
+            bitDepth = format.colorInfo?.lumaBitdepth?.takeIf { it > 0 },
             hdr = hdr,
             hdrConversion = hdr?.let { hdrConverter.status(format, decoder) },
             decoder = decoder,

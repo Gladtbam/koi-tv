@@ -23,6 +23,8 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 @Composable
 internal fun SubtitlePanel(
     state: PlayerUiState.Ready,
+    /** 画面正按 HDR 显示：亮度调的是 HDR 的那一份。 */
+    showsHdr: Boolean,
     onSelectSubtitle: (Int?) -> Unit,
     onSelectSecondarySubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: ((Long) -> Long) -> Unit,
@@ -63,7 +65,9 @@ internal fun SubtitlePanel(
             if (styled) {
                 item(key = "subtitle-size") { SubtitleSizeItem(state.subtitleLook, onSubtitleLookChange) }
             }
-            item(key = "subtitle-brightness") { SubtitleBrightnessItem(state.subtitleLook, onSubtitleLookChange) }
+            item(key = "subtitle-brightness") {
+                SubtitleBrightnessItem(state.subtitleLook, showsHdr, onSubtitleLookChange)
+            }
         }
         item(key = "subtitle-off") {
             val selected = state.selectedSubtitle == null
@@ -165,20 +169,29 @@ private fun SubtitleSizeItem(look: SubtitleLook, onChange: ((SubtitleLook) -> Su
     onReset = { onChange { it.copy(assSizePercent = SubtitleLook.DEFAULT_PERCENT) } },
 )
 
+/** 字幕的亮度，HDR 画面（[hdr]）和普通画面分开记。 */
 @Composable
-private fun SubtitleBrightnessItem(look: SubtitleLook, onChange: ((SubtitleLook) -> SubtitleLook) -> Unit) = AdjustItem(
-    title = stringResource(R.string.player_subtitle_brightness),
-    hint = stringResource(
-        if (look.brightnessPercent == SubtitleLook.DEFAULT_PERCENT) {
-            R.string.player_subtitle_brightness_hint
-        } else {
-            R.string.player_subtitle_brightness_hint_reset
-        },
-    ),
-    value = stringResource(R.string.player_percent_value, look.brightnessPercent),
-    onAdjust = { direction, _ -> onChange { it.brightened(direction) } },
-    onReset = { onChange { it.copy(brightnessPercent = SubtitleLook.DEFAULT_PERCENT) } },
-)
+private fun SubtitleBrightnessItem(
+    look: SubtitleLook,
+    hdr: Boolean,
+    onChange: ((SubtitleLook) -> SubtitleLook) -> Unit,
+) {
+    val original = look.brightness(hdr) == SubtitleLook.DEFAULT_PERCENT
+    AdjustItem(
+        title = stringResource(R.string.player_subtitle_brightness),
+        hint = stringResource(
+            when {
+                hdr && original -> R.string.player_subtitle_brightness_hint_hdr
+                hdr -> R.string.player_subtitle_brightness_hint_hdr_reset
+                original -> R.string.player_subtitle_brightness_hint
+                else -> R.string.player_subtitle_brightness_hint_reset
+            },
+        ),
+        value = stringResource(R.string.player_percent_value, look.brightness(hdr)),
+        onAdjust = { direction, _ -> onChange { it.brightened(hdr, direction) } },
+        onReset = { onChange { it.withBrightness(hdr, SubtitleLook.DEFAULT_PERCENT) } },
+    )
+}
 
 /** 校正越播越偏的字幕：在前后两处各调准一次，每次调准后按这一行；校正过以后按它取消。 */
 @Composable

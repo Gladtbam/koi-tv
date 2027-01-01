@@ -147,6 +147,9 @@ internal class HdrConverter(private val support: ToneMappingSupport, private val
     @Volatile
     private var converting: ToneMappingQuery? = null
 
+    /** 正在用的解码器把画面转成了 SDR。 */
+    val active: Boolean get() = converting != null
+
     fun wrap(factory: MediaCodecAdapter.Factory) = MediaCodecAdapter.Factory { configuration ->
         val mimeType = configuration.codecInfo.codecMimeType
         if (MimeTypes.isVideo(mimeType)) {

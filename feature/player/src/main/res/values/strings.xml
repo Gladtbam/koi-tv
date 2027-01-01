@@ -38,6 +38,8 @@
     <string name="player_subtitle_brightness">Subtitle brightness</string>
     <string name="player_subtitle_brightness_hint">Left for dimmer, right for brighter</string>
     <string name="player_subtitle_brightness_hint_reset">Left for dimmer, right for brighter, OK to reset</string>
+    <string name="player_subtitle_brightness_hint_hdr">For HDR videos only, left for dimmer, right for brighter</string>
+    <string name="player_subtitle_brightness_hint_hdr_reset">For HDR videos only, OK to reset</string>
     <string name="player_percent_value">%1$d%%</string>
     <string name="player_key_subtitle">Subtitles: %1$s</string>
     <string name="player_key_audio">Audio: %1$s</string>

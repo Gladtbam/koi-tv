@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.data.lan.LanPageState
@@ -57,6 +58,7 @@ internal fun BoxScope.PlayerPanels(
     when (overlays.panel) {
         SidePanel.Subtitles -> SubtitlePanel(
             state = state,
+            showsHdr = diagnostics.showsHdr.collectAsStateWithLifecycle().value,
             onSelectSubtitle = actions::selectSubtitle,
             onSelectSecondarySubtitle = actions.subtitles::selectSecondary,
             onSubtitleDelayChange = actions.subtitles::updateDelay,

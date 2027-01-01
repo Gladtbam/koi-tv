@@ -2,7 +2,7 @@ package io.github.gladtbam.koi.core.model
 
 import kotlinx.serialization.Serializable
 
-/** 播放时在字幕面板里调的字幕大小和亮度，都是百分比。跟着电视和坐的距离走，对所有视频都用同一个值。 */
+/** 播放时在字幕面板里调的字幕大小和亮度，都是百分比。跟着电视和坐的距离走，不按剧分开记。 */
 @Serializable
 data class SubtitleLook(
     /**
@@ -10,18 +10,28 @@ data class SubtitleLook(
      * SRT 等文字字幕的大小在 [TextSubtitleStyle] 里设。
      */
     val assSizePercent: Int = DEFAULT_PERCENT,
-    /** 所有字幕的亮度。HDR 画面里白字比平时亮得多，可以调暗。 */
+    /** 画面不是 HDR 时，所有字幕的亮度。 */
     val brightnessPercent: Int = DEFAULT_PERCENT,
+    /** 画面是 HDR 时，所有字幕的亮度：同样的白字比平时亮得多。没有另外调过时（包括以前存的）和平时的一样。 */
+    val hdrBrightnessPercent: Int = brightnessPercent,
 ) {
     fun resized(steps: Int): SubtitleLook = copy(assSizePercent = assSizePercent + steps * STEP_PERCENT).coerced()
 
-    fun brightened(steps: Int): SubtitleLook =
-        copy(brightnessPercent = brightnessPercent + steps * STEP_PERCENT).coerced()
+    /** 画面是（[hdr]）或不是 HDR 时的亮度。 */
+    fun brightness(hdr: Boolean): Int = if (hdr) hdrBrightnessPercent else brightnessPercent
+
+    /** 只改 [hdr] 说的那一种画面的亮度，另一种不动。 */
+    fun withBrightness(hdr: Boolean, percent: Int): SubtitleLook =
+        if (hdr) copy(hdrBrightnessPercent = percent) else copy(brightnessPercent = percent)
+
+    fun brightened(hdr: Boolean, steps: Int): SubtitleLook =
+        withBrightness(hdr, brightness(hdr) + steps * STEP_PERCENT).coerced()
 
     /** 限制在能调的范围里，导入别处来的设置时用。 */
     fun coerced(): SubtitleLook = SubtitleLook(
         assSizePercent = assSizePercent.coerceIn(MIN_SIZE_PERCENT, MAX_SIZE_PERCENT),
         brightnessPercent = brightnessPercent.coerceIn(MIN_BRIGHTNESS_PERCENT, DEFAULT_PERCENT),
+        hdrBrightnessPercent = hdrBrightnessPercent.coerceIn(MIN_BRIGHTNESS_PERCENT, DEFAULT_PERCENT),
     )
 
     companion object {

@@ -14,7 +14,6 @@ import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StereoSide
-import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.peerless2012.ass.media.AssHandler
 import java.io.File
@@ -86,9 +85,14 @@ class KoiPlayback internal constructor(
         player.addListener(AudioTrackChanges(audioEffects::relevel))
     }
 
+    private val hdrPicture = HdrPicture(hdrConverter::active).also(player::addAnalyticsListener)
+
+    /** 字幕的大小和亮度，对 libass 画的两条字幕都生效，暂停时也会重画。 */
+    private val subtitleLook = AssSubtitleLook(hdrPicture, secondary)
+
     /** 解码器、音频输出、丢帧、字幕渲染和替代字体，播放信息里显示。 */
     val diagnostics = PlaybackDiagnostics(
-        player, assHandler, overlayStats, fontLog, deviceTier, dolbyDigital, hdrConverter, displayHdr,
+        player, assHandler, overlayStats, fontLog, deviceTier, dolbyDigital, hdrConverter, displayHdr, hdrPicture,
         connections = { parallelLoading?.connections ?: 1 },
         storedMillis = { storedMillis },
         leveledDb = { audioEffects.leveledDb },
@@ -152,17 +156,6 @@ class KoiPlayback internal constructor(
         get() = secondary.pictureCrop
         set(value) = secondary.setPictureCrop(value)
 
-    /**
-     * 字幕的大小和亮度，对 libass 画的两条字幕都生效；界面画的字幕（SRT、PGS 等）由界面自己调暗。
-     * 在主线程上设置，马上生效，暂停时也会重画。
-     */
-    var subtitleLook: SubtitleLook = SubtitleLook()
-        private set(value) {
-            if (value == field) return
-            field = value
-            secondary.setLook(value.assSizePercent / 100f, value.brightnessPercent / 100f)
-        }
-
     /** 停下来缓冲时到了哪一步，见 [BufferingState]；没在缓冲时为 null。在主线程上读。 */
     fun buffering(): BufferingState? =
         if (player.playbackState == Player.STATE_BUFFERING) bufferingMeter.state() else null
@@ -172,7 +165,7 @@ class KoiPlayback internal constructor(
         volumeLeveling = adjustments.volumeLeveling
         nightMode = adjustments.nightMode
         dialogueBoost = adjustments.dialogueBoost
-        subtitleLook = adjustments.subtitleLook
+        subtitleLook.look = adjustments.subtitleLook
         setAudioDelays(adjustments.audioDelays)
     }
 

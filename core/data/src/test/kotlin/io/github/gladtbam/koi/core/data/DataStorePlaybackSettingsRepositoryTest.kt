@@ -74,20 +74,36 @@ class DataStorePlaybackSettingsRepositoryTest {
     }
 
     @Test
+    fun oldSubtitleBrightnessIsUsedForHdrToo() {
+        val old = StoredJson.decodeFromString<SubtitleLook>("""{"assSizePercent":120,"brightnessPercent":70}""")
+        assertEquals(SubtitleLook(assSizePercent = 120, brightnessPercent = 70, hdrBrightnessPercent = 70), old)
+
+        // 改了普通画面的，HDR 的还是原来的，存了再读也一样
+        val changed = old.brightened(hdr = false, steps = 3)
+        assertEquals(70, changed.hdrBrightnessPercent)
+        assertEquals(changed, StoredJson.decodeFromString<SubtitleLook>(StoredJson.encodeToString(changed)))
+    }
+
+    @Test
     fun subtitleLookStaysInRangeAndIsSaved() = runTest {
         val first = Job()
         val repository = repository(CoroutineScope(coroutineContext + first))
         assertEquals(SubtitleLook(100, 100), repository.settings.first().subtitleLook)
         // 按住方向键：到头就停
-        repeat(15) { repository.update { it.copy(subtitleLook = it.subtitleLook.resized(1).brightened(1)) } }
+        repeat(15) {
+            repository.update { it.copy(subtitleLook = it.subtitleLook.resized(1).brightened(hdr = false, 1)) }
+        }
         assertEquals(SubtitleLook(200, 100), repository.settings.first().subtitleLook)
-        repeat(20) { repository.update { it.copy(subtitleLook = it.subtitleLook.resized(-1).brightened(-1)) } }
-        repository.update { it.copy(subtitleLook = it.subtitleLook.brightened(2)) }
+        repeat(20) {
+            repository.update { it.copy(subtitleLook = it.subtitleLook.resized(-1).brightened(hdr = false, -1)) }
+        }
+        repository.update { it.copy(subtitleLook = it.subtitleLook.brightened(hdr = false, 2)) }
+        repository.update { it.copy(subtitleLook = it.subtitleLook.brightened(hdr = true, -5)) }
         first.cancelAndJoin()
 
         val second = Job()
         assertEquals(
-            SubtitleLook(50, 40),
+            SubtitleLook(50, 40, 50),
             repository(CoroutineScope(coroutineContext + second)).settings.first().subtitleLook,
         )
         second.cancelAndJoin()

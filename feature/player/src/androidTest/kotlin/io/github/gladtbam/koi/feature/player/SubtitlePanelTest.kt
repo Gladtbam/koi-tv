@@ -19,6 +19,7 @@ class SubtitlePanelTest {
     val screen = KoiScreen()
 
     private val pressed = mutableListOf<String>()
+    private var showsHdr by mutableStateOf(false)
     private var state by mutableStateOf(
         PlayerUiState.Ready(
             item = MediaItem(id = "e1", type = MediaType.EPISODE, name = "第一集"),
@@ -46,6 +47,7 @@ class SubtitlePanelTest {
     private fun show() = screen.show {
         SubtitlePanel(
             state = state,
+            showsHdr = showsHdr,
             onSelectSubtitle = {
                 pressed += "字幕 $it"
                 state = state.copy(selectedSubtitle = it)
@@ -96,6 +98,23 @@ class SubtitlePanelTest {
         assertEquals(100, state.subtitleTiming.delayMillis)
         screen.press(ok)
         assertEquals(0, state.subtitleTiming.delayMillis)
+    }
+
+    @Test
+    fun HDR_画面调的是自己的亮度() {
+        showsHdr = true
+        show()
+        up(2)
+        screen.press(left, left)
+        screen.assertFocused(string(R.string.player_subtitle_brightness_hint_hdr_reset))
+        assertEquals(80, state.subtitleLook.hdrBrightnessPercent)
+        assertEquals(100, state.subtitleLook.brightnessPercent)
+
+        showsHdr = false
+        screen.compose.waitForIdle()
+        screen.press(left)
+        assertEquals(80, state.subtitleLook.hdrBrightnessPercent)
+        assertEquals(90, state.subtitleLook.brightnessPercent)
     }
 
     @Test

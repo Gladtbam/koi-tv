@@ -100,7 +100,7 @@ internal fun CastPlayerScreen(viewModel: CastViewModel, onExit: () -> Unit) {
                         .firstOrNull { it.track.index == state.selectedSubtitle }?.track?.cjkVariant(),
                     look = VideoLook(
                         textStyle = settings.textSubtitleStyle,
-                        brightnessPercent = settings.subtitleLook.brightnessPercent,
+                        subtitles = settings.subtitleLook,
                         subtitlesInBlackBar = settings.subtitlesInBlackBar,
                     ),
                     controlsTop = controlsTop,

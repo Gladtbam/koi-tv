@@ -38,6 +38,8 @@
     <string name="player_subtitle_brightness">字幕亮度</string>
     <string name="player_subtitle_brightness_hint">左鍵調暗，右鍵調亮</string>
     <string name="player_subtitle_brightness_hint_reset">左鍵調暗，右鍵調亮，確定鍵恢復</string>
+    <string name="player_subtitle_brightness_hint_hdr">只用於 HDR 影片，左鍵調暗，右鍵調亮</string>
+    <string name="player_subtitle_brightness_hint_hdr_reset">只用於 HDR 影片，按確定鍵恢復</string>
     <string name="player_percent_value">%1$d%%</string>
     <string name="player_key_subtitle">字幕：%1$s</string>
     <string name="player_key_audio">音軌：%1$s</string>

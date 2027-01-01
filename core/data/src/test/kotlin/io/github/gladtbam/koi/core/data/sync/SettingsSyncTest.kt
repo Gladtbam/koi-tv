@@ -356,12 +356,13 @@ class SettingsSyncTest {
         val requests = server.requests.size
         tv.comeBack()
         assertEquals(requests, server.requests.size)
-        tv.change { it.copy(subtitleLook = it.subtitleLook.brightened(-3)) }
+        tv.change { it.copy(subtitleLook = it.subtitleLook.brightened(hdr = true, -3)) }
         uploaded()
         confirmed()
         assertTrue(tv.settings.pauseInfo)
         other.comeBack()
-        assertEquals(70, other.settings.subtitleLook.brightnessPercent)
+        assertEquals(70, other.settings.subtitleLook.hdrBrightnessPercent)
+        assertEquals(100, other.settings.subtitleLook.brightnessPercent)
         assertFalse(other.settings.pauseInfo)
 
         tv.playing.value = false

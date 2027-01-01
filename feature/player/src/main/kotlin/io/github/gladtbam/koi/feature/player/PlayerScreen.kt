@@ -203,7 +203,7 @@ private fun PlaybackContent(
             root = root,
             views = videoViews,
             videoWidth = { player.videoSize.width },
-            brightnessPercent = { currentState.subtitleLook.brightnessPercent },
+            brightnessPercent = { currentState.subtitleLook.brightness(playback.diagnostics.showsHdr.value) },
         )
     }
     val keys = remember {
