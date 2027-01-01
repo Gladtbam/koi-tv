@@ -1,12 +1,10 @@
 package io.github.gladtbam.koi.core.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,18 +21,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaType
-import kotlin.math.roundToInt
 
 /*
  * 卡片尺寸按 1080p 电视（约 960dp 宽）设计：一行大约露出 6 张海报或 4 张横版卡片。
@@ -72,13 +66,23 @@ fun PosterCard(
     spokenNote: String? = note,
     /** 连载中的剧写出到第几集了，不写年份。 */
     episodesSoFar: Boolean = true,
+    /** 年份旁边写评分；为 false 时看设置。 */
+    alwaysRating: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
     val title = workTitle(item)
-    val subtitle = note ?: item.cardSubtitle(includeEpisodeName = false, episodesSoFar = episodesSoFar)
+    val rating = alwaysRating || LocalInterfaceEffects.current.posterRatings
+    val subtitle =
+        note ?: item.cardSubtitle(includeEpisodeName = false, episodesSoFar = episodesSoFar, rating = rating)
     val unplayed = item.unplayedCount?.takeIf { it > 0 }
     val new = if (isNew) stringResource(R.string.ui_spoken_new) else null
-    val state = unplayed?.let { pluralStringResource(R.plurals.ui_spoken_unplayed, it, it) } ?: progressText(item)
+    // 一部分没看完的剧可能也标着看过：以还剩几集为准
+    val played = item.played && unplayed == null
+    val state = when {
+        unplayed != null -> pluralStringResource(R.plurals.ui_spoken_unplayed, unplayed, unplayed)
+        played -> stringResource(R.string.ui_played)
+        else -> progressText(item)
+    }
     CardWithCaption(
         width = PosterWidth,
         height = PosterHeight,
@@ -93,6 +97,7 @@ fun PosterCard(
         MediaImage(image = item.poster, fallbackText = title)
         if (isNew) NewBadge()
         unplayed?.let { Badge(it.toString(), Modifier.align(Alignment.TopEnd).padding(6.dp)) }
+        if (played) PlayedBadge()
         item.progress?.let { WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
     }
 }
@@ -159,9 +164,7 @@ fun EpisodeCard(
         onLongClick = onLongClick,
     ) {
         MediaImage(image = item.thumb, fallbackText = item.name)
-        if (item.played) {
-            Badge(text = stringResource(R.string.ui_played), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
-        }
+        if (item.played) PlayedBadge()
         item.progress?.let { WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
     }
 }
@@ -291,97 +294,5 @@ private fun CardWithCaption(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-/** 服务器图片；加载出来之前显示模糊预览，没有图片时显示标题文字。 */
-@Composable
-internal fun MediaImage(image: ItemImage?, fallbackText: String, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (image == null) {
-            Text(
-                text = fallbackText,
-                modifier = Modifier.padding(8.dp),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-        } else {
-            NetworkImage(image, Modifier.fillMaxSize())
-        }
-    }
-}
-
-/** 看到哪儿的细进度条，贴在卡片或图片底边。不在图片上时，[track] 用 progressTrack。 */
-@Composable
-fun WatchProgressBar(
-    progress: Float,
-    modifier: Modifier = Modifier,
-    track: Color = KoiTheme.colors.imageProgressTrack,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(4.dp)
-            .background(track),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(progress)
-                .background(KoiTheme.colors.progressPlayed),
-        )
-    }
-}
-
-@Composable
-private fun BoxScope.NewBadge() {
-    Badge(text = stringResource(R.string.ui_new), modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
-}
-
-@Composable
-private fun Badge(
-    text: String,
-    modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
-    textColor: Color = MaterialTheme.colorScheme.onPrimary,
-) {
-    Text(
-        text = text,
-        modifier = modifier
-            .background(color, RoundedCornerShape(50))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-        style = MaterialTheme.typography.labelSmall,
-        color = textColor,
-    )
-}
-
-/** 看了一部分时念看到了哪里。 */
-@Composable
-internal fun progressText(item: MediaItem): String? =
-    item.progress?.let { stringResource(R.string.ui_spoken_progress, (it * 100).roundToInt()) }
-
-/** 卡片副标题：单集显示季和集（横版卡片再加集名），季显示第几季，其他显示年份，设置里选了时再加原名。 */
-@Composable
-internal fun MediaItem.cardSubtitle(includeEpisodeName: Boolean, episodesSoFar: Boolean = false): String? {
-    // 最近添加里，一季一次加了几集时列的是这一季。标题写剧名，见 [workTitle]
-    if (type == MediaType.SEASON && seriesName != null) return name
-    if (type != MediaType.EPISODE) {
-        val soFar = episodeCount?.takeIf { episodesSoFar && continuing }
-        return joinWithDot(
-            listOfNotNull(
-                // 一行放不下两样。连载中的剧更想知道出到第几集了
-                soFar?.let { pluralStringResource(R.plurals.ui_episodes_so_far, it, it) } ?: productionYear?.toString(),
-                addedOriginalTitle(this),
-            ),
-        ).ifEmpty { null }
-    }
-    val code = episodeCode(this)
-    return when {
-        !includeEpisodeName -> code
-        code == null -> name
-        else -> stringResource(R.string.ui_joined_with_dot, code, name)
     }
 }

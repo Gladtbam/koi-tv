@@ -31,6 +31,10 @@ In **Settings → Interface → Interface size** you can choose Small, Standard 
 
 In **Settings → Interface → Poster size** you choose how large the posters in libraries are: Small, Medium (default) or Large. With the Standard interface size, that is about 8, 6 or 5 per row. Small shows more at once, and large is easy to see from far away. All accounts share this setting.
 
+## Ratings under posters
+
+Turn on **Settings → Interface → Show ratings under posters** to see the rating from your server next to the year, such as “2024 · Rating 8.1”. Titles without a rating show only the year. Text that doesn't fit scrolls when the poster is selected. This is off by default. When a library is sorted by rating, ratings are always shown.
+
 ## Time at the top right
 
 The home page and libraries show the current time at the top right, in the 12- or 24-hour format set on the TV. To hide it, turn off **Settings → Interface → Show the time**. The clock during playback has its own setting: see [Clock during playback](./controls.md#clock-during-playback).

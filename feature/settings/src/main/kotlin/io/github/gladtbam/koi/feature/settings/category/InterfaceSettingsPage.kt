@@ -100,6 +100,15 @@ internal fun InterfaceSettingsPage(
         }
         item {
             SwitchSettingRow(
+                title = stringResource(R.string.settings_poster_ratings),
+                checked = state.playback.posterRatings,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(posterRatings = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "posterRatings"),
+                detail = stringResource(R.string.settings_poster_ratings_detail),
+            )
+        }
+        item {
+            SwitchSettingRow(
                 title = stringResource(R.string.settings_header_clock),
                 checked = state.playback.headerClock,
                 onChange = { enabled -> viewModel.updatePlayback { it.copy(headerClock = enabled) } },

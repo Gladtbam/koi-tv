@@ -43,7 +43,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
             CARD_QUERY + browseQuery(parentId, kind, sort, filter) + mapOf(
                 "StartIndex" to startIndex,
                 "Limit" to limit,
-                "Fields" to if (details) "$WORK_FIELDS,Overview,CommunityRating" else WORK_FIELDS,
+                "Fields" to if (details) "$WORK_FIELDS,Overview" else WORK_FIELDS,
             ),
         )
         ServerResult.Success(

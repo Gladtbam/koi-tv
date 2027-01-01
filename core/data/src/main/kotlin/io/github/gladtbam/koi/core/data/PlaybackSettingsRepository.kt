@@ -91,6 +91,8 @@ data class PlaybackSettings(
     val backdropFollowsFocus: Boolean = true,
     /** 详情页的按钮和进度条用海报里的颜色。 */
     val posterColors: Boolean = true,
+    /** 海报下面的年份旁边写评分。 */
+    val posterRatings: Boolean = false,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
     /** 播放时截的图带字幕。 */

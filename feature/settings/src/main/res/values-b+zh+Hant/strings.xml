@@ -100,6 +100,8 @@
     <string name="settings_poster_size_large_detail">媒體庫每列約 5 張</string>
     <string name="settings_title_display">片名</string>
     <string name="settings_title_display_description">用在卡片和詳細資料頁上。排序和字母索引仍依伺服器上的名稱。</string>
+    <string name="settings_poster_ratings">海報下方顯示評分</string>
+    <string name="settings_poster_ratings_detail">寫在年份旁邊，沒有評分的不寫</string>
     <string name="settings_title_display_translated">譯名</string>
     <string name="settings_title_display_translated_detail">伺服器上的名稱</string>
     <string name="settings_title_display_original">原名</string>

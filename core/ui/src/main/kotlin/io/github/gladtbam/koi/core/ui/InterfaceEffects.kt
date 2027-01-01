@@ -25,6 +25,8 @@ data class InterfaceEffects(
     val headerClock: Boolean = true,
     /** 详情页的强调色从海报里取，见 [rememberImageTint]。 */
     val posterColors: Boolean = true,
+    /** 海报下面的年份旁边写评分。 */
+    val posterRatings: Boolean = false,
 )
 
 val LocalInterfaceEffects = staticCompositionLocalOf { InterfaceEffects() }

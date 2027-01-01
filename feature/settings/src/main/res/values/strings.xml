@@ -101,6 +101,8 @@
     <string name="settings_poster_size_large_detail">About 5 per row in libraries</string>
     <string name="settings_title_display">Titles</string>
     <string name="settings_title_display_description">Applies to cards and movie or show pages. Sorting and the A–Z index still use the server\'s names.</string>
+    <string name="settings_poster_ratings">Show ratings under posters</string>
+    <string name="settings_poster_ratings_detail">Next to the year, when the server has a rating</string>
     <string name="settings_title_display_translated">Localized</string>
     <string name="settings_title_display_translated_detail">The name on the server</string>
     <string name="settings_title_display_original">Original</string>

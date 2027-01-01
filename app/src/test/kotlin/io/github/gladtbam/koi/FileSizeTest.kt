@@ -41,9 +41,7 @@ class FileSizeTest {
             ),
         ),
         "core/ui" to Limits(
-            exceptions = mapOf(
-                "MediaCards.kt" to 388,
-            ),
+            exceptions = mapOf(),
         ),
         "feature/detail" to Limits(
             exceptions = mapOf(
@@ -91,7 +89,7 @@ class FileSizeTest {
         ),
         "feature/settings" to Limits(
             exceptions = mapOf(
-                "SettingEntries.kt" to 495,
+                "SettingEntries.kt" to 397,
                 "FontsScreen.kt" to 442,
                 "PlaybackSettingsPage.kt" to 339,
                 "FontRulesSections.kt" to 327,

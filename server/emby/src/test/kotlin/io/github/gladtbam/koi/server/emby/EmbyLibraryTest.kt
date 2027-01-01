@@ -114,7 +114,7 @@ class EmbyLibraryTest {
         val result = service.favorites(session, limit = 10)
 
         assertEquals(
-            "ProductionYear,OriginalTitle,RecursiveItemCount,Status",
+            "ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status",
             requests.single().queryParameter("Fields"),
         )
         val item = (result as ServerResult.Success).value.single()
@@ -127,7 +127,7 @@ class EmbyLibraryTest {
         service.episodes(session, seriesId = "s1", seasonId = "season1")
 
         assertEquals(
-            setOf("ProductionYear", "OriginalTitle", "Overview"),
+            setOf("ProductionYear", "OriginalTitle", "CommunityRating", "Overview"),
             requests.single().queryParameter("Fields")!!.split(',').toSet(),
         )
     }
@@ -138,7 +138,7 @@ class EmbyLibraryTest {
 
         service.randomBackdrops(session, limit = 10, libraryId = "7")
 
-        assertEquals("ProductionYear,OriginalTitle", requests.first().queryParameter("Fields"))
+        assertEquals("ProductionYear,OriginalTitle,CommunityRating", requests.first().queryParameter("Fields"))
         assertEquals("Random", requests.first().queryParameter("SortBy"))
         assertEquals(listOf(null, "7"), requests.map { it.queryParameter("ParentId") })
     }
@@ -199,8 +199,8 @@ class EmbyLibraryTest {
 
         assertEquals(
             listOf(
-                "ProductionYear,OriginalTitle,RecursiveItemCount,Status",
-                "ProductionYear,OriginalTitle,RecursiveItemCount,Status,Overview,CommunityRating",
+                "ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status",
+                "ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status,Overview",
             ),
             requests.map { it.queryParameter("Fields") },
         )
@@ -349,7 +349,10 @@ class EmbyLibraryTest {
     fun `观看历史请求最后播放的时间，没放过的不列`() = runBlocking {
         val page = (service.watchHistory(session, startIndex = 0, limit = 60) as ServerResult.Success).value
 
-        assertEquals("ProductionYear,OriginalTitle,UserDataLastPlayedDate", requests.single().queryParameter("Fields"))
+        assertEquals(
+            "ProductionYear,OriginalTitle,CommunityRating,UserDataLastPlayedDate",
+            requests.single().queryParameter("Fields"),
+        )
         assertEquals("Descending", requests.single().queryParameter("SortOrder"))
         assertEquals(listOf("h1"), page.items.map { it.item.id })
         assertEquals(Instant.parse("2026-12-22T15:08:56Z"), page.items.single().lastPlayed)

@@ -275,6 +275,7 @@ internal fun ItemGrid(
                         fillWidth = true,
                         note = item.runTimeMillis?.takeIf { sort == BrowseSort.RUNTIME }?.let { durationText(it) },
                         episodesSoFar = sort != BrowseSort.YEAR,
+                        alwaysRating = sort == BrowseSort.RATING,
                         onLongClick = { actions.onItemMenu(item) },
                     )
                 }

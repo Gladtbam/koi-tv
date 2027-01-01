@@ -36,9 +36,11 @@ After opening one page after another, such as from a movie to an actor to anothe
 
 In **Next up** and **Recently added** on the home page, movies and series added since you last opened Koi have **New** in the corner of the card. The mark disappears after you watch the title, or after three days. It is worked out separately for each account, and nothing is marked the first time you use Koi.
 
-## Time left
+## What you have watched
 
 Cards in **Continue watching** show how much is left, such as “25 min left”. If the server doesn't know the length, nothing is shown.
+
+Movies and series you have finished have **Watched** in the top right corner of the poster. Series you haven't finished show the number of episodes left in the same place.
 
 Posters of series that are still running show the number of episodes so far, such as “12 episodes so far”, instead of the year. Specials are counted too. Ended series still show the year, and so do running ones when the library is sorted by year.
 

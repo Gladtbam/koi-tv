@@ -21,8 +21,8 @@ internal abstract class EmbyLibraryPart(protected val http: EmbyHttp) {
     }
 }
 
-/** 卡片要用的字段：电影和剧集的卡片下面显示年份。Emby 的列表默认不带年份，要明确请求。 */
-internal const val CARD_FIELDS = "ProductionYear,OriginalTitle"
+/** 卡片要用的字段：电影和剧集的卡片下面显示年份，也可以写评分。Emby 的列表默认不带，要明确请求。 */
+internal const val CARD_FIELDS = "ProductionYear,OriginalTitle,CommunityRating"
 
 /** 列表里可能有剧集时再加上：一共有几集，是不是还在连载。 */
 internal const val WORK_FIELDS = "$CARD_FIELDS,RecursiveItemCount,Status"

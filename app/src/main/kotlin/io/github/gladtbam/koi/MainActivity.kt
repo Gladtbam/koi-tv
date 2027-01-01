@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
                     it.strongFocus,
                     it.headerClock,
                     it.posterColors,
+                    it.posterRatings,
                 )
             }
         setContent {
