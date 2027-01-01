@@ -34,6 +34,7 @@ import io.github.gladtbam.koi.feature.player.PlayingPhase
 import io.github.gladtbam.koi.feature.player.R
 import io.github.gladtbam.koi.feature.player.SoundLoss
 import io.github.gladtbam.koi.feature.player.SoundLossPause
+import io.github.gladtbam.koi.feature.player.SubtitleToggle
 import io.github.gladtbam.koi.feature.player.SystemMediaCommands
 import io.github.gladtbam.koi.feature.player.SystemMediaSession
 import io.github.gladtbam.koi.feature.player.audioOptions
@@ -436,6 +437,7 @@ class CastViewModel @Inject constructor(
         _playback.value?.player?.seekTo(positionMillis.coerceAtLeast(0))
     }
 
+    override val subtitleToggle = SubtitleToggle()
     override val chosenAudio: Int? get() = _uiState.value.selectedAudio
 
     override fun selectAudio(index: Int) {

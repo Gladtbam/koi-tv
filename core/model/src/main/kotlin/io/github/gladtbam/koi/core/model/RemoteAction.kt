@@ -49,6 +49,9 @@ enum class RemoteAction {
     /** 换到下一条字幕，最后一条之后是关闭字幕。 */
     NEXT_SUBTITLE,
 
+    /** 关掉字幕；已经关着时恢复刚才关掉的，第二条也一起。 */
+    TOGGLE_SUBTITLES,
+
     /** 换到下一条能播放的音轨。 */
     NEXT_AUDIO,
     SUBTITLE_EARLIER,
@@ -65,6 +68,9 @@ enum class RemoteAction {
 
     /** 打开或关掉夜间模式。 */
     TOGGLE_NIGHT_MODE,
+
+    /** 收藏或取消收藏正在放的；单集算整部剧。 */
+    TOGGLE_FAVORITE,
 
     /** 把现在的画面存成图片，在手机上查看。带不带字幕照“更多”里的设置。 */
     SCREENSHOT,

@@ -100,6 +100,7 @@ class PlayerViewModel @AssistedInject constructor(
     playPlans: PlayPlans.Factory,
     playbackReporting: PlaybackReporting.Factory,
     screenshots: PlayerScreenshots.Factory,
+    playerFavorites: PlayerFavorites.Factory,
     handovers: Handover.Factory,
     localNetwork: LocalNetworkAccess,
     syncPlay: SyncPlay,
@@ -158,6 +159,8 @@ class PlayerViewModel @AssistedInject constructor(
     private val screenshotTaker = screenshots.create(viewModelScope, notify = notices::show)
 
     val screenshotsState: StateFlow<ScreenshotsState> = screenshotTaker.state
+
+    override val favorites: FavoriteActions = playerFavorites.create(viewModelScope, stage, notify = notices::show)
 
     override val frames: FrameStepActions get() = frameSteps
     private val frameSteps = FrameSteps(
@@ -731,6 +734,8 @@ class PlayerViewModel @AssistedInject constructor(
     override fun selectAudio(index: Int) = sourceSwitcher.selectAudio(index)
 
     override fun selectSubtitle(index: Int?) = tracks.selectSubtitle(index)
+
+    override val subtitleToggle = SubtitleToggle()
 
     override fun setNightMode(enabled: Boolean) = live.setNightMode(enabled)
 

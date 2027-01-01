@@ -182,6 +182,15 @@
     <string name="player_about_works_empty">媒體庫裡沒有其他作品</string>
     <string name="player_handover">在其他裝置上繼續看</string>
     <string name="player_handover_detail">手機、網頁或另一台電視</string>
+    <string name="player_favorite">收藏</string>
+    <string name="player_favorite_episode">收藏這一集</string>
+    <string name="player_favorite_series">收藏整部影集</string>
+    <string name="player_favorite_detail">列在首頁的「收藏」裡</string>
+    <string name="player_favorite_added">已收藏</string>
+    <string name="player_favorite_removed">已取消收藏</string>
+    <string name="player_series_favorite_added">已收藏整部影集</string>
+    <string name="player_series_favorite_removed">已取消收藏整部影集</string>
+    <string name="player_favorite_failed">沒能儲存到伺服器，請稍後重試。</string>
     <string name="player_handover_from_here">從目前的位置接著播放</string>
     <string name="player_handover_from_here_detail">該裝置開始播放後，這台電視會停止</string>
     <string name="player_handover_unrecorded">這次觀看不記錄，但該裝置會照常記錄</string>

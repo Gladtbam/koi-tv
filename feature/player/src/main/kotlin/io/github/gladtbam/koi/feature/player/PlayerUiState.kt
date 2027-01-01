@@ -42,6 +42,8 @@ sealed interface PlayerUiState {
         val recorded: Boolean = true,
         /** 简介；单集是这一集的。 */
         val overview: String? = null,
+        /** 播放中改过、读过的收藏；为 null 时看 [item]，见 [favoriteMarks]。 */
+        val favorites: FavoriteMarks? = null,
         override val isPlaying: Boolean = false,
         /** 没暂停：正在播放，或者在缓冲、缓冲好了就播。播放按钮按它显示，按下去做的也是这个。 */
         override val wantsToPlay: Boolean = false,
@@ -156,6 +158,8 @@ sealed interface PlayerUiState {
         val remoteSubtitles: RemoteSubtitleSearch? = null,
     ) : PlayerUiState,
         PlaybackStatus {
+        val favoriteMarks: FavoriteMarks get() = favorites ?: FavoriteMarks(item.favorite)
+
         /** 还有比现在低的画质可以换。 */
         val canLowerQuality: Boolean get() = transcodeAllowed && qualityOptions.any { it > quality }
 
@@ -398,6 +402,13 @@ enum class PlayerNotice {
 
     /** 耳机或音箱断开了，自动暂停。 */
     HEADPHONES_DISCONNECTED,
+
+    /** 按键收藏、取消收藏了正在放的；单集是整部剧。 */
+    FAVORITE_ADDED,
+    FAVORITE_REMOVED,
+
+    /** 没有收藏成，或者没能取消。 */
+    FAVORITE_FAILED,
     SCREENSHOT_SAVED,
 
     /** 系统不让截这个画面。 */

@@ -219,6 +219,10 @@
     <string name="ui_remote_action_chapter_panel">Show chapters</string>
     <string name="ui_remote_action_playback_info">Playback info</string>
     <string name="ui_remote_action_next_subtitle">Next subtitle</string>
+    <string name="ui_remote_action_toggle_subtitles">Turn subtitles on or off</string>
+    <string name="ui_remote_action_toggle_subtitles_detail">Press again to bring back the same subtitle, and the second one</string>
+    <string name="ui_remote_action_toggle_favorite">Add or remove favorite</string>
+    <string name="ui_remote_action_toggle_favorite_detail">During an episode, this is the whole series</string>
     <string name="ui_remote_action_next_audio">Next audio track</string>
     <string name="ui_remote_action_subtitle_earlier">Subtitles 0.1 s earlier</string>
     <string name="ui_remote_action_subtitle_later">Subtitles 0.1 s later</string>

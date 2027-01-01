@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.player
 
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -55,6 +56,7 @@ internal fun BoxScope.PlayerPanels(
         returningFrom = panel
         overlays.panel = panel
     }
+    LaunchedEffect(overlays.panel) { if (overlays.panel == SidePanel.More) actions.favorites.load() }
     when (overlays.panel) {
         SidePanel.Subtitles -> SubtitlePanel(
             state = state,
@@ -137,6 +139,9 @@ internal fun BoxScope.PlayerPanels(
             modifier = end,
         )
         SidePanel.More -> MorePanel(
+            item = state.item,
+            favorites = state.favoriteMarks,
+            onFavoriteChange = actions.favorites::set,
             screenshots = screenshots,
             from = returningFrom,
             onOpenAbout = { openInner(SidePanel.About) },

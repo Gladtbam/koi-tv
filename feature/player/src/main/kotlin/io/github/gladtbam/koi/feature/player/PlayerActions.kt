@@ -95,6 +95,18 @@ interface FrameStepActions {
     fun close()
 }
 
+/** 收藏正在放的，由 [PlayerFavorites] 执行。 */
+interface FavoriteActions {
+    /** 打开“更多”面板时：读整部剧收藏了没有。 */
+    fun load()
+
+    /** [wholeSeries] 为 true 时是整部剧，不然是正在放的这一集（这部电影）。 */
+    fun set(favorite: Boolean, wholeSeries: Boolean)
+
+    /** 遥控器按键：收藏了就取消，没有就收藏，并在画面上提示；单集算整部剧。 */
+    fun toggle()
+}
+
 /** 截图，由 [PlayerScreenshots] 执行。 */
 interface ScreenshotActions {
     /**
@@ -148,6 +160,8 @@ interface PlayerActions : PlaybackActions {
     val sources: SourceActions
 
     val frames: FrameStepActions
+
+    val favorites: FavoriteActions
 
     val screenshots: ScreenshotActions
 

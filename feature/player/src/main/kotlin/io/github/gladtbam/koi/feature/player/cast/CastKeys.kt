@@ -42,7 +42,7 @@ internal class CastKeys(
         -> true
         RemoteAction.SUBTITLE_PANEL -> state().subtitleOptions.isNotEmpty()
         RemoteAction.AUDIO_PANEL -> state().audioOptions.isNotEmpty()
-        RemoteAction.NEXT_SUBTITLE -> state().subtitleOptions.any { it.available }
+        RemoteAction.NEXT_SUBTITLE, RemoteAction.TOGGLE_SUBTITLES -> state().subtitleOptions.any { it.available }
         RemoteAction.NEXT_AUDIO -> TrackCycling.nextAudio(state().audioOptions, state().selectedAudio) != null
         // 投来的只有一个地址，没有剧集、章节和服务器
         RemoteAction.PREVIOUS_EPISODE, RemoteAction.NEXT_EPISODE,
@@ -52,7 +52,8 @@ internal class CastKeys(
         RemoteAction.JUMP_TO_TIME, RemoteAction.JUMP_BACK, RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD,
         RemoteAction.SPEED_PANEL, RemoteAction.FAST_WHILE_HELD,
         RemoteAction.PICTURE_SIZE_PANEL, RemoteAction.SLEEP_TIMER_PANEL,
-        RemoteAction.PLAYBACK_INFO, RemoteAction.SCREENSHOT, RemoteAction.SCREENSHOT_WITHOUT_SUBTITLES,
+        RemoteAction.PLAYBACK_INFO, RemoteAction.TOGGLE_FAVORITE,
+        RemoteAction.SCREENSHOT, RemoteAction.SCREENSHOT_WITHOUT_SUBTITLES,
         RemoteAction.CHILD_LOCK,
         RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER,
         RemoteAction.PREVIOUS_SUBTITLE_LINE, RemoteAction.NEXT_SUBTITLE_LINE,

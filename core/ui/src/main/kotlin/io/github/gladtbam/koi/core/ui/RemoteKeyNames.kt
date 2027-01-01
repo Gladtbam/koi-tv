@@ -87,11 +87,13 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
     RemoteAction.CHAPTER_PANEL -> R.string.ui_remote_action_chapter_panel
     RemoteAction.PLAYBACK_INFO -> R.string.ui_remote_action_playback_info
     RemoteAction.NEXT_SUBTITLE -> R.string.ui_remote_action_next_subtitle
+    RemoteAction.TOGGLE_SUBTITLES -> R.string.ui_remote_action_toggle_subtitles
     RemoteAction.NEXT_AUDIO -> R.string.ui_remote_action_next_audio
     RemoteAction.SUBTITLE_EARLIER -> R.string.ui_remote_action_subtitle_earlier
     RemoteAction.SUBTITLE_LATER -> R.string.ui_remote_action_subtitle_later
     RemoteAction.PREVIOUS_SUBTITLE_LINE -> R.string.ui_remote_action_previous_subtitle_line
     RemoteAction.NEXT_SUBTITLE_LINE -> R.string.ui_remote_action_next_subtitle_line
+    RemoteAction.TOGGLE_FAVORITE -> R.string.ui_remote_action_toggle_favorite
     RemoteAction.SCREENSHOT -> R.string.ui_remote_action_screenshot
     RemoteAction.SCREENSHOT_WITHOUT_SUBTITLES -> R.string.ui_remote_action_screenshot_without_subtitles
     RemoteAction.CHILD_LOCK -> R.string.ui_remote_action_child_lock
@@ -115,6 +117,8 @@ fun remoteActionDetail(action: RemoteAction): Int? = when (action) {
     -> R.string.ui_remote_action_big_step_detail
     RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD -> R.string.ui_remote_action_frame_detail
     RemoteAction.PREVIOUS_SUBTITLE_LINE -> R.string.ui_remote_action_previous_subtitle_line_detail
+    RemoteAction.TOGGLE_SUBTITLES -> R.string.ui_remote_action_toggle_subtitles_detail
+    RemoteAction.TOGGLE_FAVORITE -> R.string.ui_remote_action_toggle_favorite_detail
     RemoteAction.CHILD_LOCK -> R.string.ui_remote_action_child_lock_detail
     else -> null
 }

@@ -183,13 +183,17 @@ internal class PlayerKeys(
         return true
     }
 
+    override val secondarySubtitle: Int? get() = state().selectedSecondarySubtitle
+
+    override fun showSecondarySubtitle(index: Int) = actions.subtitles.selectSecondary(index)
+
     override fun canPerform(action: RemoteAction): Boolean {
         val state = state()
         return when (action) {
             RemoteAction.PREVIOUS_CHAPTER, RemoteAction.NEXT_CHAPTER -> state.chapters.isNotEmpty()
             RemoteAction.CHAPTER_PANEL -> state.chapters.isNotEmpty() && !simple()
             RemoteAction.QUALITY_PANEL -> state.canPickQuality
-            RemoteAction.NEXT_SUBTITLE -> state.subtitleOptions.any { it.available }
+            RemoteAction.NEXT_SUBTITLE, RemoteAction.TOGGLE_SUBTITLES -> state.subtitleOptions.any { it.available }
             RemoteAction.NEXT_AUDIO -> TrackCycling.nextAudio(state.audioOptions, state.selectedAudio) != null
             RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER,
             RemoteAction.PREVIOUS_SUBTITLE_LINE, RemoteAction.NEXT_SUBTITLE_LINE,
@@ -253,6 +257,7 @@ internal class PlayerKeys(
                 fastKey = keyCode
                 actions.speed.holdFast(true)
             }
+            RemoteAction.TOGGLE_FAVORITE -> actions.favorites.toggle()
             RemoteAction.SCREENSHOT -> onScreenshot(true)
             RemoteAction.SCREENSHOT_WITHOUT_SUBTITLES -> onScreenshot(false)
             RemoteAction.CHILD_LOCK -> actions.lockForChild()
@@ -265,7 +270,8 @@ internal class PlayerKeys(
             RemoteAction.SEEK_BACK, RemoteAction.SEEK_FORWARD,
             RemoteAction.CHAPTER_OR_BIG_STEP_BACK, RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD, RemoteAction.JUMP_BY_DIGIT,
             RemoteAction.SHOW_CONTROLS, RemoteAction.SUBTITLE_PANEL, RemoteAction.AUDIO_PANEL,
-            RemoteAction.NEXT_SUBTITLE, RemoteAction.NEXT_AUDIO, RemoteAction.TOGGLE_NIGHT_MODE,
+            RemoteAction.NEXT_SUBTITLE, RemoteAction.TOGGLE_SUBTITLES, RemoteAction.NEXT_AUDIO,
+            RemoteAction.TOGGLE_NIGHT_MODE,
             RemoteAction.EXIT, RemoteAction.NONE,
             -> Unit
         }

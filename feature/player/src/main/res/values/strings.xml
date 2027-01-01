@@ -183,6 +183,15 @@
     <string name="player_about_works_empty">No other titles in the library</string>
     <string name="player_handover">Continue on another device</string>
     <string name="player_handover_detail">Phone, web page or another TV</string>
+    <string name="player_favorite">Favorite</string>
+    <string name="player_favorite_episode">Favorite this episode</string>
+    <string name="player_favorite_series">Favorite the series</string>
+    <string name="player_favorite_detail">Listed in Favorites on the home page</string>
+    <string name="player_favorite_added">Added to favorites</string>
+    <string name="player_favorite_removed">Removed from favorites</string>
+    <string name="player_series_favorite_added">Series added to favorites</string>
+    <string name="player_series_favorite_removed">Series removed from favorites</string>
+    <string name="player_favorite_failed">Couldn\'t save to the server. Try again later.</string>
     <string name="player_handover_from_here">Continues from the current position</string>
     <string name="player_handover_from_here_detail">This TV stops once the other device is playing</string>
     <string name="player_handover_unrecorded">This viewing isn\'t recorded, but the other device will record it</string>

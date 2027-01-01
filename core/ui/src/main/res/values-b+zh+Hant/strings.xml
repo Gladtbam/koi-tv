@@ -213,6 +213,10 @@
     <string name="ui_remote_action_chapter_panel">顯示章節</string>
     <string name="ui_remote_action_playback_info">播放資訊</string>
     <string name="ui_remote_action_next_subtitle">切換字幕</string>
+    <string name="ui_remote_action_toggle_subtitles">開啟或關閉字幕</string>
+    <string name="ui_remote_action_toggle_subtitles_detail">關閉後再按一次，恢復剛才的字幕，第二條也一起</string>
+    <string name="ui_remote_action_toggle_favorite">收藏或取消收藏</string>
+    <string name="ui_remote_action_toggle_favorite_detail">播放單集時，收藏的是整部影集</string>
     <string name="ui_remote_action_next_audio">切換音軌</string>
     <string name="ui_remote_action_subtitle_earlier">字幕提前 0.1 秒</string>
     <string name="ui_remote_action_subtitle_later">字幕延後 0.1 秒</string>

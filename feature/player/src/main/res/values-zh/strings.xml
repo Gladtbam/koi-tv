@@ -182,6 +182,15 @@
     <string name="player_about_works_empty">媒体库里没有其他作品</string>
     <string name="player_handover">在其他设备上继续看</string>
     <string name="player_handover_detail">手机、网页或另一台电视</string>
+    <string name="player_favorite">收藏</string>
+    <string name="player_favorite_episode">收藏这一集</string>
+    <string name="player_favorite_series">收藏整部剧</string>
+    <string name="player_favorite_detail">列在首页的“收藏”里</string>
+    <string name="player_favorite_added">已收藏</string>
+    <string name="player_favorite_removed">已取消收藏</string>
+    <string name="player_series_favorite_added">已收藏整部剧</string>
+    <string name="player_series_favorite_removed">已取消收藏整部剧</string>
+    <string name="player_favorite_failed">没能保存到服务器，请稍后重试。</string>
     <string name="player_handover_from_here">从现在的位置接着播放</string>
     <string name="player_handover_from_here_detail">那台设备开始播放后，这台电视停止</string>
     <string name="player_handover_unrecorded">这次观看不记录，但那台设备会照常记录</string>

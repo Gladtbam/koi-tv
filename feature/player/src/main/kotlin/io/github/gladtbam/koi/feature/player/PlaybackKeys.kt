@@ -48,6 +48,9 @@ interface PlaybackActions {
     /** [index] 为 null 时关闭字幕。 */
     fun selectSubtitle(index: Int?)
 
+    /** 用一个键关掉了哪条字幕。 */
+    val subtitleToggle: SubtitleToggle
+
     fun setNightMode(enabled: Boolean)
 
     /** 出错后重试。 */
@@ -112,6 +115,11 @@ internal abstract class PlaybackKeys(
 
     /** 只有这个播放页有的 [action]，绑在按键 [keyCode] 上；按住只算一次。 */
     protected open fun performOnce(action: RemoteAction, keyCode: Int) = Unit
+
+    /** 同时显示的第二条字幕，投屏没有。 */
+    protected open val secondarySubtitle: Int? get() = null
+
+    protected open fun showSecondarySubtitle(index: Int) = Unit
 
     /** 显示着跳过片头这类提示时确认键先归它，处理了返回 true。 */
     protected open fun onConfirm(key: KeyInput): Boolean = false
@@ -249,6 +257,13 @@ internal abstract class PlaybackKeys(
                 val next = TrackCycling.nextSubtitle(status.subtitleOptions, status.selectedSubtitle)
                 actions.selectSubtitle(next)
                 onFeedback { KeyFeedback.Subtitle(next, it) }
+            }
+            RemoteAction.TOGGLE_SUBTITLES -> {
+                val shown =
+                    actions.subtitleToggle.press(status.subtitleOptions, status.selectedSubtitle, secondarySubtitle)
+                actions.selectSubtitle(shown.primary)
+                shown.secondary?.let(::showSecondarySubtitle)
+                onFeedback { KeyFeedback.Subtitle(shown.primary, it) }
             }
             RemoteAction.NEXT_AUDIO -> TrackCycling.nextAudio(status.audioOptions, actions.chosenAudio)?.let { next ->
                 actions.selectAudio(next)

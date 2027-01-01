@@ -34,6 +34,8 @@ In **Settings → Remote → Remote buttons**, choose **Add a button**, press a 
 - Play at 2x while held, and return to the previous speed when you let go
 - Turn night mode on or off
 - Switch to the next subtitle or audio track (no panel opens; the top of the screen briefly shows which one is on now)
+- Turn subtitles on or off: press once to hide them and again to bring back the same subtitle, together with the second one if you had one. Once hidden, they stay off in the next episode of the series, and the same button brings them back
+- Add what is playing to your favorites or remove it. During an episode, this is the whole series
 - Show subtitles 0.1 seconds earlier or later (same as the adjustment in the subtitle panel, remembered for each file)
 - Go to the previous or next subtitle line: if you missed something, go back to the start of that line and hear it again, or jump straight to the next line. In ASS subtitles only dialogue counts, not effects. PGS and other image subtitles work too
 - Go to the previous or next chapter or episode, jump to 10%, 20% and so on of the video (number buttons), return to before the last jump, or stop playback
@@ -54,7 +56,7 @@ While browsing, click to open something. Holding on a card is the same as a long
 
 ## Player controls
 
-On the left, in order: previous episode, back, play/pause, stop, forward, next episode. Back and forward are 10 and 30 seconds by default, and the buttons show the number of seconds. On the right, in order: subtitles, audio, quality, picture, speed, sleep timer, go to time, chapters, playback info and more (overview and cast, continue on another device, frame by frame, screenshot, child lock). Above the controls you see the current time and when the video will end. At the two ends of the seek bar are the time played and the time left. While the focus is on the seek bar, Left and Right move along it. If the server provides thumbnails, you see a preview.
+On the left, in order: previous episode, back, play/pause, stop, forward, next episode. Back and forward are 10 and 30 seconds by default, and the buttons show the number of seconds. On the right, in order: subtitles, audio, quality, picture, speed, sleep timer, go to time, chapters, playback info and more (overview and cast, favorites, continue on another device, frame by frame, screenshot, child lock). Above the controls you see the current time and when the video will end. At the two ends of the seek bar are the time played and the time left. While the focus is on the seek bar, Left and Right move along it. If the server provides thumbnails, you see a preview.
 
 Press Down on the row of buttons and the controls move up to show two more rows below (as in Emby for Android TV):
 
@@ -62,6 +64,10 @@ Press Down on the row of buttons and the controls move up to show two more rows 
 - **This season**: every episode of the season. The one that is playing is marked **Now playing**. Select an episode to switch to it right away, starting from where you left off. When you watch together, the whole group switches.
 
 Up goes back to the row above or to the buttons, and Back goes to the buttons. While the focus is in these two rows, the player controls don't hide by themselves.
+
+## Add to favorites during playback
+
+Under **More** in the player controls you can add what is playing to your favorites without leaving playback. During an episode there are two switches, **Favorite this episode** and **Favorite the series**.
 
 ## Frame by frame, screenshots and child lock
 

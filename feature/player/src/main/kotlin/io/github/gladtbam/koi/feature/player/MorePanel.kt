@@ -22,6 +22,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
+import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -32,6 +33,9 @@ import kotlinx.coroutines.delay
 /** 右侧的“更多”面板：不常用、不值得在控制栏上各占一个按钮的几项。[from] 是刚从哪一页返回，焦点回到打开它的那一行。 */
 @Composable
 internal fun MorePanel(
+    item: MediaItem,
+    favorites: FavoriteMarks,
+    onFavoriteChange: (favorite: Boolean, wholeSeries: Boolean) -> Unit,
     screenshots: ScreenshotsState,
     from: SidePanel?,
     onOpenAbout: () -> Unit,
@@ -53,6 +57,7 @@ internal fun MorePanel(
         actionItem("about", R.string.player_about, onOpenAbout, focusedAfter(SidePanel.About)) {
             stringResource(R.string.player_about_detail)
         }
+        favoriteItems(item, favorites, onFavoriteChange)
         actionItem("handover", R.string.player_handover, onOpenHandover, focusedAfter(SidePanel.Handover)) {
             stringResource(R.string.player_handover_detail)
         }
@@ -82,6 +87,32 @@ internal fun MorePanel(
         actionItem("child-lock", R.string.player_child_lock, onChildLock) {
             stringResource(R.string.player_child_lock_detail)
         }
+    }
+}
+
+/** 收藏这一集、整部剧；电影和视频只有一项。 */
+private fun LazyListScope.favoriteItems(
+    item: MediaItem,
+    marks: FavoriteMarks,
+    onChange: (favorite: Boolean, wholeSeries: Boolean) -> Unit,
+) {
+    val isEpisode = item.seriesId != null
+    item(key = "favorite") {
+        PanelSwitchItem(
+            checked = marks.item,
+            title = stringResource(if (isEpisode) R.string.player_favorite_episode else R.string.player_favorite),
+            hint = stringResource(R.string.player_favorite_detail),
+            onChange = { onChange(it, false) },
+        )
+    }
+    if (!isEpisode) return
+    item(key = "favorite-series") {
+        PanelSwitchItem(
+            checked = marks.series == true,
+            title = stringResource(R.string.player_favorite_series),
+            hint = item.seriesName ?: stringResource(R.string.player_favorite_detail),
+            onChange = { onChange(it, true) },
+        )
     }
 }
 

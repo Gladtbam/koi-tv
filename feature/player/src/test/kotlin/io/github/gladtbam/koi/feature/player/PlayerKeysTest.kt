@@ -77,6 +77,12 @@ class PlayerKeysTest {
         override fun selectSubtitle(index: Int?) {
             log += "subtitle $index"
         }
+        override val subtitleToggle = SubtitleToggle()
+        override val favorites = object : FavoriteActions by unused() {
+            override fun toggle() {
+                log += "favorite"
+            }
+        }
         override fun lockForChild() {
             log += "lock"
         }
@@ -90,6 +96,9 @@ class PlayerKeysTest {
             }
         }
         override val subtitles = object : SubtitleActions by unused() {
+            override fun selectSecondary(index: Int?) {
+                log += "second $index"
+            }
             override fun updateDelay(transform: (Long) -> Long) {
                 log += "delay ${transform(0)}"
             }
@@ -671,6 +680,29 @@ class PlayerKeysTest {
         press(KeyEvent.KEYCODE_CAPTIONS)
         assertEquals(listOf("subtitle 3"), actions.log)
         assertEquals(listOf<KeyFeedback>(KeyFeedback.Subtitle(3, 1)), feedback)
+    }
+
+    @Test
+    fun `一个键关掉字幕，再按恢复刚才那两条`() {
+        val options =
+            listOf(3, 4, 5).map { SubtitleOption(subtitleTrack(it, "chi").copy(title = "$it"), available = true) }
+        state = state.copy(subtitleOptions = options, selectedSubtitle = 4, selectedSecondarySubtitle = 5)
+        bind(KeyEvent.KEYCODE_CAPTIONS, RemoteAction.TOGGLE_SUBTITLES)
+        press(KeyEvent.KEYCODE_CAPTIONS)
+        state = state.copy(selectedSubtitle = null, selectedSecondarySubtitle = null)
+        press(KeyEvent.KEYCODE_CAPTIONS)
+        assertEquals(listOf("subtitle null", "subtitle 4", "second 5"), actions.log)
+        assertEquals(listOf<KeyFeedback>(KeyFeedback.Subtitle(null, 1), KeyFeedback.Subtitle(4, 1)), feedback)
+        // 没有字幕时按键交给系统
+        state = state.copy(subtitleOptions = emptyList())
+        assertFalse(press(KeyEvent.KEYCODE_CAPTIONS))
+    }
+
+    @Test
+    fun `按键收藏`() {
+        bind(KeyEvent.KEYCODE_BOOKMARK, RemoteAction.TOGGLE_FAVORITE)
+        press(KeyEvent.KEYCODE_BOOKMARK)
+        assertEquals(listOf("favorite"), actions.log)
     }
 
     private companion object {
