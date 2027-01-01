@@ -47,6 +47,7 @@ import io.github.gladtbam.koi.core.ui.loopsAround
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenToggle
 import io.github.gladtbam.koi.core.ui.spokenWhenChanged
+import io.github.gladtbam.koi.core.ui.staysInView
 
 /** 筛选按钮上最多写出几个条件。 */
 private const val MAX_SUMMARY_PARTS = 2
@@ -136,7 +137,7 @@ internal fun LibraryHeader(
                 FilterChip(
                     selected = onHome,
                     onClick = onToggleHomeRow,
-                    modifier = Modifier.restorableFocus(memory = focusMemory, key = "home-row")
+                    modifier = Modifier.staysInView().restorableFocus(memory = focusMemory, key = "home-row")
                         .spokenWhenChanged(label),
                 ) { Text(label) }
             }
@@ -146,6 +147,7 @@ internal fun LibraryHeader(
                     onSelectLayout(if (layout == LibraryLayout.LIST) LibraryLayout.POSTERS else LibraryLayout.LIST)
                 },
                 modifier = Modifier
+                    .staysInView()
                     .restorableFocus(memory = focusMemory, key = "layout")
                     .spokenToggle(
                         stringResource(
@@ -157,7 +159,9 @@ internal fun LibraryHeader(
             // 不是筛选条件，用没有选中状态的 AssistChip，读屏不会念“未选择”
             AssistChip(
                 onClick = { sortOpen = true },
-                modifier = Modifier.restorableFocus(memory = focusMemory, key = "sort", isDefault = sortIsDefault),
+                modifier = Modifier
+                    .staysInView()
+                    .restorableFocus(memory = focusMemory, key = "sort", isDefault = sortIsDefault),
             ) { Text(stringResource(R.string.library_sort_by, stringResource(sort.label(kind)))) }
             if (sortOpen) {
                 ChoicePanel(
