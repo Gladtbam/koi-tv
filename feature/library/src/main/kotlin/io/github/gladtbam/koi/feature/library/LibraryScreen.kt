@@ -11,7 +11,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -80,30 +79,16 @@ fun LibraryScreen(
         rememberToggleHomeRow(uiState, kind, title, listName, opened, onHome) {
             viewModel.toggleHomeRow(it, listName, landscape)
         }
-    val toggleHomeRow by rememberUpdatedState(homeRowButton.press)
-    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onSearch, onOpenFacets) {
-        LibraryActions(
-            onItemClick = { onItemClick(it, viewModel.uiState.value.view.foldersFirst(inFolders)) },
-            onItemMenu = onItemMenu,
-            onOpenUpcoming = onOpenUpcoming,
-            onSearch = onSearch,
-            onOpenFacets = onOpenFacets,
-            onToggleHomeRow = { toggleHomeRow() },
-            onSelectSort = viewModel::selectSort,
-            onChangeView = viewModel::changeView,
-            onSelectFolders = viewModel::selectFolders,
-            onChangeFilter = viewModel::changeFilter,
-            onLoadFilterOptions = viewModel::loadFilterOptions,
-            onRetry = viewModel::retry,
-            onLoadMore = viewModel::loadMore,
-            onRetryLoadMore = viewModel::retryLoadMore,
-            onLoadEarlier = viewModel::loadEarlier,
-            onRetryLoadEarlier = viewModel::retryLoadEarlier,
-            onJump = viewModel::jumpTo,
-            onJumpFocused = viewModel::onJumpFocused,
-            onColumns = viewModel::onColumns,
-        )
-    }
+    val actions = rememberLibraryActions(
+        viewModel = viewModel,
+        inFolders = inFolders,
+        onItemClick = onItemClick,
+        onItemMenu = onItemMenu,
+        onOpenUpcoming = onOpenUpcoming,
+        onSearch = onSearch,
+        onOpenFacets = onOpenFacets,
+        onToggleHomeRow = homeRowButton.press,
+    )
     LibraryScreenContent(
         uiState = uiState,
         kind = kind,

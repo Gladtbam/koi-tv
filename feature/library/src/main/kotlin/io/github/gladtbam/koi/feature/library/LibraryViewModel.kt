@@ -167,23 +167,10 @@ class LibraryViewModel @AssistedInject constructor(
         pages.columns = count
     }
 
-    /**
-     * 跳到 [letter] 开头的第一项。已经读到时直接把焦点放过去；没读到时从那一页开始重新读一段，
-     * 不把前面的全读一遍，上千项的媒体库跳到后面也只读一两页。
-     */
-    fun jumpTo(target: JumpTarget) {
-        val content = _uiState.value.content as? LibraryContent.Items
-        if (content != null && content.items.any { it.id == target.itemId }) {
-            pages.focus(target.itemId)
-            return
-        }
-        pages.open(target)
-    }
+    fun jumpTo(target: JumpTarget) = pages.jumpTo(target)
 
     /** 跳转后焦点已经放到目标条目上。 */
-    fun onJumpFocused() {
-        _uiState.update { it.copy(jumpFocus = null) }
-    }
+    fun onJumpFocused() = pages.onJumpFocused()
 
     /** 从头读第一页；按名称排序时顺带读一遍全部名称，给字母跳转栏用。 */
     private fun load() {

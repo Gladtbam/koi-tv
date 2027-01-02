@@ -47,17 +47,11 @@ class FileSizeTest {
                 "EpisodeRow.kt" to 302,
             ),
         ),
-        "feature/home" to Limits(
-            limit = 200,
-            exceptions = mapOf(
-                "HomeScreen.kt" to 298,
-                "HomeRowsLoader.kt" to 224,
-            ),
-        ),
+        "feature/home" to Limits(limit = 200),
         "feature/library" to Limits(
             exceptions = mapOf(
                 "WatchHistoryScreen.kt" to 308,
-                "LibraryViewModel.kt" to 198,
+                "LibraryViewModel.kt" to 190,
             ),
         ),
         "feature/login" to Limits(

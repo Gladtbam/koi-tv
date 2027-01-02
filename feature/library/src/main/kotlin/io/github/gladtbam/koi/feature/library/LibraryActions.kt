@@ -1,6 +1,10 @@
 package io.github.gladtbam.koi.feature.library
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -54,6 +58,44 @@ internal class LibraryActions(
             onJump = {},
             onJumpFocused = {},
             onColumns = {},
+        )
+    }
+}
+
+/** 接到 [viewModel] 上的操作。[inFolders] 见 [foldersFirst]。 */
+@Composable
+internal fun rememberLibraryActions(
+    viewModel: LibraryViewModel,
+    inFolders: Boolean,
+    onItemClick: (item: MediaItem, inFolders: Boolean) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
+    onOpenUpcoming: () -> Unit,
+    onSearch: (() -> Unit)?,
+    onOpenFacets: () -> Unit,
+    onToggleHomeRow: () -> Unit,
+): LibraryActions {
+    val toggleHomeRow by rememberUpdatedState(onToggleHomeRow)
+    return remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onSearch, onOpenFacets) {
+        LibraryActions(
+            onItemClick = { onItemClick(it, viewModel.uiState.value.view.foldersFirst(inFolders)) },
+            onItemMenu = onItemMenu,
+            onOpenUpcoming = onOpenUpcoming,
+            onSearch = onSearch,
+            onOpenFacets = onOpenFacets,
+            onToggleHomeRow = { toggleHomeRow() },
+            onSelectSort = viewModel::selectSort,
+            onChangeView = viewModel::changeView,
+            onSelectFolders = viewModel::selectFolders,
+            onChangeFilter = viewModel::changeFilter,
+            onLoadFilterOptions = viewModel::loadFilterOptions,
+            onRetry = viewModel::retry,
+            onLoadMore = viewModel::loadMore,
+            onRetryLoadMore = viewModel::retryLoadMore,
+            onLoadEarlier = viewModel::loadEarlier,
+            onRetryLoadEarlier = viewModel::retryLoadEarlier,
+            onJump = viewModel::jumpTo,
+            onJumpFocused = viewModel::onJumpFocused,
+            onColumns = viewModel::onColumns,
         )
     }
 }

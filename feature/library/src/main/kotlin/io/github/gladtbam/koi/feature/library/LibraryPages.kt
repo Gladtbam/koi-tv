@@ -50,16 +50,29 @@ internal class LibraryPages(
         return checkNotNull(loadJob)
     }
 
+    /**
+     * 跳到 [target]。已经读到时直接把焦点放过去；没读到时从那一页开始重新读一段，
+     * 不把前面的全读一遍，上千项的媒体库跳到后面也只读一两页。
+     */
+    fun jumpTo(target: JumpTarget) {
+        val content = uiState.value.content as? LibraryContent.Items
+        if (content != null && content.items.any { it.id == target.itemId }) {
+            uiState.update { it.copy(jumpFocus = JumpFocus(target.itemId, ++jumpSerial)) }
+        } else {
+            open(target)
+        }
+    }
+
+    /** 焦点已经放到要跳到的条目上。 */
+    fun onJumpFocused() = uiState.update { it.copy(jumpFocus = null) }
+
     /** 从 [target] 所在的那一段开始重新读，读到后把焦点放在它上面。 */
-    fun open(target: JumpTarget) {
+    private fun open(target: JumpTarget) {
         // 从整页的位置开始读：一页的数量是一行卡片数的整数倍，往回读前一页时卡片还在原来那一列。
         // 读两页：目标在第一页里，后面至少还有一页，滚动不会马上又要读
         val page = wholeRows(PAGE_SIZE)
         fetchWindow(target.serverIndex / page * page, page * 2, focusItemId = target.itemId)
     }
-
-    /** 把焦点放到已经读到的 [itemId] 上。 */
-    fun focus(itemId: String) = uiState.update { it.copy(jumpFocus = JumpFocus(itemId, ++jumpSerial)) }
 
     /** 读下一页。正在读、已经读完时不动；上次读失败时要用户点了重试（[retry]）才再读。 */
     fun loadMore(retry: Boolean = false) {
