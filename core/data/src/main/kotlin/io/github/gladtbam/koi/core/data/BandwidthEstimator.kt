@@ -35,7 +35,8 @@ fun interface RecentBandwidth {
  * 量到服务器的网速：用服务器的测速接口下载一段 [TEST_SIZE] 的随机数据，最多下 [DEADLINE_MS]。
  *
  * 新连接刚开始时速度要逐步爬升，经过 CDN 时开头一秒左右可能只有稳定速度的零头，所以只算后一半时间里收到的数据。
- * 提前下完时同样只算后一半。同一台服务器 [CACHE_MS] 内不重复量：看完一集接着播下一集时不用再量。
+ * 提前下完时同样只算后一半；不到 [SHORT_NANOS] 就下完的，后一半太短，电视卡一下就差很多，整段的平均更快时用平均。
+ * 同一台服务器 [CACHE_MS] 内不重复量：看完一集接着播下一集时不用再量。
  * 允许多连接加载的服务器（见 [ServerInfo.parallelLoading]）量两次：先用一个连接，再同时下几段加起来算。
  * 详情页打开时就先量好（见 [PlaybackPrefetch]），按播放时直接用。
  */
@@ -152,6 +153,8 @@ class BandwidthEstimator internal constructor(
         /** 一个连接就有这么快时，什么片子都够了，不用再量几个连接的。 */
         internal const val FAST_ENOUGH = 200_000_000L
 
+        private const val SHORT_NANOS = 500_000_000L
+
         private const val BITS_PER_BYTE = 8L
         private const val NANOS_PER_SECOND = 1_000_000_000L
 
@@ -162,12 +165,11 @@ class BandwidthEstimator internal constructor(
             val from = progress.lastOrNull { it.nanos <= end.nanos / 2 } ?: ProbeProgress(0, 0)
             val bytes = end.bytes - from.bytes
             val nanos = end.nanos - from.nanos
+            val average = end.bytes * BITS_PER_BYTE * NANOS_PER_SECOND / end.nanos
             // 后一半里几乎没收到数据（比如一次读就拿到了全部），只能用整段的平均
-            return if (bytes < MIN_BYTES || nanos <= 0) {
-                end.bytes * BITS_PER_BYTE * NANOS_PER_SECOND / end.nanos
-            } else {
-                bytes * BITS_PER_BYTE * NANOS_PER_SECOND / nanos
-            }
+            if (bytes < MIN_BYTES || nanos <= 0) return average
+            val steady = bytes * BITS_PER_BYTE * NANOS_PER_SECOND / nanos
+            return if (end.nanos < SHORT_NANOS) maxOf(average, steady) else steady
         }
     }
 }

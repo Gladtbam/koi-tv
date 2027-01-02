@@ -143,6 +143,19 @@ class BandwidthEstimatorTest {
     }
 
     @Test
+    fun 网速很快时快下完了卡一下_不会算成很慢() {
+        val size = 4L * 1024 * 1024
+        // 95 毫秒收到绝大部分，卡了一下，最后一点到 200 毫秒才收到
+        val hiccup = (1..19).map { ProbeProgress(it * 5_000_000L, (size - 190_000) * it / 19) } +
+            ProbeProgress(200_000_000, size)
+        assertAbout(size * 8 * 5, BandwidthEstimator.steadyBitsPerSecond(hiccup))
+        // 下得久的仍然只算后一半：开头突然很快、后来一直被限速的，按限速算
+        val throttled = listOf(ProbeProgress(100_000_000, size)) +
+            (2..20).map { ProbeProgress(it * 100_000_000L, size + 125_000L * (it - 1)) }
+        assertAbout(10_000_000, BandwidthEstimator.steadyBitsPerSecond(throttled))
+    }
+
+    @Test
     fun 重新量时不用以前的结果_之后都用新的() = runTest {
         val network = FakeNetwork(20_000_000)
         val estimator = estimator(network)
