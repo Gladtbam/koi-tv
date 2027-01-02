@@ -120,6 +120,10 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
         down = false
     }
 
+    /** 局域网里找服务器时回应。平时不回应：Koi 会问要不要添加这个地址。 */
+    @Volatile
+    var isDiscoverable = false
+
     /** 局域网里找服务器时，报出 [OTHER_ADDRESS]：和登录时填的不是同一个地址。 */
     private fun answerDiscovery() {
         val answer = """{"Address":"$OTHER_ADDRESS","Id":"koi-test","Name":"$SERVER"}""".encodeToByteArray()
@@ -127,7 +131,7 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
             val question = DatagramPacket(ByteArray(64), 64)
             while (true) {
                 socket.receive(question)
-                socket.send(DatagramPacket(answer, answer.size, question.socketAddress))
+                if (isDiscoverable) socket.send(DatagramPacket(answer, answer.size, question.socketAddress))
             }
         }
     }

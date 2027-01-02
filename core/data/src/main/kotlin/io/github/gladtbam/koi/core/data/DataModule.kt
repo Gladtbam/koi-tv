@@ -90,6 +90,9 @@ internal object DataModule {
     internal fun serverAddresses(addresses: DefaultServerAddresses): ServerAddresses = addresses
 
     @Provides
+    internal fun lanAddresses(addresses: DefaultLanAddresses): LanAddresses = addresses
+
+    @Provides
     @Singleton
     internal fun addressSpeeds(
         sessions: SessionRepository,

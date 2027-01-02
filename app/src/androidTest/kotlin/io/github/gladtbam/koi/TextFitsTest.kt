@@ -35,6 +35,10 @@ class TextFitsTest(private val language: AppLanguage) {
         }
         koi.chooseFoundServer()
         look("局域网里找到的地址")
+        // 后面逐行按时会打开简洁界面，那时不问
+        koi.askAboutLanAddress()
+        look("添加局域网地址")
+        koi.useAddresses(FakeEmbyServer.ADDRESS)
         for (category in SettingsCategory.entries) {
             koi.show { SettingsCategoryScreen(category, row = null, onOpen = {}) }
             look(category.name)

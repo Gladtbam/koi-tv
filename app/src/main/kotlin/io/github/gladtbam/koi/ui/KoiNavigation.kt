@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.LongBackEffect
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.server.CertificatePrompt
+import io.github.gladtbam.koi.feature.settings.server.LanAddressPrompt
 import io.github.gladtbam.koi.feature.settings.server.MovedServerPrompt
 import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.navigation.AccountChooserKey
@@ -162,8 +163,11 @@ internal fun KoiNavigation(
     }
     CertificatePrompt(suppressed = backStack.firstOrNull() is AccountChooserKey, onTrusted = reconnected)
     // 添加账号时也不问：这时要连的多半是另一台服务器，问起来会以为说的是它
+    val addingAccount = backStack.any { it is AccountChooserKey || it is ServerSelectKey }
     MovedServerPrompt(
-        suppressed = backStack.any { it is AccountChooserKey || it is ServerSelectKey },
+        suppressed = addingAccount,
         onFollowed = reconnected,
     )
+    // 简洁界面里不问设置上的事
+    LanAddressPrompt(suppressed = promptsSuppressed || addingAccount || LocalInterfaceEffects.current.simple)
 }

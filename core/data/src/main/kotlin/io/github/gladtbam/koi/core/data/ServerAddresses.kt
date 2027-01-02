@@ -109,4 +109,9 @@ internal interface ServerAddressStore {
     suspend fun addressSpeeds(serverId: String): MeasuredAddresses?
 
     suspend fun saveAddressSpeeds(serverId: String, speeds: MeasuredAddresses)
+
+    /** 用户说过不再问要不要添加局域网地址。 */
+    suspend fun isLanDeclined(serverId: String): Boolean
+
+    suspend fun declineLan(serverId: String)
 }

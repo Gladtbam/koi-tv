@@ -725,6 +725,15 @@
     <string name="moved_server_use">Use new address</string>
     <string name="moved_server_connecting">Connecting to the new address…</string>
     <string name="moved_server_failed">Can\'t connect to the new address. Try again later.</string>
+    <string name="lan_address_title">Your server is on this network</string>
+    <string name="lan_address_body">\"%1$s\" is on the same local network as this TV. If you add the address below, Koi uses it first, which is usually faster. Away from home it still uses the other address.</string>
+    <string name="lan_address_value">Local address: %1$s</string>
+    <string name="lan_address_warning">If you aren\'t sure this is your server, don\'t add it. Once added, this server\'s request headers and the sign-in details of its accounts will be sent to this address.</string>
+    <string name="lan_address_later">Not now</string>
+    <string name="lan_address_add">Add</string>
+    <string name="lan_address_never">Don\'t ask again</string>
+    <string name="lan_address_connecting">Connecting…</string>
+    <string name="lan_address_failed">Can\'t connect to this address. Try again later.</string>
     <string name="settings_server_wake_off">Wake \"%1$s\" from sleep when you open Koi</string>
     <string name="settings_server_wake_on">On. Koi wakes \"%1$s\" when it opens</string>
     <string name="server_wake_title">Wake server</string>

@@ -156,8 +156,9 @@ private fun MovedServerDialog(question: MovedServer, onFollow: () -> Unit, onDis
     }
 }
 
+/** 正在连、连不上时写在按钮上面，读屏马上念。 */
 @Composable
-private fun StepText(text: String, failed: Boolean) {
+internal fun StepText(text: String, failed: Boolean) {
     Text(
         text,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

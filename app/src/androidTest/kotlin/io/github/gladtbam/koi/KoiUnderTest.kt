@@ -98,6 +98,12 @@ internal class KoiUnderTest(
         viewer.waitUntil("首页", condition = signedIn)
     }
 
+    /** 保存着的服务器地址，不含 `/emby`。 */
+    fun addresses(): List<String> = runBlocking {
+        val app = context.applicationContext as KoiApplication
+        app.readySession.get().session.filterNotNull().first().server.allAddresses.map { it.removeSuffix("/emby") }
+    }
+
     /** 服务器用这几个地址，要先 [open]。和登录时存下的一样，都以 `/emby` 结尾。 */
     fun useAddresses(vararg addresses: String) = runBlocking {
         val app = context.applicationContext as KoiApplication
@@ -199,9 +205,33 @@ internal class KoiUnderTest(
 
     /** 显示选择服务器页，选局域网里找到的那台：地址没用过，停在问要不要添加的弹窗上。要先 [open]。 */
     fun chooseFoundServer(onConnected: () -> Unit = {}) {
+        server.isDiscoverable = true
         show { ServerSelectScreen({ onConnected() }, {}, {}, {}, {}) }
-        viewer.waitUntil("局域网里的服务器") { viewer.click(FakeEmbyServer.SERVER) }
+        // 前面显示过这一页时，那次已经找完了
+        viewer.waitUntil("局域网里的服务器") {
+            viewer.click(FakeEmbyServer.SERVER) ||
+                false.also { viewer.click(string(LoginR.string.login_discover_again)) }
+        }
         viewer.waitFor(string(LoginR.string.login_new_address_title))
+        server.isDiscoverable = false
+    }
+
+    /**
+     * 服务器只有外网地址、又在局域网里找得到：停在问要不要添加的弹窗上，返回那个外网地址。要先 [open]，
+     * 用完要 [useAddresses] 改回去。
+     */
+    fun askAboutLanAddress(): String {
+        // 同样的地址问过一次以后隔一天才再问，所以每次都换一个。127 开头的都是这台设备
+        val outside = FakeEmbyServer.SECOND_ADDRESS.replace("127.0.0.1", "127.0.0.${++lanQuestions}")
+        useAddresses(outside)
+        server.isDiscoverable = true
+        try {
+            launch()
+            viewer.waitFor(string(SettingsR.string.lan_address_title))
+        } finally {
+            server.isDiscoverable = false
+        }
+        return outside
     }
 
     private fun launch() {
@@ -228,6 +258,9 @@ internal class KoiUnderTest(
 
         /** 这次运行里按键说明已经显示过，不会再有了。 */
         var keyHelpDone = false
+
+        /** [askAboutLanAddress] 用过的最后一个地址的末位。 */
+        var lanQuestions = 1
 
         /** 端口是固定的，几个测试共用一个。 */
         val theServer by lazy {

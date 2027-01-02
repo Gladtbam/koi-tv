@@ -712,6 +712,15 @@
     <string name="moved_server_use">改用新地址</string>
     <string name="moved_server_connecting">正在连接新地址…</string>
     <string name="moved_server_failed">无法连接新地址，请稍后重试。</string>
+    <string name="lan_address_title">服务器就在这个局域网里</string>
+    <string name="lan_address_body">“%1$s”和这台电视在同一个局域网里。添加下面的地址后优先使用它，一般更快；不在家时仍使用原来的地址。</string>
+    <string name="lan_address_value">局域网地址：%1$s</string>
+    <string name="lan_address_warning">如果不确定这是你的服务器，请不要添加。添加后，这台服务器的请求头和各账号的登录信息会发送到这个地址。</string>
+    <string name="lan_address_later">以后再说</string>
+    <string name="lan_address_add">添加</string>
+    <string name="lan_address_never">不再询问</string>
+    <string name="lan_address_connecting">正在连接…</string>
+    <string name="lan_address_failed">无法连接这个地址，请稍后重试。</string>
     <string name="settings_server_wake_off">打开 Koi 时自动唤醒休眠的“%1$s”</string>
     <string name="settings_server_wake_on">已开启，打开 Koi 时唤醒“%1$s”</string>
     <string name="server_wake_title">唤醒服务器</string>

@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.feature.detail.R as DetailR
 import io.github.gladtbam.koi.feature.login.R as LoginR
+import io.github.gladtbam.koi.feature.settings.R as SettingsR
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -89,6 +90,18 @@ class WholeFlowTest {
         koi.chooseFoundServer { connected = true }
         assertTrue(viewer.click(koi.string(LoginR.string.login_new_address_found_add)))
         viewer.waitUntil("去登录") { connected }
+    }
+
+    @Test
+    fun 服务器也在局域网里时问要不要添加_同意后改用局域网地址() {
+        koi.open()
+        val viewer = koi.viewer
+        val outside = koi.askAboutLanAddress()
+        assertTrue("没有写明是哪个地址", viewer.labels().any { FakeEmbyServer.OTHER_ADDRESS in it })
+
+        assertTrue(viewer.click(koi.string(SettingsR.string.lan_address_add)))
+        viewer.waitUntil("改用局域网地址") { koi.addresses() == listOf(FakeEmbyServer.OTHER_ADDRESS, outside) }
+        koi.useAddresses(FakeEmbyServer.ADDRESS)
     }
 
     private companion object {

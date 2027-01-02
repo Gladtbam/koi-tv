@@ -712,6 +712,15 @@
     <string name="moved_server_use">改用新位址</string>
     <string name="moved_server_connecting">正在連線到新位址…</string>
     <string name="moved_server_failed">無法連線到新位址，請稍後重試。</string>
+    <string name="lan_address_title">伺服器就在這個區域網路裡</string>
+    <string name="lan_address_body">「%1$s」和這台電視在同一個區域網路裡。新增下面的位址後優先使用它，一般更快；不在家時仍使用原來的位址。</string>
+    <string name="lan_address_value">區域網路位址：%1$s</string>
+    <string name="lan_address_warning">如果不確定這是你的伺服器，請不要新增。新增後，這台伺服器的請求標頭和各帳號的登入資訊會傳送到這個位址。</string>
+    <string name="lan_address_later">以後再說</string>
+    <string name="lan_address_add">新增</string>
+    <string name="lan_address_never">不再詢問</string>
+    <string name="lan_address_connecting">正在連線…</string>
+    <string name="lan_address_failed">無法連線到這個位址，請稍後重試。</string>
     <string name="settings_server_wake_off">開啟 Koi 時自動喚醒休眠的「%1$s」</string>
     <string name="settings_server_wake_on">已開啟，開啟 Koi 時喚醒「%1$s」</string>
     <string name="server_wake_title">喚醒伺服器</string>

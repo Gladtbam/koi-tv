@@ -31,6 +31,8 @@ internal data class StoredSessions(
     val expiredServers: Map<String, ServerInfo> = emptyMap(),
     /** 服务器 ID 对应它的几个地址测出来的网速。 */
     val addressSpeeds: Map<String, MeasuredAddresses> = emptyMap(),
+    /** 不再问要不要添加局域网地址的服务器的 ID，见 [LanAddresses]。 */
+    val lanDeclined: Set<String> = emptySet(),
 )
 
 /** [addresses] 是 v0.31 之前存的：令牌失效后还没重新登录时，靠它认出是哪台服务器。现在看 [StoredSessions.expiredServers]。 */
