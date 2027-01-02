@@ -37,7 +37,7 @@ internal class DefaultServerAddresses @Inject constructor(
     private val authenticator: ServerAuthenticator,
     private val certificates: ServerCertificates,
     private val wakeOnLan: WakeOnLan,
-    @Uptime private val elapsedMillis: () -> Long,
+    @ElapsedRealtime private val elapsedMillis: () -> Long,
     private val localNetwork: LocalNetworkAccess,
     private val routes: ServerRouteTable,
 ) : ServerAddresses {

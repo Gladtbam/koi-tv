@@ -22,7 +22,7 @@ import java.util.zip.Inflater
 internal class GuardedSubtitleParser(private val delegate: SubtitleParser) : SubtitleParser by delegate {
 
     private val inflater = Inflater()
-    private val inflated = ParsableByteArray()
+    private var inflated = ParsableByteArray()
 
     override fun parse(
         data: ByteArray,
@@ -39,6 +39,8 @@ internal class GuardedSubtitleParser(private val delegate: SubtitleParser) : Sub
                 delegate.parse(data, offset, length, outputOptions, output)
             }
         } catch (e: OutOfMemoryError) {
+            // 解不完的压缩数据会把它撑得很大，留着的话视频就没有内存可用
+            inflated = ParsableByteArray()
             Log.w("GuardedSubtitleParser", "Skipping a subtitle that needs too much memory", e)
         }
     }

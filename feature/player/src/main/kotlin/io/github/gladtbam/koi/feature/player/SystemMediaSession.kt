@@ -64,7 +64,6 @@ internal class SystemMediaSession(private val context: Context, commands: System
     fun release() {
         player = null
         session?.release()
-        session = null
     }
 }
 

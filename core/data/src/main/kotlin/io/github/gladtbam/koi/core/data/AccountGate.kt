@@ -98,7 +98,7 @@ internal class DefaultAccountGate @Inject internal constructor(
     private val sessions: SessionRepository,
     private val store: AccountStore,
     @ApplicationScope private val scope: CoroutineScope,
-    @Uptime private val elapsedMillis: () -> Long,
+    @ElapsedRealtime private val elapsedMillis: () -> Long,
 ) : AccountGate {
 
     /**

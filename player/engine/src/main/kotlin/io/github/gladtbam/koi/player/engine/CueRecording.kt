@@ -72,6 +72,10 @@ internal class RecordingTrackOutput(delegate: TrackOutput, private val timeline:
         super.format(format)
     }
 
+    // Media3 解析完字幕用的是这一个，父类直接转给了外面，不经过下面那个
+    override fun sampleData(data: ParsableByteArray, length: Int) =
+        sampleData(data, length, TrackOutput.SAMPLE_DATA_PART_MAIN)
+
     override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
         if (decoded) {
             small = if (length <= SMALL_SAMPLE_BYTES) {

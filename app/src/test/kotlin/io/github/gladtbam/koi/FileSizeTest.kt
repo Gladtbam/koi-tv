@@ -64,7 +64,7 @@ class FileSizeTest {
                 "PlaybackInfoPanel.kt" to 509,
                 "CastViewModel.kt" to 506,
                 "PlayerUiState.kt" to 431,
-                "PlayerScreen.kt" to 322,
+                "PlayerScreen.kt" to 320,
                 "OsdRows.kt" to 335,
                 "ItemSwitcher.kt" to 322,
             ),

@@ -18,7 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 class HomeSuggestions @Inject constructor(
     private val libraryService: MediaLibraryService,
     @ApplicationScope scope: CoroutineScope,
-    @Uptime now: () -> Long,
+    @ElapsedRealtime now: () -> Long,
 ) {
 
     private val requests = SharedServerRequests<List<MediaItem>>(scope, now, { CACHE_MS })

@@ -22,6 +22,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 
 /** 数字盘右下角的确认键，焦点可以用 [focus] 移过来。 */
 class NumberPadConfirm(val label: String, val focus: FocusRequester, val onClick: () -> Unit)
@@ -88,7 +89,12 @@ internal fun PadKey(label: String, onClick: () -> Unit, style: TextStyle, modifi
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
-        Text(text = label, modifier = Modifier.align(Alignment.Center), style = style, maxLines = 1)
+        Text(
+            text = label,
+            modifier = Modifier.align(Alignment.Center),
+            style = style.withoutShadowOnDarkContent(),
+            maxLines = 1,
+        )
     }
 }
 

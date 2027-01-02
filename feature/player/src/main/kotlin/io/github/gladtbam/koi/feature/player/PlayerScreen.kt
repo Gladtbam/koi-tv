@@ -42,8 +42,6 @@ import io.github.gladtbam.koi.core.ui.rememberTitleLogo
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 
-/** 按键换字幕、音轨或调字幕时间后，提示显示多久。 */
-
 @Composable
 fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

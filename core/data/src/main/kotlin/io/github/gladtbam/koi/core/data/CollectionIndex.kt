@@ -33,7 +33,7 @@ import kotlinx.coroutines.sync.withPermit
 class CollectionIndex @Inject constructor(
     private val libraryService: MediaLibraryService,
     @ApplicationScope scope: CoroutineScope,
-    @Uptime now: () -> Long,
+    @ElapsedRealtime now: () -> Long,
 ) {
 
     // 索引可能很大，只留当前账号的

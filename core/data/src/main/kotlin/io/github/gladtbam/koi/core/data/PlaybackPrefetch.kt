@@ -30,7 +30,7 @@ internal class DefaultPlaybackPrefetch @Inject internal constructor(
     private val bandwidthEstimator: BandwidthEstimator,
     private val playbackSettings: ServerPlaybackSettings,
     @ApplicationScope private val scope: CoroutineScope,
-    @Uptime private val now: () -> Long,
+    @ElapsedRealtime private val now: () -> Long,
 ) : PlaybackPrefetch {
 
     private class Recent(val account: String, val detail: ItemDetail, val atMillis: Long)

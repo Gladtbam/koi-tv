@@ -139,9 +139,11 @@ internal class KoiUnderTest(
         watcher.read<BroadcastReceiver>("receiver").onReceive(page, Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
     }
 
+    /** 字段可能在父类里，播放页和投屏页的大多在 VideoActivity。 */
     @Suppress("UNCHECKED_CAST")
-    private fun <T> Any.read(field: String): T =
-        javaClass.getDeclaredField(field).apply { isAccessible = true }.get(this) as T
+    private fun <T> Any.read(field: String): T = generateSequence<Class<*>>(javaClass) { it.superclass }
+        .firstNotNullOf { type -> type.declaredFields.find { it.name == field } }
+        .apply { isAccessible = true }.get(this) as T
 
     /** 从首页打开那部片，开始播放。 */
     fun playFilm() {

@@ -48,8 +48,8 @@ fun Typography.withShadow(shadow: Shadow): Typography = copy(
  */
 @Composable
 @ReadOnlyComposable
-fun TextStyle.withoutShadowOnDarkContent(): TextStyle =
-    if (shadow != null && LocalContentColor.current.isDark()) copy(shadow = null) else this
+fun TextStyle.withoutShadowOnDarkContent(): TextStyle = // 写成 null 的话，叠在外面带阴影的样式上（ProvideTextStyle）时盖不掉
+    if (shadow != null && LocalContentColor.current.isDark()) copy(shadow = Shadow.None) else this
 
 internal fun Color.isDark(): Boolean = luminance() < DARK_CONTENT_LUMINANCE
 

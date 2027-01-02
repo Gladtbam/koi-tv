@@ -30,7 +30,7 @@ class ResumeOnOpen @Inject internal constructor(
     private val library: MediaLibraryService,
     private val nextUp: NextUp,
     private val remote: RemoteControlService,
-    @Uptime private val nowMillis: () -> Long,
+    @ElapsedRealtime private val nowMillis: () -> Long,
 ) {
 
     /** 刚打开 Koi，还没接着播过。 */

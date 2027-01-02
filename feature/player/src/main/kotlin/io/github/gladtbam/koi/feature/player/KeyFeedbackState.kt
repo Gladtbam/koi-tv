@@ -34,4 +34,5 @@ internal fun rememberKeyFeedback(): KeyFeedbackState {
     return state
 }
 
+/** 按键换字幕、音轨或调字幕时间后，提示显示多久。 */
 private const val KEY_FEEDBACK_MS = 2_500L

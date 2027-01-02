@@ -18,7 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 class MediaLibraries @Inject constructor(
     private val libraryService: MediaLibraryService,
     @ApplicationScope scope: CoroutineScope,
-    @Uptime now: () -> Long,
+    @ElapsedRealtime now: () -> Long,
 ) {
 
     private val requests = SharedServerRequests<List<MediaLibrary>>(scope, now, { CACHE_MS })

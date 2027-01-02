@@ -22,7 +22,7 @@ internal interface SettingsPinStore {
 @Singleton
 class SettingsLock @Inject internal constructor(
     private val store: SettingsPinStore,
-    @Uptime private val elapsedMillis: () -> Long,
+    @ElapsedRealtime private val elapsedMillis: () -> Long,
 ) {
     private val unlocked = MutableStateFlow(false)
     private val attempts = PinAttempts(elapsedMillis)
