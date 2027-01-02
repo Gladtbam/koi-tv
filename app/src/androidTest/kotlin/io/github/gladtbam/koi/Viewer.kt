@@ -29,23 +29,32 @@ internal class Viewer {
         onMain { ViewRootForTest.onViewCreatedCallback = { roots += it } }
     }
 
-    fun press(vararg keyCodes: Int) = keyCodes.forEach { send(it, KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP) }
+    fun press(vararg keyCodes: Int) = keyCodes.forEach {
+        send(it)
+        SystemClock.sleep(AFTER_KEY_MILLIS)
+    }
 
     /** 按住 [keyCode]，收到两次重复才松开。 */
-    fun hold(keyCode: Int) =
-        send(keyCode, KeyEvent.ACTION_DOWN, KeyEvent.ACTION_DOWN, KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)
+    fun hold(keyCode: Int) {
+        send(keyCode, repeats = 2)
+        SystemClock.sleep(AFTER_KEY_MILLIS)
+    }
 
-    private fun send(keyCode: Int, vararg actions: Int) {
+    /** 按下 [keyCode]，每隔 [repeatMillis] 收到一次重复，[repeats] 次后松开，不等画面反应。 */
+    fun send(keyCode: Int, repeats: Int = 0, repeatMillis: Long = 0) {
         val downTime = SystemClock.uptimeMillis()
-        actions.forEachIndexed { index, action ->
-            val repeat = if (action == KeyEvent.ACTION_DOWN) index else 0
+        fun inject(action: Int, repeat: Int = 0) {
             val event = KeyEvent(
                 downTime, SystemClock.uptimeMillis(), action, keyCode, repeat, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
                 0, InputDevice.SOURCE_DPAD,
             )
             check(instrumentation.uiAutomation.injectInputEvent(event, true)) { "系统没有收下 $event" }
         }
-        SystemClock.sleep(AFTER_KEY_MILLIS)
+        for (repeat in 0..repeats) {
+            if (repeat > 0) SystemClock.sleep(repeatMillis)
+            inject(KeyEvent.ACTION_DOWN, repeat)
+        }
+        inject(KeyEvent.ACTION_UP)
     }
 
     fun type(text: String) = instrumentation.sendStringSync(text)
@@ -57,6 +66,10 @@ internal class Viewer {
     fun focused(): String = nodes(merged = true) { node ->
         node.label().takeIf { node.config.getOrNull(SemanticsProperties.Focused) == true }
     }.filterNotNull().firstOrNull().orEmpty()
+
+    /** 有没有控件拿着焦点，没写字的也算。 */
+    fun hasFocus(): Boolean =
+        nodes(merged = false) { it.config.getOrNull(SemanticsProperties.Focused) == true }.any { it }
 
     /** 显示不全的文字。 */
     fun cutOff(): List<String> = nodes(merged = false) { node ->

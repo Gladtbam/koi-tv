@@ -34,6 +34,12 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew :app:connectedE2eAndroidTest
 ```
 
+`RandomKeysTest` 用遥控器的键随机乱按，找固定步骤碰不到的崩溃、卡住和焦点丢失，平时跳过，给了分钟数才跑。每一轮用自己的种子，报告里写着，出了问题可以只重放那一轮：
+
+```bash
+./gradlew :app:connectedE2eAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.gladtbam.koi.RandomKeysTest -Pandroid.testInstrumentationRunnerArguments.randomMinutes=30
+```
+
 假服务器只会按我们以为的那样回应，所以还有 `RealJellyfinTest` 和 `RealEmbyTest`：连着真的 Jellyfin、Emby 登录、播放、删除影片、重启服务器，Jellyfin 的还和另一个成员一起看，再到服务器上看记下了什么。没给服务器地址时自动跳过；CI 用 `scripts/start-test-server.sh` 在容器里开一个。自己跑时要有 Docker，Emby 的把下面的 jellyfin 换成 emby、类名换成 `RealEmbyTest`：
 
 ```bash
