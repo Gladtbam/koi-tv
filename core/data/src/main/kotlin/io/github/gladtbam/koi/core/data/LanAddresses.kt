@@ -29,6 +29,9 @@ interface LanAddresses {
     /** 找 [server] 的局域网地址，要几秒。已经有了、没找到、刚找过、不该问时为 null。 */
     suspend fun find(server: ServerInfo): String?
 
+    /** 问题显示出来了：一天以内不再问。还没显示就关掉 Koi 的不算问过。 */
+    suspend fun asked(server: ServerInfo)
+
     /** 用户同意：添加 [address]，排在最前面。又连不上了时什么也不改，返回 false。 */
     suspend fun accept(server: ServerInfo, address: String): Boolean
 
@@ -81,7 +84,7 @@ internal class DefaultLanAddresses(
         if (addresses.any { isLocal(it) }) return null
         if (askedLately(server)) return null
         searchAgainAt[addresses] = elapsedMillis() + SEARCH_AGAIN_MS
-        val found = authenticator.discoverLocalServers()
+        return authenticator.discoverLocalServers()
             .catch { }
             // 服务器报的可能是管理员设的外网地址
             .filter { it.id == server.id && hasLocalHost(it.address) }
@@ -89,9 +92,13 @@ internal class DefaultLanAddresses(
             // 装在容器里的报的常常是容器内部的地址，连不上
             .mapNotNull { reachable(server, it.address) }
             .firstOrNull()
-        // 要存下来：内存小的盒子上 Koi 在后台很快就被关掉，不然每次打开都问
-        if (found != null) store.rememberLanAsked(server.id, LanQuestionAsked(addresses, nowMillis()))
-        return found
+    }
+
+    override suspend fun asked(server: ServerInfo) {
+        // 盒子刚开机时钟可能不对，过一会儿才改过来：这次打开期间按经过的时间算
+        searchAgainAt[server.allAddresses] = elapsedMillis() + ASK_AGAIN_MS
+        // 也要存下来：内存小的盒子上 Koi 在后台很快就被关掉，不然每次打开都问
+        store.rememberLanAsked(server.id, LanQuestionAsked(server.allAddresses, nowMillis()))
     }
 
     /** 一天之内问过。改过地址的重新问；盒子的时钟不准，问的时候比现在还晚就当作很久以前。 */

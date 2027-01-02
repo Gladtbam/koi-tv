@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +66,7 @@ fun LanAddressPrompt(suppressed: Boolean, viewModel: LanAddressPromptViewModel =
     var opened by remember { mutableStateOf(false) }
     opened = asked != null && (opened || inFront)
     if (asked != null && opened) {
+        LaunchedEffect(asked.server.id) { viewModel.onShown() }
         LanAddressDialog(
             asked,
             onAdd = viewModel::add,
@@ -116,6 +118,12 @@ class LanAddressPromptViewModel @Inject constructor(
 
     fun setVisible(visible: Boolean) {
         this.visible.value = visible
+    }
+
+    /** 问题显示出来了。 */
+    fun onShown() {
+        val asked = _question.value ?: return
+        viewModelScope.launch { addresses.asked(asked.server) }
     }
 
     fun add() {

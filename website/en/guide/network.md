@@ -14,7 +14,7 @@ After a single stop, playback continues as soon as 2 seconds are buffered. If it
 
 If it is still stuck after 10 seconds, or stops three times within two minutes, Koi measures the network once with the server's speed test and shows the reason below:
 
-- **The network is too slow**: the connection to the server is slower than the film's bitrate. If the TV uses Wi-Fi with a weak signal or on the 2.4 GHz band, that is shown too.
+- **The network is too slow**: the connection to the server is slower than the film's bitrate. If the TV uses Wi-Fi and the signal is weak, or the 2.4 GHz band is what limits the speed, that is shown too.
 - **The server is reading the file too slowly**: the network is fast enough, but the server delivers the file slowly, for example because its disk is busy or the media is on cloud storage. A lower quality doesn't help; look for the cause on the server.
 - **The server can't transcode fast enough**: the network is fast enough, but the server can't keep up. A lower quality can help.
 

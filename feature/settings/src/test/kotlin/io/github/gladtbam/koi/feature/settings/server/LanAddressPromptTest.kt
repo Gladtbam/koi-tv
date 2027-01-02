@@ -26,6 +26,7 @@ class LanAddressPromptTest {
 
     private var found: String? = "http://192.168.1.5:8096"
     private val searched = mutableListOf<ServerInfo>()
+    private val asked = mutableListOf<String>()
     private val declined = mutableListOf<String>()
     private var connecting = CompletableDeferred<Boolean>()
 
@@ -33,6 +34,10 @@ class LanAddressPromptTest {
         override suspend fun find(server: ServerInfo): String? {
             searched += server
             return found
+        }
+
+        override suspend fun asked(server: ServerInfo) {
+            asked += server.id
         }
 
         override suspend fun accept(server: ServerInfo, address: String) = connecting.await()
@@ -61,6 +66,11 @@ class LanAddressPromptTest {
         assertEquals(emptyList<ServerInfo>(), searched)
         openKoi()
         assertEquals(found, viewModel.question.value?.address)
+        // 被别的窗口挡着时还没显示出来
+        assertEquals(emptyList<String>(), asked)
+        viewModel.onShown()
+        runCurrent()
+        assertEquals(listOf(testSession.server.id), asked)
         // 没回答就离开，回来时还问着
         viewModel.setVisible(false)
         openKoi()

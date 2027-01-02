@@ -55,9 +55,11 @@ class RandomKeysTest {
         if (random.nextInt(4) != 0) startFromDrawer(random)
         var before = emptyList<String>()
         var pressed = 0
+        var unchanged = 0
         repeat(KEYS_IN_ROUND) { index ->
             val key = KEYS.pick(random)
             if (key in MOVING_KEYS) pressed++ else pressed = 0
+            unchanged++
             val held = random.nextInt(100) < HELD_PERCENT
             press(key, held)
             // 有时按得很快，不等画面反应过来
@@ -66,11 +68,15 @@ class RandomKeysTest {
             if (!checkOnScreen(seed, index)) return
             val now = viewer.labels() + viewer.focused()
             Log.d(TAG, "在 ${now.first()}，焦点“${viewer.focused()}”")
-            if (now != before) pressed = 0
+            if (now != before) {
+                pressed = 0
+                unchanged = 0
+            }
             before = now
+            if (pressed < STUCK_KEYS || keyboardShown() || unlock()) return@repeat
             // 有的页面只有文字，本来就只能按返回键
-            if (pressed >= STUCK_KEYS && viewer.canPressFocused() && !unlock()) {
-                report(seed, index, "按了 $pressed 下方向键和确认键都没有变化")
+            if (viewer.canPressFocused() || unchanged >= HUNG_KEYS) {
+                report(seed, index, "按了 $unchanged 下都没有变化，最后 $pressed 下是方向键和确认键")
                 return
             }
         }
@@ -98,6 +104,9 @@ class RandomKeysTest {
         return false
     }
 
+    /** 系统的屏幕键盘开着时方向键归它管，Koi 的页面不变。 */
+    private fun keyboardShown(): Boolean = "mInputShown=true" in shell("dumpsys input_method")
+
     /** 打开了童锁时按解锁的几个键。别的情况下这几个键也该有反应。 */
     private fun unlock(): Boolean {
         val locked = viewer.labels()
@@ -108,7 +117,7 @@ class RandomKeysTest {
             KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_CENTER,
         ).forEach { press(it, held = false) }
-        return waitUntil(FOCUS_MILLIS) { viewer.labels() != locked }
+        return waitUntil(UNLOCK_MILLIS) { viewer.labels() != locked }
     }
 
     private fun press(keyCode: Int, held: Boolean) {
@@ -161,8 +170,12 @@ class RandomKeysTest {
 
         /** 上次变化、上次按返回键以后，按了这么多下方向键和确认键都没有反应，就算卡住了。 */
         const val STUCK_KEYS = 20
+
+        /** 算上返回键和别的键，按了这么多下都没有反应：只有文字的页面也早就该退出去了。 */
+        const val HUNG_KEYS = 60
         const val WINDOW_MILLIS = 6_000L
         const val FOCUS_MILLIS = 4_000L
+        const val UNLOCK_MILLIS = 1_000L
         const val POLL_MILLIS = 50L
         const val KEPT_KEYS = 40
         const val SHOWN_LABELS = 12

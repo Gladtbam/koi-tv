@@ -8,9 +8,13 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LanAddressesTest {
     private val outside = "https://media.example.com"
     private val inside = "http://192.168.1.5:8096"
@@ -46,8 +51,10 @@ class LanAddressesTest {
             }
     }
     private var order = listOf(outside)
+    private var saving = CompletableDeferred(Unit)
     private val addresses = object : ServerAddresses by unused() {
         override suspend fun update(server: ServerInfo, transform: (List<String>) -> List<String>) {
+            saving.await()
             order = transform(order)
         }
     }
@@ -140,6 +147,12 @@ class LanAddressesTest {
         assertEquals(1, searches)
         answers = listOf(server.id to inside)
         assertEquals(inside, findLater())
+        // 还没显示出来的不算问过
+        assertEquals(inside, findLater())
+        lan.asked(server)
+        assertNull(findLater())
+        // 刚开机时时钟不对，后来改对了
+        clock += 365 * 24 * 60 * 60_000L
         assertNull(findLater())
         assertEquals(inside, findLater(hours = 24))
         assertEquals(inside, lan.find(server.copy(baseUrl = "https://tv.example.com")))
@@ -148,6 +161,7 @@ class LanAddressesTest {
     @Test
     fun `问过的关掉 Koi 再打开也记得，时钟往回拨了就当作没问过`() = runTest {
         assertEquals(inside, lan.find(server))
+        lan.asked(server)
         assertNull(lan().find(server))
         now += 23 * 60 * 60_000L
         assertNull(lan().find(server))
@@ -155,6 +169,17 @@ class LanAddressesTest {
         assertEquals(inside, lan().find(server))
         clock = 0
         assertEquals(inside, lan().find(server))
+    }
+
+    @Test
+    fun `已经开始改了，这时反悔也改完`() = runTest {
+        saving = CompletableDeferred()
+        val adding = launch { lan.accept(server, inside) }
+        runCurrent()
+        adding.cancel()
+        saving.complete(Unit)
+        adding.join()
+        assertEquals(listOf(inside, outside), order)
     }
 
     @Test

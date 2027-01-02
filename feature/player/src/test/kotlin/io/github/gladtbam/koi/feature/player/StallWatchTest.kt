@@ -64,6 +64,12 @@ class StallWatchTest {
     }
 
     @Test
+    fun `收到多快算上量网速时影片占掉的`() {
+        assertEquals(40_000_000, Stall(StallCause.NETWORK, 60_000_000, 20_000_000, 20_000_000).received)
+        assertEquals(20_000_000, Stall(StallCause.UNKNOWN, 60_000_000, 20_000_000, null).received)
+    }
+
+    @Test
     fun `很快就缓冲好的不去量网速`() = runTest {
         watch()
         buffer(StallWatch.WAIT_MS - 1_000)

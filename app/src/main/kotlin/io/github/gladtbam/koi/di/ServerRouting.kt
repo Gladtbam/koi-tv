@@ -33,13 +33,12 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SyncPlayService
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.TrickplayInfo
-import io.github.gladtbam.koi.core.model.serverUrl
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
 
@@ -78,6 +77,9 @@ internal abstract class ServerRoutingModule {
 internal fun <T> Map<String, Provider<T>>.of(type: ServerType): T =
     get(type.name)?.get() ?: error("没有 ${type.name} 服务器的实现")
 
+/** 地址的主机前面带着 `用户名@`。不解析：几种网址解析认的写法不一样，认不出的正好会漏掉。 */
+private fun hasLogin(address: String): Boolean = '@' in address.substringAfter("://").substringBefore('/')
+
 /**
  * 连接时先按 Jellyfin 试，地址上不是 Jellyfin（或者版本对不上，Emby 的版本号会被当成太旧的 Jellyfin）
  * 再按 Emby 试。两个都不行时报 Jellyfin 的原因，除非 Emby 认出了服务器、只是版本太旧。
@@ -93,7 +95,7 @@ internal class RoutingServerAuthenticator @Inject constructor(
     override fun discoverLocalServers(): Flow<DiscoveredServer> = flow {
         val seen = mutableSetOf<Pair<String, String>>()
         merge(*ServerType.entries.map { servers.of(it).discoverLocalServers() }.toTypedArray())
-            .filter { serverUrl(it.address)?.userInfo == null }
+            .filterNot { hasLogin(it.address) }
             .collect { if (seen.add(it.id to it.address)) emit(it) }
     }
 

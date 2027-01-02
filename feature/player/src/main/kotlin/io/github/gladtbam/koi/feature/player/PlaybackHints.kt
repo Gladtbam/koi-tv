@@ -173,7 +173,7 @@ private fun Modifier.belowCenter(distance: Dp) = layout { measurable, constraint
 private fun BufferingDetail(progress: BufferingState, stall: Stall?, canLowerQuality: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     val wifi = remember(stall) { if (stall?.maybeNetwork == true) wifiLink(context) else null }
-    val reason = stall?.let { stallText(it, canLowerQuality, wifi?.advice(it.network ?: it.actual)) }
+    val reason = stall?.let { stallText(it, canLowerQuality, wifi?.advice(it.received)) }
     // 速度每半秒变一次，不让读屏软件一直念；原因念一次
     HintCard(if (reason == null) modifier else modifier.widthIn(max = 640.dp).spokenNow(reason)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
