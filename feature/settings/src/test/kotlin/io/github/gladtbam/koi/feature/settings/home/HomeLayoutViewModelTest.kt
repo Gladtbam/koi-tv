@@ -97,10 +97,10 @@ class HomeLayoutViewModelTest {
             listOf(
                 HomeRowItem("resume", HomeRowKind.CONTINUE_WATCHING),
                 HomeRowItem("next-up", HomeRowKind.NEXT_UP),
-                HomeRowItem("favorites", HomeRowKind.FAVORITES),
-                HomeRowItem("suggestions", HomeRowKind.SUGGESTIONS),
-                HomeRowItem("latest-anime", HomeRowKind.LATEST, "动画"),
-                HomeRowItem("latest-movies", HomeRowKind.LATEST, "电影"),
+                HomeRowItem("favorites", HomeRowKind.FAVORITES, landscape = false),
+                HomeRowItem("suggestions", HomeRowKind.SUGGESTIONS, landscape = false),
+                HomeRowItem("latest-anime", HomeRowKind.LATEST, "动画", landscape = false),
+                HomeRowItem("latest-movies", HomeRowKind.LATEST, "电影", landscape = false),
             ),
             state.rows,
         )
@@ -147,7 +147,10 @@ class HomeLayoutViewModelTest {
         val row = CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)
         layouts.value = mapOf(xiaoming.key to HomeLayout().withCustomRow(row))
         val viewModel = viewModel()
-        assertEquals(HomeRowItem("custom-box", HomeRowKind.CUSTOM, "变形金刚（系列）"), viewModel.ready().rows.last())
+        assertEquals(
+            HomeRowItem("custom-box", HomeRowKind.CUSTOM, "变形金刚（系列）", landscape = false),
+            viewModel.ready().rows.last(),
+        )
         assertEquals(RowAction.entries, viewModel.ready().rows.last().actions)
         assertFalse(RowAction.REMOVE in viewModel.ready().rows.first().actions)
         assertFalse(RowAction.RENAME in viewModel.ready().rows.first().actions)
@@ -164,6 +167,25 @@ class HomeLayoutViewModelTest {
 
         viewModel.onRowAction("custom-box", RowAction.REMOVE)
         assertFalse(viewModel.ready().rows.any { it.kind == HomeRowKind.CUSTOM })
+    }
+
+    @Test
+    fun `海报行可以在海报和横图之间换，本来就是横图的没有这一项`() {
+        val videos = MediaLibrary("videos", "家庭视频", LibraryType.HOME_VIDEOS, image = null)
+        answer = ServerResult.Success(listOf(anime, videos))
+        val own = CustomHomeRow("clips", "剪辑", BrowseKind.FOLDER, landscape = true)
+        layouts.value = mapOf(xiaoming.key to HomeLayout().withCustomRow(own))
+        val viewModel = viewModel()
+        fun pictures() = viewModel.ready().rows.associate { it.key to it.landscape }
+        val poster = mapOf("favorites" to false, "suggestions" to false, "latest-anime" to false)
+        val fixed = mapOf("resume" to null, "next-up" to null, "latest-videos" to null, "custom-clips" to null)
+        assertEquals(poster + fixed, pictures())
+        for (row in viewModel.ready().rows) assertEquals(row.landscape != null, RowAction.PICTURES in row.actions)
+
+        viewModel.onRowAction("latest-anime", RowAction.PICTURES)
+        assertEquals(poster + fixed + ("latest-anime" to true), pictures())
+        viewModel.onRowAction("latest-anime", RowAction.PICTURES)
+        assertEquals(poster + fixed, pictures())
     }
 
     @Test

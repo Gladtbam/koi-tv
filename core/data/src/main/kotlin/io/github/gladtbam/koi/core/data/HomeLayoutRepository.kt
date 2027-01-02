@@ -50,6 +50,8 @@ data class HomeLayout(
     val sidebarOrder: List<String> = emptyList(),
     /** 侧栏里不显示的，键见 [SidebarKeys]；媒体库记在 [hiddenLibraries] 里。 */
     val hiddenSidebar: Set<String> = emptySet(),
+    /** 改用横图的海报行。本来就是横图的（继续观看、接下来、家庭视频）不记在这里。 */
+    val landscapeRows: Set<String> = emptySet(),
 ) {
 
     /** 首页上有哪些行，按默认顺序。 */
@@ -63,6 +65,9 @@ data class HomeLayout(
 
     fun withRowShown(key: String, shown: Boolean): HomeLayout =
         copy(hiddenRows = if (shown) hiddenRows - key else hiddenRows + key)
+
+    fun withRowLandscape(key: String, landscape: Boolean): HomeLayout =
+        copy(landscapeRows = if (landscape) landscapeRows + key else landscapeRows - key)
 
     /**
      * 把 [key] 这一行移到 [target]（在 [order] 排好的顺序里的位置，超出范围的按两头算），
@@ -95,11 +100,15 @@ data class HomeLayout(
     fun withCustomRowNamed(key: String, name: String): HomeLayout =
         copy(customRows = customRows.map { if (it.key == key) it.copy(name = name) else it })
 
-    /** 去掉自己加的行，它的顺序和显示设置也不留。 */
-    fun withoutCustomRow(key: String): HomeLayout =
-        copy(customRows = customRows.filter { it.key != key }, rowOrder = rowOrder - key, hiddenRows = hiddenRows - key)
+    /** 去掉自己加的行，它的顺序、显示和用横图的设置也不留。 */
+    fun withoutCustomRow(key: String): HomeLayout = copy(
+        customRows = customRows.filter { it.key != key },
+        rowOrder = rowOrder - key,
+        hiddenRows = hiddenRows - key,
+        landscapeRows = landscapeRows - key,
+    )
 
-    /** 各行的顺序和显示、侧栏、打开时进入哪一页都恢复默认，自己加的行和屏保的留着。 */
+    /** 各行的顺序、显示和图片、侧栏、打开时进入哪一页都恢复默认，自己加的行和屏保的留着。 */
     fun reset(): HomeLayout = HomeLayout(customRows = customRows, screensaverExcluded = screensaverExcluded)
 
     /** 只留首页用的几样：侧栏、屏保、打开时进入哪一页变了，首页不用重新读。 */

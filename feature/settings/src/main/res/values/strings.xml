@@ -650,6 +650,9 @@
     <string name="arrange_position">Row %1$d of %2$d</string>
     <string name="home_layout_action_show">Show on home</string>
     <string name="home_layout_action_hide">Hide from home</string>
+    <string name="home_layout_action_landscape">Use landscape pictures</string>
+    <string name="home_layout_action_posters">Use posters</string>
+    <string name="home_layout_landscape">Landscape</string>
     <string name="arrange_up">Move up</string>
     <string name="arrange_down">Move down</string>
     <string name="arrange_top">Move to top</string>

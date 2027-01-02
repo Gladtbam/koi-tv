@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.home
 
 import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
@@ -67,6 +68,15 @@ internal fun MutableMap<String, HomeRow>.putCustomRow(
             row.takeIf { page.totalCount > page.items.size },
         ),
     )
+}
+
+/** 海报行按 [layout] 用海报还是横图。这次没读到、留着原来内容的行也要照现在选的。 */
+internal fun HomeRow.withPictures(layout: HomeLayout): HomeRow = when (this) {
+    is HomeRow.Items -> when {
+        style == CardStyle.THUMB -> this
+        key in layout.landscapeRows -> copy(style = CardStyle.LANDSCAPE)
+        else -> copy(style = CardStyle.POSTER)
+    }
 }
 
 /** 只是这次没读到，不是以后都读不到了（比如合集删掉了）。 */

@@ -639,6 +639,9 @@
     <string name="arrange_position">第 %1$d 行，共 %2$d 行</string>
     <string name="home_layout_action_show">在首页显示</string>
     <string name="home_layout_action_hide">不在首页显示</string>
+    <string name="home_layout_action_landscape">改用横图</string>
+    <string name="home_layout_action_posters">改用海报</string>
+    <string name="home_layout_landscape">横图</string>
     <string name="arrange_up">上移</string>
     <string name="arrange_down">下移</string>
     <string name="arrange_top">移到最上面</string>

@@ -197,6 +197,33 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `改用横图的行换成横图，继续观看不变，这次没读到的行也跟着换`() = runTest {
+        service.resume = ServerResult.Success(listOf(item("e1", MediaType.EPISODE)))
+        service.favorites = ServerResult.Success(listOf(item("f1")))
+        for (id in listOf("movies", "shows")) service.latest[id] = ServerResult.Success(listOf(item("new-$id")))
+        val viewModel = viewModel()
+        fun styles() = viewModel.rows().associate { it.key to (it as HomeRow.Items).style }
+        val before = mapOf(
+            "resume" to CardStyle.THUMB,
+            "favorites" to CardStyle.POSTER,
+            "latest-movies" to CardStyle.POSTER,
+            "latest-shows" to CardStyle.POSTER,
+        )
+        assertEquals(before, styles())
+
+        service.favorites = ServerResult.Failure(ServerError.UNREACHABLE)
+        homeLayouts.update(testSession.key) {
+            it.withRowLandscape("favorites", true).withRowLandscape("latest-movies", true)
+                .withRowLandscape("resume", true)
+        }
+        advanceUntilIdle()
+        assertEquals(
+            before + mapOf("favorites" to CardStyle.LANDSCAPE, "latest-movies" to CardStyle.LANDSCAPE),
+            styles(),
+        )
+    }
+
+    @Test
     fun `自己加的行照着加的时候的方向排，按文件夹浏览时加的文件夹在前`() = runTest {
         val view = HomeRowView(BrowseSort.YEAR, reversed = true)
         listOf("old", "box", "folder").forEach {

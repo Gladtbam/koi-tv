@@ -139,13 +139,15 @@ class HomeLayoutTest {
         val renamed = moved.withCustomRowNamed("custom-genre-7", "周末看").withCustomRow(mystery)
         assertEquals(listOf("周末看", "变形金刚（系列）"), renamed.customRows.map { it.name })
 
-        val removed = moved.withoutCustomRow("custom-box").withoutCustomRow("custom-genre-7")
+        val removed =
+            moved.withRowLandscape("custom-box", true).withoutCustomRow("custom-box").withoutCustomRow("custom-genre-7")
         assertEquals(emptyList<CustomHomeRow>(), removed.customRows)
+        assertEquals(emptySet<String>(), removed.landscapeRows)
         assertEquals(emptySet<String>(), removed.hiddenRows)
         assertFalse("custom-box" in removed.rowOrder)
 
-        // 恢复默认只管顺序和显示，自己加的行还在
-        assertEquals(added, moved.reset().copy(customRows = added.customRows))
+        // 恢复默认只管顺序、显示和图片，自己加的行还在
+        assertEquals(added, moved.withRowLandscape("favorites", true).reset().copy(customRows = added.customRows))
         assertEquals(2, moved.reset().customRows.size)
     }
 

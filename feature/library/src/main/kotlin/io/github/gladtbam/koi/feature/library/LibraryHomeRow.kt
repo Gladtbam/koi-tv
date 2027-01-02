@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.HomeRowView
+import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -72,7 +73,13 @@ internal class LibraryHomeRow(
                     inFolders,
                 )
             homeLayouts.update(session.key) {
-                if (it.hasCustomRow(row.key)) it.withoutCustomRow(row.key) else it.withCustomRow(row)
+                if (it.hasCustomRow(row.key)) {
+                    it.withoutCustomRow(row.key)
+                } else {
+                    // 这一页正用横图看着，加到首页也用横图；家庭视频这些本来就是横的，不用记
+                    val pictures = view.layout == LibraryLayout.LANDSCAPE && !landscape
+                    it.withCustomRow(row).withRowLandscape(row.key, pictures)
+                }
             }
         }
     }

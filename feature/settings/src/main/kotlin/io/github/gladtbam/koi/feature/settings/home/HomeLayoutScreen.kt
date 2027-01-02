@@ -35,6 +35,7 @@ import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.SettingsListPage
 import io.github.gladtbam.koi.core.ui.SwitchListItem
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -198,7 +199,9 @@ private fun LazyListScope.readyItems(
                 .restorableFocus(focusMemory, key = "row/" + row.key, isDefault = row == state.rows.first()),
             headlineContent = { Text(rowName(row)) },
             trailingContent = {
-                Text(stringResource(if (row.shown) R.string.home_layout_shown else R.string.home_layout_hidden))
+                val shown = stringResource(if (row.shown) R.string.home_layout_shown else R.string.home_layout_hidden)
+                val pictures = stringResource(R.string.home_layout_landscape).takeIf { row.landscape == true }
+                Text(joinWithDot(listOfNotNull(shown, pictures)))
             },
         )
     }

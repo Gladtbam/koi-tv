@@ -201,6 +201,18 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `正用横图看着的加到首页也用横图，本来就是横图的不用记`() = runTest {
+        val viewModel = viewModel(BrowseKind.TV_SHOWS)
+        viewModel.changeView { it.copy(layout = LibraryLayout.LANDSCAPE) }
+        viewModel.toggleHomeRow("动画", "动画", landscape = false)
+        assertEquals(setOf("custom-lib-1"), homeLayout.value.landscapeRows)
+        viewModel.toggleHomeRow("动画", "动画", landscape = false)
+        assertEquals(emptySet<String>(), homeLayout.value.landscapeRows)
+        viewModel.toggleHomeRow("家庭视频", "家庭视频", landscape = true)
+        assertEquals(emptySet<String>(), homeLayout.value.landscapeRows)
+    }
+
+    @Test
     fun `从首页的一行打开，照那一行列，改了也不影响媒体库上次选的`() = runTest {
         viewModel(BrowseKind.TV_SHOWS).selectSort(BrowseSort.YEAR)
         val before = views.toMap()

@@ -98,6 +98,7 @@ internal class SyncedSettingsCodec(
             hiddenRows = layout.hiddenRows.toSortedSet(),
             hiddenLibraries = layout.hiddenLibraries.toSortedSet(),
             hiddenSidebar = layout.hiddenSidebar.toSortedSet(),
+            landscapeRows = layout.landscapeRows.toSortedSet(),
             screensaverExcluded = layout.screensaverExcluded.toSortedSet(),
         )
         val rows = layout.customRows.associate { it.key to encodeRow(it) }

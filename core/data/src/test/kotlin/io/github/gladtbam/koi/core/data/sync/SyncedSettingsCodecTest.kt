@@ -83,6 +83,7 @@ class SyncedSettingsCodecTest {
             screensaverExcluded = setOf("lib-3", "lib-1"),
             sidebarOrder = listOf("home", "library/lib-1", "search"),
             hiddenSidebar = setOf("history", "syncplay"),
+            landscapeRows = setOf("latest-lib-1", "favorites"),
         ),
         fonts = SubstituteRules(mapOf(SubtitleFontStyle.KAI to "霞鹜文楷"), mapOf("方正准圆_GBK" to "Noto Sans CJK")),
         theme = "matcha",
@@ -165,6 +166,7 @@ class SyncedSettingsCodecTest {
                 hiddenLibraries = setOf("lib-1", "lib-2"),
                 screensaverExcluded = setOf("lib-1", "lib-3"),
                 hiddenSidebar = setOf("syncplay", "history"),
+                landscapeRows = setOf("favorites", "latest-lib-1"),
             ),
         )
         val tucked = customized.playback.copy(controlBar = ControlBarLayout(tucked = setOf("INFO", "SPEED")))

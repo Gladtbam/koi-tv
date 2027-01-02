@@ -13,7 +13,7 @@ import io.github.gladtbam.koi.feature.settings.arrange.RowActionPanel
 import io.github.gladtbam.koi.feature.settings.arrange.RowTexts
 
 /**
- * 按下首页的一行（[editing] 是它的 key）后打开的面板：显示或不显示、上下移动、改名和移除。
+ * 按下首页的一行（[editing] 是它的 key）后打开的面板：显示或不显示、用海报还是横图、上下移动、改名和移除。
  * 移除前先用 [onRemoving] 告诉顶上它位置的是哪一行。
  */
 @Composable
@@ -30,7 +30,7 @@ internal fun HomeRowPanel(
     if (index >= 0) {
         val row = rows[index]
         RowActionPanel(
-            row = ArrangedRow(rowName(row), row.shown, index, rows.size),
+            row = ArrangedRow(rowName(row), row.shown, index, rows.size, row.landscape == true),
             actions = row.actions,
             texts = HOME_ROW_TEXTS,
             onAction = {

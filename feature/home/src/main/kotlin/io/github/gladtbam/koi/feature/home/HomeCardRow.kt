@@ -68,12 +68,13 @@ internal fun HomeCardRow(
             val openMenu = { onItemMenu(item, resuming && started, following && !started) }
             val isNew = marksNew && item.id in newItems
             when (row.style) {
-                CardStyle.POSTER ->
+                CardStyle.POSTER, CardStyle.LANDSCAPE ->
                     PosterCard(
                         item,
                         onClick = { onItemClick(item) },
                         modifier = cardModifier,
                         isNew = isNew,
+                        landscape = row.style == CardStyle.LANDSCAPE,
                         onLongClick = openMenu,
                     )
                 CardStyle.THUMB ->
@@ -91,7 +92,7 @@ internal fun HomeCardRow(
             item(key = MORE_KEY) {
                 MoreCard(
                     text = stringResource(R.string.home_row_more),
-                    landscape = row.style == CardStyle.THUMB,
+                    landscape = row.style != CardStyle.POSTER,
                     onClick = { onOpenRow(more.copy(name = title)) },
                     modifier = Modifier
                         .restorableFocus(memory = focusMemory, key = "$rowKey/$MORE_KEY")

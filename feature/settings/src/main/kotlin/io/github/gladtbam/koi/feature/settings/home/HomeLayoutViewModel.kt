@@ -44,6 +44,8 @@ internal data class HomeRowItem(
     /** [HomeRowKind.LATEST] 时是媒体库的名称，[HomeRowKind.CUSTOM] 时是这一行的标题。 */
     val name: String? = null,
     val shown: Boolean = true,
+    /** 海报行用的是不是横图；本来就是横图、不能换的为 null。 */
+    val landscape: Boolean? = null,
 )
 
 internal enum class HomeRowKind { CONTINUE_WATCHING, NEXT_UP, FAVORITES, SUGGESTIONS, LATEST, CUSTOM }
@@ -52,7 +54,13 @@ internal enum class HomeRowKind { CONTINUE_WATCHING, NEXT_UP, FAVORITES, SUGGEST
 internal data class SidebarItem(val key: String, val shown: Boolean = true, val library: StartLibrary? = null)
 
 internal val HomeRowItem.actions: List<RowAction>
-    get() = if (kind == HomeRowKind.CUSTOM) RowAction.entries else RowAction.ARRANGING
+    get() = RowAction.entries.filter {
+        when (it) {
+            RowAction.PICTURES -> landscape != null
+            RowAction.RENAME, RowAction.REMOVE -> kind == HomeRowKind.CUSTOM
+            else -> true
+        }
+    }
 
 internal sealed interface HomeLayoutUiState {
     data object Loading : HomeLayoutUiState
@@ -116,6 +124,7 @@ class HomeLayoutViewModel @Inject constructor(
             val index = layout.order(ready.defaultKeys).indexOf(key)
             when (action) {
                 RowAction.TOGGLE -> layout.withRowShown(key, !layout.isRowShown(key))
+                RowAction.PICTURES -> layout.withRowLandscape(key, key !in layout.landscapeRows)
                 RowAction.REMOVE -> layout.withoutCustomRow(key)
                 // 要先输入名字，见 [rename]
                 RowAction.RENAME -> layout
@@ -171,17 +180,23 @@ class HomeLayoutViewModel @Inject constructor(
 
     private fun ready(session: Session, libraries: List<MediaLibrary>, layout: HomeLayout): HomeLayoutUiState.Ready {
         val defaultKeys = layout.defaultKeys(libraries)
-        val latest = libraries.associate { HomeRowKeys.latest(it.id) to it.name }
-        val custom = layout.customRows.associate { it.key to it.name }
+        val latest = libraries.associateBy { HomeRowKeys.latest(it.id) }
+        val custom = layout.customRows.associateBy { it.key }
         val rows = layout.order(defaultKeys).map { key ->
             val shown = layout.isRowShown(key)
+            val landscape = key in layout.landscapeRows
             when (key) {
                 HomeRowKeys.CONTINUE_WATCHING -> HomeRowItem(key, HomeRowKind.CONTINUE_WATCHING, shown = shown)
                 HomeRowKeys.NEXT_UP -> HomeRowItem(key, HomeRowKind.NEXT_UP, shown = shown)
-                HomeRowKeys.FAVORITES -> HomeRowItem(key, HomeRowKind.FAVORITES, shown = shown)
-                HomeRowKeys.SUGGESTIONS -> HomeRowItem(key, HomeRowKind.SUGGESTIONS, shown = shown)
-                in custom -> HomeRowItem(key, HomeRowKind.CUSTOM, custom.getValue(key), shown)
-                else -> HomeRowItem(key, HomeRowKind.LATEST, latest.getValue(key), shown)
+                HomeRowKeys.FAVORITES -> HomeRowItem(key, HomeRowKind.FAVORITES, null, shown, landscape)
+                HomeRowKeys.SUGGESTIONS -> HomeRowItem(key, HomeRowKind.SUGGESTIONS, null, shown, landscape)
+                in custom -> custom.getValue(key).let { row ->
+                    HomeRowItem(key, HomeRowKind.CUSTOM, row.name, shown, landscape.takeUnless { row.landscape })
+                }
+                else -> latest.getValue(key).let { library ->
+                    val fixed = library.type.prefersLandscapeCards
+                    HomeRowItem(key, HomeRowKind.LATEST, library.name, shown, landscape.takeUnless { fixed })
+                }
             }
         }
         val starts = libraries.mapNotNull(StartLibrary::of).associateBy { it.id }

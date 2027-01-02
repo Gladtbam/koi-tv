@@ -120,7 +120,7 @@ internal class HomeRowsLoader(
                 putItemsRow(HomeRowKeys.SUGGESTIONS, RowTitle.Suggestions, CardStyle.POSTER, suggested, fallback)
             }
         }
-        fun rows(built: Map<String, HomeRow>) = layout.order(defaultKeys).mapNotNull { built[it] }
+        fun rows(built: Map<String, HomeRow>) = layout.order(defaultKeys).mapNotNull { built[it]?.withPictures(layout) }
 
         fun showSoFar() {
             val rows = rows(shown.filterKeys { it == HomeRowKeys.SUGGESTIONS } + built())

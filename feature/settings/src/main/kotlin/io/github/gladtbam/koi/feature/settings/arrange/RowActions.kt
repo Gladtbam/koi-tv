@@ -9,9 +9,12 @@ import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.feature.settings.R
 
-/** 对用户自己排的一列里的一行能做的事，比如首页的行、控制栏的按钮。[RENAME]、[REMOVE] 只有首页上自己加的行才有。 */
+/** 对用户自己排的一列里的一行能做的事，比如首页的行、控制栏的按钮。[PICTURES] 只有首页上的海报行才有，[RENAME]、[REMOVE] 只有首页上自己加的行才有。 */
 internal enum class RowAction {
     TOGGLE,
+
+    /** 在海报和横图之间换。 */
+    PICTURES,
     MOVE_UP,
     MOVE_DOWN,
     MOVE_TOP,
@@ -31,7 +34,7 @@ internal fun RowAction.target(index: Int): Int? = when (this) {
     RowAction.MOVE_DOWN -> index + 1
     RowAction.MOVE_TOP -> 0
     RowAction.MOVE_BOTTOM -> Int.MAX_VALUE
-    RowAction.TOGGLE, RowAction.RENAME, RowAction.REMOVE -> null
+    RowAction.TOGGLE, RowAction.PICTURES, RowAction.RENAME, RowAction.REMOVE -> null
 }
 
 /** 各行显示着、没显示时怎么写，[show]、[hide] 是改过来的那一项。 */
@@ -43,7 +46,14 @@ internal class RowTexts(
 )
 
 /** 正在排的一行：第 [index] 个，一共 [count] 个。 */
-internal class ArrangedRow(val name: String, val shown: Boolean, val index: Int, val count: Int)
+internal class ArrangedRow(
+    val name: String,
+    val shown: Boolean,
+    val index: Int,
+    val count: Int,
+    /** 海报行现在用的是不是横图；没有 [RowAction.PICTURES] 的行用不到。 */
+    val landscape: Boolean = false,
+)
 
 /**
  * 按下一行后从右侧打开的面板，列出能做的 [actions]。按下后不收起，可以连续移动；后面也不变暗，看得到这一行移到了哪。
@@ -59,7 +69,7 @@ internal fun RowActionPanel(
     title = row.name,
     options = actions,
     isSelected = { false },
-    label = { actionLabel(it, if (row.shown) texts.hide else texts.show) },
+    label = { actionLabel(it, if (row.shown) texts.hide else texts.show, row.landscape) },
     onSelect = onAction,
     onDismiss = onClose,
     description = joinWithDot(
@@ -74,9 +84,11 @@ internal fun RowActionPanel(
 )
 
 @Composable
-private fun actionLabel(action: RowAction, @StringRes toggle: Int): String = stringResource(
+private fun actionLabel(action: RowAction, @StringRes toggle: Int, landscape: Boolean): String = stringResource(
     when (action) {
         RowAction.TOGGLE -> toggle
+        RowAction.PICTURES ->
+            if (landscape) R.string.home_layout_action_posters else R.string.home_layout_action_landscape
         RowAction.MOVE_UP -> R.string.arrange_up
         RowAction.MOVE_DOWN -> R.string.arrange_down
         RowAction.MOVE_TOP -> R.string.arrange_top
