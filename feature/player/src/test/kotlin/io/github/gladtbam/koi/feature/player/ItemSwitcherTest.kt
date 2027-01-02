@@ -123,6 +123,35 @@ class ItemSwitcherTest {
     }
 
     @Test
+    fun `不是看着片名选的才算没看见`() = runTest {
+        library.nextEpisode = { ServerResult.Success(episode("e3")) }
+        library.previousEpisode = { ServerResult.Success(episode("e1")) }
+        start("e2")
+        assertFalse(switcher.arrivedUnseen)
+        switcher.next()
+        runCurrent()
+        assertTrue(switcher.arrivedUnseen)
+        started(episode("e3"))
+        switcher.play(episode("e7"))
+        assertFalse(switcher.arrivedUnseen)
+        started(episode("e7"))
+        switcher.ended { }
+        runCurrent()
+        assertTrue(switcher.arrivedUnseen)
+        started(episode("e3"))
+        switcher.skippedToEnd(otherwise = {}, onSwitched = {})
+        runCurrent()
+        assertTrue(switcher.arrivedUnseen)
+        switcher.undoSkip(PlaybackRequest(itemId = "e3"))
+        assertFalse(switcher.arrivedUnseen)
+        // 手机上点的是自己选的，组里的别人换的不是
+        switcher.play(PlaybackRequest(itemId = "e9"))
+        assertFalse(switcher.arrivedUnseen)
+        switcher.play(PlaybackRequest(itemId = "e9"), unseen = true)
+        assertTrue(switcher.arrivedUnseen)
+    }
+
+    @Test
     fun `单独放一部电影时，上一个、下一个什么都不做`() = runTest {
         start("m1", item = movie("m1"))
         switcher.next()

@@ -77,6 +77,12 @@ internal fun playbackEntries(): List<SettingEntry> {
         ),
         SettingEntry(
             SettingsCategory.PLAYBACK,
+            "newEpisodeTitle",
+            R.string.settings_new_episode_title,
+            R.string.settings_new_episode_title_detail,
+        ),
+        SettingEntry(
+            SettingsCategory.PLAYBACK,
             "controlBar",
             R.string.control_bar_title,
             R.string.control_bar_detail,

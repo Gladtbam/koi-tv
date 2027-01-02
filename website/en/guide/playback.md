@@ -62,7 +62,7 @@ If the server has no intro or credits data and the chapter names don't help eith
 
 ## Auto-play next episode
 
-When an episode ends, the next one starts right away with the same audio and subtitle choices. If you turn off **Settings → Playback → Auto-play next episode**, playback stops at the end of the episode.
+When an episode ends, the next one starts right away with the same audio and subtitle choices. If you turn off **Settings → Playback → Auto-play next episode**, playback stops at the end of the episode. When the next episode starts, its number and title appear at the top left for a few seconds, also when you get there with the previous or next button. If you don't want this, turn off **Show which episode is starting** in **Settings → Playback**.
 
 If the server knows where specials belong, it places them between regular episodes or at the end of a season, and Koi plays them in that order. Turn on **Settings → Playback → Skip specials between episodes**, and auto-play and the previous and next buttons only go to regular episodes. If you choose a special yourself, nothing is skipped, and the specials after it keep playing. It is off by default. It doesn't affect playback queues sent from your phone or watching together.
 

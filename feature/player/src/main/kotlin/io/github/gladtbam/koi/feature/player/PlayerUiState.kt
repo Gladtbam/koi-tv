@@ -150,6 +150,8 @@ sealed interface PlayerUiState {
         val autoQuality: Boolean = false,
         /** 顶部的提示（比如按频道键没切成上一集、下一集），过一会儿自己消失。 */
         val notice: PlayerNotice? = null,
+        /** 刚换到这一集，左上角写着第几集和片名，见 [NewItemTitle]。 */
+        val showsNewTitle: Boolean = false,
         /** 最近一次换画质、换音轨失败的原因，提示 [PlayerNotice.SWITCH_FAILED] 时用。 */
         val switchError: ServerError? = null,
         /** 账号能让服务器在线搜索、下载字幕，字幕面板里显示入口；读不到权限时为 false。 */

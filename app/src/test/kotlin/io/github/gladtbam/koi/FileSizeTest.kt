@@ -67,7 +67,7 @@ class FileSizeTest {
                 "PlayerUiState.kt" to 460,
                 "PlayerScreen.kt" to 365,
                 "OsdRows.kt" to 340,
-                "ItemSwitcher.kt" to 327,
+                "ItemSwitcher.kt" to 322,
                 "SourceSwitcher.kt" to 304,
             ),
         ),

@@ -2,7 +2,6 @@ package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.model.FilmParts
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.QueuedItem
 import io.github.gladtbam.koi.core.model.ServerError
@@ -49,11 +48,6 @@ internal class ItemSwitcher(
 
     private enum class Reason { NEXT, PREVIOUS, ENDED, SKIPPED }
 
-    private class Current(val session: Session, val item: MediaItem) {
-        /** 是单集时，它所属的剧。 */
-        val seriesId: String? get() = item.seriesId.takeIf { item.type == MediaType.EPISODE }
-    }
-
     /** 手机发来的播放队列；平时只有正在播的这一个，见 [PlayQueue]。跟着一起看的组时按组的播放列表放，这里也只有一个。 */
     override var queue = PlayQueue.of(request)
         private set
@@ -70,8 +64,12 @@ internal class ItemSwitcher(
     @Volatile
     private var reported: List<QueuedItem>? = null
 
+    /** 正在播的不是用户看着片名选的，比如自动接着放、按了“下一集”、组里的别人换的：开始播时要说是哪一集。 */
+    var arrivedUnseen = false
+        private set
+
     /** 正在播的；正在加载、加载不了时为 null。 */
-    private var current: Current? = null
+    private var current: StartedItem? = null
     private var failed = false
 
     /** 播完了、还没定接着放什么时，没有可放的就调它退出。 */
@@ -101,7 +99,7 @@ internal class ItemSwitcher(
 
     /** [item] 加载好、开始播了：去找它放完以后放什么。 */
     fun onStarted(session: Session, item: MediaItem) {
-        current = Current(session, item)
+        current = StartedItem(session, item)
         queue = queue.started()
         findNext()
     }
@@ -121,15 +119,16 @@ internal class ItemSwitcher(
 
     // ---- 换 ----
 
-    /** 换成播另外发来的 [request]，记不记录也按它的。 */
-    fun play(request: PlaybackRequest) {
+    /** 换成播另外发来的 [request]，记不记录也按它的。[unseen] 见 [arrivedUnseen]。 */
+    fun play(request: PlaybackRequest, unseen: Boolean = false) {
         recorded = request.recorded
-        play(request, PlayQueue.of(request))
+        play(request, PlayQueue.of(request), unseen = unseen)
     }
 
     /** 换成播 [request]，它是 [queue] 里正在播的那一个。[watched]：正在播的算看完了。 */
-    private fun play(request: PlaybackRequest, queue: PlayQueue, watched: Boolean = false) {
+    private fun play(request: PlaybackRequest, queue: PlayQueue, watched: Boolean = false, unseen: Boolean = true) {
         cancel()
+        arrivedUnseen = unseen
         host.release(watched)
         // 上一个的结束报告里要的还是原来的队列，放掉以后再换
         this.queue = queue
@@ -137,7 +136,7 @@ internal class ItemSwitcher(
     }
 
     /** 在电视上另外选了 [item]，从它上次看到的地方开始。有播放队列时，放完它队列接着放。 */
-    fun play(item: MediaItem) = play(item.toRequest(), queue.visit(item.id))
+    fun play(item: MediaItem) = play(item.toRequest(), queue.visit(item.id), unseen = false)
 
     /** 下一集，有播放队列时是队列的下一个，分段影片是下一段。没有时提示；不是剧集、也没有队列时什么都不做。 */
     fun next() {
@@ -258,13 +257,14 @@ internal class ItemSwitcher(
     fun undoSkip(request: PlaybackRequest) {
         toGo.movedOn(-countedBySkip)
         countedBySkip = 0
-        play(request, queueBeforeSkip ?: queue)
+        play(request, queueBeforeSkip ?: queue, unseen = false)
     }
 
     /** 正在加载的这一个放不了：队列里还有可以换的就换过去，返回 true。 */
     fun skipUnplayable(): Boolean {
         val next = queue.skip() ?: return false
         queue = next
+        arrivedUnseen = true
         host.load(next.request.continued())
         return true
     }
@@ -307,9 +307,6 @@ internal class ItemSwitcher(
         play(next.request, queue, watched)
     }
 
-    /** 换过去算放了几集：分段影片换到下一段不算。 */
-    private val NextKind.episodes get() = if (this == NextKind.PART) 0 else 1
-
     private fun launch(reason: Reason, block: suspend () -> Unit) {
         job?.cancel()
         this.reason = reason
@@ -322,6 +319,4 @@ internal class ItemSwitcher(
         exactPosition -> copy(recorded = false)
         else -> copy(recorded = false, startPositionMillis = 0, resume = false)
     }
-
-    private fun MediaItem.toRequest() = PlaybackRequest(itemId = id, startPositionMillis = resumePositionMillis ?: 0)
 }

@@ -197,6 +197,8 @@
     <string name="settings_pause_info">Show title and overview when paused</string>
     <string name="settings_pause_info_detail">Appears after 5 seconds. Press any key to close it</string>
     <string name="settings_pause_info_detail_controls_stay">Appears 5 seconds after you pause and close the controls. Press any key to close it</string>
+    <string name="settings_new_episode_title">Show which episode is starting</string>
+    <string name="settings_new_episode_title_detail">At the top left for a few seconds when the next episode starts by itself, or after you press previous or next</string>
     <string name="settings_playing_clock">Clock during playback</string>
     <string name="settings_playing_clock_off">Off</string>
     <string name="settings_playing_clock_off_detail">Shown only with the control bar</string>

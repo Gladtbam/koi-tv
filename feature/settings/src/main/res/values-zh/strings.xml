@@ -192,6 +192,8 @@
     <string name="settings_pause_info">暂停时显示片名和简介</string>
     <string name="settings_pause_info_detail">暂停 5 秒后显示，按任意键收起</string>
     <string name="settings_pause_info_detail_controls_stay">暂停并收起控制栏 5 秒后显示，按任意键收起</string>
+    <string name="settings_new_episode_title">换集时显示集数和片名</string>
+    <string name="settings_new_episode_title_detail">自动播放下一集，或者按了上一集、下一集时，在左上角显示几秒</string>
     <string name="settings_playing_clock">播放时显示时钟</string>
     <string name="settings_playing_clock_off">关闭</string>
     <string name="settings_playing_clock_off_detail">只在打开控制栏时显示</string>

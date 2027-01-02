@@ -27,6 +27,10 @@ internal enum class NextKind {
 
     /** 同一合集里的下一部电影。 */
     MOVIE,
+    ;
+
+    /** 换过去算放了几集：分段影片换到下一段不算。 */
+    val episodes: Int get() = if (this == PART) 0 else 1
 }
 
 internal data class NextItem(val request: PlaybackRequest, val kind: NextKind) {

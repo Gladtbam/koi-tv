@@ -99,6 +99,7 @@ internal class ItemStarter(
         )
         stage.show(with(host) { ready.withLasting() }.withAdjustments(live.adjustments))
         if (switchDisplay) display.begin(displayTarget)
+        notices.titleWhenStarted = switcher.arrivedUnseen && settings.newEpisodeTitle
         notices.whenStarted = startNotices.next(switcher.queue.hasSkipped, playing.autoQuality)
         extras.load(session, detail)
         switcher.onStarted(session, detail.item)

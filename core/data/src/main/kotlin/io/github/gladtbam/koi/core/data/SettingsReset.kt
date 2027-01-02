@@ -69,6 +69,7 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "recognizeOpenings" to SettingsGroup.PLAYBACK,
     "resumeRewindSeconds" to SettingsGroup.PLAYBACK,
     "pauseInfo" to SettingsGroup.PLAYBACK,
+    "newEpisodeTitle" to SettingsGroup.PLAYBACK,
     "playingClock" to SettingsGroup.PLAYBACK,
     "loadingDisplay" to SettingsGroup.PLAYBACK,
     "controlBar" to SettingsGroup.PLAYBACK,

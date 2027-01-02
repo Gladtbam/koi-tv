@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.feature.player
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -8,12 +10,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.TitleLogo
 import io.github.gladtbam.koi.core.ui.TitleLogoImage
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.seriesTitle
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.workTitle
@@ -36,6 +40,22 @@ internal fun PlayerTitles(state: PlayerUiState.Ready, logo: TitleLogo?) {
     if (subtitle.isNotEmpty()) OsdTitle(subtitle, MaterialTheme.typography.titleMedium, secondary = logo == null)
     if (!state.recorded) TitleNote(stringResource(R.string.player_not_recorded))
     state.serverStream?.let { TitleNote(serverStreamText(it)) }
+}
+
+/** 自己换到了下一集时，在控制栏片名的位置写几秒是第几集、叫什么。读屏念画面本身的片名，这里不念。 */
+@Composable
+internal fun BoxScope.NewItemTitle(item: MediaItem) {
+    val isEpisode = item.type == MediaType.EPISODE && item.seriesName != null
+    val title = if (isEpisode) listOfNotNull(episodeCode(item), item.name) else listOf(workTitle(item))
+    OsdTitle(
+        joinWithDot(title + listOfNotNull(filmPartText(item))),
+        MaterialTheme.typography.titleLarge,
+        Modifier
+            .align(Alignment.TopStart)
+            .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical)
+            .fillMaxWidth(0.6f)
+            .notSpoken(),
+    )
 }
 
 @Composable

@@ -120,7 +120,7 @@ class PlayerViewModel @AssistedInject constructor(
     val settings: StateFlow<PlaybackSettings> =
         playbackSettings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, PlaybackSettings())
 
-    private val notices = NoticeBoard(viewModelScope) { notice -> stage.update { it.copy(notice = notice) } }
+    private val notices = NoticeBoard(viewModelScope, stage)
 
     /** 手机发来的消息；没有时为 null。 */
     val remoteMessage: StateFlow<RemoteMessage?> = notices.message

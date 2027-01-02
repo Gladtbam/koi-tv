@@ -65,6 +65,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     suggestAfterPlay = false,
     showMissingEpisodes = true,
     pauseInfo = false,
+    newEpisodeTitle = false,
     playingClock = PlayingClock.ALWAYS,
     loadingDisplay = LoadingDisplay.ALWAYS,
     controlBar = ControlBarLayout(order = listOf("INFO", "SUBTITLES"), tucked = setOf("SPEED")),

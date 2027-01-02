@@ -97,6 +97,8 @@ data class PlaybackSettings(
     val posterRatings: Boolean = false,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
+    /** 自动接着放下一集，或者按了上一集、下一集时，左上角写几秒第几集和片名。 */
+    val newEpisodeTitle: Boolean = true,
     /** 播放时截的图带字幕。 */
     val screenshotSubtitles: Boolean = true,
     /** 播放时右上角的小时钟什么时候显示。 */

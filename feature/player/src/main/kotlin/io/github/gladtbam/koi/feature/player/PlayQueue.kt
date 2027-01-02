@@ -1,7 +1,10 @@
 package io.github.gladtbam.koi.feature.player
 
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.QueuedItem
+import io.github.gladtbam.koi.core.model.Session
 
 /**
  * 手机发来的播放队列，现在放到第 [index] 个。按手机给的顺序放，手机上随机排好的也一样。变了就换一个新的。
@@ -90,3 +93,12 @@ internal class PlayQueue private constructor(
         }
     }
 }
+
+/** 已经开始播的条目。 */
+internal class StartedItem(val session: Session, val item: MediaItem) {
+    /** 是单集时，它所属的剧。 */
+    val seriesId: String? get() = item.seriesId.takeIf { item.type == MediaType.EPISODE }
+}
+
+/** 在电视上选了它：从上次看到的地方开始。 */
+internal fun MediaItem.toRequest() = PlaybackRequest(itemId = id, startPositionMillis = resumePositionMillis ?: 0)

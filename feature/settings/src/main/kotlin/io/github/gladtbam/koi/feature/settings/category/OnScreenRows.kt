@@ -37,6 +37,15 @@ internal fun LazyListScope.onScreenRows(
             modifier = Modifier.settingRow(focusMemory, "pauseInfo"),
         )
     }
+    item(key = "newEpisodeTitle") {
+        SwitchSettingRow(
+            title = stringResource(R.string.settings_new_episode_title),
+            detail = stringResource(R.string.settings_new_episode_title_detail),
+            checked = playback.newEpisodeTitle,
+            onChange = { enabled -> onChange { it.copy(newEpisodeTitle = enabled) } },
+            modifier = Modifier.settingRow(focusMemory, "newEpisodeTitle"),
+        )
+    }
     item(key = "controlBar") {
         LinkSettingRow(
             title = stringResource(R.string.control_bar_title),

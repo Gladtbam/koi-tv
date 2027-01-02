@@ -192,6 +192,8 @@
     <string name="settings_pause_info">暫停時顯示片名和簡介</string>
     <string name="settings_pause_info_detail">暫停 5 秒後顯示，按任意鍵收起</string>
     <string name="settings_pause_info_detail_controls_stay">暫停並收起控制列 5 秒後顯示，按任意鍵收起</string>
+    <string name="settings_new_episode_title">換集時顯示集數和片名</string>
+    <string name="settings_new_episode_title_detail">自動播放下一集，或者按了上一集、下一集時，在左上角顯示幾秒</string>
     <string name="settings_playing_clock">播放時顯示時鐘</string>
     <string name="settings_playing_clock_off">關閉</string>
     <string name="settings_playing_clock_off_detail">只在開啟控制列時顯示</string>

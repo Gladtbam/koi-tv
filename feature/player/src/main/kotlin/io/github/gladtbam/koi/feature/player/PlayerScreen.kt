@@ -271,6 +271,7 @@ private fun PlaybackContent(
         if (overlays.pauseInfo) PauseInfoOverlay(state, logo)
         val cornerTaken = overlays.takesFocus || overlays.keyHelp || state.error != null
         PlayingCorner(state.playingClock, settings.loadingDisplay, playback, hidden = cornerTaken)
+        if (state.showsNewTitle && !cornerTaken && !overlays.pauseInfo) NewItemTitle(item)
         if (overlays.keyHelp) KeyHelpOverlay(RemoteKeyBindings.help(keyBindings), settings.seekSeconds)
         if (overlays.controls && overlays.panel == null) {
             PlayerControls(
