@@ -6,36 +6,14 @@ import android.content.pm.ApplicationInfo
 import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.Player
-import androidx.media3.common.Tracks
-import androidx.media3.common.VideoSize
-import androidx.media3.common.util.Util
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.ExoPlayer
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
-import io.github.gladtbam.koi.core.model.BufferSize
-import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.FontAttachment
-import io.github.gladtbam.koi.core.model.HdrVideoMode
-import io.github.gladtbam.koi.core.model.MediaVersion
-import io.github.gladtbam.koi.core.model.PlainRoutes
 import io.github.gladtbam.koi.core.model.ServerRoutes
-import io.github.gladtbam.koi.core.model.StreamQuality
-import io.github.gladtbam.koi.core.model.TranscodeRequest
-import io.github.gladtbam.koi.core.model.VersionSupport
-import io.github.gladtbam.koi.core.model.VideoDecoding
-import io.github.gladtbam.koi.core.model.isHdr
-import io.github.gladtbam.koi.player.engine.CueRecording.recordingCues
-import io.github.gladtbam.koi.player.engine.DolbyVisionBaseLayer.withDolbyVisionBaseLayer
 import io.github.peerless2012.ass.media.AssHandler
-import io.github.peerless2012.ass.media.AssHandlerConfig
 import io.github.peerless2012.ass.media.kt.withAssSupport
 import io.github.peerless2012.ass.media.type.AssRenderType
 import java.io.File
@@ -247,17 +225,7 @@ class KoiPlayerFactory(
         video.recovery.attach(player, frameAdvancer.hold)
         AssTrackRelay(player, assHandler, trackSelector, assParserFactory).start()
         if (isDebuggable) player.addAnalyticsListener(DecoderLogger)
-        if (preloaded != null) {
-            player.addListener(
-                object : Player.Listener {
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        if (playbackState != Player.STATE_READY) return
-                        preloaded.clear()
-                        player.removeListener(this)
-                    }
-                },
-            )
-        }
+        preloaded?.clearOncePlaying(player)
         return KoiPlayback(
             player = player,
             assHandler = assHandler,
@@ -283,6 +251,7 @@ class KoiPlayerFactory(
             hdrConverter = hdrConverter,
             displayHdr = device.displayHdr,
             bufferingMeter = video.meter(player, frameAdvancer.hold, longerRebuffer = tuning.longerRebuffer),
+            keyFrames = subtitles.keyFrames,
             parallelLoading = video.parallel,
             storage = video.storage,
             reconnecting = video.recovery.reconnecting,

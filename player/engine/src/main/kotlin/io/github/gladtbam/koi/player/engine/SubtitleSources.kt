@@ -33,6 +33,7 @@ internal class SubtitleSources(
     }.also { it.start() }
 
     val cueTimeline = CueTimeline()
+    val keyFrames = KeyFrames()
 
     private val earlierLines = http.video().let { source ->
         EarlierLines(
@@ -55,7 +56,8 @@ internal class SubtitleSources(
         subtitleDataSourceFactory = http.withLocalFiles(attachments),
         extractorsFactory = KoiMatroskaExtractor.extractorsFactory(parsers, ass, playbackFonts, earlierLines)
             .recordingCues(cueTimeline)
-            .withDolbyVisionBaseLayer(playsDolbyVision),
+            .withDolbyVisionBaseLayer(playsDolbyVision)
+            .recordingKeyFrames(keyFrames),
         subtitleParserFactory = parsers,
         assHandler = ass,
         fonts = playbackFonts,

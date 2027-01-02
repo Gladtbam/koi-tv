@@ -93,6 +93,15 @@ internal fun RemoteSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "seekStep"),
             )
         }
+        item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_faster_seeking),
+                detail = stringResource(R.string.settings_faster_seeking_detail),
+                checked = uiState.playback.fasterSeeking,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(fasterSeeking = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "fasterSeeking"),
+            )
+        }
     }
     if (helpOpen) {
         // 简洁界面里有的操作不起作用，说明里也不列

@@ -428,9 +428,9 @@ class CastViewModel @Inject constructor(
         if (player.playWhenReady) player.pause() else player.play()
     }
 
-    override fun seekTo(positionMillis: Long) {
-        _playback.value?.player?.seekTo(positionMillis.coerceAtLeast(0))
-    }
+    override fun seekTo(positionMillis: Long) = _playback.value?.player?.seekTo(positionMillis.coerceAtLeast(0)) ?: Unit
+    override fun seekNear(positionMillis: Long) =
+        _playback.value?.let { seekTo(it.nearbyPosition(positionMillis)) } ?: Unit
 
     private val hidden = HiddenSubtitles()
 

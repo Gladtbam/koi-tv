@@ -36,7 +36,7 @@ class SeekBarTest {
                 override fun getDuration() = length
             }
         }
-        val scrubber = remember { Scrubber(player) { seeks += it } }
+        val scrubber = remember { Scrubber(player, onSeek = { seeks += it }) }
         val below = remember { FocusRequester() }
         Column(Modifier.padding(64.dp)) {
             SeekBar(

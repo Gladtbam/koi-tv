@@ -34,4 +34,5 @@ internal fun PlaybackSettings.toAdjustments() = PlaybackAdjustments(
     dialogueBoost = dialogueBoost,
     subtitleLook = subtitleLook,
     audioDelays = audioDelays,
+    fasterSeeking = fasterSeeking,
 )

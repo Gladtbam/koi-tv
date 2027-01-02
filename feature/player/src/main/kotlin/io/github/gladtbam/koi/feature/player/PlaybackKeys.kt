@@ -45,6 +45,9 @@ interface PlaybackActions {
 
     fun seekTo(positionMillis: Long)
 
+    /** 快进快退、拖动进度条：设置里选了更快时停在 [positionMillis] 附近就行。 */
+    fun seekNear(positionMillis: Long) = seekTo(positionMillis)
+
     /** 选了的音轨。要请服务器转的，换好之前 [PlaybackStatus.selectedAudio] 还是原来那条，这里已经是新选的。 */
     val chosenAudio: Int?
 

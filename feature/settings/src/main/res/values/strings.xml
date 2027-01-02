@@ -187,6 +187,8 @@
     <string name="settings_seek_back_description">For the back button on the control bar, headsets and phone remote control.</string>
     <string name="settings_seek_forward_description">For the forward button on the control bar, headsets and phone remote control.</string>
     <string name="settings_seek_step_description">For the Left and Right keys during playback and on the seek bar. Holding a key speeds up.</string>
+    <string name="settings_faster_seeking">Faster seeking</string>
+    <string name="settings_faster_seeking_detail">Skipping and dragging the seek bar stop at a nearby key frame. The picture appears sooner, but the position can be off by a few seconds.</string>
     <string name="settings_resume_rewind">Rewind on resume</string>
     <string name="settings_resume_rewind_off">Off</string>
     <string name="settings_resume_rewind_description">How far to go back when you continue from where you left off, or resume after pausing for more than 5 minutes.</string>

@@ -32,6 +32,8 @@ class RemoteCommandsTest {
         override fun play() = log("播放")
         override fun pause() = log("暂停")
         override fun togglePlay() = log("播放或暂停")
+        override fun seekNear(positionMillis: Long) = seekTo(positionMillis)
+
         override fun seekTo(positionMillis: Long) = log("跳到 $positionMillis")
         override fun selectAudio(index: Int) = log("音轨 $index")
         override fun selectSubtitle(index: Int?) = log("字幕 $index")

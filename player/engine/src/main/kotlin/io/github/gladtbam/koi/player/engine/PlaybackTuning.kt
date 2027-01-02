@@ -41,4 +41,6 @@ data class PlaybackAdjustments(
     val dialogueBoost: DialogueBoost,
     val subtitleLook: SubtitleLook,
     val audioDelays: AudioDelays,
+    /** 快进快退时停在附近的关键帧，见 [KoiPlayback.nearbyPosition]。 */
+    val fasterSeeking: Boolean = false,
 )

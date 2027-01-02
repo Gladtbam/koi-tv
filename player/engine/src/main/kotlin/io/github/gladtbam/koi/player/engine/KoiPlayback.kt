@@ -3,7 +3,6 @@ package io.github.gladtbam.koi.player.engine
 import android.content.Context
 import android.os.Handler
 import android.view.View
-import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
@@ -17,9 +16,7 @@ import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.peerless2012.ass.media.AssHandler
 import java.io.File
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.withContext
 
 /** 一次播放用的播放器，以及它的 ASS 字幕渲染。用完调用 [release]。 */
 class KoiPlayback internal constructor(
@@ -35,8 +32,8 @@ class KoiPlayback internal constructor(
     private val subtitleDelays: SubtitleDelays,
     private val trackSelector: KoiTrackSelector,
     private val secondary: SecondarySubtitles,
-    private val assTracks: KoiAssSubtitleParserFactory,
-    private val cueTimeline: CueTimeline,
+    assTracks: KoiAssSubtitleParserFactory,
+    cueTimeline: CueTimeline,
     private val speedControl: PlaybackSpeedControl,
     private val outputFollower: SoundOutputFollower,
     private val audioEffects: AudioEffects,
@@ -47,6 +44,7 @@ class KoiPlayback internal constructor(
     hdrConverter: HdrConverter,
     displayHdr: DisplayHdr,
     internal val bufferingMeter: BufferingMeter,
+    private val keyFrames: KeyFrames,
     /** 播放中断网、正在重新连接，见 [NetworkRecovery]。画面不一定停了：缓冲够时还在播。 */
     val reconnecting: StateFlow<Boolean>,
     /** 用户为这台服务器打开了多连接加载时才有。 */
@@ -167,7 +165,17 @@ class KoiPlayback internal constructor(
         dialogueBoost = adjustments.dialogueBoost
         subtitleLook.look = adjustments.subtitleLook
         setAudioDelays(adjustments.audioDelays)
+        fasterSeeking = adjustments.fasterSeeking
     }
+
+    private var fasterSeeking = false
+
+    /**
+     * 快进快退、拖动进度条到 [positionMillis] 时真正要去的位置：设置里选了更快时是附近的关键帧，见 [KeyFrames.near]。
+     * 在主线程上调用。
+     */
+    fun nearbyPosition(positionMillis: Long): Long =
+        if (fasterSeeking) keyFrames.near(positionMillis, player.currentPosition) else positionMillis
 
     /** 第二条字幕不是 ASS 时，它此刻要显示的字幕。 */
     val secondarySubtitleCues: StateFlow<List<Cue>> get() = secondary.cues
@@ -196,51 +204,13 @@ class KoiPlayback internal constructor(
         if (laterUs > RELOAD_SUBTITLES_US && player.playbackState != Player.STATE_IDLE) player.seekTo(position)
     }
 
-    /**
-     * 当前字幕（第一条）的上一句或下一句（[next]）开始时视频播到哪，略微提前一点。上一句是用来重听的：
-     * 这句已经说了一会儿时就是这句。没有显示字幕、附近没有别的句子、或者那里还没读到时返回 null。
-     * ASS 只看对白，不算特效字。在主线程上调用，在后台线程上找。
-     */
-    @androidx.annotation.OptIn(UnstableApi::class)
-    suspend fun subtitleLinePosition(next: Boolean): Long? {
-        val group = primaryTracks(player.currentTracks).groups.firstOrNull {
-            it.type == C.TRACK_TYPE_TEXT && it.isSelected
-        } ?: return null
-        val formatId = group.getTrackFormat(0).id
-        val timing = subtitleDelays.primary.timing
-        val position = timing.subtitleUsAt(player.currentPosition * 1000) / 1000
-        return withContext(Dispatchers.Default) {
-            val lines = subtitleLines(formatId)
-            val start = if (next) lines?.next(position) else lines?.previous(position)
-            start?.let { (timing.videoUsAt(it * 1000) / 1000 - LINE_LEAD_MILLIS).coerceAtLeast(0) }
-        }
-    }
+    private val lines = ReadSubtitleLines(player, cueTimeline, assTracks, subtitleDelays.primary, ::primaryTracks)
 
-    /** ID 为 [formatId] 的字幕已经读到的句子。服务器说是 ASS、给的却是 SUP 时 libass 里是空的，所以先看 Media3 解析出来的。 */
-    private fun subtitleLines(formatId: String?): SubtitleLines? =
-        cueTimeline.lines(formatId) ?: assTracks.track(formatId)?.let(AssDialogue::lines)
+    /** 当前字幕（第一条）的上一句或下一句（[next]）开始时视频播到哪，见 [ReadSubtitleLines.position]。在主线程上调用。 */
+    suspend fun subtitleLinePosition(next: Boolean): Long? = lines.position(next)
 
-    private val comparison = SubtitleComparison { subtitleLines(it)?.starts }
-
-    /**
-     * 当前字幕（第一条）是外挂的时，要怎么错开才和片子里的内封字幕对得上。当前字幕不是外挂的、片子里没有字幕、
-     * 读到的还不够多或者看不准时返回 null。只用已经读到的，不另外向服务器要。在主线程上调用，在后台线程上算。
-     */
-    @androidx.annotation.OptIn(UnstableApi::class)
-    suspend fun timingOfEmbedded(): SubtitleTiming? {
-        val ids = { tracks: Tracks, selected: Boolean ->
-            tracks.groups.filter {
-                it.type == C.TRACK_TYPE_TEXT && (!selected || it.isSelected)
-            }.mapNotNull { it.getTrackFormat(0).id }
-        }
-        val shown =
-            ids(primaryTracks(player.currentTracks), true).firstOrNull()?.takeIf(TrackMatcher::isExternal)
-                ?: return null
-        val embedded = ids(player.currentTracks, false).filterNot(TrackMatcher::isExternal).ifEmpty { return null }
-        // 往回跳过的话，后面还有读过的句子，不看
-        val window = player.currentPosition - SubtitleComparison.WINDOW_MS..player.bufferedPosition
-        return withContext(Dispatchers.Default) { comparison.fit(shown, embedded, window) }
-    }
+    /** 当前字幕（第一条）是外挂的时，要怎么错开才和内封字幕对得上，见 [ReadSubtitleLines.timingOfEmbedded]。在主线程上调用。 */
+    suspend fun timingOfEmbedded(): SubtitleTiming? = lines.timingOfEmbedded()
 
     /**
      * 播放速度，1 是正常速度。在主线程上设置。直通给功放的压缩音频（杜比、DTS 等）不能变速，
@@ -352,9 +322,6 @@ class KoiPlayback internal constructor(
     }
 
     private companion object {
-        /** 跳到一句字幕时提前这么多，免得第一个字听不全。 */
-        const val LINE_LEAD_MILLIS = 150L
-
         const val RELOAD_SUBTITLES_US = 2_000_000L
     }
 }

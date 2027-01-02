@@ -104,6 +104,7 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "remoteKeyBindings" to SettingsGroup.REMOTE,
     "remoteLongPressBindings" to SettingsGroup.REMOTE,
     "seekSeconds" to SettingsGroup.REMOTE,
+    "fasterSeeking" to SettingsGroup.REMOTE,
     // 音轨和字幕的语言各在一页，见 [reset]
     "languages" to null,
     // 试出来的结果，不是设置；要清除在“播放”里清除

@@ -9,11 +9,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.gladtbam.koi.core.model.AudioPassthrough
-import io.github.gladtbam.koi.core.model.BufferSize
-import io.github.gladtbam.koi.core.model.LeadingSilence
-import io.github.gladtbam.koi.core.model.PcmChannels
-import io.github.gladtbam.koi.core.model.SubtitleResolution
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -66,20 +61,7 @@ class FullDepthAudioDeviceTest {
         val file = File(context.cacheDir, "full-depth.wav").apply { writeBytes(wav()) }
         lateinit var playback: KoiPlayback
         instrumentation.runOnMainSync {
-            playback = KoiPlayerFactory(context, DeviceTier.detect(context), { _, _ -> emptyList() }).create(
-                PlaybackTuning(
-                    SubtitleResolution.entries.first(),
-                    BufferSize.entries.first(),
-                    bufferToStorage = false,
-                    bufferVolumeId = null,
-                    PcmChannels.AUTO,
-                    AudioPassthrough(),
-                    dolbyDigital = false,
-                    fullDepthAudio = fullDepth,
-                    LeadingSilence.OFF,
-                    longerRebuffer = true,
-                ),
-            )
+            playback = testPlayback(context, fullDepthAudio = fullDepth)
             playback.player.addAnalyticsListener(
                 object : AnalyticsListener {
                     override fun onAudioTrackInitialized(

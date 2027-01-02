@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import androidx.media3.common.Player
+import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -27,6 +28,8 @@ internal class Seeking(
     private val scope: CoroutineScope,
     private val player: () -> Player?,
     private val group: GroupControl,
+    /** 快进快退到那里时真正要去哪，见 [KoiPlayback.nearbyPosition]。 */
+    private val nearby: (positionMillis: Long) -> Long = { stage.playback.value?.nearbyPosition(it) ?: it },
     private val onSeek: () -> Unit,
 ) : JumpActions {
     private var forgetJob: Job? = null
@@ -51,6 +54,10 @@ internal class Seeking(
             abs(target - from) > FAR_MS -> remember(offered?.positionMillis ?: from, offer = true)
         }
     }
+
+    /** 快进快退、拖动进度条到 [positionMillis]，停在附近就行。跟着组时照原样：大家要跳到同一个地方。 */
+    fun seekNear(positionMillis: Long) =
+        seekTo(if (group.following) positionMillis else nearby(positionMillis.coerceAtLeast(0)))
 
     /** 播放页替用户跳到 [positionMillis]，比如跳过片头：有自己的撤销，不记位置。 */
     fun jump(positionMillis: Long) {

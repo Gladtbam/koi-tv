@@ -150,6 +150,8 @@ data class PlaybackSettings(
     val recognizeOpenings: Boolean = true,
     /** 快退、快进一次走几秒。 */
     val seekSeconds: SeekSeconds = SeekSeconds(),
+    /** 快进快退、拖动进度条时停在附近的关键帧：画面出来得更快，位置差几秒。 */
+    val fasterSeeking: Boolean = false,
     /** 从上次的位置接着播，或者暂停很久后继续时，往回退几秒；0 表示不退。 */
     val resumeRewindSeconds: Int = 0,
 ) {

@@ -101,6 +101,8 @@ In **Settings → Remote**, choose 5, 10, 15, 30 or 60 seconds for each of these
 - **Skip back** and **Skip forward**: for the two buttons on the player controls, headset buttons, voice assistants and phone remotes. The defaults are 10 and 30 seconds.
 - **Left and Right key step**: for the Left and Right buttons during playback and on the seek bar. The default is 10 seconds. Hold to speed up, first to 3x, then to 6x.
 
+If the picture takes a while to appear after a jump, turn on **Faster seeking** on the same page. Skipping and dragging the seek bar then stop at a nearby key frame, so Koi doesn't have to decode everything from the key frame before it. This helps most on slow devices and slow networks. The position can be off by a few seconds, at most half the distance you jumped and never more than 10 seconds. Chapters, skipping intros, jumping to a subtitle line and going to a time you enter stay exact, and nothing changes when watching together or when the server converts the video.
+
 ## Title and overview when paused
 
 After 5 seconds on pause, the picture dims and Koi shows the title, the episode number and the overview. OK or Play resumes, Back only closes this view, and any other button opens the player controls. You can turn it off in **Settings → Playback → Show title and overview when paused**.

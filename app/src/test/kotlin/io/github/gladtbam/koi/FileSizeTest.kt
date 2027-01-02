@@ -104,11 +104,10 @@ class FileSizeTest {
                 "AssPrerenderer.kt" to 564,
                 "AssOverlayRenderer.kt" to 440,
                 "DiskBuffer.kt" to 410,
-                "KoiPlayback.kt" to 360,
+                "KoiPlayback.kt" to 330,
                 "ServerHttpDataSource.kt" to 355,
                 "DeviceDecoderSupport.kt" to 344,
                 "KoiMatroskaExtractor.kt" to 336,
-                "KoiPlayerFactory.kt" to 303,
             ),
         ),
         "player/ffmpeg" to Limits(

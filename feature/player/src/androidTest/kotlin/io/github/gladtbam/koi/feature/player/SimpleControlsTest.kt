@@ -32,7 +32,7 @@ class SimpleControlsTest {
 
     private fun show(simple: Boolean, controlBar: ControlBarLayout = ControlBarLayout()) = screen.show {
         val player = remember { StoppedPlayer() }
-        val scrubber = remember { Scrubber(player) { pressed += "跳到 $it" } }
+        val scrubber = remember { Scrubber(player, onSeek = { pressed += "跳到 $it" }) }
         val seekBar = remember { FocusRequester() }
         CompositionLocalProvider(LocalInterfaceEffects provides InterfaceEffects(simple = simple)) {
             PlayerControls(

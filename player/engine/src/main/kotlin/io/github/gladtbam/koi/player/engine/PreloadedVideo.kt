@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.DataReader
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -35,6 +36,17 @@ class PreloadedVideo internal constructor(
     internal fun clear() {
         parts = emptyList()
     }
+
+    /** [player] 播起来以后就 [clear]。 */
+    internal fun clearOncePlaying(player: Player) = player.addListener(
+        object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState != Player.STATE_READY) return
+                clear()
+                player.removeListener(this)
+            }
+        },
+    )
 
     /** 一共读了多少字节。 */
     internal val sizeBytes: Int get() = parts.sumOf { it.bytes.size }

@@ -39,7 +39,9 @@ class SeekingTest {
     private val group = FakeGroup()
     private var seeks = 0
 
-    private fun TestScope.seeking() = Seeking(stage, backgroundScope, { player }, group) { seeks++ }
+    /** 整十秒上有关键帧。 */
+    private fun TestScope.seeking() =
+        Seeking(stage, backgroundScope, { player }, group, nearby = { it / 10_000 * 10_000 }) { seeks++ }
 
     private val origin get() = stage.ready?.jumpedFrom
 
@@ -54,6 +56,22 @@ class SeekingTest {
         seeking.seekTo(665_001)
         assertEquals(JumpOrigin(600_000, offered = true), origin)
         assertEquals(3, seeks)
+    }
+
+    @Test
+    fun `快进快退停在附近，别的跳转和跟着组时照原样`() = runTest {
+        val seeking = seeking()
+        seeking.seekNear(615_000)
+        assertEquals(610_000, position)
+        seeking.seekTo(625_000)
+        assertEquals(625_000, position)
+        seeking.jump(633_000)
+        assertEquals(633_000, position)
+        seeking.seekNear(-3_000)
+        assertEquals(0, position)
+        group.following = true
+        seeking.seekNear(615_000)
+        assertEquals(listOf(615_000L), group.sought)
     }
 
     @Test

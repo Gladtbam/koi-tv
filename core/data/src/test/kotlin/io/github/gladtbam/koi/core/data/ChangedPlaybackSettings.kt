@@ -58,6 +58,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     NightSchedule(enabled = true, startHour = 23, endHour = 6, brightnessPercent = 40, nightMode = false),
     remoteKeyBindings = mapOf(183 to "STOP"),
     remoteLongPressBindings = mapOf(23 to "NIGHT_MODE"),
+    fasterSeeking = true,
     autoPlayNext = false,
     skipSpecials = true,
     autoPlayCollection = true,

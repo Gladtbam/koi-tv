@@ -200,6 +200,12 @@ private fun remoteEntries() = listOf(
         R.string.settings_seek_step,
         R.string.settings_seek_step_description,
     ),
+    SettingEntry(
+        SettingsCategory.REMOTE,
+        "fasterSeeking",
+        R.string.settings_faster_seeking,
+        R.string.settings_faster_seeking_detail,
+    ),
 )
 
 private fun aboutEntries() = listOf(

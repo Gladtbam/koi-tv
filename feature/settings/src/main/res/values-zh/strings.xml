@@ -182,6 +182,8 @@
     <string name="settings_seek_back_description">用于控制栏的后退按钮、耳机和手机遥控。</string>
     <string name="settings_seek_forward_description">用于控制栏的前进按钮、耳机和手机遥控。</string>
     <string name="settings_seek_step_description">用于播放时和进度条上的左、右键，按住时逐渐加快。</string>
+    <string name="settings_faster_seeking">更快地跳转</string>
+    <string name="settings_faster_seeking_detail">快进、快退和拖动进度条时停在附近的关键帧，画面出来得更快，位置可能差几秒。</string>
     <string name="settings_resume_rewind">续播时后退</string>
     <string name="settings_resume_rewind_off">不后退</string>
     <string name="settings_resume_rewind_description">从上次的位置继续播放，或暂停超过 5 分钟后继续时，往回退几秒。</string>

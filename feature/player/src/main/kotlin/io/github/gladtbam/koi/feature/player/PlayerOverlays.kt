@@ -220,8 +220,13 @@ internal fun rememberOverlays(playback: KoiPlayback?, keepsControls: Boolean): P
 
 /** 跳转。连按快进快退时先只移动进度条上的位置，停下来再真正跳，连按几下只跳一次。 */
 @Stable
-internal class Scrubber(private val player: Player, private val onSeek: (positionMillis: Long) -> Unit) {
-    constructor(player: Player, actions: PlaybackActions) : this(player, actions::seekTo)
+internal class Scrubber(
+    private val player: Player,
+    private val onSeek: (positionMillis: Long) -> Unit,
+    /** 快进快退和拖动，停在附近就行。 */
+    private val onSeekNear: (positionMillis: Long) -> Unit = onSeek,
+) {
+    constructor(player: Player, actions: PlaybackActions) : this(player, actions::seekTo, actions::seekNear)
 
     /** 拖动到了哪里，还没真正跳过去；没在拖动时为 null。 */
     var target by mutableStateOf<Long?>(null)
@@ -251,7 +256,7 @@ internal class Scrubber(private val player: Player, private val onSeek: (positio
 
     /** 跳到拖动的位置。 */
     fun commit() {
-        target?.let(onSeek)
+        target?.let(onSeekNear)
         target = null
     }
 
@@ -259,15 +264,17 @@ internal class Scrubber(private val player: Player, private val onSeek: (positio
         target = null
     }
 
-    /** 马上跳到 [positionMillis]。还没跳过去的拖动作废，不然过一会儿又跳回拖动的位置。 */
+    /** 马上跳到 [positionMillis]，比如章节的开头。还没跳过去的拖动作废，不然过一会儿又跳回拖动的位置。 */
     fun seekTo(positionMillis: Long) {
         target = null
         onSeek(positionMillis)
     }
 
     /** 从正在播的位置后退或前进 [stepMillis]，马上跳。 */
-    fun seekBy(forward: Boolean, stepMillis: Long) =
-        seekTo(SeekSteps.target(player.currentPosition, stepMillis, forward, duration))
+    fun seekBy(forward: Boolean, stepMillis: Long) {
+        target = SeekSteps.target(player.currentPosition, stepMillis, forward, duration)
+        commit()
+    }
 
     /** 后退或前进一大步，见 [SeekSteps.bigStepMillis]。 */
     fun bigStep(forward: Boolean) = seekBy(forward, SeekSteps.bigStepMillis(duration))

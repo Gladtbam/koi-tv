@@ -79,9 +79,9 @@ internal class RemoteCommands(
             PlaystateAction.UNPAUSE -> actions.play()
             PlaystateAction.PLAY_PAUSE -> actions.togglePlay()
             PlaystateAction.SEEK -> command.seekPositionMillis?.let(actions::seekTo)
-            PlaystateAction.SEEK_RELATIVE -> command.seekPositionMillis?.let { actions.seekTo(position + it) }
-            PlaystateAction.REWIND -> actions.seekTo(position - host.seekSeconds.backMillis)
-            PlaystateAction.FAST_FORWARD -> actions.seekTo(position + host.seekSeconds.forwardMillis)
+            PlaystateAction.SEEK_RELATIVE -> command.seekPositionMillis?.let { actions.seekNear(position + it) }
+            PlaystateAction.REWIND -> actions.seekNear(position - host.seekSeconds.backMillis)
+            PlaystateAction.FAST_FORWARD -> actions.seekNear(position + host.seekSeconds.forwardMillis)
             PlaystateAction.NEXT_TRACK -> actions.playNextEpisode()
             PlaystateAction.PREVIOUS_TRACK -> actions.playPreviousEpisode()
             PlaystateAction.STOP -> Unit

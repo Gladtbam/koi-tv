@@ -649,6 +649,7 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     override fun seekTo(positionMillis: Long) = seeking.seekTo(positionMillis)
+    override fun seekNear(positionMillis: Long) = seeking.seekNear(positionMillis)
 
     /** 离开了播放页，或者要停下：结束播放，播放器放掉时照常报告进度。 */
     fun finishPlayback() {
