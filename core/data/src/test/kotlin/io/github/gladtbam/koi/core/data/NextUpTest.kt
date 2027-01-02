@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,8 +37,11 @@ class NextUpTest {
         var nextUp: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
         val limits = mutableListOf<Int>()
 
-        override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> {
+        var since: Instant? = null
+
+        override suspend fun nextUp(session: Session, limit: Int, since: Instant?): ServerResult<List<MediaItem>> {
             limits += limit
+            this.since = since
             return (nextUp as? ServerResult.Success)?.let { ServerResult.Success(it.value.take(limit)) } ?: nextUp
         }
     }
@@ -74,6 +78,19 @@ class NextUpTest {
         assertEquals(listOf("b2", "c1"), ids(limit = 2))
         assertEquals(listOf(2, 3), library.limits)
         watching.cancel()
+    }
+
+    @Test
+    fun `不列很久没看的剧时，由服务器按时间去掉`() = runTest {
+        val since = Instant.ofEpochSecond(1_000)
+        server(episode("a", 1))
+        nextUp.get(testSession, 12, since)
+        assertEquals(since, library.since)
+        nextUp.drop(episode("b", 1))
+        nextUp.get(testSession, 12, since)
+        assertEquals("移出过剧的时候也一样", since, library.since)
+        nextUp.get(testSession, 12)
+        assertEquals(null, library.since)
     }
 
     @Test

@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.WatchedItem
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -24,10 +25,11 @@ class NextUp @Inject constructor(
     private val events: PlaybackEvents,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
-    suspend fun get(session: Session, limit: Int): ServerResult<List<MediaItem>> {
+    /** 给了 [since] 时，在那以后没看过的剧不列。 */
+    suspend fun get(session: Session, limit: Int, since: Instant? = null): ServerResult<List<MediaItem>> {
         val dropped = store.series(session.key).first().associateBy { it.seriesId }
-        if (dropped.isEmpty()) return rewatches.nextUp(session, limit)
-        return when (val result = rewatches.nextUp(session, limit + dropped.size)) {
+        if (dropped.isEmpty()) return rewatches.nextUp(session, limit, since)
+        return when (val result = rewatches.nextUp(session, limit + dropped.size, since)) {
             is ServerResult.Failure -> result
             is ServerResult.Success -> {
                 val shown = result.value.filterNot { dropped[it.seriesId]?.isStillAt(it) == true }

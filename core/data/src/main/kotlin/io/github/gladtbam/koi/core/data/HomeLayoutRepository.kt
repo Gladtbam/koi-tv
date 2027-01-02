@@ -9,6 +9,8 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.SavedOrder
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.browseKind
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -52,7 +54,12 @@ data class HomeLayout(
     val hiddenSidebar: Set<String> = emptySet(),
     /** 改用横图的海报行。本来就是横图的（继续观看、接下来、家庭视频）不记在这里。 */
     val landscapeRows: Set<String> = emptySet(),
+    /** “接下来”里不列超过几个月没看的剧；0 是一直列着。 */
+    val nextUpMonths: Int = 0,
 ) {
+    /** 在这以后没看过的剧不列在“接下来”里，[now] 是现在；为 null 时不管多久没看都列。 */
+    fun nextUpSince(now: Instant): Instant? =
+        if (nextUpMonths > 0) now.minus(Duration.ofDays(DAYS_IN_MONTH * nextUpMonths)) else null
 
     /** 首页上有哪些行，按默认顺序。 */
     fun defaultKeys(libraries: List<MediaLibrary>): List<String> =
@@ -120,8 +127,11 @@ data class HomeLayout(
         hiddenSidebar = emptySet(),
     )
 
-    /** 导入的文件可能被改过：去掉重复的行，自己加的行也不能多得离谱。 */
-    fun coerced(): HomeLayout = copy(customRows = customRows.distinctBy { it.key }.take(MAX_CUSTOM_ROWS))
+    /** 导入的文件可能被改过：去掉重复的行，自己加的行、月数也不能大得离谱。 */
+    fun coerced(): HomeLayout = copy(
+        customRows = customRows.distinctBy { it.key }.take(MAX_CUSTOM_ROWS),
+        nextUpMonths = nextUpMonths.coerceIn(0, MAX_MONTHS),
+    )
 
     fun isLibraryShown(id: String): Boolean = id !in hiddenLibraries
 
@@ -146,6 +156,9 @@ data class StartLibrary(val id: String, val name: String, val kind: BrowseKind, 
 
 /** 每一行打开首页时都要请求一次服务器。自己一行一行加的到不了这么多，不用另外限制。 */
 private const val MAX_CUSTOM_ROWS = 500
+
+private const val DAYS_IN_MONTH = 30L
+private const val MAX_MONTHS = 120
 
 /** 在媒体库页上选好的排序和筛选，加到首页的行照着它列。[reversed] 是按 [sort] 反过来排。 */
 @Serializable

@@ -7,7 +7,9 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import java.time.Instant
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import org.jellyfin.sdk.api.client.extensions.userViewApi
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -44,20 +46,22 @@ internal class JellyfinHomeLibrary(clients: JellyfinClients) :
             ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
-    override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
-        val result = api.cards(
-            session,
-            "/Shows/NextUp",
-            CARD_QUERY + mapOf(
-                "limit" to limit,
-                "enableTotalRecordCount" to false,
-                // 看了一半的集已经在“继续观看”里，这里不重复
-                "enableResumable" to false,
-                "enableRewatching" to false,
-            ),
-        )
-        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
-    }
+    override suspend fun nextUp(session: Session, limit: Int, since: Instant?): ServerResult<List<MediaItem>> =
+        call(session) { api ->
+            val result = api.cards(
+                session,
+                "/Shows/NextUp",
+                CARD_QUERY + mapOf(
+                    "limit" to limit,
+                    "nextUpDateCutoff" to since?.truncatedTo(ChronoUnit.SECONDS)?.toString(),
+                    "enableTotalRecordCount" to false,
+                    // 看了一半的集已经在“继续观看”里，这里不重复
+                    "enableResumable" to false,
+                    "enableRewatching" to false,
+                ),
+            )
+            ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
+        }
 
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
         val result = api.cards(

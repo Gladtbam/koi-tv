@@ -61,6 +61,7 @@ fun HomeLayoutScreen(
         onRowAction = viewModel::onRowAction,
         onRenameRow = viewModel::rename,
         onNextUpMergedChange = viewModel::setNextUpMerged,
+        onNextUpMonthsChange = viewModel::setNextUpMonths,
         onSidebarAction = viewModel::onSidebarAction,
         onStartLibraryChange = viewModel::setStartLibrary,
         onReset = viewModel::reset,
@@ -80,6 +81,7 @@ internal fun HomeLayoutContent(
     onRowAction: (String, RowAction) -> Unit,
     onRenameRow: (key: String, name: String) -> Unit,
     onNextUpMergedChange: (Boolean) -> Unit,
+    onNextUpMonthsChange: (Int) -> Unit,
     onSidebarAction: (String, RowAction) -> Unit,
     onStartLibraryChange: (id: String?) -> Unit,
     onReset: () -> Unit,
@@ -147,6 +149,7 @@ internal fun HomeLayoutContent(
                 focusMemory = focusMemory,
                 onEdit = { editing = it },
                 onNextUpMergedChange = onNextUpMergedChange,
+                onNextUpMonthsChange = onNextUpMonthsChange,
                 onEditSidebar = { editingSidebar = it },
                 onStartLibraryChange = onStartLibraryChange,
                 onReset = onReset,
@@ -185,6 +188,7 @@ private fun LazyListScope.readyItems(
     focusMemory: FocusMemory,
     onEdit: (String) -> Unit,
     onNextUpMergedChange: (Boolean) -> Unit,
+    onNextUpMonthsChange: (Int) -> Unit,
     onEditSidebar: (String) -> Unit,
     onStartLibraryChange: (id: String?) -> Unit,
     onReset: () -> Unit,
@@ -212,6 +216,13 @@ private fun LazyListScope.readyItems(
             modifier = Modifier.restorableFocus(focusMemory, key = "merge-next-up"),
             headlineContent = { Text(stringResource(R.string.home_layout_merge_next_up)) },
             supportingContent = { Text(stringResource(R.string.home_layout_merge_next_up_detail)) },
+        )
+    }
+    item(key = "next-up-months") {
+        NextUpMonthsRow(
+            state.nextUpMonths,
+            onNextUpMonthsChange,
+            Modifier.restorableFocus(focusMemory, key = "next-up-months"),
         )
     }
     droppedRow()
@@ -270,6 +281,7 @@ private fun HomeLayoutPreview() {
             onRowAction = { _, _ -> },
             onRenameRow = { _, _ -> },
             onNextUpMergedChange = {},
+            onNextUpMonthsChange = {},
             onSidebarAction = { _, _ -> },
             onStartLibraryChange = {},
             onReset = {},

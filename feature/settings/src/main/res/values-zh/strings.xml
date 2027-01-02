@@ -627,6 +627,12 @@
     <string name="home_layout_row_latest">最近添加·%1$s</string>
     <string name="home_layout_merge_next_up">合并“继续观看”和“接下来”</string>
     <string name="home_layout_merge_next_up_detail">合成一行，最近看的排在前面</string>
+    <string name="home_layout_stale">很久没看的剧</string>
+    <string name="home_layout_stale_detail">“接下来”中可以不列出，再看一集就会重新出现</string>
+    <string name="home_layout_stale_never">一直列出</string>
+    <plurals name="home_layout_stale_months">
+        <item quantity="other">超过 %1$d 个月不列出</item>
+    </plurals>
     <string name="home_layout_dropped">不再列出的剧</string>
     <string name="home_layout_dropped_detail">从“接下来”移出的剧，可以重新列出</string>
     <string name="home_layout_dropped_choose">选一部重新列出</string>

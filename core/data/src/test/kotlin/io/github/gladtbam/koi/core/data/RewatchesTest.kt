@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +49,7 @@ class RewatchesTest {
             return value()?.let { ServerResult.Success(it) } ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
         }
 
-        override suspend fun nextUp(session: Session, limit: Int) = result { nextUp }
+        override suspend fun nextUp(session: Session, limit: Int, since: Instant?) = result { nextUp }
 
         override suspend fun itemsByIds(session: Session, ids: List<String>) =
             result { series.values.flatten().filter { it.id in ids } }

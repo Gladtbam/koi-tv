@@ -7,6 +7,9 @@ GET /UserItems/Resume enableImageTypes=Primary&enableImageTypes=Thumb&enableImag
 nextUp
 GET /Shows/NextUp enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableResumable=false&enableRewatching=false&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=12&userId=00000000-0000-0000-0000-000000000099
 
+nextUp 最近看过的
+GET /Shows/NextUp enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableResumable=false&enableRewatching=false&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&imageTypeLimit=1&limit=12&nextUpDateCutoff=2026-12-02T03%3A04%3A05Z&userId=00000000-0000-0000-0000-000000000099
+
 favorites
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&fields=RecursiveItemCount&filters=IsFavorite&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&limit=24&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 

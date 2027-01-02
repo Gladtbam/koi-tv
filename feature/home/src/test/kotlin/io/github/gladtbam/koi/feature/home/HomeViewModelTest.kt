@@ -34,6 +34,7 @@ import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.showing
 import io.github.gladtbam.koi.core.testing.testSession
+import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -221,6 +222,27 @@ class HomeViewModelTest {
             before + mapOf("favorites" to CardStyle.LANDSCAPE, "latest-movies" to CardStyle.LANDSCAPE),
             styles(),
         )
+    }
+
+    @Test
+    fun `同一部剧有几集都看了一半时只列最近的一集，电影不受影响`() = runTest {
+        fun half(id: String, series: String?) =
+            item(id, if (series == null) MediaType.MOVIE else MediaType.EPISODE).copy(seriesId = series)
+        service.resume = ServerResult.Success(
+            listOf(half("a7", "a"), half("film", null), half("b1", "b"), half("a3", "a"), half("film2", null)),
+        )
+        val row = viewModel().rows().first { it.key == "resume" } as HomeRow.Items
+        assertEquals(listOf("a7", "film", "b1", "film2"), row.items.map { it.id })
+    }
+
+    @Test
+    fun `设了不列很久没看的剧，向服务器要的时候说明从什么时候算起`() = runTest {
+        viewModel()
+        assertEquals(null, service.nextUpSince)
+        homeLayouts.update(testSession.key) { it.copy(nextUpMonths = 1) }
+        advanceUntilIdle()
+        val days = Duration.between(service.nextUpSince, Instant.now()).toDays()
+        assertEquals(30, days)
     }
 
     @Test

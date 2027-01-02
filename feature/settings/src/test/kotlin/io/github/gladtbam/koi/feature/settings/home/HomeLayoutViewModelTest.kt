@@ -170,6 +170,16 @@ class HomeLayoutViewModelTest {
     }
 
     @Test
+    fun `可以不列很久没看的剧，恢复默认后一直列着`() {
+        val viewModel = viewModel()
+        assertEquals(0, viewModel.ready().nextUpMonths)
+        viewModel.setNextUpMonths(3)
+        assertEquals(3, viewModel.ready().nextUpMonths)
+        viewModel.reset()
+        assertEquals(0, viewModel.ready().nextUpMonths)
+    }
+
+    @Test
     fun `海报行可以在海报和横图之间换，本来就是横图的没有这一项`() {
         val videos = MediaLibrary("videos", "家庭视频", LibraryType.HOME_VIDEOS, image = null)
         answer = ServerResult.Success(listOf(anime, videos))

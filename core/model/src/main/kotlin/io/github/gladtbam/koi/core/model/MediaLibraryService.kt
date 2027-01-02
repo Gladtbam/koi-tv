@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.model
 
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -24,8 +25,8 @@ interface HomeLibrary {
     /** 看到一半的视频，最近看过的在前。 */
     suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>>
 
-    /** 正在追的剧接下来该看的一集。不含已经看了一半的集，它们在 [resumeItems] 里。 */
-    suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>>
+    /** 正在追的剧接下来该看的一集。不含已经看了一半的集，它们在 [resumeItems] 里。给了 [since] 时，在那以后没看过的剧不列。 */
+    suspend fun nextUp(session: Session, limit: Int, since: Instant? = null): ServerResult<List<MediaItem>>
 
     /** 所有媒体库里收藏的电影、剧集、单集、视频和合集，按名称排序，最多 [limit] 项。 */
     suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>>

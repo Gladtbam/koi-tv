@@ -38,7 +38,7 @@ In **Next up** and **Recently added** on the home page, movies and series added 
 
 ## What you have watched
 
-Cards in **Continue watching** show how much is left, such as “25 min left”. If the server doesn't know the length, nothing is shown.
+Cards in **Continue watching** show how much is left, such as “25 min left”. If the server doesn't know the length, nothing is shown. When several episodes of one series are half watched, only the one you watched last is listed.
 
 Movies and series you have finished have **Watched** in the top right corner of the poster. Series you haven't finished show the number of episodes left in the same place.
 

@@ -78,6 +78,8 @@ internal sealed interface HomeLayoutUiState {
         val sidebarDefaults: List<String> = emptyList(),
         /** “继续观看”和“接下来”合成了一行，[rows] 里没有“接下来”。 */
         val nextUpMerged: Boolean = false,
+        /** “接下来”里不列超过几个月没看的剧；0 是一直列着。 */
+        val nextUpMonths: Int = 0,
         /** 打开 Koi 时进入哪个媒体库；为 null 时是首页。 */
         val startLibraryId: String? = null,
     ) : HomeLayoutUiState {
@@ -144,6 +146,11 @@ class HomeLayoutViewModel @Inject constructor(
     internal fun setNextUpMerged(merged: Boolean) {
         val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
         update(ready.accountKey) { it.withNextUpMerged(merged) }
+    }
+
+    internal fun setNextUpMonths(months: Int) {
+        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        update(ready.accountKey) { it.copy(nextUpMonths = months) }
     }
 
     internal fun onSidebarAction(key: String, action: RowAction) {
@@ -215,6 +222,7 @@ class HomeLayoutViewModel @Inject constructor(
             defaultKeys = defaultKeys,
             sidebarDefaults = sidebarDefaults,
             nextUpMerged = layout.mergeNextUp,
+            nextUpMonths = layout.nextUpMonths,
             startLibraryId = start,
         )
     }

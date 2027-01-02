@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Provider
@@ -39,8 +40,8 @@ internal class RoutingMediaLibraryService @Inject constructor(
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> =
         of(session).resumeItems(session, limit)
 
-    override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> =
-        of(session).nextUp(session, limit)
+    override suspend fun nextUp(session: Session, limit: Int, since: Instant?): ServerResult<List<MediaItem>> =
+        of(session).nextUp(session, limit, since)
 
     override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> =
         of(session).suggestions(session, limit)

@@ -637,6 +637,13 @@
     <string name="home_layout_row_latest">Recently added · %1$s</string>
     <string name="home_layout_merge_next_up">Combine \"Continue watching\" and \"Next up\"</string>
     <string name="home_layout_merge_next_up_detail">Show both in one row, most recently watched first</string>
+    <string name="home_layout_stale">Shows not watched for a while</string>
+    <string name="home_layout_stale_detail">Can be left out of \"Next up\" until you watch another episode</string>
+    <string name="home_layout_stale_never">Always listed</string>
+    <plurals name="home_layout_stale_months">
+        <item quantity="one">Hidden after %1$d month</item>
+        <item quantity="other">Hidden after %1$d months</item>
+    </plurals>
     <string name="home_layout_dropped">Shows no longer listed</string>
     <string name="home_layout_dropped_detail">Shows you removed from Next up</string>
     <string name="home_layout_dropped_choose">Choose a show to list it again</string>

@@ -114,27 +114,31 @@ class Rewatches internal constructor(
      * 首页的“接下来”：服务器给的，加上重看的各部剧接下来的一集，最近看的在前。看了一半的已经在“继续观看”里，不重复。
      *
      * 正在重看的剧只列重看的那一集，服务器说的下一集（比如刚更新的）不列，一部剧不占两张卡片。
-     * 很久没接着看的排到最后，不一直占着第一个。
+     * 很久没接着看的排到最后，不一直占着第一个；给了 [since] 时，在那以后没看过的不列。
      */
-    suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = coroutineScope {
-        val fromServer = async { library.nextUp(session, limit) }
-        val all = store.rewatches(session.key).first().asReversed()
-        if (all.isEmpty()) return@coroutineScope fromServer.await()
-        val episodes = nextEpisodes(session, all)
-        when (val result = fromServer.await()) {
-            is ServerResult.Failure -> result
-            is ServerResult.Success -> {
-                val shown = all.mapNotNull { rewatch -> episodes[rewatch.seriesId]?.let { rewatch to it } }
-                    .filter { (_, episode) -> episode.resumePositionMillis == null }
-                val oldest = nowMillis() - RECENT_MS
-                val (recent, old) = shown.partition { (rewatch, _) -> rewatch.watchedAtMillis >= oldest }
-                val others = result.value.filter { it.seriesId !in episodes.keys }
-                ServerResult.Success(
-                    (recent.map { it.second } + others + old.map { it.second }).distinctBy { it.id }.take(limit),
-                )
+    suspend fun nextUp(session: Session, limit: Int, since: Instant? = null): ServerResult<List<MediaItem>> =
+        coroutineScope {
+            val fromServer = async { library.nextUp(session, limit, since) }
+            val all = store.rewatches(session.key).first().asReversed()
+            if (all.isEmpty()) return@coroutineScope fromServer.await()
+            val episodes = nextEpisodes(session, all)
+            when (val result = fromServer.await()) {
+                is ServerResult.Failure -> result
+                is ServerResult.Success -> {
+                    val shown = all.mapNotNull { rewatch -> episodes[rewatch.seriesId]?.let { rewatch to it } }
+                        .filter { (rewatch, episode) ->
+                            episode.resumePositionMillis == null &&
+                                (since == null || rewatch.watchedAtMillis >= since.toEpochMilli())
+                        }
+                    val oldest = nowMillis() - RECENT_MS
+                    val (recent, old) = shown.partition { (rewatch, _) -> rewatch.watchedAtMillis >= oldest }
+                    val others = result.value.filter { it.seriesId !in episodes.keys }
+                    ServerResult.Success(
+                        (recent.map { it.second } + others + old.map { it.second }).distinctBy { it.id }.take(limit),
+                    )
+                }
             }
         }
-    }
 
     /** 正在重看的各部剧最近是什么时候看的，按剧的 ID。 */
     suspend fun watchedAt(session: Session): Map<String, Instant> =

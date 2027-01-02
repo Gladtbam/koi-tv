@@ -8,6 +8,9 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import io.github.gladtbam.koi.server.common.urlEncode
+import java.time.Instant
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /** 首页、观看历史和屏保要的列表。 */
 internal class EmbyHomeLibrary(http: EmbyHttp) :
@@ -28,16 +31,47 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
-    override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
-        // 多取几项：看了一半的集已经在“继续观看”里，这里去掉后还要够数
-        val result =
-            items(session, "/Shows/NextUp", CARD_QUERY + mapOf("UserId" to session.userId, "Limit" to limit * 2))
-        ServerResult.Success(
-            result.items
-                .filter { (it.userData?.playbackPositionTicks ?: 0L) <= 0L }
-                .take(limit)
-                .toMediaItems(session.server.baseUrl),
+    override suspend fun nextUp(session: Session, limit: Int, since: Instant?): ServerResult<List<MediaItem>> =
+        call(session) {
+            coroutineScope {
+                val recent = since?.let { async { watchedSince(session, it) } }
+                // 多取几项：看了一半的集已经在“继续观看”里，这里去掉后还要够数；要去掉很久没看的剧时再多取些
+                val asked = if (since == null) limit * 2 else maxOf(limit * 2, NEXT_UP_ASKED)
+                val result =
+                    items(session, "/Shows/NextUp", CARD_QUERY + mapOf("UserId" to session.userId, "Limit" to asked))
+                val watched = recent?.await()
+                ServerResult.Success(
+                    result.items
+                        .filter { (it.userData?.playbackPositionTicks ?: 0L) <= 0L }
+                        .filter { watched == null || it.seriesId in watched }
+                        .take(limit)
+                        .toMediaItems(session.server.baseUrl),
+                )
+            }
+        }
+
+    /**
+     * [since] 以后看过的剧的 ID。Emby 不能按时间筛“接下来”，从最近看过的单集里找。
+     * 看得太多、读到的还没有到 [since] 那么早时返回 null：没找到的剧不一定是很久没看。
+     */
+    private suspend fun watchedSince(session: Session, since: Instant): Set<String>? {
+        val result = items(
+            session,
+            "/Users/${urlEncode(session.userId)}/Items",
+            mapOf(
+                "Recursive" to true,
+                "IncludeItemTypes" to "Episode",
+                "SortBy" to "DatePlayed",
+                "SortOrder" to "Descending",
+                "Limit" to WATCHED_ASKED,
+                "EnableUserData" to true,
+                "EnableImages" to false,
+                "Fields" to "UserDataLastPlayedDate",
+                "EnableTotalRecordCount" to false,
+            ),
         )
+        val recent = result.items.takeWhile { instant(it.userData?.lastPlayedDate)?.isBefore(since) == false }
+        return recent.mapNotNullTo(mutableSetOf()) { it.seriesId }.takeUnless { recent.size >= WATCHED_ASKED }
     }
 
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
@@ -158,3 +192,9 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
 
 /** 首页“收藏”一行和它的完整列表列出的类型。 */
 internal const val FAVORITE_TYPES = "Movie,Series,Episode,Video,MusicVideo,BoxSet"
+
+/** 要去掉很久没看的剧时，“接下来”至少多取到这么多。 */
+private const val NEXT_UP_ASKED = 60
+
+/** 找最近看过哪些剧时看多少集。 */
+private const val WATCHED_ASKED = 200

@@ -84,6 +84,7 @@ class SyncedSettingsCodecTest {
             sidebarOrder = listOf("home", "library/lib-1", "search"),
             hiddenSidebar = setOf("history", "syncplay"),
             landscapeRows = setOf("latest-lib-1", "favorites"),
+            nextUpMonths = 3,
         ),
         fonts = SubstituteRules(mapOf(SubtitleFontStyle.KAI to "霞鹜文楷"), mapOf("方正准圆_GBK" to "Noto Sans CJK")),
         theme = "matcha",

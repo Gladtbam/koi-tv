@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 
@@ -36,6 +37,7 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
         add("libraries" to { libraries(session) })
         add("resumeItems" to { resumeItems(session, 12) })
         add("nextUp" to { nextUp(session, 12) })
+        add("nextUp 最近看过的" to { nextUp(session, 12, Instant.parse("2026-12-02T03:04:05.678Z")) })
         add("favorites" to { favorites(session, 24) })
         add("suggestions" to { suggestions(session, 20) })
         add("randomBackdrops" to { randomBackdrops(session, 20) })
@@ -205,6 +207,7 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
 
     private companion object {
         val PARALLEL = setOf(
+            "nextUp 最近看过的",
             "filterOptions",
             "filterOptions 电影",
             "extras",

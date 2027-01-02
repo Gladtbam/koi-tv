@@ -7,6 +7,10 @@ GET /emby/Users/99/Items/Resume EnableImageTypes=Primary,Thumb,Backdrop&EnableUs
 nextUp
 GET /emby/Shows/NextUp EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&Limit=24&UserId=99
 
+nextUp 最近看过的
+GET /emby/Shows/NextUp EnableImageTypes=Primary,Thumb,Backdrop&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&ImageTypeLimit=1&Limit=60&UserId=99
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=true&Fields=UserDataLastPlayedDate&IncludeItemTypes=Episode&Limit=200&Recursive=true&SortBy=DatePlayed&SortOrder=Descending
+
 favorites
 GET /emby/Users/99/Items EnableImageTypes=Primary,Thumb,Backdrop&EnableTotalRecordCount=false&EnableUserData=true&Fields=ProductionYear,OriginalTitle,CommunityRating,RecursiveItemCount,Status&Filters=IsFavorite&ImageTypeLimit=1&IncludeItemTypes=Movie,Series,Episode,Video,MusicVideo,BoxSet&Limit=24&Recursive=true&SortBy=SortName&SortOrder=Ascending
 

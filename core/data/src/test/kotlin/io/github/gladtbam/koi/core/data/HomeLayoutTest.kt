@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.TitleFacet
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -195,6 +196,16 @@ class HomeLayoutTest {
             HomeRowKeys.custom("lib", null, view),
             HomeRowKeys.custom("lib", null, view.copy(reversed = true)),
         )
+    }
+
+    @Test
+    fun `接下来最多列多久没看的剧，导入的月数不会大得离谱`() {
+        val now = Instant.parse("2027-01-01T00:00:00Z")
+        assertEquals(null, HomeLayout().nextUpSince(now))
+        assertEquals(Instant.parse("2026-10-03T00:00:00Z"), HomeLayout(nextUpMonths = 3).nextUpSince(now))
+        assertEquals(0, HomeLayout(nextUpMonths = -5).coerced().nextUpMonths)
+        assertEquals(120, HomeLayout(nextUpMonths = Int.MAX_VALUE).coerced().nextUpMonths)
+        assertEquals(HomeLayout(), HomeLayout(nextUpMonths = 3).reset())
     }
 
     @Test
