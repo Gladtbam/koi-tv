@@ -66,7 +66,12 @@ class PhoneInputTest {
             setOf(PhoneField.PROXY_ADDRESS, PhoneField.PROXY_USER, PhoneField.PROXY_PASSWORD),
             phone.form?.keys,
         )
-        phone.answers.tryEmit(mapOf(PhoneField.PROXY_ADDRESS to "192.168.1.3:1080", PhoneField.PROXY_PASSWORD to "pw"))
+        // 收到的人就在发的线程上接着做，测试线程上改输入框会和主线程撞上；应用里也是在主线程上收
+        screen.compose.runOnUiThread {
+            phone.answers.tryEmit(
+                mapOf(PhoneField.PROXY_ADDRESS to "192.168.1.3:1080", PhoneField.PROXY_PASSWORD to "pw"),
+            )
+        }
         screen.compose.waitUntil { phone.closed == 1 }
         screen.awaitWindow()
         screen.node("192.168.1.3:1080").assertExists()
