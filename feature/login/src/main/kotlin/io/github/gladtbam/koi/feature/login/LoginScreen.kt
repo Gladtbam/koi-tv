@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -18,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -32,7 +29,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
@@ -41,8 +37,9 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
-import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.PageColumn
 import io.github.gladtbam.koi.core.ui.focusLine
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /**
@@ -87,7 +84,8 @@ internal fun LoginContent(
     password: TextFieldState = rememberTextFieldState(),
 ) {
     RefuseRemoteInput()
-    val usernameFocus = remember { FocusRequester() }
+    // 到点切换主题时页面重新挂上去，焦点会丢
+    val usernameFocus = rememberInitialFocus(KoiTheme.style)
     val signInFocus = remember { FocusRequester() }
     val submit: () -> Unit = {
         if (username.text.isBlank()) {
@@ -97,94 +95,80 @@ internal fun LoginContent(
         }
     }
 
-    // 到点切换主题时页面重新挂上去，焦点会丢
-    LaunchedEffect(KoiTheme.style) {
-        withFrameNanos { }
-        usernameFocus.tryRequestFocus()
-    }
-
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.login_title, server.name))) {
-        Column(
-            modifier = Modifier.padding(
-                horizontal = KoiDimens.SafeAreaHorizontal,
-                vertical = KoiDimens.SafeAreaVertical,
+    PageColumn(spoken = stringResource(R.string.login_title, server.name), spacing = 8.dp, modifier = modifier) {
+        Text(
+            text = stringResource(R.string.login_title, server.name),
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        Text(
+            text = stringResource(
+                R.string.login_server_summary,
+                server.baseUrl,
+                server.type.productName,
+                server.version,
             ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(KoiDimens.ColumnGap),
         ) {
-            Text(
-                text = stringResource(R.string.login_title, server.name),
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(
-                text = stringResource(
-                    R.string.login_server_summary,
-                    server.baseUrl,
-                    server.type.productName,
-                    server.version,
-                ),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(KoiDimens.ColumnGap),
+            Column(
+                // 界面调大后这一栏比屏幕高
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Column(
-                    // 界面调大后这一栏比屏幕高
-                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                Text(
+                    text = stringResource(R.string.login_password_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                KoiTextField(
+                    state = username,
+                    label = stringResource(R.string.login_username_label),
+                    modifier = Modifier.focusRequester(usernameFocus),
+                )
+                KoiTextField(
+                    state = password,
+                    label = stringResource(R.string.login_password_label),
+                    secure = true,
+                    imeAction = ImeAction.Done,
+                    onImeAction = submit,
+                )
+                Row(
+                    // 从密码框按下键先到“登录”，不会落到更宽的“用手机登录”上
+                    modifier = Modifier.focusLine().focusRestorer(signInFocus).focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.login_password_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    KoiTextField(
-                        state = username,
-                        label = stringResource(R.string.login_username_label),
-                        modifier = Modifier.focusRequester(usernameFocus),
-                    )
-                    KoiTextField(
-                        state = password,
-                        label = stringResource(R.string.login_password_label),
-                        secure = true,
-                        imeAction = ImeAction.Done,
-                        onImeAction = submit,
-                    )
-                    Row(
-                        // 从密码框按下键先到“登录”，不会落到更宽的“用手机登录”上
-                        modifier = Modifier.focusLine().focusRestorer(signInFocus).focusGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Button(onClick = submit, modifier = Modifier.focusRequester(signInFocus)) {
-                            Text(
-                                text = stringResource(
-                                    if (uiState.signingIn) R.string.login_signing_in else R.string.login_sign_in,
-                                ),
-                            )
-                        }
-                        PhoneLoginButton(onClick = onPhoneLogin)
+                    Button(onClick = submit, modifier = Modifier.focusRequester(signInFocus)) {
+                        Text(
+                            text = stringResource(
+                                if (uiState.signingIn) R.string.login_signing_in else R.string.login_sign_in,
+                            ),
+                        )
                     }
-                    uiState.error?.let { error ->
-                        val shown = remember { BringIntoViewRequester() }
-                        LaunchedEffect(error) { shown.bringIntoView() }
-                        ErrorText(error, modifier = Modifier.bringIntoViewRequester(shown))
-                    }
+                    PhoneLoginButton(onClick = onPhoneLogin)
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.login_quick_connect_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    QuickConnectPanel(
-                        state = uiState.quickConnect,
-                        // 重试后这个按钮会消失，右边一栏再没有能获得焦点的控件：先把焦点交给“登录”
-                        onRetry = {
-                            signInFocus.tryRequestFocus()
-                            onRetryQuickConnect()
-                        },
-                    )
+                uiState.error?.let { error ->
+                    val shown = remember { BringIntoViewRequester() }
+                    LaunchedEffect(error) { shown.bringIntoView() }
+                    ErrorText(error, modifier = Modifier.bringIntoViewRequester(shown))
                 }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(R.string.login_quick_connect_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                QuickConnectPanel(
+                    state = uiState.quickConnect,
+                    // 重试后这个按钮会消失，右边一栏再没有能获得焦点的控件：先把焦点交给“登录”
+                    onRetry = {
+                        signInFocus.tryRequestFocus()
+                        onRetryQuickConnect()
+                    },
+                )
             }
         }
     }

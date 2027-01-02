@@ -2,7 +2,6 @@ package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
@@ -71,20 +71,24 @@ fun NumberPad(
 }
 
 @Composable
-private fun NumberKey(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
-    Surface(
+private fun NumberKey(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) =
+    PadKey(
+        label = label,
         onClick = onClick,
         modifier = modifier.size(KeyWidth, KeyHeight),
+        style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
+    )
+
+/** 数字盘和字母键盘上的一个键，大小由 [modifier] 定。 */
+@Composable
+internal fun PadKey(label: String, onClick: () -> Unit, style: TextStyle, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
     ) {
-        Box(modifier = Modifier.size(KeyWidth, KeyHeight), contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-            )
-        }
+        Text(text = label, modifier = Modifier.align(Alignment.Center), style = style, maxLines = 1)
     }
 }
 

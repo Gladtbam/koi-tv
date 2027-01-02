@@ -5,7 +5,6 @@ import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -20,14 +19,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.ui.PageColumn
 import io.github.gladtbam.koi.core.ui.ScrollingPanel
-import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.feature.settings.InfoSection
@@ -76,51 +73,43 @@ private fun DeviceCapabilitiesContent(
     appVersion: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.device_title))) {
-        Column(
-            modifier = Modifier.padding(
-                horizontal = KoiDimens.SafeAreaHorizontal,
-                vertical = KoiDimens.SafeAreaVertical,
-            ),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(text = stringResource(R.string.device_title), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                text = stringResource(if (capabilities == null) R.string.device_detecting else R.string.device_intro),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (capabilities != null) {
-                ScrollingPanel(
-                    Modifier
-                        .padding(top = 8.dp)
-                        .weight(1f)
-                        .fillMaxWidth(),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+    PageColumn(spoken = stringResource(R.string.device_title), spacing = 4.dp, modifier = modifier) {
+        Text(text = stringResource(R.string.device_title), style = MaterialTheme.typography.headlineMedium)
+        Text(
+            text = stringResource(if (capabilities == null) R.string.device_detecting else R.string.device_intro),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (capabilities != null) {
+            ScrollingPanel(
+                Modifier
+                    .padding(top = 8.dp)
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                    InfoSection(
+                        stringResource(R.string.device_video),
+                        VideoLabelWidth,
+                        Modifier.weight(1f),
+                        capabilities.videoRows(),
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         InfoSection(
-                            stringResource(R.string.device_video),
-                            VideoLabelWidth,
-                            Modifier.weight(1f),
-                            capabilities.videoRows(),
+                            stringResource(R.string.device_device),
+                            LabelWidth,
+                            rows = capabilities.deviceRows(appVersion),
                         )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            InfoSection(
-                                stringResource(R.string.device_device),
-                                LabelWidth,
-                                rows = capabilities.deviceRows(appVersion),
-                            )
-                            InfoSection(
-                                stringResource(R.string.device_screen),
-                                LabelWidth,
-                                rows = capabilities.screenRows(),
-                            )
-                            InfoSection(
-                                stringResource(R.string.device_audio),
-                                LabelWidth,
-                                rows = capabilities.audioRows(),
-                            )
-                        }
+                        InfoSection(
+                            stringResource(R.string.device_screen),
+                            LabelWidth,
+                            rows = capabilities.screenRows(),
+                        )
+                        InfoSection(
+                            stringResource(R.string.device_audio),
+                            LabelWidth,
+                            rows = capabilities.audioRows(),
+                        )
                     }
                 }
             }

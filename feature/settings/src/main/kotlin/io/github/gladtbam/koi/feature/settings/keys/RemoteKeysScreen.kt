@@ -9,14 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.key.KeyEventType
@@ -39,13 +36,13 @@ import io.github.gladtbam.koi.core.ui.SettingsListPage
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.core.ui.remoteActionDetail
 import io.github.gladtbam.koi.core.ui.remoteActionText
 import io.github.gladtbam.koi.core.ui.remoteKeyName
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 
 /**
@@ -217,11 +214,7 @@ private fun KeyCaptureDialog(onCaptured: (Int) -> Unit, onDismiss: () -> Unit) {
     val hint = stringResource(R.string.remote_keys_capture_hint)
     val notAllowed = stringResource(R.string.remote_keys_capture_reserved)
     KoiDialog(onDismissRequest = onDismiss) {
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            focus.tryRequestFocus()
-        }
+        val focus = rememberInitialFocus()
         Column(
             modifier = Modifier
                 .announced(spokenList(title, hint))

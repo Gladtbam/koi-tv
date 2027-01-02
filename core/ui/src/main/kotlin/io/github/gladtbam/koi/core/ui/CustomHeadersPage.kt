@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -31,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
@@ -149,7 +146,10 @@ fun CustomHeadersPage(
                     )
                 }
                 // 和按钮放在同一项里：单独一项时，界面调大后它在屏幕外，列表根本不会排它
-                state.result?.let { ResultText(it) }
+                state.result?.let {
+                    // 删除后焦点在上面的列表里，滚下来反而看不到它
+                    ResultText(it.text(), it is HeaderEdit.Refused, result = it, scrollsTo = it !is HeaderEdit.Removed)
+                }
             }
         }
     }
@@ -169,23 +169,6 @@ fun CustomHeadersPage(
             showSelection = false,
         )
     }
-}
-
-@Composable
-private fun ResultText(result: HeaderEdit) {
-    val shown = remember { BringIntoViewRequester() }
-    // 删除后焦点在上面的列表里，滚下来反而看不到它
-    LaunchedEffect(result) { if (result !is HeaderEdit.Removed) shown.bringIntoView() }
-    Text(
-        text = result.text(),
-        modifier = Modifier.bringIntoViewRequester(shown),
-        style = MaterialTheme.typography.bodyLarge,
-        color = if (result is HeaderEdit.Refused) {
-            MaterialTheme.colorScheme.error
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-    )
 }
 
 @Composable

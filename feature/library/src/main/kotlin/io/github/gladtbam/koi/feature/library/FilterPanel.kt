@@ -9,11 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -36,6 +32,7 @@ import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.SuspendLongBack
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 private val FilterPanelWidth = 400.dp
@@ -60,12 +57,8 @@ internal fun FilterPanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val firstFocus = remember { FocusRequester() }
     // 到点切换主题时页面重新挂上去，焦点会丢
-    LaunchedEffect(KoiTheme.style) {
-        withFrameNanos { }
-        firstFocus.tryRequestFocus()
-    }
+    val firstFocus = rememberInitialFocus(KoiTheme.style)
     val all = stringResource(R.string.library_filter_all)
     // Android 16 起返回键可能不当作按键发来，只走这里；当作按键时由下面接住
     BackHandler(onBack = onClose)

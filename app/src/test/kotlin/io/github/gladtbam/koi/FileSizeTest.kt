@@ -55,13 +55,13 @@ class FileSizeTest {
         ),
         "feature/login" to Limits(
             exceptions = mapOf(
-                "ServerSelectScreen.kt" to 365,
+                "ServerSelectScreen.kt" to 354,
             ),
         ),
         "feature/player" to Limits(
             exceptions = mapOf(
                 "PlayerViewModel.kt" to 751,
-                "PlaybackInfoPanel.kt" to 515,
+                "PlaybackInfoPanel.kt" to 509,
                 "CastViewModel.kt" to 510,
                 "PlayerUiState.kt" to 431,
                 "PlayerScreen.kt" to 364,

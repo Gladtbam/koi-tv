@@ -21,14 +21,13 @@ internal data class FocusedCard(val rowKey: String, val rowIndex: Int, val itemI
      */
     fun replacementIn(rows: List<HomeRow>, elsewhere: List<ElsewhereItem> = emptyList()): Pair<String, String>? {
         if (rowKey == HEADER_KEY && elsewhere.any { it.playing.sessionId == itemId }) return null
-        val lists = rows.filterIsInstance<HomeRow.Items>()
-        val same = lists.firstOrNull { it.key == rowKey }
+        val same = rows.firstOrNull { it.key == rowKey }
         if (same != null) {
             if (same.items.any { it.id == itemId } || (itemId == MORE_KEY && same.more != null)) return null
             return rowKey to same.items[itemIndex.coerceIn(same.items.indices)].id
         }
         // 整行没了，放到顶上来的那一行的第一张
-        val next = lists.getOrNull(rowIndex.coerceIn(0, lists.lastIndex.coerceAtLeast(0))) ?: return null
+        val next = rows.getOrNull(rowIndex.coerceIn(0, rows.lastIndex.coerceAtLeast(0))) ?: return null
         return next.key to next.items.first().id
     }
 }

@@ -1,16 +1,12 @@
 package io.github.gladtbam.koi.feature.player
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -30,6 +26,7 @@ import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorText
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.spokenWhenChanged
@@ -49,11 +46,7 @@ internal fun SubtitleSearchPanel(
     onDownload: (RemoteSubtitle) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        firstFocus.tryRequestFocus()
-    }
+    val firstFocus = rememberInitialFocus()
     val locale = LocalConfiguration.current.locales[0]
     val phase = search?.phase ?: RemoteSubtitlePhase.Searching
     // 有的服务器同一条会给两遍，列表里重复会崩溃
@@ -107,11 +100,7 @@ internal fun SubtitleSearchPanel(
 /** 搜索语言的列表，选了就按它重新搜。返回键回到在线字幕面板。 */
 @Composable
 internal fun SubtitleLanguagePanel(selected: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    val selectedFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        selectedFocus.tryRequestFocus()
-    }
+    val selectedFocus = rememberInitialFocus()
     val locale = LocalConfiguration.current.locales[0]
     PanelColumn(stringResource(R.string.player_subtitle_search_language), modifier) {
         item(key = "title") { SectionTitle(stringResource(R.string.player_subtitle_search_language)) }

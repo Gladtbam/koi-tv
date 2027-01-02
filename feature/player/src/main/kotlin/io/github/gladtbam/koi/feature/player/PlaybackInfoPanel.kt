@@ -19,10 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -50,8 +48,8 @@ import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.core.ui.spokenWhenChanged
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.AudioDecoding
 import io.github.gladtbam.koi.player.engine.AudioDiagnostics
 import io.github.gladtbam.koi.player.engine.DecoderInfo
@@ -104,11 +102,7 @@ internal fun PlaybackInfoPanel(
             screen = view.display?.mode?.toSpec()
         }
     }
-    val uploadFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        uploadFocus.tryRequestFocus()
-    }
+    val uploadFocus = rememberInitialFocus()
     val sections = text.sections(state, snapshot, screen, maxFontRows = PANEL_FONT_ROWS)
     val itemName = nameForReport(state.item)
 

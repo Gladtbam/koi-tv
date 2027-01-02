@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -39,7 +37,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
@@ -51,7 +48,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.ConnectionHelp
-import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.PageColumn
 import io.github.gladtbam.koi.core.ui.connectionText
 import io.github.gladtbam.koi.core.ui.focusLine
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -154,133 +151,125 @@ internal fun ServerSelectContent(
         }
     }
 
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.login_server_title))) {
-        Column(
-            modifier = Modifier.padding(
-                horizontal = KoiDimens.SafeAreaHorizontal,
-                vertical = KoiDimens.SafeAreaVertical,
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+    PageColumn(spoken = stringResource(R.string.login_server_title), spacing = 8.dp, modifier = modifier) {
+        Text(text = stringResource(R.string.login_server_title), style = MaterialTheme.typography.headlineMedium)
+        Text(
+            text = stringResource(R.string.login_server_subtitle),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(KoiDimens.ColumnGap),
         ) {
-            Text(text = stringResource(R.string.login_server_title), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                text = stringResource(R.string.login_server_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(KoiDimens.ColumnGap),
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.login_discovered_title),
-                        style = MaterialTheme.typography.titleMedium,
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(R.string.login_discovered_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                when {
+                    uiState.discovered.isNotEmpty() -> DiscoveredServerList(
+                        servers = uiState.discovered,
+                        onConnect = onConnectDiscovered,
+                        firstItemFocus = firstServerFocus,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    when {
-                        uiState.discovered.isNotEmpty() -> DiscoveredServerList(
-                            servers = uiState.discovered,
-                            onConnect = onConnectDiscovered,
-                            firstItemFocus = firstServerFocus,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        uiState.searching -> HintText(stringResource(R.string.login_discovering))
-                        uiState.localNetworkBlocked -> HintText(stringResource(R.string.login_discover_blocked))
-                        else -> HintText(stringResource(R.string.login_discovered_none))
-                    }
-                    if (!uiState.searching) {
-                        // 搜索时这个按钮会消失：先把焦点交给地址输入框，找到服务器后再移到第一台上
-                        Button(
-                            onClick = {
-                                addressFocus.tryRequestFocus()
-                                onDiscoverAgain()
-                            },
-                        ) {
-                            Text(text = stringResource(R.string.login_discover_again))
-                        }
-                    }
-                    // 不能获得焦点，放在右边最下面的话超出屏幕时滚不到
-                    uiState.error?.let { ConnectionHelp(it) }
+                    uiState.searching -> HintText(stringResource(R.string.login_discovering))
+                    uiState.localNetworkBlocked -> HintText(stringResource(R.string.login_discover_blocked))
+                    else -> HintText(stringResource(R.string.login_discovered_none))
                 }
-                // 界面调大后放不下时能往下滚
-                Column(
-                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.login_manual_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    KoiTextField(
-                        state = address,
-                        label = stringResource(R.string.login_address_label),
-                        placeholder = stringResource(R.string.login_address_placeholder),
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Go,
-                        onImeAction = submit,
-                        modifier = Modifier
-                            .focusRequester(addressFocus)
-                            .onFocusChanged { addressFocused = it.hasFocus },
-                    )
-                    Row(
-                        // 从地址框按下键先到“连接”，不会落到更宽的“用手机登录”上
-                        modifier = Modifier.focusLine().focusRestorer(connectFocus).focusGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                if (!uiState.searching) {
+                    // 搜索时这个按钮会消失：先把焦点交给地址输入框，找到服务器后再移到第一台上
+                    Button(
+                        onClick = {
+                            addressFocus.tryRequestFocus()
+                            onDiscoverAgain()
+                        },
                     ) {
-                        // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
-                        Button(onClick = submit, modifier = Modifier.focusRequester(connectFocus)) {
-                            Text(
-                                text = stringResource(
-                                    if (uiState.connecting) R.string.login_connecting else R.string.login_connect,
-                                ),
-                            )
-                        }
-                        PhoneLoginButton(
-                            // 已经输入了地址，或者局域网里找到了服务器时，手机上先填好
-                            onClick = { onPhoneLogin(address.text.toString()) },
+                        Text(text = stringResource(R.string.login_discover_again))
+                    }
+                }
+                // 不能获得焦点，放在右边最下面的话超出屏幕时滚不到
+                uiState.error?.let { ConnectionHelp(it) }
+            }
+            // 界面调大后放不下时能往下滚
+            Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.login_manual_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                KoiTextField(
+                    state = address,
+                    label = stringResource(R.string.login_address_label),
+                    placeholder = stringResource(R.string.login_address_placeholder),
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Go,
+                    onImeAction = submit,
+                    modifier = Modifier
+                        .focusRequester(addressFocus)
+                        .onFocusChanged { addressFocused = it.hasFocus },
+                )
+                Row(
+                    // 从地址框按下键先到“连接”，不会落到更宽的“用手机登录”上
+                    modifier = Modifier.focusLine().focusRestorer(connectFocus).focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
+                    Button(onClick = submit, modifier = Modifier.focusRequester(connectFocus)) {
+                        Text(
+                            text = stringResource(
+                                if (uiState.connecting) R.string.login_connecting else R.string.login_connect,
+                            ),
                         )
                     }
-                    uiState.error?.let { ErrorText(it) }
-                    // 多数人用不到，放在最下面，连不上的原因排在它们前面
-                    FlowRow(
-                        modifier = Modifier.focusLine(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    PhoneLoginButton(
+                        // 已经输入了地址，或者局域网里找到了服务器时，手机上先填好
+                        onClick = { onPhoneLogin(address.text.toString()) },
+                    )
+                }
+                uiState.error?.let { ErrorText(it) }
+                // 多数人用不到，放在最下面，连不上的原因排在它们前面
+                FlowRow(
+                    modifier = Modifier.focusLine(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            editing = ConnectionOption.HEADERS
+                            onEditHeaders()
+                        },
+                        modifier = Modifier.focusRequester(headersFocus),
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                editing = ConnectionOption.HEADERS
-                                onEditHeaders()
+                        Text(
+                            text = if (headerCount == 0) {
+                                stringResource(R.string.login_headers)
+                            } else {
+                                stringResource(R.string.login_headers_count, headerCount)
                             },
-                            modifier = Modifier.focusRequester(headersFocus),
-                        ) {
-                            Text(
-                                text = if (headerCount == 0) {
-                                    stringResource(R.string.login_headers)
-                                } else {
-                                    stringResource(R.string.login_headers_count, headerCount)
-                                },
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                editing = ConnectionOption.PROXY
-                                onEditProxy()
-                            },
-                            modifier = Modifier.focusRequester(proxyFocus),
-                        ) {
-                            Text(stringResource(if (usesProxy) R.string.login_proxy_on else R.string.login_proxy))
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                editing = ConnectionOption.DNS
-                                onEditDns()
-                            },
-                            modifier = Modifier.focusRequester(dnsFocus),
-                        ) {
-                            Text(stringResource(if (usesDns) R.string.login_dns_on else R.string.login_dns))
-                        }
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            editing = ConnectionOption.PROXY
+                            onEditProxy()
+                        },
+                        modifier = Modifier.focusRequester(proxyFocus),
+                    ) {
+                        Text(stringResource(if (usesProxy) R.string.login_proxy_on else R.string.login_proxy))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            editing = ConnectionOption.DNS
+                            onEditDns()
+                        },
+                        modifier = Modifier.focusRequester(dnsFocus),
+                    ) {
+                        Text(stringResource(if (usesDns) R.string.login_dns_on else R.string.login_dns))
                     }
                 }
             }

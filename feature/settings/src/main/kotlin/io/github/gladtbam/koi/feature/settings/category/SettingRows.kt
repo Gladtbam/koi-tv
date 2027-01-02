@@ -34,6 +34,7 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.scrollToRestored
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.search.settingEntry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -127,6 +128,40 @@ internal fun LinkSettingRow(title: String, detail: String, onClick: () -> Unit, 
         modifier = modifier,
         headlineContent = { Text(title) },
         supportingContent = { Text(detail) },
+    )
+}
+
+/** 标题和说明照 [settingEntry] 写的开关。 */
+internal fun LazyListScope.switchRow(
+    focusMemory: FocusMemory,
+    row: String,
+    checked: Boolean,
+    isDefault: Boolean = false,
+    onChange: (Boolean) -> Unit,
+) = item(key = row) {
+    val entry = settingEntry(row)
+    SwitchSettingRow(
+        title = stringResource(entry.title),
+        checked = checked,
+        onChange = onChange,
+        modifier = Modifier.settingRow(focusMemory, row, isDefault),
+        detail = entry.detail?.let { stringResource(it) },
+    )
+}
+
+/** 标题和说明照 [settingEntry] 写的一行，按下去打开另一页。 */
+internal fun LazyListScope.linkRow(
+    focusMemory: FocusMemory,
+    row: String,
+    isDefault: Boolean = false,
+    onClick: () -> Unit,
+) = item(key = row) {
+    val entry = settingEntry(row)
+    LinkSettingRow(
+        title = stringResource(entry.title),
+        detail = stringResource(checkNotNull(entry.detail)),
+        onClick = onClick,
+        modifier = Modifier.settingRow(focusMemory, row, isDefault),
     )
 }
 

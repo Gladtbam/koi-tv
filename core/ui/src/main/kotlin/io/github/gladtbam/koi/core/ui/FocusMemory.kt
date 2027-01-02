@@ -246,6 +246,17 @@ fun RestoreFocusEffect(
     }
 }
 
+/** 打开时放焦点用的请求器，[keys] 变了再放一次。等一帧再要焦点：控件排好版、挂上它以后才要得到。 */
+@Composable
+fun rememberInitialFocus(vararg keys: Any?): FocusRequester {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(*keys) {
+        withFrameNanos { }
+        focus.tryRequestFocus()
+    }
+    return focus
+}
+
 /** 没挂到任何控件上的请求器会抛异常，当作请求失败。 */
 fun FocusRequester.tryRequestFocus(): Boolean = try {
     requestFocus()

@@ -7,11 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,11 +29,7 @@ fun <T> MultiChoicePanel(
     description: String? = null,
 ) {
     SidePanelDialog(title = title, onDismiss = onDismiss) {
-        val firstFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            firstFocus.tryRequestFocus()
-        }
+        val firstFocus = rememberInitialFocus()
         Column(
             modifier = Modifier
                 .ignoreEarlierConfirm()

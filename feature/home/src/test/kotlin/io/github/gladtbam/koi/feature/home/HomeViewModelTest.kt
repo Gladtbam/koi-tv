@@ -148,7 +148,7 @@ class HomeViewModelTest {
             ),
         )
 
-        val nextUp = viewModel().rows().single { it.key == HomeRowKeys.NEXT_UP } as HomeRow.Items
+        val nextUp = viewModel().rows().single { it.key == HomeRowKeys.NEXT_UP }
 
         assertEquals(listOf("e5", "n1"), nextUp.items.map { it.id })
     }
@@ -191,14 +191,14 @@ class HomeViewModelTest {
 
         assertEquals(
             listOf(
-                HomeRow.Items(
+                HomeRow(
                     "custom-genre-7",
                     RowTitle.Custom("悬疑"),
                     CardStyle.POSTER,
                     listOf(item("s1", MediaType.SERIES)),
                     mystery,
                 ),
-                HomeRow.Items("custom-box", RowTitle.Custom("变形金刚（系列）"), CardStyle.POSTER, listOf(item("m1"))),
+                HomeRow("custom-box", RowTitle.Custom("变形金刚（系列）"), CardStyle.POSTER, listOf(item("m1"))),
             ),
             rows,
         )
@@ -212,7 +212,7 @@ class HomeViewModelTest {
         service.favorites = ServerResult.Success(listOf(item("f1")))
         for (id in listOf("movies", "shows")) service.latest[id] = ServerResult.Success(listOf(item("new-$id")))
         val viewModel = viewModel()
-        fun styles() = viewModel.rows().associate { it.key to (it as HomeRow.Items).style }
+        fun styles() = viewModel.rows().associate { it.key to it.style }
         val before = mapOf(
             "resume" to CardStyle.THUMB,
             "favorites" to CardStyle.POSTER,
@@ -240,7 +240,7 @@ class HomeViewModelTest {
         service.resume = ServerResult.Success(
             listOf(half("a7", "a"), half("film", null), half("b1", "b"), half("a3", "a"), half("film2", null)),
         )
-        val row = viewModel().rows().first { it.key == "resume" } as HomeRow.Items
+        val row = viewModel().rows().first { it.key == "resume" }
         assertEquals(listOf("a7", "film", "b1", "film2"), row.items.map { it.id })
     }
 
@@ -298,7 +298,7 @@ class HomeViewModelTest {
             ),
         )
         val viewModel = viewModel()
-        fun shown() = viewModel.rows().associate { row -> row.key to (row as HomeRow.Items).items.map { it.id } }
+        fun shown() = viewModel.rows().associate { row -> row.key to row.items.map { it.id } }
         assertEquals(mapOf("resume" to listOf("b5", "a3")), shown())
 
         val history = service.history
@@ -367,7 +367,7 @@ class HomeViewModelTest {
         service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
         service.favorites = ServerResult.Success(List(23) { item("f$it") })
         val viewModel = viewModel()
-        fun more(key: String) = (viewModel.rows().first { it.key == key } as HomeRow.Items).more
+        fun more(key: String) = viewModel.rows().first { it.key == key }.more
         assertNull(more("favorites"))
         assertEquals(movies.id, more("latest-movies")?.parentId)
         assertEquals(BrowseSort.DATE_ADDED, more("latest-movies")?.sort)
@@ -380,7 +380,7 @@ class HomeViewModelTest {
     @Test
     fun `同一行里重复的条目只保留一个`() = runTest {
         service.nextUp = ServerResult.Success(listOf(item("e1"), item("e1"), item("e2")))
-        val row = viewModel().rows().first() as HomeRow.Items
+        val row = viewModel().rows().first()
         assertEquals(listOf("e1", "e2"), row.items.map { it.id })
     }
 
@@ -419,7 +419,7 @@ class HomeViewModelTest {
         service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
         playbackEvents.onServerChanged()
         assertEquals(listOf("resume", "suggestions"), viewModel.rows().map { it.key })
-        assertEquals("g1", (viewModel.rows().last() as HomeRow.Items).items.single().id)
+        assertEquals("g1", viewModel.rows().last().items.single().id)
 
         // 还没有媒体库的账号，页面也不闪一下
         service.libraries = ServerResult.Success(emptyList())
@@ -549,7 +549,7 @@ class HomeViewModelTest {
         service.resume = ServerResult.Success(listOf(item("r2", MediaType.EPISODE)))
         playbackEvents.onUserDataChanged("r1")
         advanceTimeBy(HomeRowsLoader.CUSTOM_WAIT_MS + 1)
-        fun first() = viewModel.rows().filterIsInstance<HomeRow.Items>().single { it.key == "resume" }.items.first().id
+        fun first() = viewModel.rows().single { it.key == "resume" }.items.first().id
         assertEquals("r1", first())
         again.complete(Unit)
         runCurrent()
@@ -592,7 +592,7 @@ class HomeViewModelTest {
         // 推荐一直没读到时，后台刷新也不等它
         service.resume = ServerResult.Success(listOf(item("r2", MediaType.EPISODE)))
         playbackEvents.onUserDataChanged("r1")
-        assertEquals("r2", (viewModel.rows().first() as HomeRow.Items).items.first().id)
+        assertEquals("r2", viewModel.rows().first().items.first().id)
 
         gate.complete(Unit)
         assertEquals(listOf("resume", "suggestions", "latest-movies"), viewModel.rows().map { it.key })

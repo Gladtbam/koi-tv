@@ -1,16 +1,10 @@
 package io.github.gladtbam.koi.feature.login
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -19,17 +13,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.LanAddress
-import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.PageColumn
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /**
  * 用手机登录：显示局域网地址和二维码，在手机上输入服务器地址、用户名和密码，电视直接登录。
@@ -65,30 +57,18 @@ fun PhoneLoginScreen(
 @Composable
 internal fun PhoneLoginContent(page: LanPageState, uiState: PhoneLoginUiState, modifier: Modifier = Modifier) {
     RefuseRemoteInput()
-    val addressFocus = remember { FocusRequester() }
     // 到点切换主题时页面重新挂上去，焦点会丢
-    LaunchedEffect(KoiTheme.style) {
-        withFrameNanos { }
-        addressFocus.tryRequestFocus()
-    }
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.login_phone_title))) {
-        Column(
-            modifier = Modifier.padding(
-                horizontal = KoiDimens.SafeAreaHorizontal,
-                vertical = KoiDimens.SafeAreaVertical,
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(text = stringResource(R.string.login_phone_title), style = MaterialTheme.typography.headlineMedium)
-            LoginStatus(uiState, Modifier.padding(bottom = 8.dp))
-            LanAddress(
-                urls = page.addresses,
-                failed = page == LanPageState.Failed,
-                notAllowed = page == LanPageState.NotAllowed,
-                hint = stringResource(R.string.login_phone_hint),
-                modifier = Modifier.focusRequester(addressFocus),
-            )
-        }
+    val addressFocus = rememberInitialFocus(KoiTheme.style)
+    PageColumn(spoken = stringResource(R.string.login_phone_title), spacing = 8.dp, modifier = modifier) {
+        Text(text = stringResource(R.string.login_phone_title), style = MaterialTheme.typography.headlineMedium)
+        LoginStatus(uiState, Modifier.padding(bottom = 8.dp))
+        LanAddress(
+            urls = page.addresses,
+            failed = page == LanPageState.Failed,
+            notAllowed = page == LanPageState.NotAllowed,
+            hint = stringResource(R.string.login_phone_hint),
+            modifier = Modifier.focusRequester(addressFocus),
+        )
     }
 }
 

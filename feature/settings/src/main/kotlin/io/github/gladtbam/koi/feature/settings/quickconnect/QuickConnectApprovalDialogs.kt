@@ -1,30 +1,22 @@
 package io.github.gladtbam.koi.feature.settings.quickconnect
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
+import io.github.gladtbam.koi.core.ui.MessagePrompt
 import io.github.gladtbam.koi.core.ui.NumberDialog
-import io.github.gladtbam.koi.core.ui.PromptDialog
-import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.R
 
@@ -43,8 +35,9 @@ internal fun QuickConnectApprovalDialogs(viewModel: QuickConnectApprovalViewMode
             onDismiss = viewModel::dismiss,
         )
         is ApprovalStep.EnterCode -> CodeDialog(onCode = viewModel::enterCode, onDismiss = viewModel::dismiss)
-        is ApprovalStep.Confirm -> ApprovalPrompt(
+        is ApprovalStep.Confirm -> MessagePrompt(
             title = stringResource(R.string.quick_connect_confirm_title, userName),
+            maxWidth = PromptWidth,
             body = stringResource(R.string.quick_connect_confirm_body, spaced(current.code), userName, serverName),
             spokenBody = stringResource(
                 R.string.quick_connect_confirm_body,
@@ -57,28 +50,32 @@ internal fun QuickConnectApprovalDialogs(viewModel: QuickConnectApprovalViewMode
             second = R.string.quick_connect_approve to viewModel::approve,
             onDismiss = viewModel::dismiss,
         )
-        is ApprovalStep.Sending -> ApprovalPrompt(
+        is ApprovalStep.Sending -> MessagePrompt(
             title = stringResource(R.string.quick_connect_sending),
+            maxWidth = PromptWidth,
             body = null,
             onDismiss = viewModel::dismiss,
         )
-        is ApprovalStep.Approved -> ApprovalPrompt(
+        is ApprovalStep.Approved -> MessagePrompt(
             title = stringResource(R.string.quick_connect_approved),
+            maxWidth = PromptWidth,
             body = stringResource(R.string.quick_connect_approved_body, userName),
             first = R.string.quick_connect_done to viewModel::dismiss,
             onDismiss = viewModel::dismiss,
         )
         is ApprovalStep.Failed -> if (current.error == null) {
-            ApprovalPrompt(
+            MessagePrompt(
                 title = stringResource(R.string.quick_connect_wrong_code),
+                maxWidth = PromptWidth,
                 body = stringResource(R.string.quick_connect_wrong_code_body),
                 first = R.string.quick_connect_retype to viewModel::retype,
                 second = R.string.quick_connect_close to viewModel::dismiss,
                 onDismiss = viewModel::dismiss,
             )
         } else {
-            ApprovalPrompt(
+            MessagePrompt(
                 title = stringResource(R.string.quick_connect_failed),
+                maxWidth = PromptWidth,
                 body = stringResource(failureText(current.error)),
                 first = R.string.quick_connect_close to viewModel::dismiss,
                 onDismiss = viewModel::dismiss,
@@ -113,36 +110,6 @@ private fun CodeDialog(onCode: (String) -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-/** [first]、[second] 是按钮的文字和动作，焦点先在 [first] 上；都没有时只是等着。 */
-@Composable
-private fun ApprovalPrompt(
-    title: String,
-    body: String?,
-    onDismiss: () -> Unit,
-    spokenBody: String? = body,
-    first: Pair<Int, () -> Unit>? = null,
-    second: Pair<Int, () -> Unit>? = null,
-) {
-    PromptDialog(spoken = spokenList(title, spokenBody), onDismiss = onDismiss, maxWidth = 760.dp) { initialFocus ->
-        Text(text = title, style = MaterialTheme.typography.titleLarge)
-        if (body != null) {
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (first == null) return@PromptDialog
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = first.second, modifier = Modifier.focusRequester(initialFocus)) {
-                Text(stringResource(first.first))
-            }
-            second?.let { (text, onClick) -> OutlinedButton(onClick = onClick) { Text(stringResource(text)) } }
-        }
-    }
-}
-
 @StringRes
 private fun failureText(error: ServerError): Int = when {
     error == ServerError.QUICK_CONNECT_DISABLED -> R.string.quick_connect_disabled
@@ -158,3 +125,6 @@ private fun digitByDigit(code: String): String = code.toList().joinToString(" ")
 
 /** Jellyfin 的代码固定是 6 位数字。 */
 private const val CODE_LENGTH = 6
+
+/** 各步一样宽，换到下一步时不跳。 */
+private val PromptWidth = 760.dp

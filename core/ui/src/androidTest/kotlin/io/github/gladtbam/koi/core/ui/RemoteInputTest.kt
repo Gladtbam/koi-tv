@@ -164,7 +164,7 @@ class RemoteInputTest {
         var check: PinCheck = PinCheck.Wrong
         val tried = mutableListOf<String>()
         screen.show {
-            PinDialog(title = "PIN", errorText = "不对", length = 4, onPin = {
+            PinDialog(title = "PIN", errorText = "不对", onPin = {
                 tried += it
                 check
             }, onDismiss = {})

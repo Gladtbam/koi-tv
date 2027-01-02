@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,11 +45,11 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.TitleLogoImage
 import io.github.gladtbam.koi.core.ui.clockFormat
+import io.github.gladtbam.koi.core.ui.rememberNow
 import io.github.gladtbam.koi.core.ui.rememberTitleLogo
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.delay
 
 /** 背景图最宽要这么大：1080p 电视上原样显示，更大的屏幕放大一点也看不出来，解码后的内存不至于太大。 */
 private const val MAX_IMAGE_WIDTH_PX = 1920
@@ -216,13 +214,7 @@ private fun ClockOnly(index: Int) {
 private fun Clock(alignment: Alignment.Horizontal, modifier: Modifier = Modifier) {
     val context = LocalPlatformContext.current
     val locale = LocalConfiguration.current.locales[0]
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(MINUTE_MILLIS - now % MINUTE_MILLIS)
-            now = System.currentTimeMillis()
-        }
-    }
+    val now = rememberNow(MINUTE_MILLIS)
     val time = remember(now, context) { timeText(context, now) }
     val date = remember(now, locale) { dateText(locale, now) }
     Column(modifier = modifier, horizontalAlignment = alignment) {

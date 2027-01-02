@@ -2,15 +2,12 @@ package io.github.gladtbam.koi.core.ui
 
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -18,10 +15,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
 
 /** 键盘上的一个键。 */
 sealed interface LetterKey {
@@ -65,16 +59,15 @@ fun LetterKeyboard(onKey: (LetterKey) -> Unit, focusMemory: FocusMemory, modifie
         LETTER_KEYS.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
                 row.forEach { char ->
-                    Key(
+                    PadKey(
                         label = char.toString(),
-                        width = keySize,
-                        height = keySize,
                         onClick = { onKey(LetterKey.Type(char)) },
+                        style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.restorableFocus(
                             focusMemory,
                             key = "$KEY_PREFIX$char",
                             isDefault = char == 'a',
-                        ),
+                        ).size(keySize),
                     )
                 }
             }
@@ -117,39 +110,12 @@ private fun ActionKey(
     height: Dp,
     onKey: (LetterKey) -> Unit,
     focusMemory: FocusMemory,
-) = Key(
+) = PadKey(
     label = label,
-    width = width,
-    height = height,
     onClick = { onKey(key) },
-    modifier = Modifier.restorableFocus(focusMemory, key = "$KEY_PREFIX$key"),
-    small = true,
+    style = MaterialTheme.typography.labelLarge,
+    modifier = Modifier.restorableFocus(focusMemory, key = "$KEY_PREFIX$key").size(width, height),
 )
-
-@Composable
-private fun Key(
-    label: String,
-    width: Dp,
-    height: Dp,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    small: Boolean = false,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.size(width, height),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-    ) {
-        Box(modifier = Modifier.size(width, height), contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-            )
-        }
-    }
-}
 
 private val KeyGap = 4.dp
 private const val KEY_PREFIX = "key/"

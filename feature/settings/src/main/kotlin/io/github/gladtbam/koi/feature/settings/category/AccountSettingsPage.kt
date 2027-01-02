@@ -19,8 +19,6 @@ import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.AccountItem
-import io.github.gladtbam.koi.feature.settings.AccountLockActions
-import io.github.gladtbam.koi.feature.settings.AskAccountRow
 import io.github.gladtbam.koi.feature.settings.PinLockRow
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
@@ -51,14 +49,6 @@ internal fun AccountSettingsPage(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val syncState by settingsSync.uiState.collectAsStateWithLifecycle()
     val dns by encryptedDns.address.collectAsStateWithLifecycle()
-    val lockActions = remember(viewModel) {
-        AccountLockActions(
-            onUnlock = viewModel::unlock,
-            onSetPin = viewModel::setPin,
-            onClearPin = viewModel::clearPin,
-            onAskOnStartChange = viewModel::setAskAccountOnStart,
-        )
-    }
     val localNetworkBlocked by viewModel.localNetworkBlocked.collectAsStateWithLifecycle()
     // 允许以后这一行留到离开页面，焦点还在它上面
     var localNetworkShown by rememberSaveable { mutableStateOf(false) }
@@ -101,30 +91,23 @@ internal fun AccountSettingsPage(
             item {
                 PinLockRow(
                     account = account,
-                    actions = lockActions,
+                    onSet = viewModel::setPin,
+                    onClear = viewModel::clearPin,
                     modifier = Modifier.padding(top = 8.dp).restorableFocus(focusMemory, key = "pin"),
                 )
             }
             item { SettingsLockRow(modifier = Modifier.restorableFocus(focusMemory, key = "settingsLock")) }
         }
         if (uiState.accounts.size > 1) {
-            item {
-                AskAccountRow(
-                    enabled = uiState.askAccountOnStart,
-                    onChange = lockActions.onAskOnStartChange,
-                    modifier = Modifier.restorableFocus(focusMemory, key = "askOnStart"),
-                )
-            }
+            switchRow(
+                focusMemory,
+                "askOnStart",
+                uiState.askAccountOnStart,
+                onChange = viewModel::setAskAccountOnStart,
+            )
         }
         if (uiState.accounts.isNotEmpty()) {
-            item {
-                LinkSettingRow(
-                    title = stringResource(R.string.account_names_title),
-                    detail = stringResource(R.string.account_names_detail),
-                    onClick = { onOpen(SettingsDestination.ACCOUNT_NAMES) },
-                    modifier = Modifier.settingRow(focusMemory, "accountNames"),
-                )
-            }
+            linkRow(focusMemory, "accountNames") { onOpen(SettingsDestination.ACCOUNT_NAMES) }
         }
         item { DeviceNameRow(modifier = Modifier.settingRow(focusMemory, "deviceName")) }
         // 只有 Android 17 及以上、又没有允许时才有
@@ -168,14 +151,7 @@ internal fun AccountSettingsPage(
                     modifier = Modifier.settingRow(focusMemory, "serverWake"),
                 )
             }
-            item {
-                LinkSettingRow(
-                    title = stringResource(UiR.string.ui_headers_title),
-                    detail = stringResource(R.string.settings_headers_detail),
-                    onClick = { onOpen(SettingsDestination.CUSTOM_HEADERS) },
-                    modifier = Modifier.settingRow(focusMemory, "customHeaders"),
-                )
-            }
+            linkRow(focusMemory, "customHeaders") { onOpen(SettingsDestination.CUSTOM_HEADERS) }
             item {
                 LinkSettingRow(
                     title = stringResource(UiR.string.ui_proxy_title),

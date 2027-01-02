@@ -34,59 +34,23 @@ internal fun PlaybackSettingsPage(
     val internalBytes by device.storageBufferBytes.collectAsStateWithLifecycle()
     val volumes by device.bufferPlaces.volumes.collectAsStateWithLifecycle()
     SettingsPage(stringResource(R.string.settings_playback), focusMemory, modifier) {
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_auto_frame_rate),
-                detail = stringResource(R.string.settings_auto_frame_rate_detail),
-                checked = uiState.playback.autoFrameRate,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(autoFrameRate = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "autoFrameRate", isDefault = true),
-            )
+        switchRow(focusMemory, "autoFrameRate", uiState.playback.autoFrameRate, isDefault = true) { enabled ->
+            viewModel.updatePlayback { it.copy(autoFrameRate = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_match_resolution),
-                detail = stringResource(R.string.settings_match_resolution_detail),
-                checked = uiState.playback.matchResolution,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(matchResolution = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "matchResolution"),
-            )
+        switchRow(focusMemory, "matchResolution", uiState.playback.matchResolution) { enabled ->
+            viewModel.updatePlayback { it.copy(matchResolution = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_auto_play_next),
-                detail = stringResource(R.string.settings_auto_play_next_detail),
-                checked = uiState.playback.autoPlayNext,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(autoPlayNext = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "autoPlayNext"),
-            )
+        switchRow(focusMemory, "autoPlayNext", uiState.playback.autoPlayNext) { enabled ->
+            viewModel.updatePlayback { it.copy(autoPlayNext = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_skip_specials),
-                detail = stringResource(R.string.settings_skip_specials_detail),
-                checked = uiState.playback.skipSpecials,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(skipSpecials = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "skipSpecials"),
-            )
+        switchRow(focusMemory, "skipSpecials", uiState.playback.skipSpecials) { enabled ->
+            viewModel.updatePlayback { it.copy(skipSpecials = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_auto_play_collection),
-                detail = stringResource(R.string.settings_auto_play_collection_detail),
-                checked = uiState.playback.autoPlayCollection,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(autoPlayCollection = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "autoPlayCollection"),
-            )
+        switchRow(focusMemory, "autoPlayCollection", uiState.playback.autoPlayCollection) { enabled ->
+            viewModel.updatePlayback { it.copy(autoPlayCollection = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_suggest_after_play),
-                detail = stringResource(R.string.settings_suggest_after_play_detail),
-                checked = uiState.playback.suggestAfterPlay,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(suggestAfterPlay = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "suggestAfterPlay"),
-            )
+        switchRow(focusMemory, "suggestAfterPlay", uiState.playback.suggestAfterPlay) { enabled ->
+            viewModel.updatePlayback { it.copy(suggestAfterPlay = enabled) }
         }
         item {
             OptionSettingRow(
@@ -100,18 +64,10 @@ internal fun PlaybackSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "skipIntro"),
             )
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_first_intro),
-                detail = stringResource(R.string.settings_first_intro_detail),
-                checked = uiState.playback.skipPreferences.askInFirstEpisode,
-                onChange = { enabled ->
-                    viewModel.updatePlayback {
-                        it.copy(skipPreferences = it.skipPreferences.copy(askInFirstEpisode = enabled))
-                    }
-                },
-                modifier = Modifier.settingRow(focusMemory, "firstIntro"),
-            )
+        switchRow(focusMemory, "firstIntro", uiState.playback.skipPreferences.askInFirstEpisode) { enabled ->
+            viewModel.updatePlayback {
+                it.copy(skipPreferences = it.skipPreferences.copy(askInFirstEpisode = enabled))
+            }
         }
         item {
             OptionSettingRow(
@@ -138,14 +94,8 @@ internal fun PlaybackSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "skipPreview"),
             )
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_recognize_openings),
-                detail = stringResource(R.string.settings_recognize_openings_detail),
-                checked = uiState.playback.recognizeOpenings,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(recognizeOpenings = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "recognizeOpenings"),
-            )
+        switchRow(focusMemory, "recognizeOpenings", uiState.playback.recognizeOpenings) { enabled ->
+            viewModel.updatePlayback { it.copy(recognizeOpenings = enabled) }
         }
         item {
             SecondsSettingRow(
@@ -189,14 +139,8 @@ internal fun PlaybackSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "awayQuality"),
             )
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_lower_quality_on_slow_network),
-                detail = stringResource(R.string.settings_lower_quality_on_slow_network_detail),
-                checked = uiState.playback.lowerQualityOnSlowNetwork,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(lowerQualityOnSlowNetwork = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "lowerQualityOnSlowNetwork"),
-            )
+        switchRow(focusMemory, "lowerQualityOnSlowNetwork", uiState.playback.lowerQualityOnSlowNetwork) { enabled ->
+            viewModel.updatePlayback { it.copy(lowerQualityOnSlowNetwork = enabled) }
         }
         // 内存小的设备只有自动，不用列出来
         if (device.bufferSizes.size > 1) {
@@ -262,15 +206,7 @@ internal fun PlaybackSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "hdrVideo"),
             )
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_cast_receiver),
-                detail = stringResource(R.string.settings_cast_receiver_detail),
-                checked = uiState.playback.castReceiver,
-                onChange = viewModel::setCastReceiver,
-                modifier = Modifier.settingRow(focusMemory, "castReceiver"),
-            )
-        }
+        switchRow(focusMemory, "castReceiver", uiState.playback.castReceiver, onChange = viewModel::setCastReceiver)
         item {
             val records = uiState.playback.slowSoftwareDecoding.size
             LinkSettingRow(

@@ -51,16 +51,8 @@ internal fun SubtitleSettingsPage(
         }
         // 选了具体语言才用得上
         if (languages.subtitle != null && languages.subtitle != LanguagePreference.SUBTITLES_OFF) {
-            item {
-                SwitchSettingRow(
-                    title = stringResource(R.string.settings_hide_other_subtitles),
-                    detail = stringResource(R.string.settings_hide_other_subtitles_detail),
-                    checked = languages.hideOtherSubtitles,
-                    onChange = { value ->
-                        viewModel.updatePlayback { it.copy(languages = it.languages.copy(hideOtherSubtitles = value)) }
-                    },
-                    modifier = Modifier.settingRow(focusMemory, "hideOtherSubtitles"),
-                )
+            switchRow(focusMemory, "hideOtherSubtitles", languages.hideOtherSubtitles) { value ->
+                viewModel.updatePlayback { it.copy(languages = it.languages.copy(hideOtherSubtitles = value)) }
             }
         }
         // 不显示字幕时，强制字幕也不显示
@@ -86,23 +78,11 @@ internal fun SubtitleSettingsPage(
                 )
             }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_subtitles_in_black_bar),
-                detail = stringResource(R.string.settings_subtitles_in_black_bar_detail),
-                checked = uiState.playback.subtitlesInBlackBar,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(subtitlesInBlackBar = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "subtitlesInBlackBar"),
-            )
+        switchRow(focusMemory, "subtitlesInBlackBar", uiState.playback.subtitlesInBlackBar) { enabled ->
+            viewModel.updatePlayback { it.copy(subtitlesInBlackBar = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_align_subtitles),
-                detail = stringResource(R.string.settings_align_subtitles_detail),
-                checked = uiState.playback.alignSubtitles,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(alignSubtitles = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "alignSubtitles"),
-            )
+        switchRow(focusMemory, "alignSubtitles", uiState.playback.alignSubtitles) { enabled ->
+            viewModel.updatePlayback { it.copy(alignSubtitles = enabled) }
         }
         item {
             OptionSettingRow(
@@ -149,14 +129,7 @@ internal fun SubtitleSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "textSubtitleStyle"),
             )
         }
-        item {
-            LinkSettingRow(
-                title = stringResource(R.string.settings_fonts),
-                detail = stringResource(R.string.settings_fonts_detail),
-                onClick = { onOpen(SettingsDestination.FONTS) },
-                modifier = Modifier.settingRow(focusMemory, "fonts"),
-            )
-        }
+        linkRow(focusMemory, "fonts") { onOpen(SettingsDestination.FONTS) }
     }
 }
 

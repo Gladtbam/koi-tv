@@ -45,7 +45,7 @@ internal fun MutableMap<String, HomeRow>.putItemsRow(
     if (result.failedForNow) fallback[key]?.let { put(key, it) }
     // 同一行里条目重复会让列表崩溃，去重一次
     val items = result?.orNull()?.distinctBy { it.id }.orEmpty()
-    if (items.isNotEmpty()) put(key, HomeRow.Items(key, title, style, items, more(items)))
+    if (items.isNotEmpty()) put(key, HomeRow(key, title, style, items, more(items)))
 }
 
 internal fun MutableMap<String, HomeRow>.putCustomRow(
@@ -61,7 +61,7 @@ internal fun MutableMap<String, HomeRow>.putCustomRow(
     val style = if (row.landscape) CardStyle.THUMB else CardStyle.POSTER
     put(
         row.key,
-        HomeRow.Items(
+        HomeRow(
             row.key,
             RowTitle.Custom(row.name),
             style,
@@ -72,12 +72,10 @@ internal fun MutableMap<String, HomeRow>.putCustomRow(
 }
 
 /** 海报行按 [layout] 用海报还是横图。这次没读到、留着原来内容的行也要照现在选的。 */
-internal fun HomeRow.withPictures(layout: HomeLayout): HomeRow = when (this) {
-    is HomeRow.Items -> when {
-        style == CardStyle.THUMB -> this
-        key in layout.landscapeRows -> copy(style = CardStyle.LANDSCAPE)
-        else -> copy(style = CardStyle.POSTER)
-    }
+internal fun HomeRow.withPictures(layout: HomeLayout): HomeRow = when {
+    style == CardStyle.THUMB -> this
+    key in layout.landscapeRows -> copy(style = CardStyle.LANDSCAPE)
+    else -> copy(style = CardStyle.POSTER)
 }
 
 /** 只是这次没读到，不是以后都读不到了（比如合集删掉了）。 */

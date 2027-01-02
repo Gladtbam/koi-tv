@@ -88,15 +88,7 @@ internal fun AboutSettingsPage(
             )
         }
         if (uiState.errorReportsAvailable) {
-            item {
-                SwitchSettingRow(
-                    title = stringResource(R.string.settings_error_reports),
-                    detail = stringResource(R.string.settings_error_reports_detail),
-                    checked = uiState.errorReportsEnabled,
-                    onChange = viewModel::setErrorReports,
-                    modifier = Modifier.settingRow(focusMemory, "errorReports"),
-                )
-            }
+            switchRow(focusMemory, "errorReports", uiState.errorReportsEnabled, onChange = viewModel::setErrorReports)
         }
         item { ResetSettingsRow(Modifier.settingRow(focusMemory, "resetSettings")) }
         item { GuideRow(Modifier.settingRow(focusMemory, "guide")) }

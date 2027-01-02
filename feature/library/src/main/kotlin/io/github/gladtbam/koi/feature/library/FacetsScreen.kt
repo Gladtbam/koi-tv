@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -37,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.AssistChip
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -95,26 +92,7 @@ internal fun FacetsContent(
     val title = stringResource(R.string.library_facets_title)
     Surface(modifier = modifier.fillMaxSize().announced(title)) {
         Column(modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-                    .padding(top = KoiDimens.SafeAreaVertical, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = libraryName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            LibraryPageHeader(title, libraryName) {
                 // 读完才有按钮：正在读时页面上只有它们能拿焦点，会一直停在上面
                 if (uiState is FacetsUiState.Loaded) {
                     FacetsControls(uiState, shown, sort, focusMemory, onShow = { shown = it }, onSort = { sort = it })

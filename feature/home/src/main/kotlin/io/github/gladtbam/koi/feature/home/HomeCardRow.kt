@@ -20,7 +20,7 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 /** 首页的一行，[rowIndex] 是第几行。[newItems] 是新入库的条目，要标出来。 */
 @Composable
 internal fun HomeCardRow(
-    row: HomeRow.Items,
+    row: HomeRow,
     rowIndex: Int,
     newItems: Set<String>,
     focusMemory: FocusMemory,

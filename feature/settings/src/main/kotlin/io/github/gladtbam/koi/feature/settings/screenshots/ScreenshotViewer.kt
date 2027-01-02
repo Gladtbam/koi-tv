@@ -6,11 +6,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -34,16 +32,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import io.github.gladtbam.koi.core.data.screenshots.Screenshot
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.ui.PromptDialog
+import io.github.gladtbam.koi.core.ui.MessagePrompt
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.spokenAs
@@ -153,23 +149,14 @@ private fun SideTapArea(modifier: Modifier, onTap: () -> Unit) {
 @Composable
 private fun DeletePrompt(detail: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
     RefuseRemoteInput()
-    val title = stringResource(R.string.screenshots_delete_title)
-    PromptDialog(spoken = spokenList(title, detail), onDismiss = onDismiss) { initialFocus ->
-        Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(
-            text = detail,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // 删了找不回来，焦点先放在取消上
-            Button(onClick = onDismiss, modifier = Modifier.focusRequester(initialFocus)) {
-                Text(stringResource(R.string.screenshots_delete_cancel))
-            }
-            OutlinedButton(onClick = onDelete) { Text(stringResource(R.string.screenshots_delete)) }
-        }
-    }
+    MessagePrompt(
+        title = stringResource(R.string.screenshots_delete_title),
+        body = detail,
+        // 删了找不回来，焦点先放在取消上
+        first = R.string.screenshots_delete_cancel to onDismiss,
+        second = R.string.screenshots_delete to onDelete,
+        onDismiss = onDismiss,
+    )
 }
 
 private const val INFO_SHOWN_MS = 4_000L

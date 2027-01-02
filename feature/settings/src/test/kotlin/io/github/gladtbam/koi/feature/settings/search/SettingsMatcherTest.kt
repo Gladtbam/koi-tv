@@ -24,7 +24,7 @@ class SettingsMatcherTest {
         detailInitials: String = "",
         pinyin: String = "",
     ) = IndexedSetting(
-        SettingEntry(SettingsCategory.AUDIO, title, 0, words = words),
+        SettingsCategory.AUDIO.row(title, 0, words = words),
         title,
         detail,
         initials,

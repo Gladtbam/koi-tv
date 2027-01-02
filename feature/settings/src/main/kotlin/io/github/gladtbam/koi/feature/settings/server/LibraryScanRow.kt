@@ -1,26 +1,15 @@
 package io.github.gladtbam.koi.feature.settings.server
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Button
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.ui.PromptDialog
-import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.MessagePrompt
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.category.LinkSettingRow
@@ -48,25 +37,14 @@ internal fun LibraryScanRow(
         modifier = modifier.spokenNow(result),
     )
     if (!asking) return
-    val title = stringResource(R.string.settings_scan_confirm_title, serverName)
-    val body = stringResource(R.string.settings_scan_confirm_body)
-    PromptDialog(spoken = spokenList(title, body), onDismiss = { asking = false }) { initialFocus ->
-        Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(
-            text = body,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(
-                onClick = {
-                    asking = false
-                    viewModel.scan()
-                },
-                modifier = Modifier.focusRequester(initialFocus),
-            ) { Text(stringResource(R.string.settings_scan_confirm)) }
-            OutlinedButton(onClick = { asking = false }) { Text(stringResource(R.string.settings_scan_cancel)) }
-        }
-    }
+    MessagePrompt(
+        title = stringResource(R.string.settings_scan_confirm_title, serverName),
+        body = stringResource(R.string.settings_scan_confirm_body),
+        first = R.string.settings_scan_confirm to {
+            asking = false
+            viewModel.scan()
+        },
+        second = R.string.settings_scan_cancel to { asking = false },
+        onDismiss = { asking = false },
+    )
 }

@@ -119,8 +119,10 @@ class HomeLayoutViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, HomeLayoutUiState.Loading)
 
+    private val ready: HomeLayoutUiState.Ready? get() = uiState.value as? HomeLayoutUiState.Ready
+
     internal fun onRowAction(key: String, action: RowAction) {
-        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        val ready = ready ?: return
         update(ready.accountKey) { layout ->
             // 连着按时界面还没跟上，位置要照刚存的算
             val index = layout.order(ready.defaultKeys).indexOf(key)
@@ -138,23 +140,23 @@ class HomeLayoutViewModel @Inject constructor(
 
     /** 清空了就当没改。 */
     internal fun rename(key: String, name: String) {
-        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        val ready = ready ?: return
         val cleaned = cleanName(name, MAX_ROW_NAME).ifEmpty { return }
         update(ready.accountKey) { it.withCustomRowNamed(key, cleaned) }
     }
 
     internal fun setNextUpMerged(merged: Boolean) {
-        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        val ready = ready ?: return
         update(ready.accountKey) { it.withNextUpMerged(merged) }
     }
 
     internal fun setNextUpMonths(months: Int) {
-        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        val ready = ready ?: return
         update(ready.accountKey) { it.copy(nextUpMonths = months) }
     }
 
     internal fun onSidebarAction(key: String, action: RowAction) {
-        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        val ready = ready ?: return
         update(ready.accountKey) { layout ->
             val index = layout.sidebarKeys(ready.sidebarDefaults).indexOf(key)
             val target = action.target(index)
@@ -168,14 +170,14 @@ class HomeLayoutViewModel @Inject constructor(
 
     /** 打开 Koi 时进入 [id] 这个媒体库，为 null 时是首页。 */
     internal fun setStartLibrary(id: String?) {
-        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        val ready = ready ?: return
         val start = ready.startLibraries.firstOrNull { it.id == id }
         update(ready.accountKey) { it.copy(startLibrary = start) }
     }
 
     /** 首页和侧栏都恢复默认，自己加的行留着。 */
     fun reset() {
-        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        val ready = ready ?: return
         update(ready.accountKey) { it.reset() }
     }
 

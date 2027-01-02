@@ -2,15 +2,14 @@ package io.github.gladtbam.koi.core.ui
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.res.Resources
-import android.os.Build
 import android.os.Process
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.core.content.pm.PackageInfoCompat
 
 /** 安装包的类型，由 versionCode 的个位得出，规则见 app/build.gradle.kts。 */
 enum class ApkVariant { UNIVERSAL, ARM32, ARM64 }
@@ -47,31 +46,15 @@ fun shortCommit(raw: String?): String? = raw?.trim()?.lowercase()?.takeIf { COMM
 
 /** 读取当前安装包的版本信息。 */
 fun readAppVersion(context: Context): AppVersionInfo {
-    val packageManager = context.packageManager
-    val packageInfo = try {
-        packageManager.packageInfo(context.packageName)
-    } catch (_: PackageManager.NameNotFoundException) {
-        null
-    }
+    // 查自己一定查得到
+    val packageInfo = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_META_DATA)
     val applicationInfo = context.applicationInfo
-    val versionCode = when {
-        packageInfo == null -> null
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> packageInfo.longVersionCode
-        else ->
-            @Suppress("DEPRECATION")
-            packageInfo.versionCode.toLong()
-    }
-    val metaData = try {
-        packageManager.applicationInfoWithMetaData(context.packageName).metaData
-    } catch (_: PackageManager.NameNotFoundException) {
-        null
-    }
     return AppVersionInfo(
-        versionName = packageInfo?.versionName.orEmpty(),
-        variant = versionCode?.let(::apkVariantOf),
+        versionName = packageInfo.versionName.orEmpty(),
+        variant = apkVariantOf(PackageInfoCompat.getLongVersionCode(packageInfo)),
         running64Bit = Process.is64Bit(),
         debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
-        commit = shortCommit(metaData?.getString(BUILD_COMMIT_KEY)),
+        commit = shortCommit(packageInfo.applicationInfo?.metaData?.getString(BUILD_COMMIT_KEY)),
     )
 }
 
@@ -102,19 +85,3 @@ fun rememberAppVersionText(): String {
     val info = remember(context) { readAppVersion(context) }
     return remember(resources, info) { appVersionText(resources, info) }
 }
-
-private fun PackageManager.packageInfo(packageName: String): PackageInfo =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
-    } else {
-        @Suppress("DEPRECATION")
-        getPackageInfo(packageName, 0)
-    }
-
-private fun PackageManager.applicationInfoWithMetaData(packageName: String): ApplicationInfo =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
-    } else {
-        @Suppress("DEPRECATION")
-        getApplicationInfo(packageName, PackageManager.GET_META_DATA)
-    }

@@ -12,7 +12,7 @@ data class HomeUiState(
     val serverName: String = "",
     val content: HomeContent = HomeContent.Loading,
     val loggingOut: Boolean = false,
-    /** 新入库的，只在 [HomeRow.Items.marksNew] 的行里标出来，见 [NewItems]。 */
+    /** 新入库的，只在 [HomeRow.marksNew] 的行里标出来，见 [NewItems]。 */
     val newItems: Set<String> = emptySet(),
 )
 
@@ -35,22 +35,18 @@ sealed interface HomeContent {
 
 /** 首页的一行。 */
 @Immutable
-sealed interface HomeRow {
+data class HomeRow(
     /** 在列表里的唯一标识，用来保持滚动和焦点位置。 */
-    val key: String
-
-    data class Items(
-        override val key: String,
-        val title: RowTitle,
-        val style: CardStyle,
-        val items: List<MediaItem>,
-        /** 这一行没列完时，最后放一张“查看全部”，打开它。标题用这一行的，不用里面的名字。 */
-        val more: CustomHomeRow? = null,
-    ) : HomeRow {
-        /** 这一行要不要标出新入库的：收藏、推荐和自己加的行不是为了看有什么新的，不标。 */
-        val marksNew: Boolean get() = title == RowTitle.ContinueWatching || title == RowTitle.NextUp ||
-            title is RowTitle.Latest
-    }
+    val key: String,
+    val title: RowTitle,
+    val style: CardStyle,
+    val items: List<MediaItem>,
+    /** 这一行没列完时，最后放一张“查看全部”，打开它。标题用这一行的，不用里面的名字。 */
+    val more: CustomHomeRow? = null,
+) {
+    /** 这一行要不要标出新入库的：收藏、推荐和自己加的行不是为了看有什么新的，不标。 */
+    val marksNew: Boolean get() = title == RowTitle.ContinueWatching || title == RowTitle.NextUp ||
+        title is RowTitle.Latest
 }
 
 sealed interface RowTitle {

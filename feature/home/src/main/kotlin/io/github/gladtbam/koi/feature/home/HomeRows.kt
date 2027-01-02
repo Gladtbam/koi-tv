@@ -54,11 +54,8 @@ internal fun HomeRows(
         // 记住的卡片已经不在了（比如取消了收藏），焦点要放到第一张卡片上：先回到顶部，它才排得出来
         val remembered = focusMemory.restoreKey
         val gone = remembered != null && rows.none { row ->
-            row is HomeRow.Items &&
-                (
-                    row.items.any { "${row.key}/${it.id}" == remembered } ||
-                        (row.more != null && "${row.key}/$MORE_KEY" == remembered)
-                    )
+            row.items.any { "${row.key}/${it.id}" == remembered } ||
+                (row.more != null && "${row.key}/$MORE_KEY" == remembered)
         }
         if (gone) {
             listState.scrollBackTo(0, 0)
@@ -118,24 +115,22 @@ internal fun HomeRows(
             itemsIndexed(
                 rows,
                 key = { _, row -> row.key },
-                contentType = { _, row -> (row as? HomeRow.Items)?.style },
+                contentType = { _, row -> row.style },
             ) {
                     rowIndex,
                     row,
                 ->
-                when (row) {
-                    is HomeRow.Items -> HomeCardRow(
-                        row = row,
-                        rowIndex = rowIndex,
-                        newItems = uiState.newItems,
-                        focusMemory = focusMemory,
-                        focus = focus,
-                        onItemClick = onItemClick,
-                        onItemMenu = onItemMenu,
-                        onOpenRow = onOpenRow,
-                        modifier = if (rowIndex == 0) Modifier.focusRequester(firstRow) else Modifier,
-                    )
-                }
+                HomeCardRow(
+                    row = row,
+                    rowIndex = rowIndex,
+                    newItems = uiState.newItems,
+                    focusMemory = focusMemory,
+                    focus = focus,
+                    onItemClick = onItemClick,
+                    onItemMenu = onItemMenu,
+                    onOpenRow = onOpenRow,
+                    modifier = if (rowIndex == 0) Modifier.focusRequester(firstRow) else Modifier,
+                )
             }
         }
     }

@@ -43,8 +43,8 @@ class HomeFocusTest {
 
     private var rows by mutableStateOf<List<HomeRow>>(
         listOf(
-            HomeRow.Items("next", RowTitle.NextUp, CardStyle.THUMB, films("甲")),
-            HomeRow.Items("favorites", RowTitle.Favorites, CardStyle.POSTER, films("乙")),
+            HomeRow("next", RowTitle.NextUp, CardStyle.THUMB, films("甲")),
+            HomeRow("favorites", RowTitle.Favorites, CardStyle.POSTER, films("乙")),
         ),
     )
     private var elsewhere by mutableStateOf(emptyList<ElsewhereItem>())
@@ -105,7 +105,7 @@ class HomeFocusTest {
 
     @Test
     fun 翻到下面按返回先回到第一行_再按才离开() {
-        rows = List(8) { HomeRow.Items("row$it", RowTitle.Favorites, CardStyle.POSTER, films("$it-")) }
+        rows = List(8) { HomeRow("row$it", RowTitle.Favorites, CardStyle.POSTER, films("$it-")) }
         var left = 0
         screen.show {
             BackHandler { left++ }
@@ -134,7 +134,7 @@ class HomeFocusTest {
     fun 有焦点的卡片没了_焦点到补上来的那张() {
         show()
         screen.press(KEYCODE_DPAD_RIGHT)
-        change { rows = listOf(HomeRow.Items("next", RowTitle.NextUp, CardStyle.THUMB, films("甲").drop(2)), rows[1]) }
+        change { rows = listOf(HomeRow("next", RowTitle.NextUp, CardStyle.THUMB, films("甲").drop(2)), rows[1]) }
         screen.press(KEYCODE_DPAD_CENTER)
         assertEquals(1, opened.size)
         assertEquals(true, opened.single() in setOf("甲2", "甲3"))

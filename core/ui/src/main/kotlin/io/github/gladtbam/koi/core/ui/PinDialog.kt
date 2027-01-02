@@ -25,7 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * 用方向键在数字盘上输入 PIN，遥控器有数字键时也可以直接按。输满 [length] 位自动提交，不用再按确认。
+ * 用方向键在数字盘上输入 PIN，遥控器有数字键时也可以直接按。输满 [PIN_LENGTH] 位自动提交，不用再按确认。
  *
  * [onPin] 核对不对时清空已输入的，并显示 [errorText]；输错太多次时说明要等多久，期间不接收输入。
  * 对了由调用方关掉对话框，或者换一个标题接着输下一遍。手机上按的键不接收，见 [RefuseRemoteInput]。
@@ -34,7 +34,6 @@ import kotlinx.coroutines.launch
 fun PinDialog(
     title: String,
     errorText: String,
-    length: Int,
     onPin: suspend (String) -> PinCheck,
     onDismiss: () -> Unit,
     detail: String? = null,
@@ -51,10 +50,10 @@ fun PinDialog(
 
     fun add(digit: Int) {
         // 正在核对刚输满的那一次时不再接收
-        if (pin.length >= length || last is PinCheck.Blocked) return
+        if (pin.length >= PIN_LENGTH || last is PinCheck.Blocked) return
         last = PinCheck.Right
         pin += digit
-        if (pin.length < length) return
+        if (pin.length < PIN_LENGTH) return
         val entered = pin
         scope.launch {
             last = onPin(entered)
@@ -63,7 +62,7 @@ fun PinDialog(
     }
 
     fun delete() {
-        if (pin.length < length) pin = pin.dropLast(1)
+        if (pin.length < PIN_LENGTH) pin = pin.dropLast(1)
     }
 
     NumberDialog(
@@ -78,7 +77,7 @@ fun PinDialog(
         onDigit = ::add,
         onDelete = ::delete,
         onDismiss = onDismiss,
-    ) { PinDots(entered = pin.length, length = length) }
+    ) { PinDots(entered = pin.length) }
 }
 
 @Composable
@@ -89,28 +88,16 @@ private fun blockedText(waitMillis: Long): String {
     return pluralStringResource(R.plurals.ui_pin_blocked_minutes, minutes, minutes)
 }
 
-/** 账号的 PIN 有几位。 */
-const val PIN_LENGTH = 4
+/** PIN 有几位。 */
+private const val PIN_LENGTH = 4
 
-/** 进入有 PIN 的账号 [userName] 前输入 PIN，选账号页和设置页共用。 */
+/** 进入有 PIN 的账号 [userName]，或者打开上了锁的设置（[userName] 为 null）之前输入 PIN。 */
 @Composable
-fun EnterPinDialog(userName: String, onPin: suspend (String) -> PinCheck, onDismiss: () -> Unit) {
+fun EnterPinDialog(userName: String?, onPin: suspend (String) -> PinCheck, onDismiss: () -> Unit) {
     PinDialog(
-        title = stringResource(R.string.ui_pin_title, userName),
+        title = userName?.let { stringResource(R.string.ui_pin_title, it) }
+            ?: stringResource(R.string.ui_settings_pin_title),
         errorText = stringResource(R.string.ui_pin_wrong),
-        length = PIN_LENGTH,
-        onPin = onPin,
-        onDismiss = onDismiss,
-    )
-}
-
-/** 设置上了锁，打开它之前输入 PIN。 */
-@Composable
-fun EnterSettingsPinDialog(onPin: suspend (String) -> PinCheck, onDismiss: () -> Unit) {
-    PinDialog(
-        title = stringResource(R.string.ui_settings_pin_title),
-        errorText = stringResource(R.string.ui_pin_wrong),
-        length = PIN_LENGTH,
         onPin = onPin,
         onDismiss = onDismiss,
     )
@@ -118,13 +105,13 @@ fun EnterSettingsPinDialog(onPin: suspend (String) -> PinCheck, onDismiss: () ->
 
 /** 输入了几位就填几个点，不显示数字。 */
 @Composable
-private fun PinDots(entered: Int, length: Int) {
+private fun PinDots(entered: Int) {
     val description = pluralStringResource(R.plurals.ui_pin_entered, entered, entered)
     Row(
         modifier = Modifier.spokenNow(description.takeIf { entered > 0 }).spokenAs(description),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        repeat(length) { index ->
+        repeat(PIN_LENGTH) { index ->
             val color = MaterialTheme.colorScheme.onSurface
             Box(
                 Modifier

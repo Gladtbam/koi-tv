@@ -10,9 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -87,11 +85,7 @@ private fun PhoneInputPanel(
     LaunchedEffect(phone) { phone.answers.collect { filled(it) } }
     val title = stringResource(R.string.ui_phone_input)
     SidePanelDialog(title = title, onDismiss = onDismiss) {
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            focus.tryRequestFocus()
-        }
+        val focus = rememberInitialFocus()
         Column(Modifier.padding(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical)) {
             SidePanelHeader(title, description = null)
             LanAddress(

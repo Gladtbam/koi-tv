@@ -5,14 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
@@ -28,9 +25,9 @@ import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.LanUrls
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackListItem
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /**
  * 右侧的“从手机添加字幕”面板：上面是手机或电脑要打开的地址，下面是这一集已经添加的，可以删除。
@@ -49,14 +46,10 @@ internal fun LocalSubtitlePanel(
         onOpen()
         onStopOrDispose { onClose() }
     }
-    val addressFocus = remember { FocusRequester() }
+    // 打开时、删掉有焦点的那行以后，焦点都放在地址上
+    val addressFocus = rememberInitialFocus(subtitles.map { it.id })
     // 按了一次、等着再按一次确认删除的那条
     var confirming by remember { mutableStateOf<Int?>(null) }
-    // 打开时、删掉有焦点的那行以后，焦点都放在地址上
-    LaunchedEffect(subtitles.map { it.id }) {
-        withFrameNanos { }
-        addressFocus.tryRequestFocus()
-    }
 
     PanelColumn(stringResource(R.string.player_subtitle_add_from_phone), modifier) {
         item(key = "title") { SectionTitle(stringResource(R.string.player_subtitle_add_from_phone)) }

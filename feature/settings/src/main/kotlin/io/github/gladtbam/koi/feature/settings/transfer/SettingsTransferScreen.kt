@@ -1,9 +1,5 @@
 package io.github.gladtbam.koi.feature.settings.transfer
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -15,17 +11,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.transfer.SettingsImport
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.ui.LanAddress
+import io.github.gladtbam.koi.core.ui.PageColumn
 import io.github.gladtbam.koi.core.ui.Paragraph
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
-import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -53,25 +47,17 @@ internal fun SettingsTransferContent(
     // 导入的设置换了主题时页面会重建，焦点要再放回来
     RestoreFocusEffect(focusMemory, themeStyle)
 
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.transfer_title))) {
-        Column(
-            modifier = Modifier.padding(
-                horizontal = KoiDimens.SafeAreaHorizontal,
-                vertical = KoiDimens.SafeAreaVertical,
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(text = stringResource(R.string.transfer_title), style = MaterialTheme.typography.headlineMedium)
-            // 导入的结果换掉说明，不写在地址下面：界面放到最大、有几个地址时下面放不下
-            if (lastImport == null) Paragraph(stringResource(R.string.transfer_intro)) else ImportResult(lastImport)
-            LanAddress(
-                urls = page.addresses,
-                failed = page == LanPageState.Failed,
-                notAllowed = page == LanPageState.NotAllowed,
-                hint = stringResource(R.string.transfer_hint),
-                modifier = Modifier.restorableFocus(focusMemory, key = "address", isDefault = true),
-            )
-        }
+    PageColumn(spoken = stringResource(R.string.transfer_title), spacing = 8.dp, modifier = modifier) {
+        Text(text = stringResource(R.string.transfer_title), style = MaterialTheme.typography.headlineMedium)
+        // 导入的结果换掉说明，不写在地址下面：界面放到最大、有几个地址时下面放不下
+        if (lastImport == null) Paragraph(stringResource(R.string.transfer_intro)) else ImportResult(lastImport)
+        LanAddress(
+            urls = page.addresses,
+            failed = page == LanPageState.Failed,
+            notAllowed = page == LanPageState.NotAllowed,
+            hint = stringResource(R.string.transfer_hint),
+            modifier = Modifier.restorableFocus(focusMemory, key = "address", isDefault = true),
+        )
     }
 }
 

@@ -8,25 +8,14 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.tv.material3.Button
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Text
 
 /**
  * Android 17 起，连接局域网要用户允许：先说明为什么要，再弹出系统的询问。每个可能要用局域网的 Activity 放一份。
@@ -66,37 +55,20 @@ fun LocalNetworkPrompt(
     }
     LaunchedEffect(asking) { if (!asking) blocked = false }
     if (!asking) return
-    val title = stringResource(R.string.ui_local_network_title)
-    val detail = stringResource(if (blocked) R.string.ui_local_network_blocked else R.string.ui_local_network_detail)
-    PromptDialog(spoken = spokenList(title, detail), onDismiss = { onAnswer(false) }) { initialFocus ->
-        Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(
-            text = detail,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(
-                onClick = {
-                    if (blocked) {
-                        if (!openAppSettings(activity)) onAnswer(false)
-                    } else {
-                        couldExplain = activity.shouldShowRequestPermissionRationale(permission)
-                        launcher.launch(permission)
-                    }
-                },
-                modifier = Modifier.focusRequester(initialFocus),
-            ) {
-                Text(
-                    stringResource(
-                        if (blocked) R.string.ui_local_network_open_settings else R.string.ui_local_network_continue,
-                    ),
-                )
+    MessagePrompt(
+        title = stringResource(R.string.ui_local_network_title),
+        body = stringResource(if (blocked) R.string.ui_local_network_blocked else R.string.ui_local_network_detail),
+        first = if (blocked) {
+            R.string.ui_local_network_open_settings to { if (!openAppSettings(activity)) onAnswer(false) }
+        } else {
+            R.string.ui_local_network_continue to {
+                couldExplain = activity.shouldShowRequestPermissionRationale(permission)
+                launcher.launch(permission)
             }
-            OutlinedButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.ui_local_network_later)) }
-        }
-    }
+        },
+        second = R.string.ui_local_network_later to { onAnswer(false) },
+        onDismiss = { onAnswer(false) },
+    )
 }
 
 private fun openAppSettings(activity: Activity): Boolean = try {

@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -43,9 +41,9 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.player.AdjustItem
 import io.github.gladtbam.koi.feature.player.R
 import io.github.gladtbam.koi.feature.player.formatAudioDelay
@@ -80,11 +78,7 @@ private fun SoundTestContent(
     onDelayChange: ((Long) -> Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(KoiTheme.style, state.speakerOutput != null) {
-        withFrameNanos { }
-        firstFocus.tryRequestFocus()
-    }
+    val firstFocus = rememberInitialFocus(KoiTheme.style, state.speakerOutput != null)
     val title = stringResource(R.string.sound_test_title)
     val output = state.speakerOutput?.let { outputText(state.output, it) }
     // 打开时连同输出方式一起念；测试时输出方式可能会变，标题不能跟着变

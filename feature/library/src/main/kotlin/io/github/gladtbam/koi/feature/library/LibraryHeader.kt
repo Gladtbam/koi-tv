@@ -221,3 +221,32 @@ private fun Modifier.leaveRoomFor(width: Dp): Modifier = layout { measurable, co
 
 /** 标题栏这一行的最后一个按钮，按右键不往下跑到跳转栏。 */
 private fun Modifier.lastInRow(last: Boolean): Modifier = focusProperties { if (last) right = FocusRequester.Cancel }
+
+/** 从媒体库打开的“播出日历”“类型和公司”两页的标题，下面写着是哪个媒体库，右边是 [buttons]。 */
+@Composable
+internal fun LibraryPageHeader(title: String, libraryName: String, buttons: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = KoiDimens.SafeAreaHorizontal)
+            .padding(top = KoiDimens.SafeAreaVertical, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = libraryName,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        buttons()
+    }
+}

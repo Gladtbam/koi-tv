@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -27,7 +25,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
@@ -211,23 +208,13 @@ fun ProxyPage(
                     )
                 }
                 // 和按钮放在同一项里：单独一项时，界面调大后它在屏幕外，列表根本不会排它
-                state.result?.let { ResultText(it) }
+                state.result?.let {
+                    val failed = it.kind == ProxyEdit.Kind.INVALID || it.kind == ProxyEdit.Kind.UNREACHABLE
+                    ResultText(it.text(), failed, result = it)
+                }
             }
         }
     }
-}
-
-@Composable
-private fun ResultText(result: ProxyEdit) {
-    val shown = remember { BringIntoViewRequester() }
-    LaunchedEffect(result) { shown.bringIntoView() }
-    val failed = result.kind == ProxyEdit.Kind.INVALID || result.kind == ProxyEdit.Kind.UNREACHABLE
-    Text(
-        text = result.text(),
-        modifier = Modifier.bringIntoViewRequester(shown),
-        style = MaterialTheme.typography.bodyLarge,
-        color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable

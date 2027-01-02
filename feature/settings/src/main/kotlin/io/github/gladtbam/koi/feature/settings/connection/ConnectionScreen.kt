@@ -6,18 +6,13 @@ import android.net.NetworkCapabilities
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -30,20 +25,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.ConnectionResult
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.WifiLink
 import io.github.gladtbam.koi.core.ui.MediaNumbers
-import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.PageColumn
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.wifiAdviceText
 import io.github.gladtbam.koi.core.ui.wifiLink
 import io.github.gladtbam.koi.core.ui.wifiSignalText
@@ -60,14 +53,10 @@ fun ConnectionScreen(modifier: Modifier = Modifier, viewModel: ConnectionViewMod
 
 @Composable
 private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, modifier: Modifier = Modifier) {
-    val buttonFocus = remember { FocusRequester() }
+    // 同步来的、到点切换的主题可能在这时换上，页面重新挂上去，焦点会丢
+    val buttonFocus = rememberInitialFocus(KoiTheme.style)
     // 打开页面时就在测，不念“正在测速”，免得打断标题
     var retested by remember { mutableStateOf(false) }
-    // 同步来的、到点切换的主题可能在这时换上，页面重新挂上去，焦点会丢
-    LaunchedEffect(KoiTheme.style) {
-        withFrameNanos { }
-        buttonFocus.tryRequestFocus()
-    }
     val context = LocalContext.current
     // 边挪位置边看信号变没变
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -91,67 +80,59 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
         uiState.failed -> stringResource(R.string.connection_failed)
         else -> stringResource(R.string.connection_intro)
     }
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.settings_connection))) {
-        Column(
-            modifier = Modifier.padding(
-                horizontal = KoiDimens.SafeAreaHorizontal,
-                vertical = KoiDimens.SafeAreaVertical,
-            ),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.settings_connection),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(
-                    text = status,
-                    // 测完后念出结果
-                    modifier = Modifier.spokenNow(
-                        when {
-                            uiState.testing && !retested -> null
-                            uiState.testing || uiState.failed -> status
-                            else -> spokenList(
-                                "${stringResource(R.string.connection_latency)} $latency",
-                                "${stringResource(R.string.connection_speed)} $speed",
-                                *originals.orEmpty().toTypedArray(),
-                                advice,
-                            )
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (uiState.failed) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+    PageColumn(spoken = stringResource(R.string.settings_connection), spacing = 20.dp, modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.settings_connection),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Text(
+                text = status,
+                // 测完后念出结果
+                modifier = Modifier.spokenNow(
+                    when {
+                        uiState.testing && !retested -> null
+                        uiState.testing || uiState.failed -> status
+                        else -> spokenList(
+                            "${stringResource(R.string.connection_latency)} $latency",
+                            "${stringResource(R.string.connection_speed)} $speed",
+                            *originals.orEmpty().toTypedArray(),
+                            advice,
+                        )
                     },
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                InfoSection(
-                    title = stringResource(R.string.connection_section),
-                    labelWidth = ConnectionLabelWidth,
-                    modifier = Modifier.weight(1f),
-                    rows = connectionRows(uiState, wifi, latency, speed),
-                )
-                InfoSection(
-                    title = stringResource(R.string.connection_originals),
-                    labelWidth = OriginalLabelWidth,
-                    modifier = Modifier.weight(1f),
-                    rows = TypicalOriginal.entries.map { originalName(it) to originalText(it, uiState) },
-                )
-            }
-            if (advice != null) Text(advice, style = MaterialTheme.typography.bodyLarge)
-            // 正在测时也能停在上面，按了没有反应
-            Button(
-                onClick = {
-                    retested = true
-                    onRetest()
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (uiState.failed) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                modifier = Modifier.focusRequester(buttonFocus),
-            ) {
-                Text(stringResource(R.string.connection_retest))
-            }
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+            InfoSection(
+                title = stringResource(R.string.connection_section),
+                labelWidth = ConnectionLabelWidth,
+                modifier = Modifier.weight(1f),
+                rows = connectionRows(uiState, wifi, latency, speed),
+            )
+            InfoSection(
+                title = stringResource(R.string.connection_originals),
+                labelWidth = OriginalLabelWidth,
+                modifier = Modifier.weight(1f),
+                rows = TypicalOriginal.entries.map { originalName(it) to originalText(it, uiState) },
+            )
+        }
+        if (advice != null) Text(advice, style = MaterialTheme.typography.bodyLarge)
+        // 正在测时也能停在上面，按了没有反应
+        Button(
+            onClick = {
+                retested = true
+                onRetest()
+            },
+            modifier = Modifier.focusRequester(buttonFocus),
+        ) {
+            Text(stringResource(R.string.connection_retest))
         }
     }
 }

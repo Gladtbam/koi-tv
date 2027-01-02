@@ -36,10 +36,11 @@ class SettingEntriesTest {
             SettingsCategory.ABOUT to rowsIn("category/AboutSettingsPage.kt", "update/UpdateSettings.kt"),
         )
         assertEquals(SettingsCategory.entries.toSet(), pages.keys)
+        // 页面上照焦点 key 找标题和说明，别的分类里也不能有一样的
+        assertEquals("有重复的", emptySet<String>(), SETTING_ENTRIES.groupBy { it.row }.filterValues { it.size > 1 }.keys)
         pages.forEach { (category, rows) ->
             assertTrue("$category 一行也没认出来", rows.size >= 5)
             val searchable = SETTING_ENTRIES.filter { it.category == category }.map { it.row }
-            assertEquals("$category 有重复的", searchable.size, searchable.toSet().size)
             assertEquals(
                 "$category：新加的设置要写进 SettingEntries.kt",
                 rows - NOT_SEARCHABLE,
@@ -84,8 +85,10 @@ class SettingEntriesTest {
     }
 
     private companion object {
-        val ROW = Regex("""(?:settingRow|restorableFocus)\(focusMemory, (?:key = )?"([A-Za-z]+)"""")
-        val DESTINATION_ROW = Regex("""settingRow\(focusMemory, SettingsDestination\.([A-Z_]+)\.name""")
+        val ROW =
+            Regex("""(?:settingRow|switchRow|linkRow|restorableFocus)\(\s*focusMemory,\s*(?:key = )?"([A-Za-z]+)"""")
+        val DESTINATION_ROW =
+            Regex("""(?:settingRow|switchRow|linkRow)\(\s*focusMemory,\s*SettingsDestination\.([A-Z_]+)\.name""")
 
         /** 已经同步过才有的清理操作，跟在“同步设置”下面。 */
         val NOT_SEARCHABLE = setOf("clearSyncedSettings")

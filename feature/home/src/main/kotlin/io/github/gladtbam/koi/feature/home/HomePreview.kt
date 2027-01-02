@@ -29,8 +29,8 @@ private fun HomePreview() {
                 serverName = "家里的 NAS",
                 content = HomeContent.Rows(
                     listOf(
-                        HomeRow.Items("resume", RowTitle.ContinueWatching, CardStyle.THUMB, listOf(episode, movie)),
-                        HomeRow.Items("latest", RowTitle.Latest("动画"), CardStyle.POSTER, listOf(series, movie)),
+                        HomeRow("resume", RowTitle.ContinueWatching, CardStyle.THUMB, listOf(episode, movie)),
+                        HomeRow("latest", RowTitle.Latest("动画"), CardStyle.POSTER, listOf(series, movie)),
                     ),
                 ),
             ),

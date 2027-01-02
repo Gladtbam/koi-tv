@@ -120,38 +120,32 @@ class FontsViewModel @Inject constructor(
     private val missing =
         activeSession.flatMapLatest { session -> session?.let { fontRules.missing(it.key) } ?: flowOf(emptyList()) }
 
-    private val substitution = combine(fontPacks.states, systemHasSerif, fontRules.rules, missing) {
-            packs,
-            systemHasSerif,
-            rules,
-            missing,
-        ->
-        FontsUiState(packs = packs, systemHasSerif = systemHasSerif, rules = rules, missing = missing)
-    }
+    private val files =
+        combine(lanPage.state, importedFonts.fonts, lastImport, activeSession, fallbackFonts.status) {
+                upload,
+                imported,
+                lastImport,
+                session,
+                status,
+            ->
+            FontsUiState(
+                upload = upload,
+                imported = imported,
+                lastImport = lastImport,
+                server = session?.let { ServerFonts(it.server.name, it.server.type, status[it.server.id]) },
+            )
+        }
 
-    private val main = combine(
-        lanPage.state,
-        importedFonts.fonts,
-        lastImport,
-        activeSession,
-        fallbackFonts.status,
-    ) { upload, imported, lastImport, session, status ->
-        FontsUiState(
-            upload = upload,
-            imported = imported,
-            lastImport = lastImport,
-            server = session?.let { ServerFonts(it.server.name, it.server.type, status[it.server.id]) },
-        )
-    }
-
-    val uiState: StateFlow<FontsUiState> = combine(main, substitution) { main, substitution ->
-        main.copy(
-            packs = substitution.packs,
-            systemHasSerif = substitution.systemHasSerif,
-            rules = substitution.rules,
-            missing = substitution.missing,
-        )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, FontsUiState())
+    val uiState: StateFlow<FontsUiState> =
+        combine(files, fontPacks.states, systemHasSerif, fontRules.rules, missing) {
+                files,
+                packs,
+                systemHasSerif,
+                rules,
+                missing,
+            ->
+            files.copy(packs = packs, systemHasSerif = systemHasSerif, rules = rules, missing = missing)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, FontsUiState())
 
     init {
         viewModelScope.launch(Dispatchers.IO) { importedFonts.refresh() }

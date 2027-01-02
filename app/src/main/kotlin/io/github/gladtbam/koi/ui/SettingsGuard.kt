@@ -13,7 +13,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.NavKey
 import io.github.gladtbam.koi.core.model.PinCheck
-import io.github.gladtbam.koi.core.ui.EnterSettingsPinDialog
+import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.feature.settings.SettingsLockViewModel
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.SettingsKey
@@ -63,7 +63,8 @@ internal fun rememberSettingsGuard(
         viewModel.locked.collect { if (it == true) backStack.leaveLocked() }
     }
     guard.asking?.let { action ->
-        EnterSettingsPinDialog(
+        EnterPinDialog(
+            userName = null,
             onPin = { pin ->
                 viewModel.unlock(pin).also {
                     if (it == PinCheck.Right) {

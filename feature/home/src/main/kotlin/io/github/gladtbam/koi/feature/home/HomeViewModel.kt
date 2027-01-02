@@ -131,7 +131,7 @@ class HomeViewModel @Inject constructor(
                     if (keep) it else it.copy(content = loaded)
                 }
                 // 各行都出来了再问哪些是新的，不和它们抢；没读到时原来标着的不变
-                if (!marked && loaded is HomeContent.Rows && loaded.rows.any { it is HomeRow.Items && it.marksNew }) {
+                if (!marked && loaded is HomeContent.Rows && loaded.rows.any { it.marksNew }) {
                     marked = true
                     launch { newItems.get(session)?.let { ids -> _uiState.update { it.copy(newItems = ids) } } }
                 }

@@ -116,14 +116,8 @@ internal fun AudioSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "pcmChannels"),
             )
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_full_depth_audio),
-                detail = stringResource(R.string.settings_full_depth_audio_detail),
-                checked = uiState.playback.fullDepthAudio,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(fullDepthAudio = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "fullDepthAudio"),
-            )
+        switchRow(focusMemory, "fullDepthAudio", uiState.playback.fullDepthAudio) { enabled ->
+            viewModel.updatePlayback { it.copy(fullDepthAudio = enabled) }
         }
         item {
             ChoiceSettingRow(
@@ -149,32 +143,13 @@ internal fun AudioSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "dialogueBoost"),
             )
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_volume_leveling),
-                detail = stringResource(R.string.settings_volume_leveling_detail),
-                checked = uiState.playback.volumeLeveling,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(volumeLeveling = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "volumeLeveling"),
-            )
+        switchRow(focusMemory, "volumeLeveling", uiState.playback.volumeLeveling) { enabled ->
+            viewModel.updatePlayback { it.copy(volumeLeveling = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_night_mode),
-                detail = stringResource(R.string.settings_night_mode_detail),
-                checked = uiState.playback.nightMode,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(nightMode = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "nightMode"),
-            )
+        switchRow(focusMemory, "nightMode", uiState.playback.nightMode) { enabled ->
+            viewModel.updatePlayback { it.copy(nightMode = enabled) }
         }
-        item {
-            LinkSettingRow(
-                title = stringResource(R.string.settings_sound_test),
-                detail = stringResource(R.string.settings_sound_test_detail),
-                onClick = { onOpen(SettingsDestination.SOUND_TEST) },
-                modifier = Modifier.settingRow(focusMemory, "soundTest"),
-            )
-        }
+        linkRow(focusMemory, "soundTest") { onOpen(SettingsDestination.SOUND_TEST) }
     }
 }
 

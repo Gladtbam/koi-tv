@@ -9,13 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -38,7 +34,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ScreenMargin
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.loopsAround
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.feature.settings.R
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -79,12 +75,8 @@ private fun ScreenMarginsContent(
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val firstFocus = remember { FocusRequester() }
     // 到点切换的主题可能在这时换上，页面重新挂上去，焦点会丢
-    LaunchedEffect(KoiTheme.style) {
-        withFrameNanos { }
-        firstFocus.tryRequestFocus()
-    }
+    val firstFocus = rememberInitialFocus(KoiTheme.style)
     val title = stringResource(R.string.settings_screen_margins)
     Surface(modifier = modifier.fillMaxSize().announced(title)) {
         Box(

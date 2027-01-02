@@ -23,15 +23,7 @@ internal fun LazyListScope.nightRows(
     onChange: ((NightSchedule) -> NightSchedule) -> Unit,
     focusMemory: FocusMemory,
 ) {
-    item(key = "nightSchedule") {
-        SwitchSettingRow(
-            title = stringResource(R.string.settings_night_schedule),
-            detail = stringResource(R.string.settings_night_schedule_detail),
-            checked = night.enabled,
-            onChange = { enabled -> onChange { it.copy(enabled = enabled) } },
-            modifier = Modifier.settingRow(focusMemory, "nightSchedule"),
-        )
-    }
+    switchRow(focusMemory, "nightSchedule", night.enabled) { enabled -> onChange { it.copy(enabled = enabled) } }
     if (!night.enabled) return
     item(key = "nightStart") {
         HourSettingRow(
@@ -62,15 +54,7 @@ internal fun LazyListScope.nightRows(
             modifier = Modifier.settingRow(focusMemory, "nightBrightness"),
         )
     }
-    item(key = "nightSound") {
-        SwitchSettingRow(
-            title = stringResource(R.string.settings_night_sound),
-            detail = stringResource(R.string.settings_night_sound_detail),
-            checked = night.nightMode,
-            onChange = { enabled -> onChange { it.copy(nightMode = enabled) } },
-            modifier = Modifier.settingRow(focusMemory, "nightSound"),
-        )
-    }
+    switchRow(focusMemory, "nightSound", night.nightMode) { enabled -> onChange { it.copy(nightMode = enabled) } }
 }
 
 private val BRIGHTNESS_OPTIONS: List<Int> =

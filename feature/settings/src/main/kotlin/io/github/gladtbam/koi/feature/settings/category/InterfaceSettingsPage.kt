@@ -1,8 +1,7 @@
 package io.github.gladtbam.koi.feature.settings.category
 
 import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,14 +73,7 @@ internal fun InterfaceSettingsPage(
                 panelDescription = stringResource(R.string.settings_ui_scale_description),
             )
         }
-        item {
-            LinkSettingRow(
-                title = stringResource(R.string.settings_screen_margins),
-                detail = stringResource(R.string.settings_screen_margins_detail),
-                onClick = { onOpen(SettingsDestination.SCREEN_MARGINS) },
-                modifier = Modifier.settingRow(focusMemory, "screenMargins"),
-            )
-        }
+        linkRow(focusMemory, "screenMargins") { onOpen(SettingsDestination.SCREEN_MARGINS) }
         item {
             OptionSettingRow(
                 title = stringResource(R.string.settings_poster_size),
@@ -106,32 +98,14 @@ internal fun InterfaceSettingsPage(
                 panelDescription = stringResource(R.string.settings_title_display_description),
             )
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_poster_ratings),
-                checked = state.playback.posterRatings,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(posterRatings = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "posterRatings"),
-                detail = stringResource(R.string.settings_poster_ratings_detail),
-            )
+        switchRow(focusMemory, "posterRatings", state.playback.posterRatings) { enabled ->
+            viewModel.updatePlayback { it.copy(posterRatings = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_header_clock),
-                checked = state.playback.headerClock,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(headerClock = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "headerClock"),
-                detail = stringResource(R.string.settings_header_clock_detail),
-            )
+        switchRow(focusMemory, "headerClock", state.playback.headerClock) { enabled ->
+            viewModel.updatePlayback { it.copy(headerClock = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_strong_focus),
-                checked = state.playback.strongFocus,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(strongFocus = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "strongFocus"),
-                detail = stringResource(R.string.settings_strong_focus_detail),
-            )
+        switchRow(focusMemory, "strongFocus", state.playback.strongFocus) { enabled ->
+            viewModel.updatePlayback { it.copy(strongFocus = enabled) }
         }
         item {
             KeySoundsRow(
@@ -140,78 +114,28 @@ internal fun InterfaceSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "keySounds"),
             )
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_simple_interface),
-                checked = state.playback.simpleInterface,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(simpleInterface = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "simpleInterface"),
-                detail = stringResource(R.string.settings_simple_interface_detail),
-            )
+        switchRow(focusMemory, "simpleInterface", state.playback.simpleInterface) { enabled ->
+            viewModel.updatePlayback { it.copy(simpleInterface = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_animations),
-                checked = state.playback.animations,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(animations = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "animations"),
-                detail = stringResource(R.string.settings_animations_detail),
-            )
+        switchRow(focusMemory, "animations", state.playback.animations) { enabled ->
+            viewModel.updatePlayback { it.copy(animations = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_backdrop),
-                checked = state.playback.backdropFollowsFocus,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(backdropFollowsFocus = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "backdrop"),
-                detail = stringResource(R.string.settings_backdrop_detail),
-            )
+        switchRow(focusMemory, "backdrop", state.playback.backdropFollowsFocus) { enabled ->
+            viewModel.updatePlayback { it.copy(backdropFollowsFocus = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_poster_colors),
-                checked = state.playback.posterColors,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(posterColors = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "posterColors"),
-                detail = stringResource(R.string.settings_poster_colors_detail),
-            )
+        switchRow(focusMemory, "posterColors", state.playback.posterColors) { enabled ->
+            viewModel.updatePlayback { it.copy(posterColors = enabled) }
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_missing_episodes),
-                checked = state.playback.showMissingEpisodes,
-                onChange = { shown -> viewModel.updatePlayback { it.copy(showMissingEpisodes = shown) } },
-                modifier = Modifier.settingRow(focusMemory, "missingEpisodes"),
-                detail = stringResource(R.string.settings_missing_episodes_detail),
-            )
+        switchRow(focusMemory, "missingEpisodes", state.playback.showMissingEpisodes) { shown ->
+            viewModel.updatePlayback { it.copy(showMissingEpisodes = shown) }
         }
-        item {
-            LinkSettingRow(
-                title = stringResource(R.string.settings_home_layout),
-                detail = stringResource(R.string.settings_home_layout_detail),
-                onClick = { onOpen(SettingsDestination.HOME_LAYOUT) },
-                modifier = Modifier.settingRow(focusMemory, "homeLayout"),
-            )
-        }
+        linkRow(focusMemory, "homeLayout") { onOpen(SettingsDestination.HOME_LAYOUT) }
         item { StartOnBootRow(Modifier.settingRow(focusMemory, "startOnBoot")) }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_resume_on_open),
-                checked = state.playback.resumeOnOpen,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(resumeOnOpen = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "resumeOnOpen"),
-                detail = stringResource(R.string.settings_resume_on_open_detail),
-            )
+        switchRow(focusMemory, "resumeOnOpen", state.playback.resumeOnOpen) { enabled ->
+            viewModel.updatePlayback { it.copy(resumeOnOpen = enabled) }
         }
-        item {
-            // 系统屏保要在电视自己的设置里选，这里说明在哪选
-            LinkSettingRow(
-                title = stringResource(R.string.settings_screensaver),
-                detail = stringResource(R.string.settings_screensaver_detail),
-                onClick = { onOpen(SettingsDestination.SCREENSAVER) },
-                modifier = Modifier.settingRow(focusMemory, "screensaver"),
-            )
-        }
+        // 系统屏保要在电视自己的设置里选，这里说明在哪选
+        linkRow(focusMemory, "screensaver") { onOpen(SettingsDestination.SCREENSAVER) }
     }
 }
 
@@ -221,18 +145,12 @@ internal fun InterfaceSettingsPage(
  */
 @Composable
 private fun RecreateWhenFocused() {
-    val context = LocalContext.current
+    val activity = LocalActivity.current
     val windowInfo = LocalWindowInfo.current
     LaunchedEffect(Unit) {
         snapshotFlow { windowInfo.isWindowFocused }.first { it }
-        context.findActivity()?.recreate()
+        activity?.recreate()
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
 
 private fun appLanguageText(language: AppLanguage): Pair<Int, Int?> = when (language) {

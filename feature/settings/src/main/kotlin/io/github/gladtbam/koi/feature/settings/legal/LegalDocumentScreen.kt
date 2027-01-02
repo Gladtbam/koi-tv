@@ -1,12 +1,8 @@
 package io.github.gladtbam.koi.feature.settings.legal
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -21,10 +17,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
-import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.PageColumn
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.licenses.ScrollingTextPanel
 import kotlinx.coroutines.Dispatchers
@@ -42,38 +36,30 @@ fun LegalDocumentScreen(document: LegalDocument, modifier: Modifier = Modifier) 
             }.getOrNull()?.let(::parseLegalDocument)
         }
     }
-    Surface(modifier = modifier.fillMaxSize().announced(parsed?.title)) {
-        Column(
-            modifier = Modifier.padding(
-                horizontal = KoiDimens.SafeAreaHorizontal,
-                vertical = KoiDimens.SafeAreaVertical,
-            ),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            val doc = parsed
-            Text(
-                text = doc?.title ?: "",
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                text = stringResource(R.string.legal_scroll_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(12.dp))
-            if (doc != null) {
-                val headingStyle = MaterialTheme.typography.titleMedium
-                val text = remember(doc, headingStyle) {
-                    doc.toAnnotatedString(SpanStyle(fontSize = headingStyle.fontSize, fontWeight = FontWeight.SemiBold))
-                }
-                ScrollingTextPanel(
-                    text = text,
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                )
+    PageColumn(spoken = parsed?.title, spacing = 4.dp, modifier = modifier) {
+        val doc = parsed
+        Text(
+            text = doc?.title ?: "",
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        Text(
+            text = stringResource(R.string.legal_scroll_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        if (doc != null) {
+            val headingStyle = MaterialTheme.typography.titleMedium
+            val text = remember(doc, headingStyle) {
+                doc.toAnnotatedString(SpanStyle(fontSize = headingStyle.fontSize, fontWeight = FontWeight.SemiBold))
             }
+            ScrollingTextPanel(
+                text = text,
+                textStyle = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            )
         }
     }
 }

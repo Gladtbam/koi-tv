@@ -14,8 +14,8 @@ import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.feature.settings.R
-import io.github.gladtbam.koi.feature.settings.category.SwitchSettingRow
 import io.github.gladtbam.koi.feature.settings.category.settingRow
+import io.github.gladtbam.koi.feature.settings.category.switchRow
 import java.text.DateFormat
 import java.util.Date
 
@@ -66,24 +66,8 @@ internal fun LazyListScope.updateItems(
         )
     }
     if (state.status == UpdateStatus.Unavailable) return
-    item {
-        SwitchSettingRow(
-            title = stringResource(R.string.settings_update_auto),
-            detail = stringResource(R.string.settings_update_auto_detail),
-            checked = state.autoCheck,
-            onChange = actions.onAutoCheckChange,
-            modifier = Modifier.settingRow(focusMemory, "updateAuto"),
-        )
-    }
-    item {
-        SwitchSettingRow(
-            title = stringResource(R.string.settings_update_test_channel),
-            detail = stringResource(R.string.settings_update_test_channel_detail),
-            checked = state.testChannel,
-            onChange = actions.onTestChannelChange,
-            modifier = Modifier.settingRow(focusMemory, "updateTest"),
-        )
-    }
+    switchRow(focusMemory, "updateAuto", state.autoCheck, onChange = actions.onAutoCheckChange)
+    switchRow(focusMemory, "updateTest", state.testChannel, onChange = actions.onTestChannelChange)
 }
 
 /** 设置页里按“检查更新”后的进度：按下、开始检查，检查完找到新版本时打开对话框。 */

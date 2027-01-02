@@ -2,14 +2,11 @@ package io.github.gladtbam.koi.feature.settings.category
 
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -26,8 +23,8 @@ import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.RemoteKeyHelpCard
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.rememberInitialFocus
 import io.github.gladtbam.koi.core.ui.remoteKeyHelpSpeech
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
@@ -44,22 +41,8 @@ internal fun RemoteSettingsPage(
     val seekSeconds = uiState.playback.seekSeconds
     var helpOpen by remember { mutableStateOf(false) }
     SettingsPage(stringResource(R.string.settings_remote), focusMemory, modifier) {
-        item {
-            LinkSettingRow(
-                title = stringResource(R.string.settings_remote_keys),
-                detail = stringResource(R.string.settings_remote_keys_detail),
-                onClick = { onOpen(SettingsDestination.REMOTE_KEYS) },
-                modifier = Modifier.settingRow(focusMemory, "remoteKeys", isDefault = true),
-            )
-        }
-        item {
-            LinkSettingRow(
-                title = stringResource(R.string.settings_key_help),
-                detail = stringResource(R.string.settings_key_help_detail),
-                onClick = { helpOpen = true },
-                modifier = Modifier.settingRow(focusMemory, "keyHelp"),
-            )
-        }
+        linkRow(focusMemory, "remoteKeys", isDefault = true) { onOpen(SettingsDestination.REMOTE_KEYS) }
+        linkRow(focusMemory, "keyHelp") { helpOpen = true }
         item {
             SecondsSettingRow(
                 title = stringResource(R.string.settings_seek_back),
@@ -93,14 +76,8 @@ internal fun RemoteSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "seekStep"),
             )
         }
-        item {
-            SwitchSettingRow(
-                title = stringResource(R.string.settings_faster_seeking),
-                detail = stringResource(R.string.settings_faster_seeking_detail),
-                checked = uiState.playback.fasterSeeking,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(fasterSeeking = enabled) } },
-                modifier = Modifier.settingRow(focusMemory, "fasterSeeking"),
-            )
+        switchRow(focusMemory, "fasterSeeking", uiState.playback.fasterSeeking) { enabled ->
+            viewModel.updatePlayback { it.copy(fasterSeeking = enabled) }
         }
     }
     if (helpOpen) {
@@ -116,11 +93,7 @@ private fun KeyHelpDialog(rows: List<RemoteKeyHelp>, seekSeconds: SeekSeconds, o
     val hint = stringResource(R.string.settings_key_help_hint)
     var pressed by remember { mutableStateOf(false) }
     KoiDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            focus.tryRequestFocus()
-        }
+        val focus = rememberInitialFocus()
         RemoteKeyHelpCard(
             rows = rows,
             seekSeconds = seekSeconds,

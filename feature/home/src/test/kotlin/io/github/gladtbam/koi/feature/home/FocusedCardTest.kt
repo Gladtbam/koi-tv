@@ -10,7 +10,7 @@ import org.junit.Test
 class FocusedCardTest {
 
     private fun row(key: String, vararg ids: String) =
-        HomeRow.Items(key, RowTitle.NextUp, CardStyle.THUMB, ids.map { item(it) })
+        HomeRow(key, RowTitle.NextUp, CardStyle.THUMB, ids.map { item(it) })
 
     private val resume = row("resume", "a", "b", "c")
     private val latest = row("latest", "x", "y")

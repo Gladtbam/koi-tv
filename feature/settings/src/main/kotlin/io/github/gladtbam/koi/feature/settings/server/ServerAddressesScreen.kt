@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -32,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.AddAddressResult
 import io.github.gladtbam.koi.core.data.AddressSpeed
@@ -47,6 +44,7 @@ import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.PhoneInputButton
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.ResultText
 import io.github.gladtbam.koi.core.ui.SettingsListPage
 import io.github.gladtbam.koi.core.ui.connectionText
 import io.github.gladtbam.koi.core.ui.focusLine
@@ -200,7 +198,7 @@ internal fun ServerAddressesContent(
                     )
                 }
                 // 和按钮放在同一项里：单独一项时在屏幕外，列表根本不会排它
-                if (result != null) ResultText(result, added = state.result == AddAddressResult.Added)
+                if (result != null) ResultText(result, failed = state.result != AddAddressResult.Added)
             }
         }
     }
@@ -224,18 +222,6 @@ internal fun ServerAddressesContent(
             showSelection = false,
         )
     }
-}
-
-@Composable
-private fun ResultText(text: String, added: Boolean) {
-    val shown = remember { BringIntoViewRequester() }
-    LaunchedEffect(text) { shown.bringIntoView() }
-    Text(
-        text = text,
-        modifier = Modifier.bringIntoViewRequester(shown),
-        style = MaterialTheme.typography.bodyLarge,
-        color = if (added) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-    )
 }
 
 @Composable
