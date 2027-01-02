@@ -177,9 +177,8 @@ internal class KoiUnderTest(
         }
         viewer.waitUntil({ "画面和字幕（$picture）" }, condition = showsPicture)
         if (keyHelpDone) return
-        // 按键说明比画面晚一点出来。以前的一次运行里显示过的话，这次就没有了
+        // 按键说明比画面晚一点出来。没等到也不能当作显示过了：投屏和一起看时不显示，下一次播放才出来
         runCatching { viewer.waitUntil("按键说明", KEY_HELP_MILLIS, ::closeKeyHelp) }
-        keyHelpDone = true
         viewer.waitUntil({ "画面和字幕（$picture）" }, condition = showsPicture)
     }
 
@@ -258,7 +257,7 @@ internal class KoiUnderTest(
     private companion object {
         const val KEY_HELP_MILLIS = 3_000L
 
-        /** 这次运行里按键说明已经显示过，不会再有了。 */
+        /** 这次运行里关掉过按键说明，不会再有了。 */
         var keyHelpDone = false
 
         /** [askAboutLanAddress] 用过的最后一个地址的末位。 */
