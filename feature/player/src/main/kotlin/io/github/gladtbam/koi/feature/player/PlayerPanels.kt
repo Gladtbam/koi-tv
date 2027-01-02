@@ -81,9 +81,7 @@ internal fun BoxScope.PlayerPanels(
         SidePanel.LocalSubtitles -> LocalSubtitlePanel(
             page = subtitlePage,
             subtitles = state.localSubtitles,
-            onOpen = actions.subtitles::openPage,
-            onClose = actions.subtitles::closePage,
-            onDelete = actions.subtitles::delete,
+            actions = actions.subtitles,
             modifier = end,
         )
         SidePanel.SubtitleSearch -> SubtitleSearchPanel(
@@ -164,13 +162,7 @@ internal fun BoxScope.PlayerPanels(
         )
         SidePanel.LoadingDisplay -> LoadingDisplayPanel(settings.loadingDisplay, actions.adjust::setLoadingDisplay, end)
         SidePanel.Handover -> HandoverPanel(actions.handover, recorded = state.recorded, modifier = end)
-        SidePanel.Screenshots -> ScreenshotsPanel(
-            page = screenshots.page,
-            count = screenshots.count,
-            onOpen = actions.screenshots::openPage,
-            onClose = actions.screenshots::closePage,
-            modifier = end,
-        )
+        SidePanel.Screenshots -> ScreenshotsPanel(screenshots, actions.screenshots, end)
         SidePanel.About -> AboutPanel(
             item = state.item,
             overview = state.overview,

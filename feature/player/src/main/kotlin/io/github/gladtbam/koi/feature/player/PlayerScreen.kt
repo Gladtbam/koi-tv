@@ -2,7 +2,6 @@ package io.github.gladtbam.koi.feature.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -12,22 +11,17 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -39,21 +33,16 @@ import io.github.gladtbam.koi.core.data.KeyBindings
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.lan.LanPageState
-import io.github.gladtbam.koi.core.designsystem.onPointerActivity
-import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.rememberTitleLogo
-import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.KoiPlayback
-import kotlinx.coroutines.delay
 
 /** 按键换字幕、音轨或调字幕时间后，提示显示多久。 */
-internal const val KEY_FEEDBACK_MS = 2_500L
 
 @Composable
 fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
@@ -70,16 +59,8 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
     val lockHints by viewModel.childLock.hints.collectAsStateWithLifecycle()
     val groupWaiting by viewModel.groupWaiting.collectAsStateWithLifecycle()
     val reconnecting by viewModel.reconnecting.collectAsStateWithLifecycle()
-    // 按键直接换字幕、音轨或调字幕时间后，顶部提示一会儿现在是什么。放在这一层：换音轨要请服务器转码时会换播放器，
-    // 下面的界面状态跟着重来，提示不能跟着丢
-    var keyFeedback by remember { mutableStateOf<KeyFeedback?>(null) }
-    var keyFeedbackSerial by remember { mutableIntStateOf(0) }
-    LaunchedEffect(keyFeedback) {
-        if (keyFeedback != null) {
-            delay(KEY_FEEDBACK_MS)
-            keyFeedback = null
-        }
-    }
+    // 放在这一层：换音轨要请服务器转码时会换播放器，下面的界面状态跟着重来，提示不能跟着丢
+    val keyFeedback = rememberKeyFeedback()
 
     LaunchedEffect(state) {
         if (state == PlayerUiState.Finished) onExit()
@@ -120,10 +101,6 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
                             keyBindings = keyBindings,
                             settings = settings,
                             keyFeedback = keyFeedback,
-                            onKeyFeedback = { make ->
-                                keyFeedbackSerial++
-                                keyFeedback = make(keyFeedbackSerial)
-                            },
                             subtitlePage = subtitlePage,
                             screenshots = screenshots,
                             videoViews = videoViews,
@@ -165,8 +142,7 @@ private fun PlaybackContent(
     actions: PlayerActions,
     keyBindings: KeyBindings,
     settings: PlaybackSettings,
-    keyFeedback: KeyFeedback?,
-    onKeyFeedback: (make: (Int) -> KeyFeedback) -> Unit,
+    keyFeedback: KeyFeedbackState,
     subtitlePage: LanPageState,
     screenshots: ScreenshotsState,
     videoViews: VideoViews,
@@ -189,7 +165,6 @@ private fun PlaybackContent(
     val currentSimple by rememberUpdatedState(LocalInterfaceEffects.current.simple)
     val currentSeekSeconds by rememberUpdatedState(settings.seekSeconds)
     val currentOnExit by rememberUpdatedState(onExit)
-    val currentOnKeyFeedback by rememberUpdatedState(onKeyFeedback)
     val root = LocalView.current
     val capture = remember(root) {
         FrameCapture(
@@ -211,7 +186,7 @@ private fun PlaybackContent(
             scrubber = scrubber,
             onExit = { currentOnExit() },
             onScreenshot = { subtitles -> actions.screenshots.take(capture, subtitles) },
-            onFeedback = { currentOnKeyFeedback(it) },
+            onFeedback = keyFeedback::show,
             onTimeTyped = { jumpFocus.tryRequestFocus() },
         )
     }
@@ -237,16 +212,7 @@ private fun PlaybackContent(
     CloseFrameStep(state, actions, overlays)
     val noAudioNotice = showsNoAudioNotice(state)
     ShowKeyHelp(state, actions, overlays, keys)
-    LaunchedEffect(overlays.controls, overlays.panel != null, overlays.info, state.error) {
-        // 等一帧，让控件先挂上焦点请求器
-        withFrameNanos { }
-        when {
-            state.error != null -> Unit
-            // 直接打开到章节那一排时，焦点由控制栏给到当前章节
-            overlays.controls -> if (overlays.row == null) seekBarFocus.tryRequestFocus()
-            overlays.panel == null && !overlays.info -> rootFocus.tryRequestFocus()
-        }
-    }
+    PlaybackFocusEffect(overlays, hasError = state.error != null, rootFocus, seekBarFocus)
     BackHandler { if (!childLock.onBack()) keys.onBack() }
 
     val item = state.item
@@ -254,20 +220,14 @@ private fun PlaybackContent(
     // 控制栏每次打开都是新的，放在这里才不用每次等它加载
     val logo = rememberTitleLogo(item.logo, PlayerLogoHeight)
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .focusRequester(rootFocus)
-            // 控制栏收起时焦点在整个画面上。上面有别的内容时不能有文字，不然读屏会把焦点从面板拉回画面
-            .then(if (overlays.takesFocus || state.error != null) Modifier else Modifier.spokenAs(spokenTitle))
-            .onPreviewKeyEvent { event ->
-                // 按住加速时不停地收到重复，不算在操作，控制栏照常收起
-                if (!state.fastWhileHeld) overlays.touch()
-                event.toInput()?.let(keys::onPreviewKey) == true
-            }
-            .onKeyEvent { event -> event.toInput()?.let(keys::onKey) == true }
-            .focusable()
-            .onPointerActivity { overlays.touch() }
-            .pointerTap(keys::onTap),
+        modifier = Modifier.playbackRoot(
+            rootFocus,
+            spokenTitle,
+            keys,
+            overlays,
+            hasError = state.error != null,
+            ignoresKeys = { currentState.fastWhileHeld },
+        ),
     ) {
         if (overlays.pauseInfo) PauseInfoOverlay(state, logo)
         val cornerTaken = overlays.takesFocus || overlays.keyHelp || state.error != null
@@ -323,7 +283,7 @@ private fun PlaybackContent(
         if (!overlays.info &&
             (
                 overlays.exitArmed || overlays.frameStep || groupWaiting || noAudioNotice || notice != null ||
-                    keyFeedback != null || state.playingFast
+                    keyFeedback.shown != null || state.playingFast
                 )
         ) {
             Hints(overlays, belowTitle = state.showsNewTitle) {
@@ -336,9 +296,7 @@ private fun PlaybackContent(
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
                 if (notice != null) PlayerHint(noticeText(notice, state))
                 if (state.playingFast) PlayerHint(stringResource(R.string.player_fast_while_held))
-                if (keyFeedback != null) {
-                    PlayerHint(keyFeedbackText(keyFeedback, state, state.subtitleTiming.delayMillis))
-                }
+                keyFeedback.shown?.let { PlayerHint(keyFeedbackText(it, state, state.subtitleTiming.delayMillis)) }
             }
         }
         // 睡眠定时快到了：面板、控制栏开着时也提示，放在画面中间。锁着时按键取消不了定时，不提示，到时间照样停

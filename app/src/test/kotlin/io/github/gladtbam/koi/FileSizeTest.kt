@@ -62,9 +62,9 @@ class FileSizeTest {
             exceptions = mapOf(
                 "PlayerViewModel.kt" to 751,
                 "PlaybackInfoPanel.kt" to 509,
-                "CastViewModel.kt" to 510,
+                "CastViewModel.kt" to 506,
                 "PlayerUiState.kt" to 431,
-                "PlayerScreen.kt" to 364,
+                "PlayerScreen.kt" to 322,
                 "OsdRows.kt" to 335,
                 "ItemSwitcher.kt" to 322,
             ),

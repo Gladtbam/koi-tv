@@ -12,11 +12,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.OtherDevice
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.joinWithDot
@@ -47,9 +45,9 @@ internal fun HandoverPanel(handover: HandoverActions, recorded: Boolean, modifie
                 modifier = Modifier.focusRequester(focus).spokenWhenChanged(
                     status ?: spokenList(*devices.map { it.name }.toTypedArray()),
                 ),
-                headlineContent = { HandoverText(stringResource(R.string.player_handover_from_here)) },
+                headlineContent = { Text(stringResource(R.string.player_handover_from_here)) },
                 supportingContent = {
-                    HandoverText(
+                    Text(
                         stringResource(
                             if (recorded) {
                                 R.string.player_handover_from_here_detail
@@ -91,8 +89,8 @@ private fun DeviceItem(device: OtherDevice, moving: Boolean, onClick: () -> Unit
     ActionListItem(
         onClick = onClick,
         modifier = Modifier.spokenWhenChanged(now.takeIf { moving }),
-        headlineContent = { HandoverText(device.name) },
-        supportingContent = joinWithDot(listOfNotNull(device.app, now)).ifEmpty { null }?.let { { HandoverText(it) } },
+        headlineContent = { Text(device.name) },
+        supportingContent = joinWithDot(listOfNotNull(device.app, now)).ifEmpty { null }?.let { { Text(it) } },
     )
 }
 
@@ -104,7 +102,3 @@ private fun statusText(state: HandoverState): String = stringResource(
         else -> R.string.player_handover_empty
     },
 )
-
-/** 有焦点时底色变浅，文字不要阴影。 */
-@Composable
-private fun HandoverText(text: String) = Text(text, style = LocalTextStyle.current.withoutShadowOnDarkContent())

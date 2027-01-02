@@ -26,11 +26,13 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.ProvideTextStyle
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
+import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 
 /**
  * 按下去做一件事的一行：打开面板、进下一页、切换开关。在几项里选一项的用 `ListItem` 或 [TrackListItem]。
  *
- * 外观和 `ListItem` 一样。`ListItem` 总带着选中状态，读屏每一行都会先念一句“未选择”，用在这里会让人误会。
+ * 外观和 `ListItem` 一样。放在画面上的面板里时字有阴影，有焦点的一行变成浅底深字，这里会去掉。
+ * `ListItem` 总带着选中状态，读屏每一行都会先念一句“未选择”，用在这里会让人误会。
  */
 @Composable
 fun ActionListItem(
@@ -80,12 +82,16 @@ fun ActionListItem(
                 ) { Dimmed(content = leadingContent) }
             }
             Column(modifier = Modifier.weight(1f)) {
-                ProvideTextStyle(typography.titleMedium, headlineContent)
-                if (supportingContent != null) Dimmed(typography.bodySmall, supportingContent)
+                ProvideTextStyle(typography.titleMedium.withoutShadowOnDarkContent(), headlineContent)
+                if (supportingContent !=
+                    null
+                ) {
+                    Dimmed(typography.bodySmall.withoutShadowOnDarkContent(), supportingContent)
+                }
             }
             if (trailingContent != null) {
                 Box(modifier = Modifier.padding(start = 8.dp)) {
-                    ProvideTextStyle(typography.labelLarge, trailingContent)
+                    ProvideTextStyle(typography.labelLarge.withoutShadowOnDarkContent(), trailingContent)
                 }
             }
         }

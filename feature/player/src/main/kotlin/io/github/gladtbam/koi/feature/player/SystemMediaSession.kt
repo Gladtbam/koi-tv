@@ -35,17 +35,16 @@ internal interface SystemMediaCommands {
 /**
  * 向系统登记正在播放的内容，系统据此显示片名和进度，并把播放控制交给 Koi。
  *
- * 换集、换播放方式时播放器会换一个，会话一直是同一个：[show] 换内容，[player] 换播放器。
+ * 第一次 [show] 时才登记。换集、换播放方式时播放器会换一个，会话一直是同一个：[show] 换内容，[player] 换播放器。
  * 只告诉系统片名、剧名、集号、片长和进度，不带视频和图片的地址，免得把服务器地址交给别的应用。
  * 只在主线程上使用，用完调用 [release]。
  */
 @OptIn(UnstableApi::class)
-internal class SystemMediaSession(context: Context, commands: SystemMediaCommands) {
+internal class SystemMediaSession(private val context: Context, commands: SystemMediaCommands) {
 
     private val sessionPlayer = SessionPlayer(commands)
 
-    // 退出播放页马上又开始播放时，新旧两个会话可能同时存在一小会儿，标识不能相同
-    private val session = MediaSession.Builder(context, sessionPlayer).setId(UUID.randomUUID().toString()).build()
+    private var session: MediaSession? = null
 
     /** 正在用的播放器；换播放器之前要先设成 null。 */
     var player: Player?
@@ -55,12 +54,17 @@ internal class SystemMediaSession(context: Context, commands: SystemMediaCommand
         }
 
     /** 换成 [item]；[seekSeconds] 是系统的“快退”“快进”走几秒，[queue] 决定系统上能不能换到上一个、下一个，投屏时没有。 */
-    fun show(item: MediaItem, seekSeconds: SeekSeconds, queue: PlayQueue? = null) =
+    fun show(item: MediaItem, seekSeconds: SeekSeconds, queue: PlayQueue? = null) {
         sessionPlayer.show(item, seekSeconds, queue)
+        if (session != null) return
+        // 退出播放页马上又开始播放时，新旧两个会话可能同时存在一小会儿，标识不能相同
+        session = MediaSession.Builder(context, sessionPlayer).setId(UUID.randomUUID().toString()).build()
+    }
 
     fun release() {
         player = null
-        session.release()
+        session?.release()
+        session = null
     }
 }
 

@@ -13,11 +13,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.ActionListItem
@@ -100,20 +98,16 @@ internal fun SubtitleSearchPanel(
 /** 搜索语言的列表，选了就按它重新搜。返回键回到在线字幕面板。 */
 @Composable
 internal fun SubtitleLanguagePanel(selected: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    val selectedFocus = rememberInitialFocus()
     val locale = LocalConfiguration.current.locales[0]
-    PanelColumn(stringResource(R.string.player_subtitle_search_language), modifier) {
-        item(key = "title") { SectionTitle(stringResource(R.string.player_subtitle_search_language)) }
-        items(SubtitleSearchLanguages.codes, key = { "language/$it" }) { code ->
-            TrackListItem(
-                headline = SubtitleSearchLanguages.name(code, locale),
-                supporting = null,
-                selected = code == selected,
-                onClick = { onSelect(code) },
-                modifier = if (code == selected) Modifier.focusRequester(selectedFocus) else Modifier,
-            )
-        }
-    }
+    SingleChoicePanel(
+        title = stringResource(R.string.player_subtitle_search_language),
+        options = SubtitleSearchLanguages.codes,
+        selected = selected.orEmpty(),
+        optionKey = { it },
+        onSelect = onSelect,
+        headline = { SubtitleSearchLanguages.name(it, locale) },
+        modifier = modifier,
+    )
 }
 
 /** 搜索、下载到哪一步了；搜索失败时按下重试，其余的只是说明。[RemoteSubtitlePhase.Done] 时是没有搜到。 */
@@ -204,7 +198,6 @@ private fun ResultItem(subtitle: RemoteSubtitle, locale: Locale, onClick: () -> 
 private fun PanelText(text: String, maxLines: Int) {
     Text(
         text = text,
-        style = LocalTextStyle.current.withoutShadowOnDarkContent(),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )

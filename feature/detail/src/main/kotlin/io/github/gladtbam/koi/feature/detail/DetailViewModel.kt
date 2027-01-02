@@ -144,13 +144,12 @@ class DetailViewModel @AssistedInject constructor(
     }
 
     /** 预告片或花絮：直接播放，看过一半的从上次的位置继续。 */
-    fun extraPlayRequest(extra: MediaItem): PlaybackRequest =
-        PlaybackRequest(itemId = extra.id, startPositionMillis = extra.resumePositionMillis ?: 0)
+    fun extraPlayRequest(extra: MediaItem): PlaybackRequest = extra.toRequest()
 
     /** 剧集主按钮：播放接下来该看的一集，看过一半的从上次的位置继续。音轨和字幕由播放页选。 */
     fun seriesPlayRequest(): PlaybackRequest? {
         val target = page.series?.mainEpisode ?: return null
-        return PlaybackRequest(itemId = target.id, startPositionMillis = target.resumePositionMillis ?: 0)
+        return target.toRequest()
     }
 
     private fun load() {

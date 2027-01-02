@@ -20,22 +20,8 @@ internal class CurrentPlayer(
     private val tracks: SelectedTracks,
     private val reporting: PlaybackReporting,
     private val events: Player.Listener,
-    private val host: Host,
+    private val setup: PlayerSetup,
 ) {
-    interface Host {
-        /** 刚断开了耳机或者关了电视，新的播放器要停着开始。每建一个问一次。 */
-        fun soundWasLost(): Boolean
-
-        /** 建好了，还没开始读：设上声音、速度这些。 */
-        fun onCreated(playback: KoiPlayback, playing: PlayingItem, source: PlaybackSource)
-
-        /** 开始读了，界面也换成了 [playback]。 */
-        fun onStarted(playback: KoiPlayback)
-
-        /** 马上要放掉 [playback]。 */
-        fun onDisposing(playback: KoiPlayback)
-    }
-
     /** 每一集开始播放时从设置里读，之后换播放器也不变。 */
     private var settings = PlaybackSettings()
     private var substituteRules = SubstituteRules()
@@ -71,7 +57,7 @@ internal class CurrentPlayer(
     ) {
         val source = checkNotNull(stage.source)
         val tuning = settings.toTuning()
-        playPause.onNewPlayer(paused, soundLost = host.soundWasLost())
+        playPause.onNewPlayer(paused, soundLost = setup.soundWasLost())
         tracks.onNewPlayer()
         // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
         val subtitleVariant = playing.version.subtitleTracks.firstOrNull { it.index == tracks.subtitle }?.cjkVariant()
@@ -89,7 +75,7 @@ internal class CurrentPlayer(
             preloaded = preloaded,
             loading = playing.loading(source.method, tuning),
         )
-        host.onCreated(playback, playing, source)
+        setup.onCreated(playback, playing, source)
         playback.secondarySubtitlePosition = settings.secondarySubtitlePosition
         val player = playback.player
         player.addListener(events)
@@ -98,7 +84,7 @@ internal class CurrentPlayer(
         group.onPlayerCreated()
         player.playWhenReady = playPause.startsRightAway
         stage.playback.value = playback
-        host.onStarted(playback)
+        setup.onStarted(playback)
         playPause.show()
     }
 
@@ -155,7 +141,7 @@ internal class CurrentPlayer(
 
     private fun dispose(playback: KoiPlayback) {
         playback.player.removeListener(events)
-        host.onDisposing(playback)
+        setup.onDisposing(playback)
         playback.release()
     }
 }

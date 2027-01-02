@@ -137,7 +137,22 @@ class CastViewModel @Inject constructor(
     private var ended = false
     private var loadJob: Job? = null
     private var finishJob: Job? = null
-    private var mediaSession: SystemMediaSession? = null
+    private val mediaSession = SystemMediaSession(
+        context,
+        object : SystemMediaCommands {
+            override fun play() = this@CastViewModel.play()
+
+            override fun pause() = this@CastViewModel.pause()
+
+            override fun seekTo(positionMillis: Long) = this@CastViewModel.seekTo(positionMillis)
+
+            override fun nextEpisode() = Unit
+
+            override fun previousEpisode() = Unit
+
+            override fun stop() = leave()
+        },
+    )
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -262,10 +277,9 @@ class CastViewModel @Inject constructor(
             player.playWhenReady = !soundLossPause.startsPaused() && target.playing
             player.prepare()
             _playback.value = playback
-            val session = mediaSession ?: newMediaSession().also { mediaSession = it }
             val title = target.media.title ?: context.getString(R.string.player_cast)
-            session.show(MediaItem(id = "cast", type = MediaType.VIDEO, name = title), settings.seekSeconds)
-            session.player = player
+            mediaSession.show(MediaItem(id = "cast", type = MediaType.VIDEO, name = title), settings.seekSeconds)
+            mediaSession.player = player
         }
     }
 
@@ -281,7 +295,7 @@ class CastViewModel @Inject constructor(
         loadJob?.cancel()
         val playback = _playback.value ?: return
         _playback.value = null
-        mediaSession?.player = null
+        mediaSession.player = null
         playback.player.removeListener(listener)
         playback.release()
         audioTracks = emptyList()
@@ -458,23 +472,6 @@ class CastViewModel @Inject constructor(
         if (!screen.retry()) leave()
     }
 
-    private fun newMediaSession() = SystemMediaSession(
-        context,
-        object : SystemMediaCommands {
-            override fun play() = this@CastViewModel.play()
-
-            override fun pause() = this@CastViewModel.pause()
-
-            override fun seekTo(positionMillis: Long) = this@CastViewModel.seekTo(positionMillis)
-
-            override fun nextEpisode() = Unit
-
-            override fun previousEpisode() = Unit
-
-            override fun stop() = leave()
-        },
-    )
-
     /** 离开播放页：放掉播放器，手机上变成停止。可以多次调用。 */
     fun leave() {
         if (_uiState.value.finished) return
@@ -484,8 +481,7 @@ class CastViewModel @Inject constructor(
         screen.close(applied)
         applied = null
         releasePlayer()
-        mediaSession?.release()
-        mediaSession = null
+        mediaSession.release()
     }
 
     override fun onCleared() = leave()

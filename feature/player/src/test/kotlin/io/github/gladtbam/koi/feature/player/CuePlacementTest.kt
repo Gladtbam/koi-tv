@@ -84,7 +84,7 @@ class CuePlacementTest {
     @Test
     fun `整个屏幕上的位置换算到居中的视频画面上`() {
         // 2.4:1 的视频放在 16:9 的屏幕上，视频高是屏幕的 0.74
-        val layer = CueLayer.centered(libassHeight = 800f, layerHeight = 1080f)
+        val layer = CueLayer.of(libassTop = 140f, libassHeight = 800f, layerTop = 0f, layerHeight = 1080f)
         val onScreen = SubtitleBox(0.3f, 0.9f, 0.7f, 0.95f)
         val inVideo = layer.toLibass(onScreen)
         val offset = (1080f - 800f) / 2 / 1080f

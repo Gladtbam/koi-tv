@@ -174,10 +174,6 @@ internal class CueLayer(private val offsetY: Float = 0f, private val scaleY: Flo
             if (libassHeight <= 0f || layerHeight <= 0f) return SAME
             return CueLayer(offsetY = (libassTop - layerTop) / layerHeight, scaleY = libassHeight / layerHeight)
         }
-
-        /** 两层都在屏幕上居中。 */
-        fun centered(libassHeight: Float, layerHeight: Float): CueLayer =
-            of(-libassHeight / 2, libassHeight, -layerHeight / 2, layerHeight)
     }
 }
 

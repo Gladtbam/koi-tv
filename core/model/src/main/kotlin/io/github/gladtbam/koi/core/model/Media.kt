@@ -108,6 +108,9 @@ data class MediaItem(
     /** 看了一部分的还剩多久；没开始看、不知道全片多长时为 null。 */
     val timeLeftMillis: Long?
         get() = resumePositionMillis?.let { runTimeMillis?.minus(it) }?.takeIf { it > 0 && !inParts }
+
+    /** 从上次看到的地方开始播放。 */
+    fun toRequest() = PlaybackRequest(itemId = id, startPositionMillis = resumePositionMillis ?: 0)
 }
 
 /** 用户可以访问的一个媒体库。 */

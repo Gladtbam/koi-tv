@@ -21,7 +21,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.pointerTap
@@ -90,8 +89,8 @@ internal fun AdjustItem(
 ) {
     ActionListItem(
         onClick = onReset,
-        headlineContent = { Text(title, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
-        supportingContent = { Text(hint, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+        headlineContent = { Text(title) },
+        supportingContent = { Text(hint) },
         trailingContent = {
             val style = MaterialTheme.typography.titleMedium.withoutShadowOnDarkContent()
             Box {
@@ -132,8 +131,8 @@ internal fun PanelSwitchItem(checked: Boolean, title: String, hint: String, onCh
     SwitchListItem(
         checked = checked,
         onClick = { onChange(!checked) },
-        headlineContent = { Text(title, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
-        supportingContent = { Text(hint, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+        headlineContent = { Text(title) },
+        supportingContent = { Text(hint) },
     )
 }
 

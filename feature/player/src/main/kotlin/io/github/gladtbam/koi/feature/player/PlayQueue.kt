@@ -99,6 +99,3 @@ internal class StartedItem(val session: Session, val item: MediaItem) {
     /** 是单集时，它所属的剧。 */
     val seriesId: String? get() = item.seriesId.takeIf { item.type == MediaType.EPISODE }
 }
-
-/** 在电视上选了它：从上次看到的地方开始。 */
-internal fun MediaItem.toRequest() = PlaybackRequest(itemId = id, startPositionMillis = resumePositionMillis ?: 0)

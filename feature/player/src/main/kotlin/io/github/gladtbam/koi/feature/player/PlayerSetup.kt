@@ -15,17 +15,19 @@ internal class PlayerSetup(
     private val sleep: SleepCountdown,
     private val rescue: DecodeRescue,
     private val offers: SubtitleOffers,
-    private val mediaSession: PlayerMediaSession,
+    private val mediaSession: SystemMediaSession,
     private val frames: FrameSteps,
     private val records: PlaybackRecords,
     private val problems: PlaybackProblems,
     private val startsPaused: () -> Boolean,
     private val onConnectionsRefused: (PlayingItem) -> Unit,
-) : CurrentPlayer.Host {
+) {
 
-    override fun soundWasLost() = startsPaused()
+    /** 刚断开了耳机或者关了电视，新的播放器要停着开始。每建一个问一次。 */
+    fun soundWasLost(): Boolean = startsPaused()
 
-    override fun onCreated(playback: KoiPlayback, playing: PlayingItem, source: PlaybackSource) {
+    /** 建好了，还没开始读：设上声音、速度这些。 */
+    fun onCreated(playback: KoiPlayback, playing: PlayingItem, source: PlaybackSource) {
         live.applyTo(playback, playing, tracks.audio, source.method)
         speed.applyTo(playback)
         playback.player.volume = sleep.volume
@@ -33,13 +35,14 @@ internal class PlayerSetup(
         playback.onConnectionsRefused = { onConnectionsRefused(playing) }
     }
 
-    override fun onStarted(playback: KoiPlayback) {
+    /** 开始读了，界面也换成了 [playback]。 */
+    fun onStarted(playback: KoiPlayback) {
         offers.start()
         mediaSession.player = playback.player
     }
 
-    /** 记下播放中发现的事（见 [PlaybackRecords]）、字幕有没有降级。 */
-    override fun onDisposing(playback: KoiPlayback) {
+    /** 马上要放掉 [playback]：记下播放中发现的事（见 [PlaybackRecords]）、字幕有没有降级。 */
+    fun onDisposing(playback: KoiPlayback) {
         frames.reset()
         mediaSession.player = null
         stage.readyForCurrentItem?.let { ready ->

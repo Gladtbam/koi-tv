@@ -2,7 +2,6 @@ package io.github.gladtbam.koi.feature.player.cast
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,18 +11,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,8 +25,6 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.cjkVariant
-import io.github.gladtbam.koi.core.designsystem.onPointerActivity
-import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
@@ -40,20 +32,17 @@ import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.joinWithDot
-import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.player.BufferingHint
 import io.github.gladtbam.koi.feature.player.ErrorOverlay
 import io.github.gladtbam.koi.feature.player.HideControls
 import io.github.gladtbam.koi.feature.player.Hints
-import io.github.gladtbam.koi.feature.player.KEY_FEEDBACK_MS
 import io.github.gladtbam.koi.feature.player.KeepScreenOn
-import io.github.gladtbam.koi.feature.player.KeyFeedback
 import io.github.gladtbam.koi.feature.player.LoadingLine
 import io.github.gladtbam.koi.feature.player.OnVideoPanelTheme
 import io.github.gladtbam.koi.feature.player.PictureDim
 import io.github.gladtbam.koi.feature.player.PlaybackActions
+import io.github.gladtbam.koi.feature.player.PlaybackFocusEffect
 import io.github.gladtbam.koi.feature.player.PlayerHint
 import io.github.gladtbam.koi.feature.player.PlayerOverlays
 import io.github.gladtbam.koi.feature.player.PlayingCorner
@@ -67,13 +56,13 @@ import io.github.gladtbam.koi.feature.player.VideoLayer
 import io.github.gladtbam.koi.feature.player.VideoLook
 import io.github.gladtbam.koi.feature.player.VideoViews
 import io.github.gladtbam.koi.feature.player.keyFeedbackText
+import io.github.gladtbam.koi.feature.player.playbackRoot
 import io.github.gladtbam.koi.feature.player.rememberKeyBindings
+import io.github.gladtbam.koi.feature.player.rememberKeyFeedback
 import io.github.gladtbam.koi.feature.player.showsNoAudioNotice
 import io.github.gladtbam.koi.feature.player.subtitleVariant
-import io.github.gladtbam.koi.feature.player.toInput
 import io.github.gladtbam.koi.feature.player.transportActions
 import io.github.gladtbam.koi.player.engine.KoiPlayback
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /** 投屏的播放页：画面和普通播放页一样，控制栏只留投屏用得上的。 */
@@ -144,8 +133,7 @@ private fun CastContent(
     val scrubber = remember { Scrubber(player, actions) }
     val rootFocus = remember { FocusRequester() }
     val seekBarFocus = remember { FocusRequester() }
-    var feedback by remember { mutableStateOf<KeyFeedback?>(null) }
-    var feedbackSerial by remember { mutableIntStateOf(0) }
+    val feedback = rememberKeyFeedback()
 
     val bindings = rememberKeyBindings(settings, LocalInterfaceEffects.current.simple)
     val currentState by rememberUpdatedState(state)
@@ -162,7 +150,7 @@ private fun CastContent(
             overlays = overlays,
             scrubber = scrubber,
             onExit = { currentOnExit() },
-            onFeedback = { make -> feedback = make(++feedbackSerial) },
+            onFeedback = feedback::show,
         )
     }
 
@@ -172,40 +160,12 @@ private fun CastContent(
 
     KeepScreenOn(state.isPlaying)
     HideControls(state, overlays, scrubber, settings.controlBarSeconds)
-    LaunchedEffect(feedback) {
-        if (feedback != null) {
-            delay(KEY_FEEDBACK_MS)
-            feedback = null
-        }
-    }
     val noAudioNotice = showsNoAudioNotice(state)
-    LaunchedEffect(overlays.controls, overlays.panel != null, state.error) {
-        // 等一帧，让控件先挂上焦点请求器
-        withFrameNanos { }
-        when {
-            state.error != null -> Unit
-            overlays.controls -> seekBarFocus.tryRequestFocus()
-            overlays.panel == null -> rootFocus.tryRequestFocus()
-        }
-    }
+    PlaybackFocusEffect(overlays, hasError = state.error != null, rootFocus, seekBarFocus)
     BackHandler(onBack = keys::onBack)
 
     val title = state.title ?: stringResource(R.string.player_cast)
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .focusRequester(rootFocus)
-            // 上面有别的内容时不能有文字，不然读屏会把焦点从面板拉回画面
-            .then(if (overlays.takesFocus || state.error != null) Modifier else Modifier.spokenAs(title))
-            .onPreviewKeyEvent { event ->
-                overlays.touch()
-                event.toInput()?.let(keys::onPreviewKey) == true
-            }
-            .onKeyEvent { event -> event.toInput()?.let(keys::onKey) == true }
-            .focusable()
-            .onPointerActivity { overlays.touch() }
-            .pointerTap(keys::onTap),
-    ) {
+    Box(modifier = Modifier.playbackRoot(rootFocus, title, keys, overlays, hasError = state.error != null)) {
         val cornerTaken = overlays.takesFocus || state.error != null
         PlayingCorner(settings.playingClock, settings.loadingDisplay, playback, hidden = cornerTaken)
         if (overlays.controls && overlays.panel == null) {
@@ -230,7 +190,7 @@ private fun CastContent(
             stringResource(R.string.player_exit_hint).takeIf { overlays.exitArmed },
             stringResource(R.string.player_no_audio).takeIf { noAudioNotice },
             stringResource(R.string.player_headphones_disconnected).takeIf { state.headphonesLost },
-            feedback?.let { keyFeedbackText(it, state) },
+            feedback.shown?.let { keyFeedbackText(it, state) },
         )
         if (hints.isNotEmpty() && state.error == null) {
             Hints(overlays) {

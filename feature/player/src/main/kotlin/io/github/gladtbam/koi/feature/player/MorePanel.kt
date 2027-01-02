@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,13 +14,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.data.lan.LanPageState
-import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.ControlButton
 import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -185,11 +180,8 @@ private fun LazyListScope.actionItem(
     ActionListItem(
         onClick = onClick,
         modifier = modifier,
-        // 有焦点时底色变浅，文字不要阴影
-        headlineContent = { Text(stringResource(title), style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
-        supportingContent = detail?.let {
-            { Text(it(), style = LocalTextStyle.current.withoutShadowOnDarkContent()) }
-        },
+        headlineContent = { Text(stringResource(title)) },
+        supportingContent = detail?.let { { Text(it()) } },
     )
 }
 
@@ -204,44 +196,26 @@ private fun screenshotCountText(count: Int): String = if (count == 0) {
     )
 }
 
-/** “在手机上查看截图”：显示时开着给手机看的网页（[onOpen]），收起或离开 Koi 时关掉（[onClose]）。 */
+/** “在手机上查看截图”：显示时开着给手机看的网页，收起或离开 Koi 时关掉。 */
 @Composable
 internal fun ScreenshotsPanel(
-    page: LanPageState,
-    count: Int,
-    onOpen: () -> Unit,
-    onClose: () -> Unit,
+    screenshots: ScreenshotsState,
+    actions: ScreenshotActions,
     modifier: Modifier = Modifier,
 ) {
     LifecycleStartEffect(Unit) {
-        onOpen()
-        onStopOrDispose { onClose() }
+        actions.openPage()
+        onStopOrDispose { actions.closePage() }
     }
     val initialFocus = remember { FocusRequester() }
     FocusOnOpen(initialFocus)
     val title = stringResource(R.string.player_screenshots)
     PanelColumn(title, modifier) {
         item(key = "title") { SectionTitle(title) }
-        item(key = "address") {
-            ActionListItem(
-                onClick = {},
-                modifier = Modifier.focusRequester(initialFocus),
-                headlineContent = {
-                    LanPageAddress(page, failed = stringResource(R.string.player_screenshots_page_failed))
-                },
-                supportingContent = {
-                    Text(screenshotCountText(count), style = LocalTextStyle.current.withoutShadowOnDarkContent())
-                },
-            )
+        lanPageItem(screenshots.page, initialFocus, failed = R.string.player_screenshots_page_failed) {
+            screenshotCountText(screenshots.count)
         }
-        item(key = "note") {
-            Text(
-                text = stringResource(R.string.player_screenshots_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-        }
+        noteItem(R.string.player_screenshots_note)
     }
 }
 

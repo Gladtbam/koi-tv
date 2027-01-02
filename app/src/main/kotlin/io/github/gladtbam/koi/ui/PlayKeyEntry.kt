@@ -22,8 +22,7 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class PlayKeyViewModel @Inject constructor(private val nextToPlay: NextToPlay) : ViewModel() {
-    suspend fun request(item: MediaItem): PlaybackRequest? =
-        nextToPlay.of(item)?.let { PlaybackRequest(it.id, startPositionMillis = it.resumePositionMillis ?: 0) }
+    suspend fun request(item: MediaItem): PlaybackRequest? = nextToPlay.of(item)?.toRequest()
 }
 
 /**

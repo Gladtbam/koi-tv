@@ -466,7 +466,7 @@ class PlayerViewModel @AssistedInject constructor(
         },
     )
 
-    private val mediaSession = PlayerMediaSession(context, AttendedCommands(childLock, this, ::finishPlayback))
+    private val mediaSession = SystemMediaSession(context, AttendedCommands(childLock, this, ::finishPlayback))
 
     /** 一起看：在组里、播的是组的那一项时跟着组播放。 */
     private val group = GroupFollower(

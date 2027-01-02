@@ -91,7 +91,7 @@ class ResumeOnOpen @Inject internal constructor(
             null
         }
         opened = false
-        return item?.let { PlaybackRequest(itemId = it.id, startPositionMillis = it.resumePositionMillis ?: 0) }
+        return item?.toRequest()
     }
 
     private suspend fun latest(session: Session): MediaItem? = coroutineScope {
