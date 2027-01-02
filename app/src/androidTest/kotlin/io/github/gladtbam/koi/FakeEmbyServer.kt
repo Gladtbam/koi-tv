@@ -80,7 +80,7 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
         thread(isDaemon = true, name = "fake-server-discovery", block = ::answerDiscovery)
     }
 
-    /** 像真的服务器那样停下：先发 [message] 给连着的客户端再断开，之后像反向代理那样回答 503，直到 [comeBack]。 */
+    /** 像真的服务器那样停下：先发 [message] 给连着的客户端再断开，之后像正在停下的 Emby 那样回答 500，直到 [comeBack]。 */
     fun goDown(message: String) {
         down = true
         for (connection in pushing) {
@@ -145,7 +145,7 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
 
         val output = connection.getOutputStream()
         when {
-            down -> output.send(503, "")
+            down -> output.send(500, "")
             path in missing -> output.send(404, "")
             path.startsWith("/Videos/") && path.endsWith("/stream") -> {
                 val range = headers["range"]

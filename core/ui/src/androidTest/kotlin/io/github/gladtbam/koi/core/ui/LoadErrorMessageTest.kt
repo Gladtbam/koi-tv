@@ -45,11 +45,34 @@ class LoadErrorMessageTest {
         screen.compose.waitForIdle()
         assertEquals(listOf(ServerError.UNREACHABLE), retried)
 
-        shown = listOf(ServerError.SECURE_CONNECTION_FAILED)
+        // UNKNOWN：服务器有回应，但自己出了错
+        for (error in listOf(ServerError.SECURE_CONNECTION_FAILED, ServerError.UNKNOWN)) {
+            shown = listOf(error)
+            retried.clear()
+            screen.compose.waitForIdle()
+            reconnections++
+            screen.compose.waitForIdle()
+            assertEquals(listOf(error), retried)
+        }
+    }
+
+    @Test
+    fun 服务器说过要重启时_连不上和它自己出错都写明_别的错误照常写() {
+        var error by mutableStateOf(ServerError.UNREACHABLE)
+        var restarting = ""
+        screen.show {
+            restarting = stringResource(R.string.ui_error_server_restarting)
+            CompositionLocalProvider(LocalServerDown provides ServerDown.RESTARTING) { LoadErrorMessage(error, {}) }
+        }
+        screen.node(restarting).assertIsDisplayed()
+
+        error = ServerError.UNKNOWN
         screen.compose.waitForIdle()
-        reconnections++
+        screen.node(restarting).assertIsDisplayed()
+
+        error = ServerError.ITEM_NOT_FOUND
         screen.compose.waitForIdle()
-        assertEquals(listOf(ServerError.UNREACHABLE, ServerError.SECURE_CONNECTION_FAILED), retried)
+        screen.node(restarting).assertDoesNotExist()
     }
 
     @Test

@@ -74,9 +74,10 @@ abstract class RealServerTest internal constructor(argument: String, connect: (S
     fun 服务器重启时写明_恢复后自己好() {
         koi.open()
         koi.viewer.waitUntil("连上服务器的推送") { server.reachesKoi() }
+        // 先把焦点移过去：Emby 几秒就重启好了，停下以后再移可能来不及
+        koi.viewer.moveTo(RealServer.FILM, KeyEvent.KEYCODE_DPAD_DOWN)
         server.restart()
         koi.viewer.waitUntil("服务器停下来") { !server.isUp() }
-        koi.viewer.moveTo(RealServer.FILM, KeyEvent.KEYCODE_DPAD_DOWN)
         koi.viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
         koi.viewer.waitFor(koi.string(UiR.string.ui_error_server_restarting))
 

@@ -13,7 +13,8 @@ import io.github.gladtbam.koi.core.model.ServerError
 /** 已登录后读取内容失败时的提示。令牌失效不在这里处理，会直接退回登录。 */
 @Composable
 fun ServerError.loadErrorText(): String {
-    val down = LocalServerDown.current.takeIf { isUnreachable }
+    // 正在停下或者刚起来的服务器可能还有回应，只是什么都答不上来
+    val down = LocalServerDown.current.takeIf { isTemporary }
     return if (down != null) stringResource(down.message()) else connectionText(loadErrorMessage())
 }
 
