@@ -166,8 +166,9 @@ class DiskBufferTest {
         waitUntil("存满了还说在下载") { !buffer.isFilling }
         assertTrue(buffer.bytesAhead() >= 29_000)
         buffer.checkNext(0, file.size - 20_000)
+        // 刚读掉这些时，等地方的线程可能还没醒，也不算在下载：先等它下完
+        waitUntil("没有下载完") { buffer.bytesAhead() == 20_000 }
         waitUntil("下完了还说在下载") { !buffer.isFilling }
-        assertEquals(20_000, buffer.bytesAhead().toInt())
     }
 
     @Test
