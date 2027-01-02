@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import kotlinx.coroutines.flow.Flow
@@ -109,7 +108,7 @@ internal data class StoredFontRules(
     val missing: List<MissingFont> = emptyList(),
 )
 
-internal object StoredFontRulesSerializer : Serializer<StoredFontRules> by StoredJsonSerializer(
+internal val StoredFontRulesSerializer = StoredJsonSerializer(
     StoredFontRules.serializer(),
     StoredFontRules(),
     "字体替代规则",

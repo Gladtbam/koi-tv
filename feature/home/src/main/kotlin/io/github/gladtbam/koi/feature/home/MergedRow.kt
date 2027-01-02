@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import io.github.gladtbam.koi.core.model.orNull
 
 /** “继续观看”和“接下来”合成的一行。 */
 internal class MergedRow(private val nextUp: NextUp) {
@@ -30,9 +31,9 @@ internal class MergedRow(private val nextUp: NextUp) {
         return ServerResult.Success(
             nextUp.merge(
                 session = session,
-                resume = (resume as? ServerResult.Success)?.value.orEmpty(),
-                nextUp = (following as? ServerResult.Success)?.value.orEmpty(),
-                history = (history as? ServerResult.Success)?.value?.items.orEmpty(),
+                resume = resume.orNull().orEmpty(),
+                nextUp = following?.orNull().orEmpty(),
+                history = history?.orNull()?.items.orEmpty(),
             ),
         )
     }

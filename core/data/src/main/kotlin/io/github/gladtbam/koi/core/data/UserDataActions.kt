@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.errorOrNull
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -68,7 +69,7 @@ class UserDataActions @Inject constructor(
             val session = sessions.activeSession.first() ?: return@launch
             previous?.join()
             events.whileChanging {
-                val error = (block(session) as? ServerResult.Failure)?.error
+                val error = block(session).errorOrNull
                 if (error != null) onFailed(error)
                 when {
                     error == ServerError.SESSION_EXPIRED -> sessions.expire(session)

@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
@@ -217,7 +216,7 @@ internal class DataStorePlaybackSettingsRepository(private val dataStore: DataSt
     }
 }
 
-internal object PlaybackSettingsSerializer : Serializer<PlaybackSettings> by StoredJsonSerializer(
+internal val PlaybackSettingsSerializer = StoredJsonSerializer(
     PlaybackSettings.serializer(),
     PlaybackSettings(),
     "播放设置",

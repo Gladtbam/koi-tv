@@ -75,7 +75,8 @@ class SubtitleUploadServerTest {
     @Test
     fun `没选文件就提交`() {
         server.target = SubtitleUploadServer.Target(item, "某部电影")
-        assertTrue(upload().contains("未收到文件"))
+        // 浏览器这时发来的是一个没有名字的空文件
+        assertTrue(upload("" to "").contains("未收到文件"))
     }
 
     @Test

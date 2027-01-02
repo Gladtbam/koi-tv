@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.core.model.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -23,7 +24,7 @@ internal class FacetSearch(
 ) {
     private val tables = TitleFacet.Kind.entries.map { type ->
         AccountTable(scope, TIMEOUT_RETRY_MS) { session ->
-            libraryService.searchFacets(session, type, libraryId, kind).mapSuccess { indexBuilder.buildFacets(it) }
+            libraryService.searchFacets(session, type, libraryId, kind).map { indexBuilder.buildFacets(it) }
         }
     }
 

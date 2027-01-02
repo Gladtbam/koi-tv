@@ -23,7 +23,8 @@ class RelatedTitlesTest {
     }
 
     private suspend fun TestScope.rows(itemId: String): Map<String, List<Int>> =
-        RelatedTitles(service, CollectionIndex(service, backgroundScope)).collections(testSession, itemId).orEmpty()
+        RelatedTitles(service, CollectionIndex(service, backgroundScope, { 0 }))
+            .collections(testSession, itemId).orEmpty()
             .associate { row -> row.collection.name to row.items.map { it.id.drop(1).toInt() } }
 
     @Test

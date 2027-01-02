@@ -4,7 +4,6 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerHeader
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,7 +11,7 @@ import org.junit.Test
 
 class PhoneLoginServerTest {
 
-    private val server = PhoneLoginServer(File("unused"))
+    private val server = PhoneLoginServer()
     private val forms = mutableListOf<PhoneLoginForm>()
 
     private fun request(raw: String): String {

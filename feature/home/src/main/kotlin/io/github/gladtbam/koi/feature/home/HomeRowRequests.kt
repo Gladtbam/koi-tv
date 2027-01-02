@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.map
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -24,10 +25,7 @@ internal class HomeRowRequests(
     private val all = mutableListOf<Deferred<*>>()
 
     val resume = ifShown(HomeRowKeys.CONTINUE_WATCHING) {
-        when (val result = library.resumeItems(session, RESUME_ASKED)) {
-            is ServerResult.Success -> ServerResult.Success(result.value.latestOfEachSeries().take(RESUME_LIMIT))
-            is ServerResult.Failure -> result
-        }
+        library.resumeItems(session, RESUME_ASKED).map { it.latestOfEachSeries().take(RESUME_LIMIT) }
     }
     val nextUp = ifShown(if (layout.mergeNextUp) HomeRowKeys.CONTINUE_WATCHING else HomeRowKeys.NEXT_UP) {
         nextUp.get(session, NEXT_UP_LIMIT, layout.nextUpSince(Instant.now()))

@@ -44,7 +44,6 @@ class BandwidthEstimator internal constructor(
     private val playbackService: PlaybackService,
     private val probe: BandwidthProbe,
     private val now: () -> Long,
-    private val log: (String) -> Unit,
     private val routes: ServerRoutes = ServerRoutes { _, _ -> emptyList() },
 ) : RecentBandwidth {
 
@@ -53,7 +52,6 @@ class BandwidthEstimator internal constructor(
         playbackService,
         HttpBandwidthProbe(routes),
         SystemClock::elapsedRealtime,
-        { Log.i(TAG, it) },
         routes,
     )
 
@@ -102,7 +100,7 @@ class BandwidthEstimator internal constructor(
             probe.roundTrips(playbackService.bitrateTestFile(session, sizeBytes = 1), ROUND_TRIPS).drop(1).sorted()
         (times[times.size / 2] / 1_000_000.0).roundToLong().coerceAtLeast(1)
     } catch (e: IOException) {
-        log("测延迟失败：${e.message}")
+        Log.i(TAG, "测延迟失败：${e.message}")
         null
     }
 
@@ -121,13 +119,13 @@ class BandwidthEstimator internal constructor(
         val progress = try {
             probe.download(playbackService.bitrateTestFile(session, TEST_SIZE), DEADLINE_MS)
         } catch (e: IOException) {
-            log("测网速失败：${e.message}")
+            Log.i(TAG, "测网速失败：${e.message}")
             return null
         }
         val end = progress.lastOrNull()
         val result = steadyBitsPerSecond(progress)
         if (end != null) {
-            log("测网速：${end.bytes} 字节，${end.nanos / 1_000_000} 毫秒，后一半约 ${(result ?: 0) / 1000} kbps")
+            Log.i(TAG, "测网速：${end.bytes} 字节，${end.nanos / 1_000_000} 毫秒，后一半约 ${(result ?: 0) / 1000} kbps")
         }
         return result
     }

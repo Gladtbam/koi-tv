@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -241,8 +240,8 @@ internal data class StoredHomeLayouts(
     val accounts: Map<String, HomeLayout> = emptyMap(),
 )
 
-internal object StoredHomeLayoutsSerializer :
-    Serializer<StoredHomeLayouts> by StoredJsonSerializer(StoredHomeLayouts.serializer(), StoredHomeLayouts(), "首页布局")
+internal val StoredHomeLayoutsSerializer =
+    StoredJsonSerializer(StoredHomeLayouts.serializer(), StoredHomeLayouts(), "首页布局")
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件。改回默认布局的账号不留记录。 */
 internal class DataStoreHomeLayoutRepository(private val dataStore: DataStore<StoredHomeLayouts>) :

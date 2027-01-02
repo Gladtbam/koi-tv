@@ -36,10 +36,15 @@ internal fun ServerSocket.acceptUntilClosed(
         if (isLanPeer(socket.inetAddress)) {
             onConnection(socket)
         } else {
-            try {
-                socket.close()
-            } catch (_: IOException) {
-            }
+            closeQuietly(socket)
         }
+    }
+}
+
+/** 关的时候出错不要紧：反正不用了。 */
+internal fun closeQuietly(closeable: AutoCloseable) {
+    try {
+        closeable.close()
+    } catch (_: IOException) {
     }
 }

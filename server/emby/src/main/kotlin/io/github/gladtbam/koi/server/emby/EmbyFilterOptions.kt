@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.core.model.orNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -19,7 +20,7 @@ internal class EmbyFilterOptions(http: EmbyHttp) : EmbyLibraryPart(http) {
             // 分辨率、字幕和音轨记在单集上，剧集本身没有，按它们筛剧集什么也列不出来
             val ofFiles = kind == BrowseKind.MOVIES
             fun optional(path: String, extra: Map<String, Any?> = emptyMap()) =
-                async { (filterValues(session, path, parentId, kind, extra) as? ServerResult.Success)?.value.orEmpty() }
+                async { filterValues(session, path, parentId, kind, extra).orNull().orEmpty() }
             val years = optional("/Years")
             val tags = optional("/Tags")
             val studios = optional("/Studios")

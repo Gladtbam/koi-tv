@@ -16,9 +16,7 @@ import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.showing
 import io.github.gladtbam.koi.core.testing.testSession
-import io.github.gladtbam.koi.core.testing.unused
 import io.github.gladtbam.koi.feature.search.SearchViewModel.Companion.DEBOUNCE_MILLIS
-import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -51,7 +49,7 @@ class SearchViewModelTest {
         DirectIndexBuilder(),
         history,
         others,
-        SearchInputServer(File("unused")),
+        SearchInputServer(),
         playbackEvents,
         FakeLocalNetworkAccess(),
     ).also { showing(it.uiState) }

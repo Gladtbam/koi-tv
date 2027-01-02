@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -54,7 +55,7 @@ internal class SharedServerRequests<T>(
     suspend fun drop(session: Session, unwanted: (T?) -> Boolean = { true }): T? = mutex.withLock {
         val request = requests[session.key] ?: return null
         val loaded = request.result.takeIf { it.isCompleted && !it.isCancelled }?.getCompleted()
-        val value = (loaded as? ServerResult.Success)?.value
+        val value = loaded?.orNull()
         if (unwanted(value)) requests.remove(session.key)
         value
     }

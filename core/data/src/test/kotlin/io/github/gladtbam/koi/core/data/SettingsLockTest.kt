@@ -40,7 +40,7 @@ class SettingsLockTest {
     )
 
     /** 每个锁相当于启动了一次 Koi。 */
-    private fun lock(stores: SessionStores) = DefaultSettingsLock(stores) { clock }
+    private fun lock(stores: SessionStores) = SettingsLock(stores) { clock }
 
     @Test
     fun `没设 PIN 时不锁`() = runTest {

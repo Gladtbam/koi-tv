@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.DeviceName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.errorOrNull
 import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -66,7 +67,7 @@ internal class JellyfinClients @Inject constructor(
             block(client(session))
         }
         when {
-            (result as? ServerResult.Failure)?.error != ServerError.SESSION_EXPIRED -> result
+            result.errorOrNull != ServerError.SESSION_EXPIRED -> result
             refusedBeforeServer(session) -> ServerResult.Failure(ServerError.UNKNOWN)
             isSignedIn(session) -> ServerResult.Failure(ServerError.NOT_ALLOWED)
             else -> result

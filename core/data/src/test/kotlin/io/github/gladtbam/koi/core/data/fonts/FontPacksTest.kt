@@ -39,9 +39,8 @@ class FontPacksTest {
         scope = scope,
         io = EmptyCoroutineContext,
         open = open,
-        requests = MirroredRequests({ mirror }, { _, _ -> }),
+        requests = MirroredRequests({ mirror }),
         allocatableBytes = { free },
-        log = { _, _ -> },
         file = { PackFile(it.fileName, "https://example.invalid/${it.fileName}", content.size.toLong(), sha) },
     )
 

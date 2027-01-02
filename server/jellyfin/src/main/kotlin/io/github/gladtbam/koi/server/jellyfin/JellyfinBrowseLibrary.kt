@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
+import io.github.gladtbam.koi.core.model.errorOrNull
 import io.github.gladtbam.koi.server.common.FACET_PAGE_SIZE
 import io.github.gladtbam.koi.server.common.countFacets
 import java.time.LocalDate
@@ -107,7 +108,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
         block: suspend (ApiClient) -> ServerResult<T>,
     ): ServerResult<T> {
         val result = call(session, notFound = ServerError.ITEM_NOT_FOUND, block)
-        val hidden = (result as? ServerResult.Failure)?.error == ServerError.NOT_ALLOWED
+        val hidden = result.errorOrNull == ServerError.NOT_ALLOWED
         return if (hidden) ServerResult.Failure(ServerError.ITEM_NOT_FOUND) else result
     }
 

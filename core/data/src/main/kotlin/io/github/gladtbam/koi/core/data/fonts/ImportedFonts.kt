@@ -4,14 +4,15 @@ import android.content.Context
 import android.os.storage.StorageManager
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.gladtbam.koi.core.data.copyAtMost
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.FontFace
 import io.github.gladtbam.koi.core.fonts.FontFileInfo
+import java.io.DataInputStream
 import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
-import java.io.OutputStream
 import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -181,7 +182,7 @@ class ImportedFonts internal constructor(
         }
         val temp = File.createTempFile("import", ".tmp", staging)
         try {
-            val copied = temp.outputStream().use { output -> copyAtMost(input, output, MAX_FONT_BYTES + 1) }
+            val copied = temp.outputStream().use { output -> input.copyAtMost(output, MAX_FONT_BYTES + 1) }
             if (copied > MAX_FONT_BYTES) return rejected(name, FontRejection.TOO_LARGE)
             val info = FontFileInfo.read(temp) ?: return rejected(
                 name,
@@ -285,40 +286,9 @@ class ImportedFonts internal constructor(
         private const val MAX_NAME_CHARS = 120
 
         private fun readHeader(file: File): Int? = try {
-            file.inputStream().use { input ->
-                val bytes = ByteArray(4)
-                if (input.readNBytesCompat(bytes) < 4) {
-                    null
-                } else {
-                    ((bytes[0].toInt() and 0xFF) shl 24) or ((bytes[1].toInt() and 0xFF) shl 16) or
-                        ((bytes[2].toInt() and 0xFF) shl 8) or (bytes[3].toInt() and 0xFF)
-                }
-            }
+            DataInputStream(file.inputStream()).use { it.readInt() }
         } catch (_: IOException) {
             null
-        }
-
-        private fun InputStream.readNBytesCompat(buffer: ByteArray): Int {
-            var total = 0
-            while (total < buffer.size) {
-                val read = read(buffer, total, buffer.size - total)
-                if (read < 0) break
-                total += read
-            }
-            return total
-        }
-
-        /** 最多复制 [limit] 字节，返回复制了多少；超过上限时返回值大于等于 [limit]。 */
-        internal fun copyAtMost(input: InputStream, output: OutputStream, limit: Long): Long {
-            val buffer = ByteArray(64 * 1024)
-            var total = 0L
-            while (total < limit) {
-                val read = input.read(buffer, 0, minOf(buffer.size.toLong(), limit - total).toInt())
-                if (read < 0) break
-                output.write(buffer, 0, read)
-                total += read
-            }
-            return total
         }
     }
 }

@@ -1,11 +1,10 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.Serializer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 
 /**
  * 每个账号最近搜过的词，只存在这台电视上。
@@ -27,21 +26,11 @@ interface SearchHistoryRepository {
     }
 }
 
-@Serializable
-internal data class StoredSearchHistory(
-    /** 键是 [io.github.gladtbam.koi.core.model.Session.key]。 */
-    val accounts: Map<String, List<String>> = emptyMap(),
-)
-
-internal object StoredSearchHistorySerializer :
-    Serializer<StoredSearchHistory> by StoredJsonSerializer(
-        StoredSearchHistory.serializer(),
-        StoredSearchHistory(),
-        "搜索历史",
-    )
+internal val SearchHistorySerializer =
+    StoredJsonSerializer(StoredAccountLists.serializer(String.serializer()), StoredAccountLists(), "搜索历史")
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件。 */
-internal class DataStoreSearchHistoryRepository(private val dataStore: DataStore<StoredSearchHistory>) :
+internal class DataStoreSearchHistoryRepository(private val dataStore: DataStore<StoredAccountLists<String>>) :
     SearchHistoryRepository {
 
     override fun history(accountKey: String): Flow<List<String>> =

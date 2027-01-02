@@ -15,15 +15,11 @@ import kotlinx.coroutines.CoroutineScope
  * 请求在应用的作用域里进行，要的那一方离开页面也不会打断，别的页面接着用。
  */
 @Singleton
-class MediaLibraries internal constructor(
+class MediaLibraries @Inject constructor(
     private val libraryService: MediaLibraryService,
-    scope: CoroutineScope,
-    now: () -> Long,
+    @ApplicationScope scope: CoroutineScope,
+    @Uptime now: () -> Long,
 ) {
-
-    @Inject
-    constructor(libraryService: MediaLibraryService, @ApplicationScope scope: CoroutineScope) :
-        this(libraryService, scope, { System.nanoTime() / 1_000_000 })
 
     private val requests = SharedServerRequests<List<MediaLibrary>>(scope, now, { CACHE_MS })
 

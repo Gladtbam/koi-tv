@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -53,7 +54,7 @@ internal class SeriesEpisodes(
     /** 开始重看这部剧，返回播放第一集的请求；没读到第一集时为 null。 */
     suspend fun startRewatch(): PlaybackRequest? {
         val seriesId = page.series?.detail?.item?.id ?: return null
-        val first = (rewatches.start(seriesId) as? ServerResult.Success)?.value ?: return null
+        val first = rewatches.start(seriesId).orNull() ?: return null
         page.updateSeries { it.copy(rewatch = RewatchState(first)) }
         return PlaybackRequest(itemId = first.id)
     }
@@ -73,7 +74,7 @@ internal class SeriesEpisodes(
             return
         }
         val seasons = page.valueOrFail(session, parts.seasons) ?: return
-        val nextUp = (parts.nextUp as? ServerResult.Success)?.value
+        val nextUp = parts.nextUp.orNull()
         val selected = preferredSeasonId?.takeIf { id -> seasons.any { it.id == id } }
             ?: parts.rewatch?.next?.seasonId?.takeIf { id -> seasons.any { it.id == id } }
             ?: nextUp?.seasonId?.takeIf { id -> seasons.any { it.id == id } }
@@ -107,10 +108,10 @@ internal class SeriesEpisodes(
             page.expire(session)
             return
         }
-        val detail = (detailResult as? ServerResult.Success)?.value
-        val seasons = (seasonsResult as? ServerResult.Success)?.value
+        val detail = detailResult.orNull()
+        val seasons = seasonsResult.orNull()
         // 标记成没看过以后可能没有接下来该看的一集，这时主按钮播放第一集，由下面读单集列表时补上
-        val target = (nextUp as? ServerResult.Success)?.value
+        val target = nextUp.orNull()
         val nextUpFailed = nextUp is ServerResult.Failure
         val rewatch = parts.rewatch
         page.state.update { state ->
@@ -170,7 +171,7 @@ internal class SeriesEpisodes(
         missingJob?.cancel()
         missingJob = scope.launch {
             missingEpisodes = if (playbackSettings.settings.first().showMissingEpisodes) {
-                (libraryService.missingEpisodes(session, seriesId) as? ServerResult.Success)?.value ?: return@launch
+                libraryService.missingEpisodes(session, seriesId).orNull() ?: return@launch
             } else {
                 emptyList()
             }

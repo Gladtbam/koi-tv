@@ -62,7 +62,6 @@ class PlaybackPrefetchTest {
             override suspend fun roundTrips(file: RemoteFile, count: Int): List<Long> = error("没用到")
         },
         now = { clock },
-        log = {},
     )
 
     private fun prefetch(scope: CoroutineScope) =

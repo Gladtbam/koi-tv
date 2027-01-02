@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.mergedByPerson
+import io.github.gladtbam.koi.core.model.orNull
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -111,7 +112,7 @@ class AboutViewModel @Inject constructor(
     }
 
     private suspend fun people(session: Session, itemId: String): List<CastMember>? =
-        (library.itemDetail(session, itemId) as? ServerResult.Success)?.value?.people
+        library.itemDetail(session, itemId).orNull()?.people
 
     private companion object {
         /** 单集也算在内，收起来以前要多取一些。 */

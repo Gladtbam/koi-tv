@@ -86,7 +86,7 @@ internal class PinnedCertificates(
 
     /** 是不是在 [endpoint] 上确认过 [leaf]；不是就记下来，好让界面去问。 */
     private fun accept(endpoint: String, leaf: X509Certificate): Boolean {
-        val sha256 = MessageDigest.getInstance("SHA-256").digest(leaf.encoded).joinToString("") { "%02x".format(it) }
+        val sha256 = MessageDigest.getInstance("SHA-256").digest(leaf.encoded).toHexString()
         val pinned = pins.get(endpoint)
         if (pinned == sha256) return true
         val certificate = ServerCertificate(

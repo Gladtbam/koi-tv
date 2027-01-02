@@ -4,8 +4,8 @@ import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -51,8 +51,8 @@ internal class RelatedLoader(
                 }
             }
             val extras = async { libraryService.extras(session, item.id) }
-            val similarItems = (similar.await() as? ServerResult.Success)?.value
-            val extraItems = (extras.await() as? ServerResult.Success)?.value
+            val similarItems = similar.await().orNull()
+            val extraItems = extras.await().orNull()
             _items.update { current ->
                 current.copy(
                     extras = extraItems ?: current.extras,

@@ -67,7 +67,7 @@ class HomeLayoutViewModelTest {
     private fun viewModel(active: Session = xiaoming) = HomeLayoutViewModel(
         FakeSessionRepository(listOf(active, xiaohong), active = active),
         // 每次都重新读，不用缓存
-        MediaLibraries(service, CoroutineScope(Dispatchers.Unconfined)),
+        MediaLibraries(service, CoroutineScope(Dispatchers.Unconfined), { 0 }),
         homeLayouts,
     )
 

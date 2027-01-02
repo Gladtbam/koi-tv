@@ -6,6 +6,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.StoredJson
+import io.github.gladtbam.koi.core.data.copyAtMost
+import io.github.gladtbam.koi.core.data.openDownload
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.FontFileInfo
 import io.github.gladtbam.koi.core.model.PlaybackService
@@ -18,7 +20,6 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.openServerConnection
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -301,17 +302,11 @@ class FallbackFonts internal constructor(
                 it.connectTimeout = CONNECT_TIMEOUT_MS
                 it.readTimeout = READ_TIMEOUT_MS
             }.connection
-            try {
-                val code = connection.responseCode
-                if (code != HttpURLConnection.HTTP_OK) throw IOException("HTTP $code")
-                connection.inputStream.use { input ->
-                    target.outputStream().use { output ->
-                        val copied = ImportedFonts.copyAtMost(input, output, ImportedFonts.MAX_FONT_BYTES + 1)
-                        if (copied > ImportedFonts.MAX_FONT_BYTES) throw IOException("字体太大")
-                    }
+            connection.openDownload().use { input ->
+                target.outputStream().use { output ->
+                    val limit = ImportedFonts.MAX_FONT_BYTES
+                    if (input.copyAtMost(output, limit + 1) > limit) throw IOException("字体太大")
                 }
-            } finally {
-                connection.disconnect()
             }
         }
     }

@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
+import android.util.Log
 import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.ServerInfo
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -7,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 /** 换到了别的主机上、要问用户改不改用新地址的服务器，见 [ServerAddresses.moved]。 */
-internal class MovedServers(private val log: (String) -> Unit) {
+internal class MovedServers {
 
     private val _servers = MutableStateFlow(emptyMap<String, MovedAddress>())
     val servers: StateFlow<Map<String, MovedAddress>> = _servers
@@ -23,7 +24,7 @@ internal class MovedServers(private val log: (String) -> Unit) {
         }.takeUnless { found }
         // 没有回应的说不清换没换：上次看到换了的，网络断一下还是要问
         if (moved == null && !found && results.values.all { it == null || it == AddressCheck.NoAnswer }) return
-        if (moved != null && _servers.value[server.id] != moved) log("服务器转到了别的主机，要问用户改不改用新地址")
+        if (moved != null && _servers.value[server.id] != moved) Log.i("MovedServers", "服务器转到了别的主机，要问用户改不改用新地址")
         _servers.update { if (moved == null) it - server.id else it + (server.id to moved) }
     }
 }

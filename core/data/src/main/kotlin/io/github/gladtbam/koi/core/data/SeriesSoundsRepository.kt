@@ -143,8 +143,6 @@ internal class FileSeriesSoundsRepository(
         const val MAX_FRAMES = 100_000
 
         fun hash(text: String): String =
-            MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(16).joinToString("") {
-                "%02x".format(it)
-            }
+            MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).copyOf(16).toHexString()
     }
 }

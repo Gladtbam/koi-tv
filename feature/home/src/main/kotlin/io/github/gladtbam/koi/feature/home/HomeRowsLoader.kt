@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.errorOrNull
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -147,7 +148,7 @@ internal class HomeRowsLoader(
                 defaultKeys.none(layout::isRowShown) -> HomeContent.AllRowsHidden
                 rows.isNotEmpty() -> HomeContent.Rows(rows)
                 // 一行也没有：有读取失败的就显示错误、可以重试，不然就是真的没有内容
-                else -> (own + listOfNotNull(suggested)).firstNotNullOfOrNull { (it as? ServerResult.Failure)?.error }
+                else -> (own + listOfNotNull(suggested)).firstNotNullOfOrNull { it.errorOrNull }
                     ?.let { HomeContent.Error(it) }
                     ?: HomeContent.NothingToShow
             },

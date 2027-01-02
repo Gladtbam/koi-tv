@@ -201,9 +201,7 @@ class SettingsTransfer internal constructor(
     }
 
     private fun hash(accountKey: String): String =
-        MessageDigest.getInstance("SHA-256").digest(accountKey.encodeToByteArray()).joinToString("") {
-            "%02x".format(it)
-        }
+        MessageDigest.getInstance("SHA-256").digest(accountKey.encodeToByteArray()).toHexString()
 
     private companion object {
         const val APP = "koi"

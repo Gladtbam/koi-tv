@@ -25,8 +25,8 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
-import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -204,7 +204,7 @@ class DetailViewModel @AssistedInject constructor(
                     page.expire(session)
                     return
                 }
-                val detail = (result as? ServerResult.Success)?.value ?: return
+                val detail = result.orNull() ?: return
                 tracks.reselect(session, detail)
                 playbackPrefetch.itemShown(session, detail)
             }

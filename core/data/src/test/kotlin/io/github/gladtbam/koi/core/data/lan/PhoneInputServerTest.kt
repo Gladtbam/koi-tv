@@ -3,7 +3,6 @@ package io.github.gladtbam.koi.core.data.lan
 import io.github.gladtbam.koi.core.model.PhoneField
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -16,7 +15,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhoneInputServerTest {
 
-    private val server = PhoneInputServer(File("unused"))
+    private val server = PhoneInputServer()
 
     private fun request(raw: String): String {
         val out = ByteArrayOutputStream()

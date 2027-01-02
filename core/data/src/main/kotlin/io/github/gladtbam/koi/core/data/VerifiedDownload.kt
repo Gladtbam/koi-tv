@@ -67,7 +67,7 @@ internal suspend fun downloadVerified(
             }
         }
     }
-    val hex = digest.digest().joinToString("") { "%02x".format(it) }
+    val hex = digest.digest().toHexString()
     return if (received == expectedBytes && hex.equals(sha256, ignoreCase = true)) {
         DownloadCheck.OK
     } else {

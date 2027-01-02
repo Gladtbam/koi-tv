@@ -74,7 +74,6 @@ class FontPacks internal constructor(
     private val open: (url: String) -> InputStream,
     private val requests: MirroredRequests,
     private val allocatableBytes: (File) -> Long,
-    private val log: (String, Throwable?) -> Unit,
     private val file: (FontPack) -> PackFile = PackFile::of,
 ) {
 
@@ -89,9 +88,8 @@ class FontPacks internal constructor(
         scope,
         Dispatchers.IO,
         { url -> connections.toDownload(url).openDownload() },
-        MirroredRequests({ mirror.address.value }, { message, error -> Log.w(TAG, message, error) }),
+        MirroredRequests({ mirror.address.value }),
         ImportedFonts.allocatableBytes(context),
-        { message, error -> Log.w(TAG, message, error) },
     )
 
     private val _states = MutableStateFlow(FontPack.entries.associateWith(::stateOnDisk))
@@ -107,7 +105,7 @@ class FontPacks internal constructor(
             val result = try {
                 fetch(pack)
             } catch (e: IOException) {
-                log("下载字体包 ${file(pack).fileName} 失败", e)
+                Log.w(TAG, "下载字体包 ${file(pack).fileName} 失败", e)
                 FontPackState.Failed(FontPackError.NETWORK)
             }
             set(pack, result)
@@ -150,7 +148,7 @@ class FontPacks internal constructor(
                 DownloadCheck.OK -> Unit
                 DownloadCheck.WRITE_FAILED -> return FontPackState.Failed(FontPackError.STORAGE)
                 DownloadCheck.MISMATCH -> {
-                    log("字体包 ${spec.fileName} 和固定的版本对不上", null)
+                    Log.w(TAG, "字体包 ${spec.fileName} 和固定的版本对不上", null)
                     return FontPackState.Failed(FontPackError.CHECKSUM)
                 }
             }

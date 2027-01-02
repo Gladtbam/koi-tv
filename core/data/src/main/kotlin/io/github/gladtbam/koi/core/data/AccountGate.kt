@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.core.data
 
-import android.os.SystemClock
 import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
@@ -95,16 +94,12 @@ internal interface AccountStore {
 }
 
 @Singleton
-internal class DefaultAccountGate(
+internal class DefaultAccountGate @Inject internal constructor(
     private val sessions: SessionRepository,
     private val store: AccountStore,
-    private val scope: CoroutineScope,
-    private val elapsedMillis: () -> Long,
+    @ApplicationScope private val scope: CoroutineScope,
+    @Uptime private val elapsedMillis: () -> Long,
 ) : AccountGate {
-
-    @Inject
-    constructor(sessions: SessionRepository, store: AccountStore, @ApplicationScope scope: CoroutineScope) :
-        this(sessions, store, scope, SystemClock::elapsedRealtime)
 
     /**
      * 现在可以显示的账号；null 表示刚启动，还没决定要不要问。

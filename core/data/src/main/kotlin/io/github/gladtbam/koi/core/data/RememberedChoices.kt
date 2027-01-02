@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.VideoDecoding
+import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -40,21 +41,14 @@ sealed interface RememberedChoice {
 }
 
 /** 看看为一部剧记住了哪些选择，再一样一样清除。记的时候用 [PlaybackMemoryRepository]。 */
-interface RememberedChoices {
+class RememberedChoices @Inject internal constructor(private val dataStore: DataStore<PlaybackMemory>) {
 
     /** 为 [item] 所在的剧记住的选择，和 [item] 这个文件自己的字幕时间，按固定的顺序；没有时是空的。 */
-    fun of(session: Session, item: MediaItem): Flow<List<RememberedChoice>>
-
-    /** 清除 [choice] 这一样；为 null 时 [of] 列出来的全部清除。自动量的响度不是用户选的，不动。 */
-    suspend fun forget(session: Session, item: MediaItem, choice: RememberedChoice?)
-}
-
-internal class DataStoreRememberedChoices(private val dataStore: DataStore<PlaybackMemory>) : RememberedChoices {
-
-    override fun of(session: Session, item: MediaItem): Flow<List<RememberedChoice>> =
+    fun of(session: Session, item: MediaItem): Flow<List<RememberedChoice>> =
         dataStore.data.map { it.choices(session, item) }.distinctUntilChanged()
 
-    override suspend fun forget(session: Session, item: MediaItem, choice: RememberedChoice?) {
+    /** 清除 [choice] 这一样；为 null 时 [of] 列出来的全部清除。自动量的响度不是用户选的，不动。 */
+    suspend fun forget(session: Session, item: MediaItem, choice: RememberedChoice?) {
         dataStore.updateData { memory ->
             if (choice != null) return@updateData memory.without(choice, session, item)
             memory.choices(session, item).fold(memory) { left, one -> left.without(one, session, item) }

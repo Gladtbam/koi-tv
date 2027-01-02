@@ -15,8 +15,8 @@ import io.github.gladtbam.koi.core.model.FilmParts
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PlaybackRequest
-import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 
@@ -104,7 +104,7 @@ class ItemPreparer @Inject constructor(
         if (stage.filmParts?.contains(detail.item.id) == true) return request
         stage.filmParts = null
         if (detail.partCount <= 1) return request
-        val others = (library.additionalParts(session, detail.item.id) as? ServerResult.Success)?.value.orEmpty()
+        val others = library.additionalParts(session, detail.item.id).orNull().orEmpty()
         if (others.isEmpty()) return request
         val parts = FilmParts(detail, others)
         stage.filmParts = parts

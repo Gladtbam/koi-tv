@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -49,7 +50,7 @@ class ElsewhereViewModel @Inject constructor(
         var known = emptyMap<String, MediaItem>()
         while (true) {
             val result = remote.playingElsewhere(session)
-            val playing = (result as? ServerResult.Success)?.value.orEmpty().take(MAX_DEVICES)
+            val playing = result.orNull().orEmpty().take(MAX_DEVICES)
             val missing = playing.map { it.itemId }.distinct() - known.keys
             if (missing.isNotEmpty()) {
                 (library.itemsByIds(session, missing) as? ServerResult.Success)?.let { found ->

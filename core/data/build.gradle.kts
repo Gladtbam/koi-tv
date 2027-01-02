@@ -15,6 +15,8 @@ dependencies {
     api(projects.core.fonts)
 
     implementation(libs.androidx.datastore)
+    // 只用来读手机浏览器上传的文件；连服务器用 Connections
+    implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(projects.core.testing)

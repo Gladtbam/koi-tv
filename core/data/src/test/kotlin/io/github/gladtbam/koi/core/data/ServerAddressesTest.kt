@@ -94,7 +94,7 @@ class ServerAddressesTest {
     private fun TestScope.addresses(repository: SessionStores) =
         DefaultServerAddresses(repository, repository, network, certificates, {
             sent += it
-        }, { currentTime }, {}, localNetwork, headers)
+        }, { currentTime }, localNetwork, headers)
 
     private suspend fun SessionStores.current() = activeSession.first()?.server?.baseUrl
 

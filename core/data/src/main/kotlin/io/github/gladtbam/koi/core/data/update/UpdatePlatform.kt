@@ -10,7 +10,9 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
+import androidx.core.content.pm.PackageInfoCompat
 import io.github.gladtbam.koi.core.data.openDownload
+import io.github.gladtbam.koi.core.data.readUpTo
 import io.github.gladtbam.koi.core.data.toDownload
 import io.github.gladtbam.koi.core.model.Connections
 import java.io.File
@@ -79,7 +81,7 @@ internal class GitHubHttp(private val connections: Connections) : UpdateHttp {
             val code = connection.responseCode
             if (code == HttpURLConnection.HTTP_NOT_FOUND) return null
             if (code != HttpURLConnection.HTTP_OK) throw IOException("HTTP $code")
-            val bytes = connection.inputStream.use { it.readNBytesCompat(MAX_TEXT_BYTES + 1) }
+            val bytes = connection.inputStream.use { it.readUpTo(MAX_TEXT_BYTES + 1) }
             if (bytes.size > MAX_TEXT_BYTES) throw IOException("返回的内容过大")
             return bytes.decodeToString()
         } finally {
@@ -92,18 +94,6 @@ internal class GitHubHttp(private val connections: Connections) : UpdateHttp {
     private fun connect(url: String): HttpURLConnection = connections.toDownload(url).apply {
         setRequestProperty("Accept", "application/vnd.github+json")
         setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-    }
-
-    /** InputStream.readNBytes 要 Android 13，这里自己读。 */
-    private fun InputStream.readNBytesCompat(limit: Int): ByteArray {
-        val output = java.io.ByteArrayOutputStream()
-        val buffer = ByteArray(16 * 1024)
-        while (output.size() < limit) {
-            val read = read(buffer, 0, minOf(buffer.size, limit - output.size()))
-            if (read < 0) break
-            output.write(buffer, 0, read)
-        }
-        return output.toByteArray()
     }
 
     private companion object {
@@ -189,32 +179,19 @@ internal object ApkVerifier {
             signatureFlags
         }
 
+    // 换成用 PackageInfoFlags 的写法要 Android 13，结果一样
+    @Suppress("DEPRECATION")
     private fun PackageManager.archiveInfo(path: String): PackageInfo? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getPackageArchiveInfo(
-                path,
-                PackageManager.PackageInfoFlags.of((archiveFlags or PackageManager.GET_META_DATA).toLong()),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            getPackageArchiveInfo(path, archiveFlags or PackageManager.GET_META_DATA)
-        }
+        getPackageArchiveInfo(path, archiveFlags or PackageManager.GET_META_DATA)
 
+    @Suppress("DEPRECATION")
     private fun PackageManager.installedInfo(packageName: String): PackageInfo =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getPackageInfo(
-                packageName,
-                PackageManager.PackageInfoFlags.of((signatureFlags or PackageManager.GET_META_DATA).toLong()),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            getPackageInfo(packageName, signatureFlags or PackageManager.GET_META_DATA)
-        }
+        getPackageInfo(packageName, signatureFlags or PackageManager.GET_META_DATA)
 
     private fun PackageInfo.stamp(): ApkStamp {
         val metaData = applicationInfo?.metaData
         return ApkStamp(
-            versionCode = longVersion(),
+            versionCode = PackageInfoCompat.getLongVersionCode(this),
             versionName = versionName,
             edition = metaData?.getString(EDITION_KEY),
             commitTime = metaData?.getInt(COMMIT_TIME_KEY)?.takeIf { it > 0 }?.toLong(),
@@ -224,13 +201,6 @@ internal object ApkVerifier {
     // 键在 app 的清单里
     private const val EDITION_KEY = "io.github.gladtbam.koi.EDITION"
     private const val COMMIT_TIME_KEY = "io.github.gladtbam.koi.COMMIT_TIME"
-
-    private fun PackageInfo.longVersion(): Long = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        longVersionCode
-    } else {
-        @Suppress("DEPRECATION")
-        versionCode.toLong()
-    }
 
     /** 现在给安装包签名的证书。 */
     private fun PackageInfo.currentSigners(): Set<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -251,7 +221,7 @@ internal object ApkVerifier {
     }
 
     private fun Array<Signature>?.digests(): Set<String> = orEmpty().mapTo(HashSet()) { signature ->
-        MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).toHexString()
     }
 }
 

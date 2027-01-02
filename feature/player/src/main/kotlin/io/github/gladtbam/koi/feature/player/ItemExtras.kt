@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import io.github.gladtbam.koi.core.model.orNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -49,7 +50,7 @@ internal class ItemExtras(
         use(version.trickplay.orEmpty())
         if (version.trickplay == null) {
             thumbnailsJob = scope.launch {
-                use((playbackService.trickplay(session, itemId) as? ServerResult.Success)?.value.orEmpty())
+                use(playbackService.trickplay(session, itemId).orNull().orEmpty())
                 stage.update { if (it.item.id == itemId) it.copy(trickplay = trickplay) else it }
             }
         }
@@ -68,7 +69,7 @@ internal class ItemExtras(
         segmentsJob?.cancel()
         segmentsJob = scope.launch {
             val server = detail.segments
-                ?: (playbackService.mediaSegments(session, detail.item.id) as? ServerResult.Success)?.value.orEmpty()
+                ?: playbackService.mediaSegments(session, detail.item.id).orNull().orEmpty()
             if (server.isEmpty()) return@launch
             val marked = SkipSegments.resolve(server, detail.chapters, detail.item.runTimeMillis)
             // 服务器只标了片头时，听出来的片尾留着
@@ -83,7 +84,7 @@ internal class ItemExtras(
         val seasonId = item.seasonId
         if (item.type != MediaType.EPISODE || seriesId == null || seasonId == null) return
         seasonJob = scope.launch {
-            val episodes = (library.episodes(session, seriesId, seasonId) as? ServerResult.Success)?.value
+            val episodes = library.episodes(session, seriesId, seasonId).orNull()
             stage.update {
                 if (it.item.id != item.id) return@update it
                 it.copy(seasonEpisodes = episodes ?: it.seasonEpisodes, seasonKnown = true)

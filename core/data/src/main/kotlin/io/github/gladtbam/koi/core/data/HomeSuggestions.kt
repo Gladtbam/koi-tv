@@ -15,15 +15,11 @@ import kotlinx.coroutines.CoroutineScope
  * 不是用户自己引起的刷新（见 [RefreshCause.SERVER_CHANGE]）过了时间也不换，他可能正看着这一行。
  */
 @Singleton
-class HomeSuggestions internal constructor(
+class HomeSuggestions @Inject constructor(
     private val libraryService: MediaLibraryService,
-    scope: CoroutineScope,
-    now: () -> Long,
+    @ApplicationScope scope: CoroutineScope,
+    @Uptime now: () -> Long,
 ) {
-
-    @Inject
-    constructor(libraryService: MediaLibraryService, @ApplicationScope scope: CoroutineScope) :
-        this(libraryService, scope, { System.nanoTime() / 1_000_000 })
 
     private val requests = SharedServerRequests<List<MediaItem>>(scope, now, { CACHE_MS })
 

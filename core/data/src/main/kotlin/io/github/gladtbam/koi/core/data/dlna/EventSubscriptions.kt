@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data.dlna
 
+import io.github.gladtbam.koi.core.data.lan.closeQuietly
 import java.io.Closeable
 import java.io.IOException
 import java.net.InetAddress
@@ -239,13 +240,6 @@ internal class HttpEventSender(private val deadlineMillis: Long = 5_000) :
         closed = true
         watchdog.shutdownNow()
         sockets.forEach(::closeQuietly)
-    }
-
-    private fun closeQuietly(socket: Socket) {
-        try {
-            socket.close()
-        } catch (_: IOException) {
-        }
     }
 
     internal companion object {

@@ -19,7 +19,7 @@ class DataStoreSearchHistoryRepositoryTest {
 
     private fun TestScope.repository() = DataStoreSearchHistoryRepository(
         DataStoreFactory.create(
-            serializer = StoredSearchHistorySerializer,
+            serializer = SearchHistorySerializer,
             scope = backgroundScope,
             produceFile = { file() },
         ),

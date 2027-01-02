@@ -1,18 +1,13 @@
 package io.github.gladtbam.koi.core.testing
 
+import io.github.gladtbam.koi.core.data.AccountLists
 import io.github.gladtbam.koi.core.data.AlignedSubtitle
 import io.github.gladtbam.koi.core.data.DeviceNameSetting
-import io.github.gladtbam.koi.core.data.DroppedSeries
-import io.github.gladtbam.koi.core.data.DroppedSeriesRepository
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
-import io.github.gladtbam.koi.core.data.LibraryVisit
-import io.github.gladtbam.koi.core.data.LibraryVisitRepository
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
-import io.github.gladtbam.koi.core.data.Rewatch
-import io.github.gladtbam.koi.core.data.RewatchRepository
 import io.github.gladtbam.koi.core.data.ServerPlaybackSettings
 import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.TrackPreference
@@ -27,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 
 /** 存在内存里的播放设置。 */
 class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSettings()) : PlaybackSettingsRepository {
@@ -118,15 +114,15 @@ class FakeHomeLayoutRepository : HomeLayoutRepository {
     }
 }
 
-/** 存在内存里的“在重看哪些剧”，按账号。 */
-class FakeRewatchRepository : RewatchRepository {
-    val accounts = MutableStateFlow<Map<String, List<Rewatch>>>(emptyMap())
+/** 存在内存里的列表，按账号。 */
+class FakeAccountLists<T> : AccountLists<T> {
+    val accounts = MutableStateFlow<Map<String, List<T>>>(emptyMap())
 
-    override fun rewatches(accountKey: String): Flow<List<Rewatch>> =
+    override fun of(accountKey: String): Flow<List<T>> =
         accounts.map { it[accountKey].orEmpty() }.distinctUntilChanged()
 
-    override suspend fun update(accountKey: String, transform: (List<Rewatch>) -> List<Rewatch>) =
-        accounts.update { it + (accountKey to transform(it[accountKey].orEmpty())) }
+    override suspend fun update(accountKey: String, transform: (List<T>) -> List<T>): List<T> = accounts
+        .updateAndGet { it + (accountKey to transform(it[accountKey].orEmpty())) }.getValue(accountKey)
 
     override suspend fun clear(accountKey: String) = accounts.update { it - accountKey }
 }
@@ -138,33 +134,6 @@ class FakeStoppedReports : StoppedReports by unused() {
     override suspend fun forget(session: Session, itemId: String) {
         forgotten += itemId
     }
-}
-
-/** 存在内存里的“最近几次打开”，按账号。 */
-class FakeLibraryVisitRepository : LibraryVisitRepository {
-    val accounts = mutableMapOf<String, List<LibraryVisit>>()
-
-    override suspend fun update(
-        accountKey: String,
-        transform: (List<LibraryVisit>) -> List<LibraryVisit>,
-    ): List<LibraryVisit> = transform(accounts[accountKey].orEmpty()).also { accounts[accountKey] = it }
-
-    override suspend fun clear(accountKey: String) {
-        accounts -= accountKey
-    }
-}
-
-/** 存在内存里的“不再追哪些剧”，按账号。 */
-class FakeDroppedSeriesRepository : DroppedSeriesRepository {
-    val accounts = MutableStateFlow<Map<String, List<DroppedSeries>>>(emptyMap())
-
-    override fun series(accountKey: String): Flow<List<DroppedSeries>> =
-        accounts.map { it[accountKey].orEmpty() }.distinctUntilChanged()
-
-    override suspend fun update(accountKey: String, transform: (List<DroppedSeries>) -> List<DroppedSeries>) =
-        accounts.update { it + (accountKey to transform(it[accountKey].orEmpty())) }
-
-    override suspend fun clear(accountKey: String) = accounts.update { it - accountKey }
 }
 
 /** 存在内存里的电视名字，系统里叫“电视”。 */

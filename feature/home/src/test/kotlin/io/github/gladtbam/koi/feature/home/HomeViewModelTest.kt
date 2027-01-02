@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.home
 
 import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.data.DroppedSeries
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.HomeRowView
@@ -25,11 +26,9 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import io.github.gladtbam.koi.core.model.WatchedItem
-import io.github.gladtbam.koi.core.testing.FakeDroppedSeriesRepository
+import io.github.gladtbam.koi.core.testing.FakeAccountLists
 import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
-import io.github.gladtbam.koi.core.testing.FakeLibraryVisitRepository
 import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
-import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.showing
@@ -61,28 +60,38 @@ class HomeViewModelTest {
 
     private val playbackEvents = PlaybackEvents()
 
-    private val mediaLibraries = MediaLibraries(service, CoroutineScope(Dispatchers.Unconfined))
+    private val mediaLibraries = MediaLibraries(service, CoroutineScope(Dispatchers.Unconfined), { 0 })
 
     private val homeLayouts = FakeHomeLayoutRepository()
 
-    private val rewatchStore = FakeRewatchRepository()
+    private val rewatchStore = FakeAccountLists<Rewatch>()
     private val rewatches =
-        Rewatches(rewatchStore, sessions, service, playbackEvents, CoroutineScope(Dispatchers.Unconfined))
+        Rewatches(
+            rewatchStore,
+            sessions,
+            service,
+            playbackEvents,
+            CoroutineScope(Dispatchers.Unconfined),
+            System::currentTimeMillis,
+        )
 
     private val nextUp =
         NextUp(
-            FakeDroppedSeriesRepository(),
+            FakeAccountLists<DroppedSeries>(),
             rewatches,
             sessions,
             playbackEvents,
             CoroutineScope(Dispatchers.Unconfined),
         )
 
-    private val visits = FakeLibraryVisitRepository()
+    private val visits = FakeAccountLists<LibraryVisit>()
 
     private fun viewModel() = HomeViewModel(
         sessions, service, { signedOut += it }, playbackEvents, mediaLibraries, homeLayouts,
-        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)), nextUp, NewItems(service, visits),
+        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined), {
+            0
+        }),
+        nextUp, NewItems(service, visits, System::currentTimeMillis),
         FakeLocalNetworkAccess(),
     ).also { showing(it.uiState) }
 
@@ -117,7 +126,7 @@ class HomeViewModelTest {
     @Test
     fun `上次打开以后入库的标出来，这次没读到时原来标着的不变`() = runTest {
         val hourAgo = Instant.now().minusSeconds(3600)
-        visits.accounts[testSession.key] = listOf(LibraryVisit(hourAgo.toEpochMilli(), hourAgo.toEpochMilli()))
+        visits.update(testSession.key) { listOf(LibraryVisit(hourAgo.toEpochMilli(), hourAgo.toEpochMilli())) }
         service.latest[shows.id] = ServerResult.Success(listOf(item("s1", MediaType.SERIES)))
         service.added = ServerResult.Success(
             listOf(AddedItem(item("e1", MediaType.EPISODE).copy(seriesId = "s1"), Instant.now())),

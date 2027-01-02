@@ -285,7 +285,7 @@ class StoppedReportsTest {
             override suspend fun confirm(server: ServerInfo) = confirmed.value
             override suspend fun answers(server: ServerInfo) = serverAnswers
         }
-        return DefaultStoppedReports(store, repository, ready, addresses, service, events, { STOPPED_AT }, {})
+        return DefaultStoppedReports(store, repository, ready, addresses, service, events, { STOPPED_AT })
     }
 
     private fun TestScope.started(): DefaultStoppedReports {

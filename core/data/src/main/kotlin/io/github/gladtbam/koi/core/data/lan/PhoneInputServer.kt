@@ -1,9 +1,6 @@
 package io.github.gladtbam.koi.core.data.lan
 
-import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.model.PhoneField
-import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
@@ -18,10 +15,7 @@ import kotlinx.coroutines.flow.asSharedFlow
  * 只在电视上打开了“用手机输入”的面板时开着，收到一份就由电视关掉。收到的内容只填进输入框，用户在电视上保存后才生效：
  * 同一个局域网里的别人也能打开这个网页。内容里可能有密码，不写日志。
  */
-class PhoneInputServer(tempDir: File) : LanServer("Koi:PhoneInput", tempDir) {
-
-    @Inject
-    constructor(@ApplicationContext context: Context) : this(File(context.cacheDir, "phone-input"))
+class PhoneInputServer @Inject constructor() : LanServer("Koi:PhoneInput") {
 
     /** 要填的输入框，和电视上现在的内容。网页上按这个顺序排。 */
     @Volatile

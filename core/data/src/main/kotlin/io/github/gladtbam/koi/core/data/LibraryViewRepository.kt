@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseSort
 import kotlinx.coroutines.flow.first
@@ -58,12 +57,11 @@ internal data class StoredLibraryViews(
     }
 }
 
-internal object StoredLibraryViewsSerializer :
-    Serializer<StoredLibraryViews> by StoredJsonSerializer(
-        StoredLibraryViews.serializer(),
-        StoredLibraryViews(),
-        "媒体库的排序和筛选",
-    )
+internal val StoredLibraryViewsSerializer = StoredJsonSerializer(
+    StoredLibraryViews.serializer(),
+    StoredLibraryViews(),
+    "媒体库的排序和筛选",
+)
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件。 */
 internal class DataStoreLibraryViewRepository(private val dataStore: DataStore<StoredLibraryViews>) :

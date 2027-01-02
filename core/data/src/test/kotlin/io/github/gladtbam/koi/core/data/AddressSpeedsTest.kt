@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStoreFactory
 import io.github.gladtbam.koi.core.model.AddressCheck
+import io.github.gladtbam.koi.core.model.Connections
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
@@ -67,14 +68,14 @@ class AddressSpeedsTest {
             FakeCertificates(),
             {},
             { scope.currentTime },
-            {},
             FakeLocalNetworkAccess(),
+            ServerRouteTable(Connections.System),
         )
 
         /** 和 [ReadySession] 一样，只在换了连接时变。 */
         private val ready =
             repository.activeSession.distinctUntilChangedBy { it?.run { Triple(key, accessToken, server.baseUrl) } }
-        val speeds = DefaultAddressSpeeds(
+        val speeds = AddressSpeeds(
             repository,
             repository,
             addresses,

@@ -2,12 +2,12 @@ package io.github.gladtbam.koi.core.data
 
 import android.util.Log
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.errorOrNull
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -69,7 +69,6 @@ internal class DefaultStoppedReports(
     private val playbackService: PlaybackService,
     private val playbackEvents: PlaybackEvents,
     private val nowMillis: () -> Long = System::currentTimeMillis,
-    private val log: (String) -> Unit = { Log.i(TAG, it) },
 ) : StoppedReports {
     /** 正在报告的，不用补。 */
     private val reporting = MutableStateFlow(emptySet<StoredStop>())
@@ -171,10 +170,10 @@ internal class DefaultStoppedReports(
         val result = when (val last = playbackService.lastPlayed(session, stop.itemId)) {
             is ServerResult.Failure -> last
             is ServerResult.Success -> if (last.value.isNewerThan(stop)) {
-                log("服务器上有更新的观看进度，不补报")
+                Log.i(TAG, "服务器上有更新的观看进度，不补报")
                 ServerResult.Success(Unit)
             } else {
-                log("补报断网时没报成的观看进度")
+                Log.i(TAG, "补报断网时没报成的观看进度")
                 playbackService.reportStopped(session, stop.toReport()).also {
                     // 先通知再删：删掉最后一条后，补报的循环就停了，后面的代码不一定会执行
                     if (it is ServerResult.Success) playbackEvents.onUserDataChanged(stop.itemId)
@@ -192,7 +191,7 @@ internal class DefaultStoppedReports(
      * 所以先确认是服务器自己说的，不是的话当作连不上。
      */
     private suspend fun settle(session: Session, stop: StoredStop, result: ServerResult<*>): ServerError? {
-        val error = (result as? ServerResult.Failure)?.error
+        val error = result.errorOrNull
         if (error in HOPELESS && !addresses.answers(session.server)) return ServerError.UNREACHABLE
         if (error == null || error in HOPELESS) drop { it == stop }
         return error
@@ -208,7 +207,7 @@ internal class DefaultStoppedReports(
         try {
             store.updateData { transform(it) }
         } catch (e: IOException) {
-            log("存不下没报成的观看进度：${e.message}")
+            Log.i(TAG, "存不下没报成的观看进度：${e.message}")
         }
     }
 
@@ -269,5 +268,4 @@ internal data class StoredStops(val stops: List<StoredStop> = emptyList()) {
     }
 }
 
-internal object StoredStopsSerializer :
-    Serializer<StoredStops> by StoredJsonSerializer(StoredStops.serializer(), StoredStops(), "没报成的观看进度")
+internal val StoredStopsSerializer = StoredJsonSerializer(StoredStops.serializer(), StoredStops(), "没报成的观看进度")

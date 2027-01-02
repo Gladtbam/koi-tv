@@ -2,7 +2,6 @@ package io.github.gladtbam.koi.core.data.sync
 
 import android.util.Log
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.StoredJsonSerializer
 import io.github.gladtbam.koi.core.model.ClientSettings
@@ -10,6 +9,7 @@ import io.github.gladtbam.koi.core.model.ClientSettingsService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.getOrElse
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -122,7 +122,7 @@ internal data class StoredSync(
         if (loaded == accountKey) StoredSync(accounts - accountKey) else copy(accounts = accounts - accountKey)
 }
 
-internal object StoredSyncSerializer : Serializer<StoredSync> by StoredJsonSerializer(
+internal val StoredSyncSerializer = StoredJsonSerializer(
     StoredSync.serializer(),
     StoredSync(),
     "同步进度",
@@ -235,10 +235,7 @@ internal class DefaultSettingsSync(
 
     /** 读一次服务器，合并，该换的换、该写的写。 */
     private suspend fun round(session: Session): Round = talking.withLock {
-        val read = when (val result = service.read(session)) {
-            is ServerResult.Success -> result.value
-            is ServerResult.Failure -> return@withLock Round.Failed(result.error)
-        }
+        val read = service.read(session).getOrElse { return@withLock Round.Failed(it.error) }
         val server = ServerSettings(read.values)
         val apply = !isPlaying.first()
         val plan = changeLocally {
@@ -321,10 +318,7 @@ internal class DefaultSettingsSync(
     private suspend fun removeFromServer(session: Session): ServerError? {
         // 删完再读一次：真的没有了才算清除了
         repeat(2) { attempt ->
-            val read = when (val result = service.read(session)) {
-                is ServerResult.Success -> result.value
-                is ServerResult.Failure -> return result.error
-            }
+            val read = service.read(session).getOrElse { return it.error }
             val keys = read.values.keys.filter { it.startsWith(ServerSettings.PREFIX) }
             if (keys.isEmpty()) return null
             if (attempt > 0) return ServerError.UNKNOWN

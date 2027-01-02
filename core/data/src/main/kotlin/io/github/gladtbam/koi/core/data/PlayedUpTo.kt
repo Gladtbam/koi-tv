@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.getOrElse
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -39,14 +40,8 @@ internal suspend fun MediaLibraryService.markPlayedUpTo(
     val seriesId = episode.seriesId
     val seasonId = episode.seasonId
     if (seriesId == null || seasonId == null) return ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
-    val seasons = when (val result = seasons(session, seriesId)) {
-        is ServerResult.Success -> result.value
-        is ServerResult.Failure -> return result
-    }
-    val episodes = when (val result = episodes(session, seriesId, seasonId)) {
-        is ServerResult.Success -> result.value
-        is ServerResult.Failure -> return result
-    }
+    val seasons = seasons(session, seriesId).getOrElse { return it }
+    val episodes = episodes(session, seriesId, seasonId).getOrElse { return it }
     val index = episodes.indexOfFirst { it.id == episode.id }
     if (index < 0) return ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
 

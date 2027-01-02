@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import io.github.gladtbam.koi.player.engine.PreloadedVideo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -91,7 +92,7 @@ internal class UpNext(
                     settings.settings.first().autoPlayCollection -> nextMovie(session, currentId)
                     else -> return@launch
                 }
-                item = (result as? ServerResult.Success)?.value
+                item = result.orNull()
                     ?.let { NextItem(it, if (seriesId != null) NextKind.EPISODE else NextKind.MOVIE) }
                 failed = result is ServerResult.Failure
             }
@@ -177,7 +178,7 @@ internal class NextItemPreparer(
         job = scope.launch {
             do delay(CHECK_INTERVAL_MS) while (!isTime())
             val next = upNext.await() ?: return@launch
-            val detail = (library.itemDetail(session, next.id) as? ServerResult.Success)?.value ?: return@launch
+            val detail = library.itemDetail(session, next.id).orNull() ?: return@launch
             val atMillis = now()
             prepared = PreparedItem(session, detail, video = null, atMillis)
             preloadVideo(session, detail)?.let { prepared = PreparedItem(session, detail, it, atMillis) }

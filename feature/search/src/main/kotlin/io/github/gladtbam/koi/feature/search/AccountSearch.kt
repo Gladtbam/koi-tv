@@ -5,8 +5,10 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
-import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.errorOrNull
+import io.github.gladtbam.koi.core.model.map
+import io.github.gladtbam.koi.core.model.orNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -27,7 +29,7 @@ internal class AccountSearch(
     private val libraryId: String? = null,
 ) {
     private val names = AccountTable(scope) { session ->
-        libraryService.searchNames(session, libraryId).mapSuccess { indexBuilder.build(it) }
+        libraryService.searchNames(session, libraryId).map { indexBuilder.build(it) }
     }
 
     /**
@@ -36,7 +38,7 @@ internal class AccountSearch(
      * 只搜当前账号：每台服务器都要多一个请求，而同一位演员哪台上都有，多半只是重复。
      */
     suspend fun people(session: Session, query: String): List<Person> =
-        (libraryService.searchPeople(session, query, LIMIT) as? ServerResult.Success)?.value.orEmpty()
+        libraryService.searchPeople(session, query, LIMIT).orNull().orEmpty()
             .distinctBy { it.id }
 
     /** 一个账号的搜索结果。[failure] 是第一个出错的分类的错误，令牌失效时一定是 [ServerError.SESSION_EXPIRED]。 */
@@ -49,13 +51,13 @@ internal class AccountSearch(
             .map { (category, call) -> category to call.await() }
         val byPinyin = pinyin?.await().orEmpty()
         val rows = fromServer.mapNotNull { (category, result) ->
-            (byPinyin[category].orEmpty() + (result as? ServerResult.Success)?.value.orEmpty())
+            (byPinyin[category].orEmpty() + result.orNull().orEmpty())
                 .distinctBy { it.id }
                 .take(LIMIT)
                 .takeIf { it.isNotEmpty() }
                 ?.let { SearchRow(category, it) }
         }
-        val errors = fromServer.mapNotNull { (_, result) -> (result as? ServerResult.Failure)?.error }
+        val errors = fromServer.mapNotNull { (_, result) -> result.errorOrNull }
         Found(rows, errors.firstOrNull { it == ServerError.SESSION_EXPIRED } ?: errors.firstOrNull())
     }
 
@@ -64,7 +66,7 @@ internal class AccountSearch(
         val index = names.of(session) ?: return emptyMap()
         val ids = PinyinSearch.match(index, query, LIMIT)
         if (ids.isEmpty()) return emptyMap()
-        val items = (libraryService.itemsByIds(session, ids.values.flatten()) as? ServerResult.Success)?.value
+        val items = libraryService.itemsByIds(session, ids.values.flatten()).orNull()
             ?: return emptyMap()
         val byId = items.associateBy { it.id }
         return ids.mapValues { (_, categoryIds) -> categoryIds.mapNotNull(byId::get) }

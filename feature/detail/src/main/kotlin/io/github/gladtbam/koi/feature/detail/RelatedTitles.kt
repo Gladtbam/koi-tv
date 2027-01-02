@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import javax.inject.Inject
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -28,7 +29,7 @@ class RelatedTitles @Inject constructor(
      * 小的在前：系列合集比“全部电影”这种大合集更像是要接着看的。
      */
     suspend fun collections(session: Session, itemId: String): List<CollectionRow>? {
-        val containing = (collectionIndex.collectionsContaining(session, itemId) as? ServerResult.Success)?.value
+        val containing = collectionIndex.collectionsContaining(session, itemId).orNull()
             ?: return null
         return coroutineScope {
             // 只有它自己的合集不占位子：有的刮削工具给每一部都建一个
@@ -36,7 +37,7 @@ class RelatedTitles @Inject constructor(
             withOthers.sortedBy { it.itemIds.size }.take(MAX_COLLECTION_ROWS).map { contents ->
                 async {
                     val others = around(itemId, contents.itemIds)
-                    (libraryService.itemsByIds(session, others) as? ServerResult.Success)?.value
+                    libraryService.itemsByIds(session, others).orNull()
                         ?.filter { it.type in OPENABLE_TYPES }
                         ?.takeIf { it.isNotEmpty() }
                         ?.let { CollectionRow(contents.collection, it) }

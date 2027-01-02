@@ -28,7 +28,7 @@ class RememberedChoicesTest {
             transform(data.value).also { data.value = it }
     }
     private val memory = DataStorePlaybackMemoryRepository(store)
-    private val remembered = DataStoreRememberedChoices(store)
+    private val remembered = RememberedChoices(store)
 
     private val series = MediaItem(id = "series", type = MediaType.SERIES, name = "剧")
     private val episode = MediaItem(id = "e1", type = MediaType.EPISODE, name = "第一集", seriesId = "series")

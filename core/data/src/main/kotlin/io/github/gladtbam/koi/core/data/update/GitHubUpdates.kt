@@ -52,7 +52,6 @@ class GitHubUpdates internal constructor(
     /** 打开系统的安装界面；打不开时抛 [IOException]。 */
     private val install: (File) -> Unit,
     private val now: () -> Long,
-    private val log: (String, Throwable?) -> Unit,
 ) : AppUpdates {
 
     @Inject
@@ -68,13 +67,12 @@ class GitHubUpdates internal constructor(
         scope,
         Dispatchers.IO,
         GitHubHttp(connections),
-        MirroredRequests({ mirror.address.value }, { message, error -> Log.w(TAG, message, error) }),
+        MirroredRequests({ mirror.address.value }),
         File(context.cacheDir, "updates"),
         ImportedFonts.allocatableBytes(context),
         { file, update -> ApkVerifier.verify(context, file, update.versionName) },
         { ApkInstaller.install(context, it) },
         System::currentTimeMillis,
-        { message, error -> Log.w(TAG, message, error) },
     )
 
     override val available: Boolean get() = target.apiBase != null
@@ -165,7 +163,7 @@ class GitHubUpdates internal constructor(
                 val result = try {
                     fetchAndInstall(update, temp, job)
                 } catch (e: IOException) {
-                    log("下载更新 ${update.apk.name} 失败", e)
+                    Log.w(TAG, "下载更新 ${update.apk.name} 失败", e)
                     UpdateDownload.Failed(UpdateError.NETWORK)
                 }
                 ifCurrent(job) { _download.value = result }
@@ -224,11 +222,11 @@ class GitHubUpdates internal constructor(
                 val status = try {
                     find(test)
                 } catch (e: IOException) {
-                    log("检查更新失败", e)
+                    Log.w(TAG, "检查更新失败", e)
                     UpdateStatus.Failed(UpdateError.NETWORK)
                 } catch (e: IllegalArgumentException) {
                     // 返回的内容认不出（包括 JSON 解析失败）
-                    log("检查更新失败：返回的内容认不出", e)
+                    Log.w(TAG, "检查更新失败：返回的内容认不出", e)
                     UpdateStatus.Failed(UpdateError.NETWORK)
                 }
                 currentCoroutineContext().ensureActive()
@@ -346,7 +344,7 @@ class GitHubUpdates internal constructor(
                 DownloadCheck.OK -> Unit
                 DownloadCheck.WRITE_FAILED -> return UpdateDownload.Failed(UpdateError.NO_SPACE)
                 DownloadCheck.MISMATCH -> {
-                    log("更新 ${apk.name} 和发布的 SHA-256 对不上", null)
+                    Log.w(TAG, "更新 ${apk.name} 和发布的 SHA-256 对不上", null)
                     return UpdateDownload.Failed(UpdateError.CHECKSUM)
                 }
             }
@@ -377,11 +375,11 @@ class GitHubUpdates internal constructor(
         install(apkFile)
         UpdateDownload.Installing
     } catch (e: IOException) {
-        log("打不开系统的安装界面", e)
+        Log.w(TAG, "打不开系统的安装界面", e)
         UpdateDownload.Failed(UpdateError.INSTALL)
     } catch (e: RuntimeException) {
         // 厂商改过的系统可能不让打开；不接住的话会一直停在“正在核对”
-        log("打不开系统的安装界面", e)
+        Log.w(TAG, "打不开系统的安装界面", e)
         UpdateDownload.Failed(UpdateError.INSTALL)
     }
 

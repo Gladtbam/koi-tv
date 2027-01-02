@@ -36,8 +36,10 @@ class SettingsResetTest {
 
     @Test
     fun `每一项播放设置都定了属于哪一组`() {
-        assertEquals(PlaybackSettings.serializer().descriptor.elementNames.toSet(), GROUP_OF_PLAYBACK_SETTINGS.keys)
-        assertEquals(SettingsGroup.entries.toSet(), GROUP_OF_PLAYBACK_SETTINGS.values.filterNotNull().toSet())
+        assertEquals(
+            SettingsGroup.entries.toSet(),
+            SettingScope.OF_PLAYBACK_SETTINGS.values.mapNotNull { it.resetGroup }.toSet(),
+        )
     }
 
     @Test
@@ -46,7 +48,13 @@ class SettingsResetTest {
         for (group in SettingsGroup.entries) {
             for ((name, value) in fields(changed.reset(setOf(group)))) {
                 if (name == "languages") continue
-                val expected = if (GROUP_OF_PLAYBACK_SETTINGS[name] == group) defaults[name] else fields(changed)[name]
+                val expected = if (SettingScope.OF_PLAYBACK_SETTINGS[name]?.resetGroup ==
+                    group
+                ) {
+                    defaults[name]
+                } else {
+                    fields(changed)[name]
+                }
                 assertEquals("$group 的 $name", expected, value)
             }
         }

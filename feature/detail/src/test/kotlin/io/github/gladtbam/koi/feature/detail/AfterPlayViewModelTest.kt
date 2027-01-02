@@ -23,7 +23,7 @@ class AfterPlayViewModelTest {
 
     private val service = FakeMediaLibraryService()
     private val playbackEvents = PlaybackEvents()
-    private val index = CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined))
+    private val index = CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined), { 0 })
 
     private fun viewModel() =
         AfterPlayViewModel("a", FakeSessionRepository(), service, RelatedTitles(service, index), playbackEvents)

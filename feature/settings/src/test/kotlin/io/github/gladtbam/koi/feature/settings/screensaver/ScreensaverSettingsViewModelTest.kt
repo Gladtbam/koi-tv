@@ -41,7 +41,7 @@ class ScreensaverSettingsViewModelTest {
 
     private fun viewModel() = ScreensaverSettingsViewModel(
         FakeSessionRepository(xiaoming),
-        MediaLibraries(service, CoroutineScope(Dispatchers.Unconfined)),
+        MediaLibraries(service, CoroutineScope(Dispatchers.Unconfined), { 0 }),
         layouts,
         settings,
     )

@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data.dlna
 import android.util.Log
 import io.github.gladtbam.koi.core.data.lan.LanServer
 import io.github.gladtbam.koi.core.data.lan.acceptUntilClosed
+import io.github.gladtbam.koi.core.data.lan.closeQuietly
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.IOException
@@ -76,13 +77,6 @@ internal class DlnaHttpServer(
                 } catch (_: IOException) {
                 }
             }
-        }
-    }
-
-    private fun closeQuietly(closeable: AutoCloseable) {
-        try {
-            closeable.close()
-        } catch (_: IOException) {
         }
     }
 

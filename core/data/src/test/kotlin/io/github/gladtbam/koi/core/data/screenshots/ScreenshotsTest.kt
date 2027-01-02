@@ -106,7 +106,7 @@ class ScreenshotsTest {
 
     // ---- 网页 ----
 
-    private val server by lazy { ScreenshotServer(screenshots, File(folder.root, "server")) }
+    private val server by lazy { ScreenshotServer(screenshots) }
 
     private fun get(path: String): String {
         val out = ByteArrayOutputStream()

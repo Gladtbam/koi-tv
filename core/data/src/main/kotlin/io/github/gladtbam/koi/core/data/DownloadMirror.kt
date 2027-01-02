@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -48,15 +49,10 @@ class DownloadMirror @Inject constructor(
     suspend fun works(address: String): Boolean = withContext(Dispatchers.IO) {
         try {
             connections.toDownload("$address/$PROBE_URL").openDownload().use { input ->
-                val start = ByteArray(PROBE_SHA256_CHARS)
-                var read = 0
-                while (read < start.size) {
-                    val count = input.read(start, read, start.size - read)
-                    if (count < 0) break
-                    read += count
-                }
+                val start = input.readUpTo(PROBE_SHA256_CHARS)
                 // 有的镜像出错时照样返回 200 和一个网页
-                read == start.size && start.all { it.toInt().toChar() in '0'..'9' || it.toInt().toChar() in 'a'..'f' }
+                start.size == PROBE_SHA256_CHARS &&
+                    start.all { it.toInt().toChar() in '0'..'9' || it.toInt().toChar() in 'a'..'f' }
             }
         } catch (e: IOException) {
             Log.w(TAG, "镜像连不上", e)
@@ -103,8 +99,7 @@ private val MIRROR_ADDRESS =
  */
 internal class MirroredRequests(
     private val mirror: () -> String?,
-    private val log: (String, Throwable?) -> Unit,
-    private val elapsedMillis: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val elapsedMillis: () -> Long = SystemClock::elapsedRealtime,
 ) {
     private val blockedHosts: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -120,7 +115,7 @@ internal class MirroredRequests(
         try {
             return if (mirrorFirst) request(mirrored, true) else request(url, false)
         } catch (e: IOException) {
-            log(if (mirrorFirst) "经过镜像失败，直接连 $host" else "直接连不上 $host，经过镜像", e)
+            Log.w("MirroredRequests", if (mirrorFirst) "经过镜像失败，直接连 $host" else "直接连不上 $host，经过镜像", e)
         }
         val result = if (mirrorFirst) request(url, false) else request(mirrored, true)
         if (mirrorFirst) blockedHosts -= host else blockedHosts += host
@@ -164,7 +159,7 @@ internal class MirroredRequests(
             }
         } catch (e: IOException) {
             if (!tooSlow) throw e
-            log("镜像也不行，直接下载", e)
+            Log.w("MirroredRequests", "镜像也不行，直接下载", e)
             fetch(url, guarded = false)
         }
     }

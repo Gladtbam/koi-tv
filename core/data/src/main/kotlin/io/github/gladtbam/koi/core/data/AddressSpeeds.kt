@@ -34,19 +34,6 @@ sealed interface AddressSpeed {
     data class Measured(val latencyMillis: Long, val bitsPerSecond: Long) : AddressSpeed
 }
 
-/** 一台服务器的几个地址各有多快。用户允许自动选时（见 [ServerInfo.fastestAddress]），[ServerAddresses] 按测的结果选。 */
-interface AddressSpeeds {
-
-    /** 应用启动时调用。自动选的服务器每天在后台重新测一次，播放时不测。 */
-    fun start(scope: CoroutineScope)
-
-    /** 测当前账号所在服务器的每个地址，一个一个来，免得互相抢带宽；键是地址，每有进展就发出一次。 */
-    fun test(): Flow<Map<String, AddressSpeed>>
-
-    /** 改要不要自动选最快的。打开后要测过才知道哪个快，由调用的地方接着 [test]。 */
-    suspend fun setAutomatic(server: ServerInfo, enabled: Boolean)
-}
-
 /** 上次测的结果，[bitsPerSecond] 里连不上的地址是 0。[atMillis] 是系统时间：重启电视后也要知道过了多久。 */
 @Serializable
 internal data class MeasuredAddresses(val atMillis: Long, val bitsPerSecond: Map<String, Long>)
@@ -65,7 +52,8 @@ internal fun ServerInfo.addressesToTry(speeds: Map<String, Long>?): List<String>
 
 private const val KEEP_CURRENT = 1.25
 
-internal class DefaultAddressSpeeds(
+/** 一台服务器的几个地址各有多快。用户允许自动选时（见 [ServerInfo.fastestAddress]），[ServerAddresses] 按测的结果选。 */
+class AddressSpeeds internal constructor(
     private val sessions: SessionRepository,
     private val store: ServerAddressStore,
     private val addresses: ServerAddresses,
@@ -76,12 +64,13 @@ internal class DefaultAddressSpeeds(
     private val now: () -> Long,
     /** 测会话里正在用的地址，测不出来时返回 null。 */
     private val measure: suspend (Session) -> AddressSpeed.Measured?,
-) : AddressSpeeds {
+) {
 
     /** 页面上在测时，后台的等它测完再看还用不用测。 */
     private val mutex = Mutex()
 
-    override fun start(scope: CoroutineScope) {
+    /** 应用启动时调用。自动选的服务器每天在后台重新测一次，播放时不测。 */
+    fun start(scope: CoroutineScope) {
         scope.launch {
             combine(readySession, sessions.activeSession, isPlaying) { ready, session, playing ->
                 session?.takeIf { it.key == ready?.key && it.server.picksFastest && !playing }
@@ -106,7 +95,8 @@ internal class DefaultAddressSpeeds(
             !measured.bitsPerSecond.keys.containsAll(server.addresses)
     }
 
-    override fun test(): Flow<Map<String, AddressSpeed>> = flow {
+    /** 测当前账号所在服务器的每个地址，一个一个来，免得互相抢带宽；键是地址，每有进展就发出一次。 */
+    fun test(): Flow<Map<String, AddressSpeed>> = flow {
         val session = sessions.activeSession.first() ?: return@flow
         mutex.withLock { measureAll(session).collect { emit(it) } }
     }
@@ -142,7 +132,8 @@ internal class DefaultAddressSpeeds(
         }
     }
 
-    override suspend fun setAutomatic(server: ServerInfo, enabled: Boolean) {
+    /** 改要不要自动选最快的。打开后要测过才知道哪个快，由调用的地方接着 [test]。 */
+    suspend fun setAutomatic(server: ServerInfo, enabled: Boolean) {
         store.setFastestAddress(server.id, enabled)
         // 关掉后回到列表里的顺序
         if (!enabled) {

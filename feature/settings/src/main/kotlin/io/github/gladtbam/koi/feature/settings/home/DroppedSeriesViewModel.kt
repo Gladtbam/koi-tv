@@ -3,7 +3,8 @@ package io.github.gladtbam.koi.feature.settings.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.gladtbam.koi.core.data.DroppedSeriesRepository
+import io.github.gladtbam.koi.core.data.AccountLists
+import io.github.gladtbam.koi.core.data.DroppedSeries
 import io.github.gladtbam.koi.core.data.NextUp
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -28,7 +29,7 @@ import kotlinx.coroutines.flow.update
 @HiltViewModel
 class DroppedSeriesViewModel @Inject constructor(
     sessionRepository: SessionRepository,
-    private val store: DroppedSeriesRepository,
+    private val store: AccountLists<DroppedSeries>,
     private val libraryService: MediaLibraryService,
     private val nextUp: NextUp,
 ) : ViewModel() {
@@ -47,7 +48,7 @@ class DroppedSeriesViewModel @Inject constructor(
     private fun droppedOf(session: Session): Flow<List<MediaItem>> = flow {
         // 重新列出一部以后，其余的名字不用再问服务器
         var known = emptyMap<String, MediaItem>()
-        store.series(session.key).collect { dropped ->
+        store.of(session.key).collect { dropped ->
             val ids = dropped.map { it.seriesId }.asReversed()
             if (ids.any { it !in known }) {
                 val read = libraryService.itemsByIds(session, ids) as? ServerResult.Success

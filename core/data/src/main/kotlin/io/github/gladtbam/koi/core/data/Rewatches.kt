@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -26,28 +27,20 @@ import kotlinx.coroutines.launch
  * 重看看过的剧。
  *
  * 两种服务器的“接下来”都不列已经看完的剧，清掉看过的标记又会丢掉记录，所以由 Koi 自己记着在重看哪部、看到哪一集
- * （[RewatchRepository]），服务器上的标记不动。最近放的那一集说了算：中间跳到别的集，就从那里接着。
+ * （[AccountLists]），服务器上的标记不动。最近放的那一集说了算：中间跳到别的集，就从那里接着。
  * 特别篇（第 0 季）不算。手机上看的 Koi 不知道，不影响这里记的。
  *
  * 播放结束时只记下放了哪一集（[played]），接下来是哪一集等页面要的时候再问服务器，断网时也不会记错。
  */
 @Singleton
-class Rewatches internal constructor(
-    private val store: RewatchRepository,
+class Rewatches @Inject constructor(
+    private val store: AccountLists<Rewatch>,
     private val sessions: SessionRepository,
     private val library: MediaLibraryService,
     private val events: PlaybackEvents,
-    private val scope: CoroutineScope,
-    private val nowMillis: () -> Long,
+    @ApplicationScope private val scope: CoroutineScope,
+    @WallClock private val nowMillis: () -> Long,
 ) {
-    @Inject
-    constructor(
-        store: RewatchRepository,
-        sessions: SessionRepository,
-        library: MediaLibraryService,
-        events: PlaybackEvents,
-        @ApplicationScope scope: CoroutineScope,
-    ) : this(store, sessions, library, events, scope, System::currentTimeMillis)
 
     /** 当前账号重看的各部剧接下来（或者刚看了一半）的那一集的 ID。 */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -55,7 +48,7 @@ class Rewatches internal constructor(
         if (session == null) {
             flowOf(emptySet())
         } else {
-            store.rewatches(session.key).map { all ->
+            store.of(session.key).map { all ->
                 all.mapTo(mutableSetOf()) { it.episodeId }
             }
         }
@@ -98,7 +91,7 @@ class Rewatches internal constructor(
 
     /** 重看 [seriesId] 接下来该看的一集，看了一半的就是它；没有在重看、或者已经看到最后时为 null。 */
     suspend fun next(session: Session, seriesId: String): ServerResult<MediaItem?> {
-        val rewatch = store.rewatches(session.key).first().firstOrNull {
+        val rewatch = store.of(session.key).first().firstOrNull {
             it.seriesId == seriesId
         } ?: return ServerResult.Success(null)
         if (!rewatch.finished) {
@@ -120,7 +113,7 @@ class Rewatches internal constructor(
         coroutineScope {
             val fromServer = async { library.nextUp(session, limit, since) }
             // 很久没在 Koi 里重看的当作没在重看：在手机上接着看了的话，服务器会列出来
-            val all = store.rewatches(session.key).first().asReversed()
+            val all = store.of(session.key).first().asReversed()
                 .filter { since == null || it.watchedAtMillis >= since.toEpochMilli() }
             if (all.isEmpty()) return@coroutineScope fromServer.await()
             val episodes = nextEpisodes(session, all)
@@ -141,7 +134,7 @@ class Rewatches internal constructor(
 
     /** 正在重看的各部剧最近是什么时候看的，按剧的 ID。 */
     suspend fun watchedAt(session: Session): Map<String, Instant> =
-        store.rewatches(session.key).first().associate { it.seriesId to Instant.ofEpochMilli(it.watchedAtMillis) }
+        store.of(session.key).first().associate { it.seriesId to Instant.ofEpochMilli(it.watchedAtMillis) }
 
     /** 各部剧接下来的一集，按剧的 ID。读不到的、已经看完的没有。 */
     private suspend fun nextEpisodes(session: Session, all: List<Rewatch>): Map<String, MediaItem> = coroutineScope {
@@ -158,7 +151,7 @@ class Rewatches internal constructor(
         all.map { rewatch ->
             async {
                 val episode = byId[rewatch.episodeId].takeUnless { rewatch.finished }
-                    ?: (locate(session, rewatch) as? ServerResult.Success)?.value
+                    ?: locate(session, rewatch).orNull()
                 episode?.let { rewatch.seriesId to it }
             }
         }.awaitAll().filterNotNull().toMap()

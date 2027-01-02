@@ -19,24 +19,23 @@ class FileSizeTest {
     private val limits = mapOf(
         "app" to Limits(
             exceptions = mapOf(
-                "KoiNavigation.kt" to 200,
+                "KoiNavigation.kt" to 173,
             ),
         ),
         "core/data" to Limits(
             exceptions = mapOf(
-                "LanServer.kt" to 461,
+                "LanServer.kt" to 460,
                 "SyncPlay.kt" to 372,
-                "GitHubUpdates.kt" to 409,
-                "SettingsSync.kt" to 387,
-                "PlaybackMemoryRepository.kt" to 374,
+                "GitHubUpdates.kt" to 407,
+                "SettingsSync.kt" to 381,
+                "PlaybackMemoryRepository.kt" to 321,
                 "UpnpService.kt" to 350,
-                "FallbackFonts.kt" to 349,
-                "ImportedFonts.kt" to 324,
-                "StoredSessions.kt" to 148,
-                "DataStoreSessionRepository.kt" to 118,
-                "DataStoreServerAddressStore.kt" to 68,
-                "DataStoreAccountStore.kt" to 60,
-                "DataStoreRouteSettings.kt" to 55,
+                "FallbackFonts.kt" to 344,
+                "StoredSessions.kt" to 147,
+                "DataStoreSessionRepository.kt" to 114,
+                "DataStoreServerAddressStore.kt" to 67,
+                "DataStoreAccountStore.kt" to 36,
+                "DataStoreRouteSettings.kt" to 42,
             ),
         ),
         "core/ui" to Limits(
@@ -51,7 +50,7 @@ class FileSizeTest {
         "feature/library" to Limits(
             exceptions = mapOf(
                 "WatchHistoryScreen.kt" to 308,
-                "LibraryViewModel.kt" to 190,
+                "LibraryViewModel.kt" to 188,
             ),
         ),
         "feature/login" to Limits(
@@ -64,17 +63,16 @@ class FileSizeTest {
                 "PlayerViewModel.kt" to 751,
                 "PlaybackInfoPanel.kt" to 515,
                 "CastViewModel.kt" to 510,
-                "PlayerUiState.kt" to 460,
-                "PlayerScreen.kt" to 365,
-                "OsdRows.kt" to 340,
+                "PlayerUiState.kt" to 431,
+                "PlayerScreen.kt" to 364,
+                "OsdRows.kt" to 335,
                 "ItemSwitcher.kt" to 322,
-                "SourceSwitcher.kt" to 304,
             ),
         ),
         "feature/search" to Limits(
             limit = 200,
             exceptions = mapOf(
-                "SearchScreen.kt" to 260,
+                "SearchScreen.kt" to 259,
             ),
         ),
         "feature/settings" to Limits(
@@ -103,8 +101,8 @@ class FileSizeTest {
                 "AssPrerenderer.kt" to 535,
                 "AssOverlayRenderer.kt" to 434,
                 "DiskBuffer.kt" to 410,
-                "KoiPlayback.kt" to 330,
-                "ServerHttpDataSource.kt" to 355,
+                "KoiPlayback.kt" to 327,
+                "ServerHttpDataSource.kt" to 351,
                 "DeviceDecoderSupport.kt" to 344,
                 "KoiMatroskaExtractor.kt" to 331,
             ),

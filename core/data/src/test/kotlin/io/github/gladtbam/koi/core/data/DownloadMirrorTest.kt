@@ -24,7 +24,7 @@ class DownloadMirrorTest {
     private var mirror: String? = "https://gh.example.com"
     private val requested = mutableListOf<String>()
     private var clock = 0L
-    private val requests = MirroredRequests({ mirror }, { _, _ -> }, { clock })
+    private val requests = MirroredRequests({ mirror }, { clock })
 
     private fun run(failing: (String) -> Boolean, address: String = url): String =
         requests.run(address) { target, viaMirror ->

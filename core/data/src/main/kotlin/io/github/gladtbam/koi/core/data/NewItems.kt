@@ -1,10 +1,8 @@
 package io.github.gladtbam.koi.core.data
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.MediaLibraryService
-import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.days
@@ -17,20 +15,15 @@ import kotlinx.serialization.Serializable
  * 不记看过哪些条目，只记每次打开时媒体库里最新的是什么时候入库的，见 [LibraryVisit]。
  */
 @Singleton
-class NewItems internal constructor(
+class NewItems @Inject constructor(
     private val service: MediaLibraryService,
-    private val visits: LibraryVisitRepository,
-    private val nowMillis: () -> Long,
+    private val visits: AccountLists<LibraryVisit>,
+    @WallClock private val nowMillis: () -> Long,
 ) {
-    @Inject
-    constructor(
-        service: MediaLibraryService,
-        visits: LibraryVisitRepository,
-    ) : this(service, visits, System::currentTimeMillis)
 
     /** 新入库的电影和单集的 ID，单集所在的剧和季也算在里面。没读到时为 null。 */
     suspend fun get(session: Session): Set<String>? {
-        val added = (service.recentlyAdded(session, LIMIT) as? ServerResult.Success)?.value ?: return null
+        val added = service.recentlyAdded(session, LIMIT).orNull() ?: return null
         val now = nowMillis()
         // 有的文件时间写错了，在很久以后。照它记的话，之后入库的都不算新的。电视的时钟没走对时，所有条目都这样，这次就不标
         val dated = added.filter { it.addedAt.toEpochMilli() <= now + CLOCK_TOLERANCE.inWholeMilliseconds }
@@ -81,39 +74,12 @@ internal fun List<LibraryVisit>.visited(now: Long, newest: Long): List<LibraryVi
     return kept + LibraryVisit(now, maxOf(newest, last.newestMillis))
 }
 
-/** 每个账号最近几次打开 Koi，存在电视上。账号用 [Session.key] 区分。 */
-interface LibraryVisitRepository {
+/** [visited] 只留几天里的，到不了这么多。 */
+internal const val MAX_LIBRARY_VISITS = 100
 
-    /** 返回改过以后的。 */
-    suspend fun update(accountKey: String, transform: (List<LibraryVisit>) -> List<LibraryVisit>): List<LibraryVisit>
-
-    /** 退出账号时清掉。 */
-    suspend fun clear(accountKey: String)
-}
-
-@Serializable
-internal data class StoredLibraryVisits(val accounts: Map<String, List<LibraryVisit>> = emptyMap())
-
-internal object StoredLibraryVisitsSerializer :
-    Serializer<StoredLibraryVisits> by StoredJsonSerializer(
-        StoredLibraryVisits.serializer(),
-        StoredLibraryVisits(),
+internal val LibraryVisitsSerializer =
+    StoredJsonSerializer(
+        StoredAccountLists.serializer(LibraryVisit.serializer()),
+        StoredAccountLists(),
         "最近几次打开",
     )
-
-/** 用 DataStore 存成应用私有目录里的 JSON 文件。 */
-internal class DataStoreLibraryVisitRepository(private val dataStore: DataStore<StoredLibraryVisits>) :
-    LibraryVisitRepository {
-
-    override suspend fun update(
-        accountKey: String,
-        transform: (List<LibraryVisit>) -> List<LibraryVisit>,
-    ): List<LibraryVisit> = dataStore.updateData {
-        StoredLibraryVisits(it.accounts + (accountKey to transform(it.accounts[accountKey].orEmpty())))
-    }
-        .accounts.getValue(accountKey)
-
-    override suspend fun clear(accountKey: String) {
-        dataStore.updateData { StoredLibraryVisits(it.accounts - accountKey) }
-    }
-}

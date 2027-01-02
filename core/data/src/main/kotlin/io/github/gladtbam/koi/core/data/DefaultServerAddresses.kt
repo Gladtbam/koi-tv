@@ -1,11 +1,9 @@
 package io.github.gladtbam.koi.core.data
 
-import android.os.SystemClock
 import android.util.Log
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.model.AddressCheck
-import io.github.gladtbam.koi.core.model.Connections
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -33,38 +31,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @Singleton
-internal class DefaultServerAddresses(
+internal class DefaultServerAddresses @Inject constructor(
     private val sessions: SessionRepository,
     private val store: ServerAddressStore,
     private val authenticator: ServerAuthenticator,
     private val certificates: ServerCertificates,
     private val wakeOnLan: WakeOnLan,
-    private val elapsedMillis: () -> Long,
-    private val log: (String) -> Unit,
+    @Uptime private val elapsedMillis: () -> Long,
     private val localNetwork: LocalNetworkAccess,
-    private val routes: ServerRouteTable = ServerRouteTable(Connections.System),
+    private val routes: ServerRouteTable,
 ) : ServerAddresses {
-
-    @Inject
-    constructor(
-        sessions: SessionRepository,
-        store: ServerAddressStore,
-        authenticator: ServerAuthenticator,
-        certificates: ServerCertificates,
-        wakeOnLan: WakeOnLan,
-        routes: ServerRouteTable,
-        localNetwork: LocalNetworkAccess,
-    ) : this(
-        sessions,
-        store,
-        authenticator,
-        certificates,
-        wakeOnLan,
-        SystemClock::elapsedRealtime,
-        { Log.i(TAG, it) },
-        localNetwork,
-        routes,
-    )
 
     private val visible = MutableStateFlow(false)
 
@@ -88,7 +64,7 @@ internal class DefaultServerAddresses(
 
     override val unusable: StateFlow<Set<String>> = retries.unusable
 
-    private val movedServers = MovedServers(log)
+    private val movedServers = MovedServers()
     override val moved: StateFlow<Map<String, MovedAddress>> = movedServers.servers
 
     private val probe = AddressProbe(authenticator)
@@ -168,7 +144,7 @@ internal class DefaultServerAddresses(
         val address = if (check.redirected) check.address else server.baseUrl
         checked.found(server.id, address)
         if (address != server.baseUrl) {
-            log("服务器的地址换了端口或协议，改用新的")
+            Log.i(TAG, "服务器的地址换了端口或协议，改用新的")
             store.useAddress(server.id, server.baseUrl, address)
         }
         return true
@@ -239,7 +215,7 @@ internal class DefaultServerAddresses(
         val (stored, address) = order.firstNotNullOfOrNull { stored ->
             (results[stored] as? AddressCheck.Found)?.let { stored to it.address }
         } ?: run {
-            log("服务器的 ${server.addresses.size} 个地址都用不了")
+            Log.i(TAG, "服务器的 ${server.addresses.size} 个地址都用不了")
             checked.failed(server.id)
             retries.failed(server.id)
             // 只是没有回应的还算核对过：网络断一下就不算的话，手机遥控、一起看的组都要断开重来
@@ -248,7 +224,7 @@ internal class DefaultServerAddresses(
             return false
         }
         // 日志会进错误报告，不写地址
-        if (address != server.baseUrl) log("改用服务器的第 ${server.addresses.indexOf(stored) + 1} 个地址")
+        if (address != server.baseUrl) Log.i(TAG, "改用服务器的第 ${server.addresses.indexOf(stored) + 1} 个地址")
         // 来问的那次请求可能这时不要了（见 [lost]），开始改了就改完
         withContext(NonCancellable) {
             retries.selected(server.id, preferred = stored == order.first())

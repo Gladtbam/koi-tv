@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.search
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,13 +50,6 @@ internal class AccountTable<T : Any>(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun loaded(session: Session): T? = ofLogin(session)?.table?.takeIf { it.isCompleted }?.getCompleted()?.orNull()
 
-    private fun ServerResult<T>.orNull(): T? = (this as? ServerResult.Success)?.value
-
     private fun ofLogin(session: Session): Load<T>? =
         loads[session.key]?.takeIf { it.session.accessToken == session.accessToken }
-}
-
-internal inline fun <T, R> ServerResult<T>.mapSuccess(transform: (T) -> R): ServerResult<R> = when (this) {
-    is ServerResult.Failure -> this
-    is ServerResult.Success -> ServerResult.Success(transform(value))
 }

@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data.subtitles
 
+import io.github.gladtbam.koi.core.data.readUpTo
 import java.io.File
 import java.io.InputStream
 import java.io.InputStreamReader
@@ -43,8 +44,7 @@ internal object SubtitleText {
 
     /** 看着不像文字（二进制文件）时返回 null。 */
     fun detect(file: File): SubtitleEncoding? {
-        val start = ByteArray(HEAD_CHARS)
-        val sample = start.copyOf(file.inputStream().use { input -> input.readUpTo(start) })
+        val sample = file.inputStream().use { it.readUpTo(HEAD_CHARS) }
         val marked = byteOrderMark(sample)
         val utf16 = if (marked == null) utf16WithoutMark(sample) else null
         if (marked != null || utf16 != null) {
@@ -132,19 +132,9 @@ internal object SubtitleText {
         return Scan(head.toString(), letters.toString(), decoded, broken)
     }
 
-    private fun InputStream.readUpTo(buffer: ByteArray): Int {
-        var filled = 0
-        while (filled < buffer.size) {
-            val read = read(buffer, filled, buffer.size - filled)
-            if (read < 0) break
-            filled += read
-        }
-        return filled
-    }
-
     /** [InputStream.skip] 可能少跳，BOM 只有两三个字节，直接读掉。 */
     private fun InputStream.skipFully(count: Int) {
-        readUpTo(ByteArray(count))
+        readUpTo(count)
     }
 
     /** 开头的 BOM 表示的编码，和它有多少字节。 */

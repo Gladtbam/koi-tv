@@ -8,7 +8,7 @@ import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.ScreensaverSettings
 import io.github.gladtbam.koi.core.data.SessionRepository
-import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.orNull
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -53,7 +53,7 @@ class ScreensaverSettingsViewModel @Inject constructor(
             flow {
                 emit(null)
                 val all =
-                    (mediaLibraries.get(session) as? ServerResult.Success)?.value.orEmpty()
+                    mediaLibraries.get(session).orNull().orEmpty()
                         .filter { it.type.hasBackdrops }
                 emitAll(
                     homeLayouts.layout(session.key).map { layout ->

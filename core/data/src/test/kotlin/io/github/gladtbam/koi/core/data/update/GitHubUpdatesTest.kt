@@ -105,7 +105,7 @@ class GitHubUpdatesTest {
         scope = scope,
         io = io,
         http = http,
-        requests = MirroredRequests({ mirror }, { _, _ -> }),
+        requests = MirroredRequests({ mirror }),
         dir = dir,
         allocatableBytes = { free },
         verify = { _, _ ->
@@ -114,7 +114,6 @@ class GitHubUpdatesTest {
         },
         install = install,
         now = { clock },
-        log = { _, _ -> },
     )
 
     private fun releaseHttp(version: String = "0.9.0") = FakeHttp(

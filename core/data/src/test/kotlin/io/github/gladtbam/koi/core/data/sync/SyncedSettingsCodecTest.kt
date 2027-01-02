@@ -185,7 +185,7 @@ class SyncedSettingsCodecTest {
             ),
         )
         val sent = codec.encode(local).toString()
-        val unsynced = SettingScope.OF_PLAYBACK_SETTINGS.filterValues { it.section == null }.keys
+        val unsynced = SettingScope.OF_PLAYBACK_SETTINGS.filterValues { it.scope.section == null }.keys
         for (name in unsynced) assertFalse(name, "\"$name\"" in sent)
         val updated = codec.decode(codec.encode(customized), local)
         assertEquals(

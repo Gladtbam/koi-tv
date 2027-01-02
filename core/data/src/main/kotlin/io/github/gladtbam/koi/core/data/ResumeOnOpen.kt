@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
@@ -22,24 +23,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  * 都在主线程上用。
  */
 @Singleton
-class ResumeOnOpen internal constructor(
+class ResumeOnOpen @Inject internal constructor(
     private val sessions: SessionRepository,
     private val gate: AccountGate,
     private val settings: PlaybackSettingsRepository,
     private val library: MediaLibraryService,
     private val nextUp: NextUp,
     private val remote: RemoteControlService,
-    private val nowMillis: () -> Long,
+    @Uptime private val nowMillis: () -> Long,
 ) {
-    @Inject
-    constructor(
-        sessions: SessionRepository,
-        gate: AccountGate,
-        settings: PlaybackSettingsRepository,
-        library: MediaLibraryService,
-        nextUp: NextUp,
-        remote: RemoteControlService,
-    ) : this(sessions, gate, settings, library, nextUp, remote, SystemClock::elapsedRealtime)
 
     /** 刚打开 Koi，还没接着播过。 */
     private var opened = false
@@ -103,9 +95,9 @@ class ResumeOnOpen internal constructor(
     }
 
     private suspend fun latest(session: Session): MediaItem? = coroutineScope {
-        val resume = async { (library.resumeItems(session, LIMIT) as? ServerResult.Success)?.value }
-        val following = async { (nextUp.get(session, LIMIT) as? ServerResult.Success)?.value }
-        val history = async { (library.watchHistory(session, 0, HISTORY_LIMIT) as? ServerResult.Success)?.value?.items }
+        val resume = async { library.resumeItems(session, LIMIT).orNull() }
+        val following = async { nextUp.get(session, LIMIT).orNull() }
+        val history = async { library.watchHistory(session, 0, HISTORY_LIMIT).orNull()?.items }
         val elsewhere = async { remote.playingElsewhere(session) }
         // 少读到一样就可能播错，不如不播
         nextUp.merge(

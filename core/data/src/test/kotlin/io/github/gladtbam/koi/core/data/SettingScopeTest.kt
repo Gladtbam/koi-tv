@@ -35,7 +35,7 @@ class SettingScopeTest {
         // 存在服务器上的名字
         assertEquals(setOf("playback", "subtitles", "remote"), SettingScope.SYNCED_PLAYBACK_SETTINGS.keys)
         assertEquals(
-            names.filter { SettingScope.OF_PLAYBACK_SETTINGS[it]?.section != null }.toSet(),
+            names.filter { SettingScope.OF_PLAYBACK_SETTINGS[it]?.scope?.section != null }.toSet(),
             SettingScope.SYNCED_PLAYBACK_SETTINGS.values.flatten().toSet(),
         )
     }
@@ -61,7 +61,7 @@ class SettingScopeTest {
             val imported = fields(changed.importing(PlaybackSettings(), sameModel = true, known = known))
             assertEquals(path, fields(changed).at(path), imported.at(path))
             for (other in known.filterNot { path.startsWith("$it.") }) {
-                if (SettingScope.OF_PLAYBACK_SETTINGS.getValue(other.substringBefore('.')) == THIS_TV) continue
+                if (SettingScope.OF_PLAYBACK_SETTINGS.getValue(other.substringBefore('.')).scope == THIS_TV) continue
                 assertEquals("没有 $path 时的 $other", defaults.at(other), imported.at(other))
             }
         }
@@ -84,7 +84,7 @@ class SettingScopeTest {
     fun `导入别的型号的设置时，看设备的都留着自己的`() {
         val defaults = fields(PlaybackSettings())
         for ((name, value) in fields(PlaybackSettings().importing(changed, sameModel = false))) {
-            val followsPerson = SettingScope.OF_PLAYBACK_SETTINGS.getValue(name).section != null
+            val followsPerson = SettingScope.OF_PLAYBACK_SETTINGS.getValue(name).scope.section != null
             assertEquals(name, if (followsPerson) fields(changed)[name] else defaults[name], value)
         }
     }

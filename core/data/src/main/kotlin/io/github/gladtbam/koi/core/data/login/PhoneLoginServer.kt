@@ -1,14 +1,11 @@
 package io.github.gladtbam.koi.core.data.login
 
-import android.content.Context
 import android.util.Log
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.lan.LanServer
 import io.github.gladtbam.koi.core.data.lan.PageLanguage
 import io.github.gladtbam.koi.core.model.HeaderRules
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerHeader
-import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicBoolean
@@ -42,10 +39,7 @@ sealed interface PhoneLoginResult {
  * 在局域网里开一个登录表单，在手机上输入服务器地址、用户名和密码，由电视登录，不用拿遥控器打字。
  * “用手机登录”页显示时启动，离开时停止。密码和自定义请求头的值只交给 [signIn]，不写进日志和网页。
  */
-class PhoneLoginServer(tempDir: File) : LanServer("Koi:PhoneLogin", tempDir) {
-
-    @Inject
-    constructor(@ApplicationContext context: Context) : this(File(context.cacheDir, "phone-login"))
+class PhoneLoginServer @Inject constructor() : LanServer("Koi:PhoneLogin") {
 
     /** 表单里先填好的服务器地址，不知道时为空。 */
     @Volatile

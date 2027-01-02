@@ -2,7 +2,6 @@ package io.github.gladtbam.koi.core.data.search
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -15,7 +14,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchInputServerTest {
 
-    private val server = SearchInputServer(File("unused"))
+    private val server = SearchInputServer()
 
     private fun request(raw: String): String {
         val out = ByteArrayOutputStream()

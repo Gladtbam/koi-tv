@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data.lan
 
 import android.util.Log
+import io.github.gladtbam.koi.core.data.copyAtMost
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -18,6 +19,9 @@ import java.net.SocketException
 import java.net.URLDecoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
+import okhttp3.MultipartReader
+import okio.buffer
+import okio.source
 
 /**
  * 在局域网里开一个小网页，手机或电脑用浏览器打开 [urls] 里的地址，和电视互传文件。
@@ -26,13 +30,13 @@ import java.util.concurrent.Semaphore
  * 只做那个页面的事，所以地址就是 IP 和端口，手机上好输入。
  *
  * @param name 线程名，也用在日志里。
- * @param tempDir 收到的文件先放在这里，处理完就删。
+ * @param tempDir 收到的文件先放在这里，处理完就删；不收文件的网页没有。
  * @param freeBytes 还能写多少字节。
  * @param maxConnections 同时处理几个连接，多出来的回应忙。
  */
 abstract class LanServer internal constructor(
     private val name: String,
-    private val tempDir: File,
+    private val tempDir: File? = null,
     private val freeBytes: (File) -> Long = File::getUsableSpace,
     maxConnections: Int = MAX_CONNECTIONS,
 ) {
@@ -64,7 +68,7 @@ abstract class LanServer internal constructor(
         }
         serverSocket = socket
         // 上次收到一半应用就被关掉时留下的。这次运行里的不动：离开页面再打开时，上一次收完的可能还在导入
-        if (cleanedDirs.add(tempDir)) tempDir.listFiles()?.forEach { it.delete() }
+        if (tempDir != null && cleanedDirs.add(tempDir)) tempDir.listFiles()?.forEach { it.delete() }
         Thread({ acceptLoop(socket) }, name).apply { isDaemon = true }.start()
         Log.i(TAG, "$name 在端口 ${socket.localPort} 上启动")
     }
@@ -73,10 +77,7 @@ abstract class LanServer internal constructor(
     fun stop() {
         val socket = serverSocket ?: return
         serverSocket = null
-        try {
-            socket.close()
-        } catch (_: IOException) {
-        }
+        closeQuietly(socket)
         // 还没收完的不再收，页面关了以后不能又导入什么；已经收完的照常回应，手机上看得到结果
         for (open in openSockets) {
             try {
@@ -183,39 +184,35 @@ abstract class LanServer internal constructor(
         maxFileBytes: Long,
         onFile: (name: String, file: File) -> Unit,
     ): UploadProblem? {
+        val tempDir = checkNotNull(tempDir)
         val length = request.headers["content-length"]?.toLongOrNull() ?: return UploadProblem.NO_LENGTH
         if (length > maxTotalBytes) return UploadProblem.TOO_LARGE
         val boundary =
-            request.headers["content-type"]?.let(MultipartReader::boundaryOf) ?: return UploadProblem.NOT_MULTIPART
+            request.headers["content-type"]?.let(::multipartBoundary) ?: return UploadProblem.NOT_MULTIPART
         if (request.headers["expect"].equals("100-continue", ignoreCase = true)) {
             output.write("HTTP/1.1 100 Continue\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
             output.flush()
         }
         try {
-            val reader = MultipartReader(LimitedInputStream(input, length), boundary)
+            val reader = MultipartReader(LimitedInputStream(input, length).source().buffer(), boundary)
             tempDir.mkdirs()
             var parts = 0
             while (true) {
-                val headers = reader.nextPart() ?: return null
+                val part = reader.nextPart() ?: return null
                 if (++parts > MAX_PARTS) return UploadProblem.TOO_MANY
-                val fileName = headers["content-disposition"]?.let(MultipartReader::fileNameOf)
-                if (fileName == null) {
-                    // 普通表单字段，或者没选文件
-                    reader.copyBody(null, MAX_FIELD_BYTES)
-                    continue
-                }
+                // 没有文件名的是普通表单字段，或者没选文件。没读的内容读下一部分时自动跳过
+                val fileName = part.headers["Content-Disposition"]?.let(::uploadedFileName) ?: continue
                 val temp = File.createTempFile("upload", ".tmp", tempDir)
                 try {
-                    temp.outputStream().use {
-                        reader.copyBody(TempOutput(it, reserve = minOf(MIN_FREE_BYTES, maxFileBytes)), maxFileBytes)
+                    val size = TempOutput(temp, reserve = minOf(MIN_FREE_BYTES, maxFileBytes)).use {
+                        part.body.inputStream().copyAtMost(it, maxFileBytes + 1)
                     }
+                    if (size > maxFileBytes) return UploadProblem.TOO_LARGE
                     onFile(fileName, temp)
                 } finally {
                     temp.delete()
                 }
             }
-        } catch (_: MultipartReader.TooLargeException) {
-            return UploadProblem.TOO_LARGE
         } catch (e: NoSpaceException) {
             Log.w(TAG, "存储空间不够", e)
             return UploadProblem.NO_SPACE
@@ -292,14 +289,15 @@ abstract class LanServer internal constructor(
     private class NoSpaceException(cause: IOException? = null) : IOException("存储空间不够", cause)
 
     /** 写临时文件，快要把存储空间占满（剩下不到 [reserve] 字节）时停下。 */
-    private inner class TempOutput(private val output: OutputStream, private val reserve: Long) : OutputStream() {
+    private inner class TempOutput(private val file: File, private val reserve: Long) : OutputStream() {
+        private val output = file.outputStream()
         private var untilCheck = 0L
 
         override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
 
         override fun write(b: ByteArray, off: Int, len: Int) {
             if (untilCheck <= 0) {
-                if (freeBytes(tempDir) < reserve) throw NoSpaceException()
+                if (freeBytes(file.parentFile!!) < reserve) throw NoSpaceException()
                 untilCheck = SPACE_CHECK_BYTES
             }
             untilCheck -= len
@@ -309,6 +307,8 @@ abstract class LanServer internal constructor(
                 throw NoSpaceException(e)
             }
         }
+
+        override fun close() = output.close()
     }
 
     /** [stopped] 以后不再读：读到一半的也当作断开。 */
@@ -354,7 +354,6 @@ abstract class LanServer internal constructor(
         const val REQUEST_HEADER_NANOS = 15_000_000_000L
         const val BODY_NANOS = 15_000_000_000L
         const val DISCARD_NANOS = 20_000_000_000L
-        const val MAX_FIELD_BYTES = 64L * 1024
         const val MAX_FORM_BYTES = 16L * 1024
         const val MAX_PARTS = 500
 

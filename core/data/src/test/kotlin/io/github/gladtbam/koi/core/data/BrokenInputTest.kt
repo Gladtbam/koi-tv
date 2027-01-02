@@ -14,7 +14,7 @@ import io.github.gladtbam.koi.core.data.fonts.FontUploadServer
 import io.github.gladtbam.koi.core.data.fonts.ImportedFonts
 import io.github.gladtbam.koi.core.data.fonts.testFont
 import io.github.gladtbam.koi.core.data.lan.LanServer
-import io.github.gladtbam.koi.core.data.lan.MultipartReader
+import io.github.gladtbam.koi.core.data.lan.uploadedFileName
 import io.github.gladtbam.koi.core.data.login.PhoneLoginResult
 import io.github.gladtbam.koi.core.data.login.PhoneLoginServer
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
@@ -93,7 +93,7 @@ class BrokenInputTest {
             ),
         ) { fonts.send(it) }
 
-        val login = PhoneLoginServer(File(folder.root, "u3")).apply { signIn = { PhoneLoginResult.AskingAddress } }
+        val login = PhoneLoginServer().apply { signIn = { PhoneLoginResult.AskingAddress } }
         val form = "address=http%3A%2F%2Fnas%3A8096&username=%E5%B0%8F%E6%98%8E&password=a%26b&" +
             "headers=X-Key%3A+k%0D%0ACookie%3A+c"
         val submit = "POST /login HTTP/1.1\r\nHost: 192.168.1.20:8790\r\n" +
@@ -111,11 +111,11 @@ class BrokenInputTest {
             "%22".repeat(2_600),
             "\"".repeat(8_000),
         )) {
-            MultipartReader.fileNameOf("form-data; name=\"file\"; filename=\"$name\"")
-            MultipartReader.fileNameOf("form-data; name=\"file\"; filename=\"$name")
-            MultipartReader.fileNameOf("form-data; name=\"file\"; filename=$name")
+            uploadedFileName("form-data; name=\"file\"; filename=\"$name\"")
+            uploadedFileName("form-data; name=\"file\"; filename=\"$name")
+            uploadedFileName("form-data; name=\"file\"; filename=$name")
         }
-        assertEquals("a".repeat(8_000), MultipartReader.fileNameOf("form-data; filename=\"${"a".repeat(8_000)}\""))
+        assertEquals("a".repeat(8_000), uploadedFileName("form-data; filename=\"${"a".repeat(8_000)}\""))
     }
 
     private class Volume : RendererVolume {

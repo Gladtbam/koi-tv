@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.core.data
 
-import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.HeaderRules
 import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -141,7 +140,7 @@ internal data class StoredPin(val salt: String, val hash: String) {
     }
 }
 
-internal object StoredSessionsSerializer : Serializer<StoredSessions> by StoredJsonSerializer(
+internal val StoredSessionsSerializer = StoredJsonSerializer(
     StoredSessions.serializer(),
     StoredSessions(),
     "会话",

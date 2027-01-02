@@ -1,21 +1,14 @@
 package io.github.gladtbam.koi.core.data.screenshots
 
-import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.lan.LanServer
 import io.github.gladtbam.koi.core.data.lan.PageLanguage
-import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
 
 /** 在局域网里把截图给手机看、下载。播放页的“在手机上查看截图”面板显示时启动，离开时停止。 */
-class ScreenshotServer internal constructor(private val screenshots: Screenshots, tempDir: File) :
-    LanServer("Koi:Screenshots", tempDir, maxConnections = MAX_CONNECTIONS) {
-
-    @Inject
-    constructor(screenshots: Screenshots, @ApplicationContext context: Context) :
-        this(screenshots, File(context.cacheDir, "screenshot-server"))
+class ScreenshotServer @Inject internal constructor(private val screenshots: Screenshots) :
+    LanServer("Koi:Screenshots", maxConnections = MAX_CONNECTIONS) {
 
     override fun answer(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream): Boolean {
         if (request.method != "GET") return false

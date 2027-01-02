@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 
 /** 自己加的行 [row] 里的前 [limit] 项。不把合集合成一张，服务器设了也不合：老合集里新加的电影会排到后面去。 */
 internal suspend fun MediaLibraryService.itemsOf(
@@ -43,7 +44,7 @@ internal fun MutableMap<String, HomeRow>.putItemsRow(
 ) {
     if (result.failedForNow) fallback[key]?.let { put(key, it) }
     // 同一行里条目重复会让列表崩溃，去重一次
-    val items = (result as? ServerResult.Success)?.value?.distinctBy { it.id }.orEmpty()
+    val items = result?.orNull()?.distinctBy { it.id }.orEmpty()
     if (items.isNotEmpty()) put(key, HomeRow.Items(key, title, style, items, more(items)))
 }
 
@@ -53,7 +54,7 @@ internal fun MutableMap<String, HomeRow>.putCustomRow(
     fallback: Map<String, HomeRow>,
 ) {
     if (result.failedForNow) fallback[row.key]?.let { put(row.key, it) }
-    val page = (result as? ServerResult.Success)?.value ?: return
+    val page = result.orNull() ?: return
     // 文件夹里可能有 Koi 打不开的（音乐、图片）
     val items = page.items.filter { it.type != MediaType.OTHER }.distinctBy { it.id }
     if (items.isEmpty()) return

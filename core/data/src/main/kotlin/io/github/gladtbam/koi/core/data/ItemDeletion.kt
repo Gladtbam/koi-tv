@@ -4,6 +4,8 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.errorOrNull
+import io.github.gladtbam.koi.core.model.orNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +24,7 @@ class ItemDeletion @Inject constructor(
     /** 会删掉哪些文件和文件夹；服务器不提供或者没读到时为空。 */
     suspend fun paths(itemId: String): List<String> {
         val session = sessions.activeSession.first() ?: return emptyList()
-        return (library.deletePaths(session, itemId) as? ServerResult.Success)?.value.orEmpty()
+        return library.deletePaths(session, itemId).orNull().orEmpty()
     }
 
     /**
@@ -42,5 +44,5 @@ class ItemDeletion @Inject constructor(
     }.await()
 
     private suspend fun isGone(session: Session, itemId: String): Boolean =
-        (library.itemDetail(session, itemId) as? ServerResult.Failure)?.error == ServerError.ITEM_NOT_FOUND
+        library.itemDetail(session, itemId).errorOrNull == ServerError.ITEM_NOT_FOUND
 }

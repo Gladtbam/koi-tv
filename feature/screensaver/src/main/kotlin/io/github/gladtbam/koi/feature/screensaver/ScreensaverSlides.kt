@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.orNull
 import javax.inject.Inject
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -111,7 +112,7 @@ class ScreensaverSlides @Inject constructor(
     private suspend fun batch(session: Session): List<MediaItem> {
         val excluded = homeLayouts.layout(session.key).first().screensaverExcluded
         if (excluded.isEmpty()) return libraryService.randomBackdrops(session, BATCH_SIZE).orNone()
-        val all = (libraries.get(session) as? ServerResult.Success)?.value.orEmpty()
+        val all = libraries.get(session).orNull().orEmpty()
         val used = all.filter { it.type.hasBackdrops && it.id !in excluded }
         if (used.isEmpty()) return emptyList()
         val each = (BATCH_SIZE + used.size - 1) / used.size
@@ -120,8 +121,7 @@ class ScreensaverSlides @Inject constructor(
         }.flatten().distinctBy { it.id }.shuffled()
     }
 
-    private fun ServerResult<List<MediaItem>>.orNone(): List<MediaItem> =
-        (this as? ServerResult.Success)?.value.orEmpty()
+    private fun ServerResult<List<MediaItem>>.orNone(): List<MediaItem> = orNull().orEmpty()
 
     /** 当前账号的 key；没登录或者上着锁时为 null。 */
     private suspend fun openAccount(): String? =

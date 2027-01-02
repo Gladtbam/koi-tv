@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
@@ -131,36 +130,46 @@ internal data class PlaybackMemory(
     val versions: Map<String, RememberedVersion> = emptyMap(),
 )
 
+/** 记下的一条，[updatedAt] 是什么时候改的。 */
+internal interface Remembered {
+    val updatedAt: Long
+}
+
 @Serializable
-internal data class RememberedTracks(val preference: TrackPreference, val updatedAt: Long)
+internal data class RememberedTracks(val preference: TrackPreference, override val updatedAt: Long) : Remembered
 
 @Serializable
 internal data class RememberedPictureSize(
     /** 有默认值，新版本加的档位旧版本读不懂时按原比例，不会整个文件都读不出来。 */
     val size: PictureSize = PictureSize.ORIGINAL,
-    val updatedAt: Long,
-)
+    override val updatedAt: Long,
+) : Remembered
 
 @Serializable
-internal data class RememberedVolumeBoost(val db: Int, val updatedAt: Long)
+internal data class RememberedVolumeBoost(val db: Int, override val updatedAt: Long) : Remembered
 
 @Serializable
-internal data class RememberedLoudness(val lufs: Float, val seconds: Float, val updatedAt: Long)
+internal data class RememberedLoudness(val lufs: Float, val seconds: Float, override val updatedAt: Long) : Remembered
 
 @Serializable
-internal data class RememberedStereoSide(val side: StereoSide = StereoSide.BOTH, val updatedAt: Long)
+internal data class RememberedStereoSide(val side: StereoSide = StereoSide.BOTH, override val updatedAt: Long) :
+    Remembered
 
 @Serializable
-internal data class RememberedVideoDecoding(val decoding: VideoDecoding = VideoDecoding.AUTO, val updatedAt: Long)
+internal data class RememberedVideoDecoding(
+    val decoding: VideoDecoding = VideoDecoding.AUTO,
+    override val updatedAt: Long,
+) : Remembered
 
 @Serializable
-internal data class RememberedVersion(val version: VersionTraits = VersionTraits(), val updatedAt: Long)
+internal data class RememberedVersion(val version: VersionTraits = VersionTraits(), override val updatedAt: Long) :
+    Remembered
 
 @Serializable
-internal data class RememberedDelay(val delayMillis: Long, val updatedAt: Long)
+internal data class RememberedDelay(val delayMillis: Long, override val updatedAt: Long) : Remembered
 
 @Serializable
-internal data class RememberedDrift(val ppm: Int, val updatedAt: Long)
+internal data class RememberedDrift(val ppm: Int, override val updatedAt: Long) : Remembered
 
 @Serializable
 internal data class RememberedAlignment(
@@ -168,8 +177,8 @@ internal data class RememberedAlignment(
     val delayMillis: Long? = null,
     val driftPpm: Int = 0,
     val settled: Boolean = false,
-    val updatedAt: Long,
-) {
+    override val updatedAt: Long,
+) : Remembered {
     fun toAligned() = AlignedSubtitle(delayMillis?.let { SubtitleTiming(it, driftPpm) }, settled)
 }
 
@@ -187,40 +196,24 @@ internal class DataStorePlaybackMemoryRepository(
         dataStore.data.first().pictureSizes[trackKey(session, group)]?.size ?: PictureSize.ORIGINAL
 
     override suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize) {
-        val key = trackKey(session, group)
-        dataStore.updateData { memory ->
-            val sizes = if (size == PictureSize.ORIGINAL) {
-                memory.pictureSizes - key
-            } else {
-                (memory.pictureSizes + (key to RememberedPictureSize(size, now()))).newest(maxEntries) { it.updatedAt }
-            }
-            memory.copy(pictureSizes = sizes)
-        }
+        val entry = if (size == PictureSize.ORIGINAL) null else RememberedPictureSize(size, now())
+        dataStore.updateData { it.copy(pictureSizes = it.pictureSizes.put(trackKey(session, group), entry)) }
     }
 
     override suspend fun volumeBoostDb(session: Session, group: String): Int =
         VolumeBoost.stepped(dataStore.data.first().volumeBoosts[trackKey(session, group)]?.db ?: 0, steps = 0)
 
     override suspend fun rememberVolumeBoost(session: Session, group: String, db: Int) {
-        val key = trackKey(session, group)
-        dataStore.updateData { memory ->
-            val boosts = if (db == 0) {
-                memory.volumeBoosts - key
-            } else {
-                (memory.volumeBoosts + (key to RememberedVolumeBoost(db, now()))).newest(maxEntries) { it.updatedAt }
-            }
-            memory.copy(volumeBoosts = boosts)
-        }
+        val entry = if (db == 0) null else RememberedVolumeBoost(db, now())
+        dataStore.updateData { it.copy(volumeBoosts = it.volumeBoosts.put(trackKey(session, group), entry)) }
     }
 
     override suspend fun loudness(session: Session, group: String): Loudness? =
         dataStore.data.first().loudness[trackKey(session, group)]?.let { Loudness(it.lufs, it.seconds) }
 
     override suspend fun rememberLoudness(session: Session, group: String, loudness: Loudness) {
-        val entry = trackKey(session, group) to RememberedLoudness(loudness.lufs, loudness.seconds, now())
-        dataStore.updateData { memory ->
-            memory.copy(loudness = (memory.loudness + entry).newest(maxEntries) { it.updatedAt })
-        }
+        val entry = RememberedLoudness(loudness.lufs, loudness.seconds, now())
+        dataStore.updateData { it.copy(loudness = it.loudness.put(trackKey(session, group), entry)) }
     }
 
     override suspend fun clearLoudness(accountKey: String) {
@@ -233,63 +226,33 @@ internal class DataStorePlaybackMemoryRepository(
         dataStore.data.first().stereoSides[trackKey(session, group)]?.side ?: StereoSide.BOTH
 
     override suspend fun rememberStereoSide(session: Session, group: String, side: StereoSide) {
-        val key = trackKey(session, group)
-        dataStore.updateData { memory ->
-            val sides = if (side == StereoSide.BOTH) {
-                memory.stereoSides - key
-            } else {
-                (memory.stereoSides + (key to RememberedStereoSide(side, now()))).newest(maxEntries) { it.updatedAt }
-            }
-            memory.copy(stereoSides = sides)
-        }
+        val entry = if (side == StereoSide.BOTH) null else RememberedStereoSide(side, now())
+        dataStore.updateData { it.copy(stereoSides = it.stereoSides.put(trackKey(session, group), entry)) }
     }
 
     override suspend fun videoDecoding(session: Session, group: String): VideoDecoding =
         dataStore.data.first().videoDecodings[trackKey(session, group)]?.decoding ?: VideoDecoding.AUTO
 
     override suspend fun rememberVideoDecoding(session: Session, group: String, decoding: VideoDecoding) {
-        val key = trackKey(session, group)
-        dataStore.updateData { memory ->
-            val decodings = if (decoding == VideoDecoding.AUTO) {
-                memory.videoDecodings - key
-            } else {
-                (memory.videoDecodings + (key to RememberedVideoDecoding(decoding, now()))).newest(maxEntries) {
-                    it.updatedAt
-                }
-            }
-            memory.copy(videoDecodings = decodings)
-        }
+        val entry = if (decoding == VideoDecoding.AUTO) null else RememberedVideoDecoding(decoding, now())
+        dataStore.updateData { it.copy(videoDecodings = it.videoDecodings.put(trackKey(session, group), entry)) }
     }
 
     override suspend fun version(session: Session, group: String): VersionTraits? =
         dataStore.data.first().versions[trackKey(session, group)]?.version
 
     override suspend fun rememberVersion(session: Session, group: String, version: VersionTraits?) {
-        val key = trackKey(session, group)
-        dataStore.updateData { memory ->
-            val versions = if (version == null) {
-                memory.versions - key
-            } else {
-                (memory.versions + (key to RememberedVersion(version, now()))).newest(maxEntries) { it.updatedAt }
-            }
-            memory.copy(versions = versions)
-        }
+        val entry = version?.let { RememberedVersion(it, now()) }
+        dataStore.updateData { it.copy(versions = it.versions.put(trackKey(session, group), entry)) }
     }
 
     override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String): Long =
         dataStore.data.first().subtitleDelays[delayKey(session, itemId, versionId)]?.delayMillis ?: 0
 
     override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) {
-        val key = delayKey(session, itemId, versionId)
-        dataStore.updateData { memory ->
-            val delays = if (delayMillis == 0L) {
-                memory.subtitleDelays - key
-            } else {
-                (memory.subtitleDelays + (key to RememberedDelay(delayMillis, now()))).newest(maxEntries) {
-                    it.updatedAt
-                }
-            }
-            memory.copy(subtitleDelays = delays)
+        val entry = if (delayMillis == 0L) null else RememberedDelay(delayMillis, now())
+        dataStore.updateData {
+            it.copy(subtitleDelays = it.subtitleDelays.put(delayKey(session, itemId, versionId), entry))
         }
     }
 
@@ -297,15 +260,8 @@ internal class DataStorePlaybackMemoryRepository(
         dataStore.data.first().subtitleDrifts[trackKey(session, group)]?.ppm ?: 0
 
     override suspend fun rememberSubtitleDrift(session: Session, group: String, driftPpm: Int) {
-        val key = trackKey(session, group)
-        dataStore.updateData { memory ->
-            val drifts = if (driftPpm == 0) {
-                memory.subtitleDrifts - key
-            } else {
-                (memory.subtitleDrifts + (key to RememberedDrift(driftPpm, now()))).newest(maxEntries) { it.updatedAt }
-            }
-            memory.copy(subtitleDrifts = drifts)
-        }
+        val entry = if (driftPpm == 0) null else RememberedDrift(driftPpm, now())
+        dataStore.updateData { it.copy(subtitleDrifts = it.subtitleDrifts.put(trackKey(session, group), entry)) }
     }
 
     override suspend fun alignedSubtitles(
@@ -327,22 +283,25 @@ internal class DataStorePlaybackMemoryRepository(
         aligned: AlignedSubtitle,
     ) {
         val key = delayKey(session, itemId, versionId) + "/" + subtitle
-        dataStore.updateData { memory ->
-            val timing = aligned.timing
-            val remembered = RememberedAlignment(timing?.delayMillis, timing?.driftPpm ?: 0, aligned.settled, now())
-            memory.copy(
-                alignedSubtitles = (memory.alignedSubtitles + (key to remembered)).newest(maxEntries) { it.updatedAt },
-            )
-        }
+        val timing = aligned.timing
+        val entry = RememberedAlignment(timing?.delayMillis, timing?.driftPpm ?: 0, aligned.settled, now())
+        dataStore.updateData { it.copy(alignedSubtitles = it.alignedSubtitles.put(key, entry)) }
     }
 
     override suspend fun rememberTracks(session: Session, group: String, change: (TrackPreference) -> TrackPreference) {
         val key = trackKey(session, group)
         dataStore.updateData { memory ->
             val current = memory.tracks[key]?.preference ?: TrackPreference()
-            val tracks = memory.tracks + (key to RememberedTracks(change(current), now()))
-            memory.copy(tracks = tracks.newest(maxEntries) { it.updatedAt })
+            memory.copy(tracks = memory.tracks.put(key, RememberedTracks(change(current), now())))
         }
+    }
+
+    /** 记下 [entry]，只留最新的 [maxEntries] 条；为 null 时删掉这条。 */
+    private fun <V : Remembered> Map<String, V>.put(key: String, entry: V?): Map<String, V> {
+        if (entry == null) return this - key
+        val all = this + (key to entry)
+        if (all.size <= maxEntries) return all
+        return all.entries.sortedByDescending { it.value.updatedAt }.take(maxEntries).associate { it.toPair() }
     }
 
     private companion object {
@@ -355,15 +314,7 @@ internal fun trackKey(session: Session, group: String) = "${session.key}/$group"
 
 internal fun delayKey(session: Session, itemId: String, versionId: String) = "${session.server.id}/$itemId/$versionId"
 
-/** 只留最新的 [limit] 条。 */
-private inline fun <V> Map<String, V>.newest(limit: Int, crossinline updatedAt: (V) -> Long): Map<String, V> =
-    if (size <= limit) {
-        this
-    } else {
-        entries.sortedByDescending { updatedAt(it.value) }.take(limit).associate { it.toPair() }
-    }
-
-internal object PlaybackMemorySerializer : Serializer<PlaybackMemory> by StoredJsonSerializer(
+internal val PlaybackMemorySerializer = StoredJsonSerializer(
     PlaybackMemory.serializer(),
     PlaybackMemory(),
     "播放记忆",

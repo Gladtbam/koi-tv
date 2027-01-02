@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.orNull
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -92,7 +93,7 @@ class AfterPlayViewModel @AssistedInject constructor(
         val shown = _uiState.value as? AfterPlayUiState.Loaded ?: return
         val session = sessionRepository.activeSession.first() ?: return
         val ids = (shown.collections.flatMap { it.items } + shown.similar).map { it.id }.distinct()
-        val fresh = (libraryService.itemsByIds(session, ids) as? ServerResult.Success)?.value
+        val fresh = libraryService.itemsByIds(session, ids).orNull()
             ?.associateBy { it.id } ?: return
         fun List<MediaItem>.updated() = map { fresh[it.id] ?: it }
         _uiState.update {

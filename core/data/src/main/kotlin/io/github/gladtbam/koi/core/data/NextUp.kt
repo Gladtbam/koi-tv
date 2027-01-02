@@ -14,12 +14,12 @@ import kotlinx.coroutines.launch
 /**
  * 首页的“接下来”：服务器给的和正在重看的（[Rewatches.nextUp]），去掉用户不再追的剧。
  *
- * 看了几集就不想看的剧，服务器会一直列着它的下一集，也没有接口能去掉，所以由 Koi 记着（[DroppedSeriesRepository]），
+ * 看了几集就不想看的剧，服务器会一直列着它的下一集，也没有接口能去掉，所以由 Koi 记着（[DroppedSeries]），
  * 连同当时列的是哪一集。服务器改列另一集，就是又看了这部剧，在手机上看的也算，这时自动恢复。
  */
 @Singleton
 class NextUp @Inject constructor(
-    private val store: DroppedSeriesRepository,
+    private val store: AccountLists<DroppedSeries>,
     private val rewatches: Rewatches,
     private val sessions: SessionRepository,
     private val events: PlaybackEvents,
@@ -27,7 +27,7 @@ class NextUp @Inject constructor(
 ) {
     /** 给了 [since] 时，在那以后没看过的剧不列。 */
     suspend fun get(session: Session, limit: Int, since: Instant? = null): ServerResult<List<MediaItem>> {
-        val dropped = store.series(session.key).first().associateBy { it.seriesId }
+        val dropped = store.of(session.key).first().associateBy { it.seriesId }
         if (dropped.isEmpty()) return rewatches.nextUp(session, limit, since)
         return when (val result = rewatches.nextUp(session, limit + dropped.size, since)) {
             is ServerResult.Failure -> result

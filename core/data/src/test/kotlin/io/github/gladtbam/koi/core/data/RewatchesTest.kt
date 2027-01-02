@@ -7,7 +7,7 @@ import io.github.gladtbam.koi.core.model.PartNumber
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
+import io.github.gladtbam.koi.core.testing.FakeAccountLists
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
@@ -80,7 +80,7 @@ class RewatchesTest {
         }
     }
 
-    private val store = FakeRewatchRepository()
+    private val store = FakeAccountLists<Rewatch>()
     private val sessions = FakeSessionRepository()
     private val events = PlaybackEvents()
     private val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -92,7 +92,7 @@ class RewatchesTest {
         scope.launch { events.userDataChanged.collect { changed += it } }
     }
 
-    private suspend fun stored() = store.rewatches(testSession.key).first()
+    private suspend fun stored() = store.of(testSession.key).first()
 
     private suspend fun next(series: String = "a") =
         (rewatches.next(testSession, series) as ServerResult.Success).value?.id

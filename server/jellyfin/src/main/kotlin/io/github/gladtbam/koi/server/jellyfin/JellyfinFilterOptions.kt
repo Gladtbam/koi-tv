@@ -9,6 +9,8 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.core.model.getOrElse
+import io.github.gladtbam.koi.core.model.orNull
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
@@ -75,10 +77,7 @@ internal class JellyfinFilterOptions(clients: JellyfinClients) : JellyfinLibrary
         val libraries = if (libraryId != null) {
             listOf(libraryId to kind)
         } else {
-            when (val found = titleLibraries(session)) {
-                is ServerResult.Failure -> return found
-                is ServerResult.Success -> found.value
-            }
+            titleLibraries(session).getOrElse { return it }
         }
         val tags = LinkedHashSet<String>()
         var failure: ServerResult.Failure? = null
@@ -111,8 +110,6 @@ internal class JellyfinFilterOptions(clients: JellyfinClients) : JellyfinLibrary
                 },
             )
         }
-
-    private fun <T> ServerResult<T>.orNull(): T? = (this as? ServerResult.Success)?.value
 
     private suspend fun genres(session: Session, parentId: String?, kind: BrowseKind): ServerResult<List<Genre>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->

@@ -10,6 +10,8 @@ import io.github.gladtbam.koi.core.model.ServerChange
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.getOrElse
+import io.github.gladtbam.koi.core.model.map
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -28,15 +30,11 @@ import kotlinx.coroutines.sync.withPermit
  * 建索引在应用的作用域里进行，打开详情页的那一方离开页面也不会打断，下一页接着用。
  */
 @Singleton
-class CollectionIndex internal constructor(
+class CollectionIndex @Inject constructor(
     private val libraryService: MediaLibraryService,
-    scope: CoroutineScope,
-    now: () -> Long,
+    @ApplicationScope scope: CoroutineScope,
+    @Uptime now: () -> Long,
 ) {
-
-    @Inject
-    constructor(libraryService: MediaLibraryService, @ApplicationScope scope: CoroutineScope) :
-        this(libraryService, scope, { System.nanoTime() / 1_000_000 })
 
     // 索引可能很大，只留当前账号的
     private val builds =
@@ -70,10 +68,7 @@ class CollectionIndex internal constructor(
 
     /** 包含 [itemId] 的合集，按合集名称排序；不在任何合集里时为空。 */
     suspend fun collectionsContaining(session: Session, itemId: String): ServerResult<List<CollectionContents>> =
-        when (val result = builds.get(session) { index(session) }) {
-            is ServerResult.Success -> ServerResult.Success(result.value.byItem[itemId].orEmpty())
-            is ServerResult.Failure -> result
-        }
+        builds.get(session) { index(session) }.map { it.byItem[itemId].orEmpty() }
 
     /**
      * 同一个合集里排在 [itemId] 后面的那部电影，也就是下一部上映的；没有时为 null。
@@ -98,10 +93,7 @@ class CollectionIndex internal constructor(
     }
 
     private suspend fun index(session: Session): ServerResult<Index> {
-        val collections = when (val result = libraryService.collections(session)) {
-            is ServerResult.Success -> result.value
-            is ServerResult.Failure -> return result
-        }
+        val collections = libraryService.collections(session).getOrElse { return it }
         val permits = Semaphore(CONCURRENCY)
         val contents = coroutineScope {
             collections.map { collection ->

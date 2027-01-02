@@ -7,7 +7,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.testing.FakeLibraryVisitRepository
+import io.github.gladtbam.koi.core.testing.FakeAccountLists
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
 import java.time.Instant
@@ -24,7 +24,7 @@ class NewItemsTest {
     private val library = mutableListOf<AddedItem>()
     private var failing = false
     private var now = Instant.parse("2026-12-01T20:00:00Z")
-    private val visits = FakeLibraryVisitRepository()
+    private val visits = FakeAccountLists<LibraryVisit>()
     private val newItems = NewItems(
         object : MediaLibraryService by unused() {
             override suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>> =
@@ -148,6 +148,6 @@ class NewItemsTest {
     fun `没读到时不知道有没有新的`() = runTest {
         failing = true
         assertNull(newItems.get(testSession))
-        assertEquals(emptyMap<String, List<LibraryVisit>>(), visits.accounts)
+        assertEquals(emptyMap<String, List<LibraryVisit>>(), visits.accounts.value)
     }
 }

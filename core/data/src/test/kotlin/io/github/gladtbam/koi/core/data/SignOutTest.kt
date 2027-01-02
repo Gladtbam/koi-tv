@@ -56,17 +56,17 @@ class SignOutTest {
                 calls += "clear fonts $account"
             }
         },
-        rewatches = object : RewatchRepository by unused() {
+        rewatches = object : AccountLists<Rewatch> by unused() {
             override suspend fun clear(accountKey: String) {
                 calls += "clear rewatches $accountKey"
             }
         },
-        droppedSeries = object : DroppedSeriesRepository by unused() {
+        droppedSeries = object : AccountLists<DroppedSeries> by unused() {
             override suspend fun clear(accountKey: String) {
                 calls += "clear dropped $accountKey"
             }
         },
-        libraryVisits = object : LibraryVisitRepository by unused() {
+        libraryVisits = object : AccountLists<LibraryVisit> by unused() {
             override suspend fun clear(accountKey: String) {
                 calls += "clear visits $accountKey"
             }

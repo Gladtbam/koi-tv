@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
+import io.github.gladtbam.koi.core.model.errorOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -58,7 +59,7 @@ internal class PlaybackProblems(
             val account = session?.let { server.account(it) }
             when {
                 session != null &&
-                    (account as? ServerResult.Failure)?.error == ServerError.SESSION_EXPIRED -> expireSession(session)
+                    account?.errorOrNull == ServerError.SESSION_EXPIRED -> expireSession(session)
                 // 问的这会儿已经换了集或者重试了，出错的那个播放器不在了
                 stage.playback.value === playback -> show(errorCode)
             }

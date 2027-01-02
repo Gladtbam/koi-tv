@@ -22,9 +22,9 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.VersionSupport
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
+import io.github.gladtbam.koi.core.testing.FakeAccountLists
 import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
-import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.FakeStoppedReports
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
@@ -89,8 +89,8 @@ class DetailViewModelTest {
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val userData = UserDataActions(sessions, service, FakeStoppedReports(), playbackEvents, scope)
 
-    private val rewatchStore = FakeRewatchRepository()
-    private val rewatches = Rewatches(rewatchStore, sessions, service, playbackEvents, scope)
+    private val rewatchStore = FakeAccountLists<Rewatch>()
+    private val rewatches = Rewatches(rewatchStore, sessions, service, playbackEvents, scope, System::currentTimeMillis)
 
     private fun viewModel(itemId: String) = hidden(itemId).also { showing(it.uiState) }
 
@@ -103,7 +103,7 @@ class DetailViewModelTest {
 
     private fun hidden(itemId: String) = DetailViewModel(
         itemId, sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
-        RelatedTitles(service, CollectionIndex(service, scope)), localSubtitles, versionChooser, rewatches,
+        RelatedTitles(service, CollectionIndex(service, scope, { 0 })), localSubtitles, versionChooser, rewatches,
         TrackOrders { "zh-CN" },
     )
 
@@ -625,7 +625,7 @@ class DetailViewModelTest {
         service.collections = ServerResult.Failure(ServerError.UNREACHABLE)
         val viewModel = DetailViewModel(
             "movie", sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
-            RelatedTitles(service, CollectionIndex(service, scope)), localSubtitles, versionChooser, rewatches,
+            RelatedTitles(service, CollectionIndex(service, scope, { 0 })), localSubtitles, versionChooser, rewatches,
             TrackOrders { "zh-CN" },
         )
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)

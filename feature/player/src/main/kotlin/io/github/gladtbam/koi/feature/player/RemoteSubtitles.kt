@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.orNull
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -217,7 +218,7 @@ internal class RemoteSubtitleFetcher(
         repeat(WAIT_POLLS) { attempt ->
             if (attempt > 0) delay(WAIT_INTERVAL_MS)
             val detail =
-                (library.itemDetail(playing.session, playing.id) as? ServerResult.Success)?.value ?: return@repeat
+                library.itemDetail(playing.session, playing.id).orNull() ?: return@repeat
             // 等的时候可能又从手机传来了字幕，两边都带上，不把它当成下载好的
             val local = playing.localSubtitles.files
             val updated = detail.versions.firstOrNull { it.id == before.id }?.withLocalSubtitles(local) ?: return@repeat

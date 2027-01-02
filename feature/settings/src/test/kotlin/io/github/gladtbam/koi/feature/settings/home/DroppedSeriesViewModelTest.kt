@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.settings.home
 import io.github.gladtbam.koi.core.data.DroppedSeries
 import io.github.gladtbam.koi.core.data.NextUp
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.Rewatch
 import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -10,8 +11,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.testing.FakeDroppedSeriesRepository
-import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
+import io.github.gladtbam.koi.core.testing.FakeAccountLists
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.testSession
@@ -41,13 +41,14 @@ class DroppedSeriesViewModelTest {
             )
         }
     }
-    private val store = FakeDroppedSeriesRepository()
+    private val store = FakeAccountLists<DroppedSeries>()
     private val sessions = FakeSessionRepository()
 
     private fun viewModel(): DroppedSeriesViewModel {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         val events = PlaybackEvents()
-        val rewatches = Rewatches(FakeRewatchRepository(), sessions, library, events, scope)
+        val rewatches =
+            Rewatches(FakeAccountLists<Rewatch>(), sessions, library, events, scope, System::currentTimeMillis)
         return DroppedSeriesViewModel(sessions, store, library, NextUp(store, rewatches, sessions, events, scope))
     }
 

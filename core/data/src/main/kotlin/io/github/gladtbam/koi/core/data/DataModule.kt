@@ -43,7 +43,7 @@ internal object DataModule {
     @Provides
     @Singleton
     internal fun sessionFile(@ApplicationContext context: Context, routes: ServerRouteTable): SessionFile =
-        SessionFile(context.jsonStore("sessions.json", StoredSessionsSerializer), routes)
+        SessionFile(context.diskStore("sessions.json", StoredSessionsSerializer), routes)
 
     @Provides
     @Singleton
@@ -56,9 +56,6 @@ internal object DataModule {
     @Provides
     @Singleton
     internal fun settingsPinStore(file: SessionFile): SettingsPinStore = DataStoreSettingsPinStore(file)
-
-    @Provides
-    internal fun settingsLock(lock: DefaultSettingsLock): SettingsLock = lock
 
     @Provides
     @Singleton
@@ -103,7 +100,7 @@ internal object DataModule {
         remoteControl: RemoteControl,
         castReceiver: CastReceiver,
         estimator: BandwidthEstimator,
-    ): AddressSpeeds = DefaultAddressSpeeds(
+    ): AddressSpeeds = AddressSpeeds(
         sessions,
         store,
         addresses,
@@ -160,7 +157,7 @@ internal object DataModule {
     @Singleton
     fun playbackSettingsRepository(@ApplicationContext context: Context): PlaybackSettingsRepository =
         DataStorePlaybackSettingsRepository(
-            MemoryFallbackDataStore(context.jsonStore("playback_settings.json", PlaybackSettingsSerializer)),
+            context.jsonStore("playback_settings.json", PlaybackSettingsSerializer),
         )
 
     @Provides
@@ -184,48 +181,43 @@ internal object DataModule {
     @Provides
     @Singleton
     fun fontRulesRepository(@ApplicationContext context: Context): FontRulesRepository = DataStoreFontRulesRepository(
-        MemoryFallbackDataStore(context.jsonStore("font_rules.json", StoredFontRulesSerializer)),
+        context.jsonStore("font_rules.json", StoredFontRulesSerializer),
     )
 
     @Provides
     @Singleton
     fun homeLayoutRepository(@ApplicationContext context: Context): HomeLayoutRepository =
         DataStoreHomeLayoutRepository(
-            MemoryFallbackDataStore(context.jsonStore("home_layout.json", StoredHomeLayoutsSerializer)),
+            context.jsonStore("home_layout.json", StoredHomeLayoutsSerializer),
         )
 
     @Provides
     @Singleton
     fun libraryViewRepository(@ApplicationContext context: Context): LibraryViewRepository =
         DataStoreLibraryViewRepository(
-            MemoryFallbackDataStore(context.jsonStore("library_views.json", StoredLibraryViewsSerializer)),
+            context.jsonStore("library_views.json", StoredLibraryViewsSerializer),
         )
 
     @Provides
     @Singleton
-    fun rewatchRepository(@ApplicationContext context: Context): RewatchRepository = DataStoreRewatchRepository(
-        MemoryFallbackDataStore(context.jsonStore("rewatches.json", StoredRewatchesSerializer)),
-    )
+    fun rewatches(@ApplicationContext context: Context): AccountLists<Rewatch> =
+        DataStoreAccountLists(context.jsonStore("rewatches.json", RewatchesSerializer), MAX_REWATCHES)
 
     @Provides
     @Singleton
-    fun droppedSeriesRepository(@ApplicationContext context: Context): DroppedSeriesRepository =
-        DataStoreDroppedSeriesRepository(
-            MemoryFallbackDataStore(context.jsonStore("dropped_series.json", StoredDroppedSeriesSerializer)),
-        )
+    fun droppedSeries(@ApplicationContext context: Context): AccountLists<DroppedSeries> =
+        DataStoreAccountLists(context.jsonStore("dropped_series.json", DroppedSeriesSerializer), MAX_DROPPED_SERIES)
 
     @Provides
     @Singleton
-    fun libraryVisitRepository(@ApplicationContext context: Context): LibraryVisitRepository =
-        DataStoreLibraryVisitRepository(
-            MemoryFallbackDataStore(context.jsonStore("library_visits.json", StoredLibraryVisitsSerializer)),
-        )
+    fun libraryVisits(@ApplicationContext context: Context): AccountLists<LibraryVisit> =
+        DataStoreAccountLists(context.jsonStore("library_visits.json", LibraryVisitsSerializer), MAX_LIBRARY_VISITS)
 
     @Provides
     @Singleton
     fun searchHistoryRepository(@ApplicationContext context: Context): SearchHistoryRepository =
         DataStoreSearchHistoryRepository(
-            MemoryFallbackDataStore(context.jsonStore("search_history.json", StoredSearchHistorySerializer)),
+            context.jsonStore("search_history.json", SearchHistorySerializer),
         )
 
     @Provides
@@ -238,7 +230,7 @@ internal object DataModule {
         playbackService: PlaybackService,
         playbackEvents: PlaybackEvents,
     ): StoppedReports = DefaultStoppedReports(
-        MemoryFallbackDataStore(context.jsonStore("stopped_reports.json", StoredStopsSerializer)),
+        context.jsonStore("stopped_reports.json", StoredStopsSerializer),
         sessions,
         readySession,
         addresses,
@@ -256,7 +248,7 @@ internal object DataModule {
         remoteControl: RemoteControl,
         castReceiver: CastReceiver,
     ): SettingsSync = DefaultSettingsSync(
-        MemoryFallbackDataStore(context.jsonStore("settings_sync.json", StoredSyncSerializer)),
+        context.jsonStore("settings_sync.json", StoredSyncSerializer),
         settings,
         service,
         readySession,
@@ -273,23 +265,24 @@ internal object DataModule {
     @Provides
     @Singleton
     fun playbackMemoryStore(@ApplicationContext context: Context): DataStore<PlaybackMemory> =
-        MemoryFallbackDataStore(context.jsonStore("playback_memory.json", PlaybackMemorySerializer))
+        context.jsonStore("playback_memory.json", PlaybackMemorySerializer)
 
     @Provides
     @Singleton
     fun playbackMemoryRepository(store: DataStore<PlaybackMemory>): PlaybackMemoryRepository =
         DataStorePlaybackMemoryRepository(store)
-
-    @Provides
-    fun rememberedChoices(store: DataStore<PlaybackMemory>): RememberedChoices = DataStoreRememberedChoices(store)
 }
 
 /**
  * 存在应用私有目录里的 JSON 文件 [name]，以后不能改名，改了就读不到以前存的。
  * 文件损坏时当作还没存过，不让应用启动崩溃，也不影响播放。
  */
-private fun <T> Context.jsonStore(name: String, serializer: Serializer<T>): DataStore<T> = DataStoreFactory.create(
+private fun <T> Context.diskStore(name: String, serializer: Serializer<T>): DataStore<T> = DataStoreFactory.create(
     serializer = serializer,
     corruptionHandler = ReplaceFileCorruptionHandler { serializer.defaultValue },
     produceFile = { dataStoreFile(name) },
 )
+
+/** 同 [diskStore]，写不进去（存储空间满了）时先放在内存里，不报错。 */
+private fun <T> Context.jsonStore(name: String, serializer: Serializer<T>): DataStore<T> =
+    MemoryFallbackDataStore(diskStore(name, serializer))

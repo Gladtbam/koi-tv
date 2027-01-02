@@ -1,10 +1,7 @@
 package io.github.gladtbam.koi.core.data.search
 
-import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.lan.LanServer
 import io.github.gladtbam.koi.core.data.lan.PageLanguage
-import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
@@ -20,10 +17,7 @@ data class PhoneQuery(val text: String, val submit: Boolean)
  * 在局域网里开一个输入框，在手机上打字，电视的搜索页边输入边出结果，不用拿遥控器一个个选字母。
  * 搜索页显示时启动，离开时停止。输入的内容只交给搜索页，不写进日志。
  */
-class SearchInputServer(tempDir: File) : LanServer("Koi:SearchInput", tempDir) {
-
-    @Inject
-    constructor(@ApplicationContext context: Context) : this(File(context.cacheDir, "search-input"))
+class SearchInputServer @Inject constructor() : LanServer("Koi:SearchInput") {
 
     /** 电视上现在输入的内容，网页打开时先填好。 */
     @Volatile

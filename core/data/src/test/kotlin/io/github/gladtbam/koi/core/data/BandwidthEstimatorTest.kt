@@ -123,7 +123,7 @@ class BandwidthEstimatorTest {
     }
 
     private var clock = 0L
-    private fun estimator(network: FakeNetwork) = BandwidthEstimator(Service(), network, { clock }, {})
+    private fun estimator(network: FakeNetwork) = BandwidthEstimator(Service(), network, { clock })
 
     private fun assertAbout(expected: Long, actual: Bandwidth?) = assertAbout(expected, actual?.total)
 
@@ -260,7 +260,7 @@ class BandwidthEstimatorTest {
             override fun headersFor(server: URL, current: URL): List<ServerHeader> = emptyList()
             override fun inUse(url: URL): URL = if (url.host == "nas") URL("https://away") else url
         }
-        val estimator = BandwidthEstimator(Service(), network, { clock }, {}, routes)
+        val estimator = BandwidthEstimator(Service(), network, { clock }, routes)
         assertAbout(50_000_000, estimator.measureNow(session("https://nas"), parallel = false))
         assertEquals(setOf("https://away"), network.addresses)
 

@@ -59,7 +59,9 @@ class NavigationViewModelTest {
     private val gateState = MutableStateFlow<AccountGateState>(AccountGateState.Entered(koi.key))
 
     private val playbackEvents = PlaybackEvents()
-    private val mediaLibraries by lazy { MediaLibraries(serviceWithGate(), CoroutineScope(Dispatchers.Unconfined)) }
+    private val mediaLibraries by lazy {
+        MediaLibraries(serviceWithGate(), CoroutineScope(Dispatchers.Unconfined), { 0 })
+    }
 
     private fun viewModel(): NavigationViewModel {
         val sessions = object : SessionRepository by unused() {

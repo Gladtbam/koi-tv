@@ -16,8 +16,6 @@ import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.testCertificate
 import io.github.gladtbam.koi.core.testing.testServer
 import io.github.gladtbam.koi.core.testing.testSession
-import io.github.gladtbam.koi.core.testing.unused
-import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,7 +33,7 @@ class PhoneLoginViewModelTest {
     private val authenticator = FakeServerAuthenticator()
     private val certificates = FakeCertificates()
     private val sessions = FakeSessionRepository(active = null)
-    private val server = PhoneLoginServer(File("unused"))
+    private val server = PhoneLoginServer()
     private val gate = FakeAccountGate(sessions)
     private val headers = FakeLoginHeaders()
     private lateinit var viewModel: PhoneLoginViewModel

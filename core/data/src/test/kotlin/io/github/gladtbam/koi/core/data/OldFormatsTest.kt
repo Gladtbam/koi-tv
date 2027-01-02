@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.RemoteAction
 import java.io.File
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
@@ -130,15 +131,15 @@ class OldFormatsTest {
             "font_rules" to StoredFontRules.serializer(),
             "home_layout" to StoredHomeLayouts.serializer(),
             "library_views" to StoredLibraryViews.serializer(),
-            "rewatches" to StoredRewatches.serializer(),
-            "search_history" to StoredSearchHistory.serializer(),
+            "rewatches" to StoredAccountLists.serializer(Rewatch.serializer()),
+            "search_history" to StoredAccountLists.serializer(String.serializer()),
             "stopped_reports" to StoredStops.serializer(),
             "settings_sync" to StoredSync.serializer(),
             "playback_memory" to PlaybackMemory.serializer(),
             "exported_settings" to SettingsFile.serializer(),
             "local_subtitles" to StoredSubtitles.serializer(),
-            "dropped_series" to StoredDroppedSeries.serializer(),
-            "library_visits" to StoredLibraryVisits.serializer(),
+            "dropped_series" to StoredAccountLists.serializer(DroppedSeries.serializer()),
+            "library_visits" to StoredAccountLists.serializer(LibraryVisit.serializer()),
         )
 
         /** 各个正式版有哪些文件。 */

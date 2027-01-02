@@ -72,6 +72,22 @@ sealed interface ServerResult<out T> {
     data class Failure(val error: ServerError) : ServerResult<Nothing>
 }
 
+/** 请求到的内容；失败时为 null。 */
+fun <T> ServerResult<T>.orNull(): T? = (this as? ServerResult.Success)?.value
+
+/** 失败的原因；成功时为 null。 */
+val ServerResult<*>.errorOrNull: ServerError? get() = (this as? ServerResult.Failure)?.error
+
+/** 请求到的内容；失败时用 [onFailure] 的，多半是直接返回这次失败。 */
+inline fun <T> ServerResult<T>.getOrElse(onFailure: (ServerResult.Failure) -> T): T = when (this) {
+    is ServerResult.Success -> value
+    is ServerResult.Failure -> onFailure(this)
+}
+
+/** 换成 [transform] 出来的内容；失败时还是那个失败。 */
+inline fun <T, R> ServerResult<T>.map(transform: (T) -> R): ServerResult<R> =
+    ServerResult.Success(transform(getOrElse { return it }))
+
 /** 请求服务器失败的原因，界面按它显示提示。 */
 enum class ServerError {
     /** 输入的不是合法地址。 */

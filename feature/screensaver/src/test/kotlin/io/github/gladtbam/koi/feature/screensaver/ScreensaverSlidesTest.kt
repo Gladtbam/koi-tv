@@ -85,7 +85,7 @@ class ScreensaverSlidesTest {
     private val settings = FakePlaybackSettingsRepository()
 
     private fun TestScope.screensaver(sessions: SessionRepository, gate: AccountGate, library: MediaLibraryService) =
-        ScreensaverSlides(sessions, gate, addresses, library, MediaLibraries(library, this), layouts, settings)
+        ScreensaverSlides(sessions, gate, addresses, library, MediaLibraries(library, this, { 0 }), layouts, settings)
 
     private fun batch(vararg ids: String) = ServerResult.Success(ids.map { item(it) })
 

@@ -223,7 +223,7 @@ class LocalSubtitles(
 
     private fun folderOf(item: SubtitleItem): File {
         val digest = MessageDigest.getInstance("SHA-256").digest("${item.serverId}/${item.itemId}".toByteArray())
-        return File(root, digest.take(FOLDER_NAME_BYTES).joinToString("") { "%02x".format(it) })
+        return File(root, digest.copyOf(FOLDER_NAME_BYTES).toHexString())
     }
 
     private fun read(folder: File): StoredSubtitles {

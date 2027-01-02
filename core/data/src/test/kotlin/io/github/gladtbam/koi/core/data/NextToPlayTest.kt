@@ -6,7 +6,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
+import io.github.gladtbam.koi.core.testing.FakeAccountLists
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +52,7 @@ class NextToPlayTest {
     private val sessions = FakeSessionRepository()
     private val rewatches =
         Rewatches(
-            FakeRewatchRepository(),
+            FakeAccountLists<Rewatch>(),
             sessions,
             library,
             PlaybackEvents(),

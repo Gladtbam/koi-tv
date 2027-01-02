@@ -26,19 +26,12 @@ interface PlaybackPrefetch {
 }
 
 @Singleton
-internal class DefaultPlaybackPrefetch(
+internal class DefaultPlaybackPrefetch @Inject internal constructor(
     private val bandwidthEstimator: BandwidthEstimator,
     private val playbackSettings: ServerPlaybackSettings,
-    private val scope: CoroutineScope,
-    private val now: () -> Long,
+    @ApplicationScope private val scope: CoroutineScope,
+    @Uptime private val now: () -> Long,
 ) : PlaybackPrefetch {
-
-    @Inject
-    constructor(
-        bandwidthEstimator: BandwidthEstimator,
-        playbackSettings: ServerPlaybackSettings,
-        @ApplicationScope scope: CoroutineScope,
-    ) : this(bandwidthEstimator, playbackSettings, scope, { System.nanoTime() / 1_000_000 })
 
     private class Recent(val account: String, val detail: ItemDetail, val atMillis: Long)
 

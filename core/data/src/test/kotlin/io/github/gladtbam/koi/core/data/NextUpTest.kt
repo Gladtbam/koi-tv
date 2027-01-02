@@ -6,13 +6,10 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.testing.FakeDroppedSeriesRepository
-import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
+import io.github.gladtbam.koi.core.testing.FakeAccountLists
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,14 +42,14 @@ class NextUpTest {
             return (nextUp as? ServerResult.Success)?.let { ServerResult.Success(it.value.take(limit)) } ?: nextUp
         }
     }
-    private val store = FakeDroppedSeriesRepository()
+    private val store = FakeAccountLists<DroppedSeries>()
     private val sessions = FakeSessionRepository()
     private val events = PlaybackEvents()
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val nextUp =
         NextUp(
             store,
-            Rewatches(FakeRewatchRepository(), sessions, library, events, scope) { 0 },
+            Rewatches(FakeAccountLists<Rewatch>(), sessions, library, events, scope) { 0 },
             sessions,
             events,
             scope,
@@ -139,16 +136,5 @@ class NextUpTest {
         library.nextUp = ServerResult.Failure(ServerError.UNREACHABLE)
         assertEquals(ServerResult.Failure(ServerError.UNREACHABLE), nextUp.get(testSession, 12))
         assertEquals(listOf("a"), dropped())
-    }
-
-    @Test
-    fun `按账号分别记，太多时忘掉最早的，写进文件再读回来不变`() = runTest {
-        fun series(number: Int) = DroppedSeries("s$number", "e$number", 1, number)
-        val many = (0..StoredDroppedSeries.LIMIT).map(::series)
-        val stored = StoredDroppedSeries().with("a", many).with("b", listOf(series(1)))
-        assertEquals(many.drop(1), stored.accounts.getValue("a"))
-        assertEquals(setOf("b"), stored.with("a", emptyList()).accounts.keys)
-        val bytes = ByteArrayOutputStream().also { StoredDroppedSeriesSerializer.writeTo(stored, it) }.toByteArray()
-        assertEquals(stored, StoredDroppedSeriesSerializer.readFrom(ByteArrayInputStream(bytes)))
     }
 }
