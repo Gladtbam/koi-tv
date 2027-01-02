@@ -5,8 +5,8 @@ import androidx.media3.common.C
 import androidx.media3.common.ParserException
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
+import androidx.media3.extractor.ForwardingExtractor
 import androidx.media3.extractor.PositionHolder
-import androidx.media3.extractor.SniffFailure
 import java.io.EOFException
 
 /**
@@ -208,10 +208,10 @@ internal class EbmlElements(private val data: ByteArray, position: Int = 0, priv
  * @param onCuesNotFound 第二个 SeekHead 里也找不到 Cues，让 Media3 按没有索引处理。
  */
 internal class NestedSeekHeadExtractor(
-    private val delegate: Extractor,
+    delegate: Extractor,
     private val nested: NestedSeekHead,
     private val onCuesNotFound: () -> Unit,
-) : Extractor by delegate {
+) : ForwardingExtractor(delegate) {
 
     /** Media3 要跳到第二个 SeekHead，下一次读时从那里开始。 */
     private var following = false
@@ -238,7 +238,7 @@ internal class NestedSeekHeadExtractor(
             following = false
             return Extractor.RESULT_SEEK
         }
-        val result = delegate.read(input, seekPosition)
+        val result = super.read(input, seekPosition)
         if (result != Extractor.RESULT_SEEK) return result
         if (seekPosition.position == nested.position) {
             following = true
@@ -267,13 +267,8 @@ internal class NestedSeekHeadExtractor(
     override fun seek(position: Long, timeUs: Long) {
         following = false
         jumps = 0
-        delegate.seek(position, timeUs)
+        super.seek(position, timeUs)
     }
-
-    // Kotlin 的委托不包括 Java 接口的默认方法
-    override fun getSniffFailureDetails(): List<SniffFailure> = delegate.sniffFailureDetails
-
-    override fun getUnderlyingImplementation(): Extractor = delegate.underlyingImplementation
 
     private companion object {
         const val TAG = "NestedSeekHeadExtractor"

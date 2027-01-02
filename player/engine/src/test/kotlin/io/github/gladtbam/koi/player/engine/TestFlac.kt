@@ -6,7 +6,7 @@ import androidx.media3.common.MimeTypes
 /** MKV 里 FLAC 的初始化数据：fLaC、块头、STREAMINFO，后面可能还有别的块。 */
 internal fun flacCodecPrivate(
     maxBlockSize: Int = 4096,
-    maxFrameSize: Int,
+    maxFrameSize: Int = 52546,
     channels: Int = 6,
     bitsPerSample: Int = 24,
     blockType: Int = 0,

@@ -137,11 +137,7 @@ internal class DynamicRangeCompressor {
 internal class NightModeAudioProcessor : Pcm16AudioProcessor() {
     private val compressor = DynamicRangeCompressor()
 
-    var enabled: Boolean
-        get() = compressor.enabled
-        set(value) {
-            compressor.enabled = value
-        }
+    var enabled: Boolean by compressor::enabled
 
     override fun supports(channelCount: Int): Boolean = true
 

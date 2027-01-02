@@ -100,19 +100,19 @@ class FileSizeTest {
         ),
         "player/engine" to Limits(
             exceptions = mapOf(
-                "AssPrerenderer.kt" to 564,
-                "AssOverlayRenderer.kt" to 440,
+                "AssPrerenderer.kt" to 535,
+                "AssOverlayRenderer.kt" to 434,
                 "DiskBuffer.kt" to 410,
                 "KoiPlayback.kt" to 330,
                 "ServerHttpDataSource.kt" to 355,
                 "DeviceDecoderSupport.kt" to 344,
-                "KoiMatroskaExtractor.kt" to 336,
+                "KoiMatroskaExtractor.kt" to 331,
             ),
         ),
         "player/ffmpeg" to Limits(
             exceptions = mapOf(
-                "FfmpegVideoDecoder.kt" to 601,
-                "VideoGlPresenter.kt" to 410,
+                "FfmpegVideoDecoder.kt" to 572,
+                "VideoGlPresenter.kt" to 403,
             ),
         ),
     )

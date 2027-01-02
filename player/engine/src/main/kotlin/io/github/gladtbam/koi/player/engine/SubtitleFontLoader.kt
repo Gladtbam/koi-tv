@@ -182,15 +182,8 @@ internal class SubtitleFontLoader(
             }
         }
 
-        private fun readExactly(input: DataReader, length: Int): ByteArray {
-            val bytes = ByteArray(length)
-            var count = 0
-            while (count < length) {
-                val read = input.read(bytes, count, length - count)
-                if (read == C.RESULT_END_OF_INPUT) throw IOException("只有 $count 字节，应该有 $length")
-                count += read
-            }
-            return bytes
+        private fun readExactly(input: DataReader, length: Int): ByteArray = input.readUpTo(length).also {
+            if (it.size < length) throw IOException("只有 ${it.size} 字节，应该有 $length")
         }
     }
 }

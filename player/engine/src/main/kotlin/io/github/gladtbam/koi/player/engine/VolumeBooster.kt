@@ -116,11 +116,7 @@ internal class VolumeBoostAudioProcessor(private val leveler: VolumeLeveler) : P
     /** 已经出过声音。 */
     private var started = false
 
-    var boostDb: Int
-        get() = booster.boostDb
-        set(value) {
-            booster.boostDb = value
-        }
+    var boostDb: Int by booster::boostDb
 
     /** 见 [VolumeBooster.volume]。 */
     var volume: Float by booster::volume

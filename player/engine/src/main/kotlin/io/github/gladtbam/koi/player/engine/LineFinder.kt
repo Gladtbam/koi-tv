@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.player.engine
 
 import androidx.core.net.toUri
-import androidx.media3.common.C
 import androidx.media3.datasource.DataSpec
 import java.io.IOException
 import java.util.zip.DataFormatException
@@ -184,14 +183,7 @@ internal class HttpPieceReader(private val sources: ServerHttpDataSource.Factory
         }
         try {
             opened.open(DataSpec(uri, position, length.toLong()))
-            val bytes = ByteArray(length)
-            var size = 0
-            while (size < length) {
-                val read = opened.read(bytes, size, length - size)
-                if (read == C.RESULT_END_OF_INPUT) break
-                size += read
-            }
-            return if (size == length) bytes else bytes.copyOf(size)
+            return opened.readUpTo(length)
         } finally {
             opened.close()
         }

@@ -11,6 +11,7 @@ import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.decoder.DecoderOutputBuffer
 import androidx.media3.decoder.VideoDecoderOutputBuffer
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
+import com.google.common.util.concurrent.Uninterruptibles
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
@@ -145,7 +146,7 @@ internal class FfmpegVideoDecoder(
             if (nativeContext != 0L) decodeLoop()
         }, "KoiFfmpegVideo")
         thread.start()
-        awaitUninterruptibly(created)
+        Uninterruptibles.awaitUninterruptibly(created)
         if (nativeContext == 0L) throw FfmpegVideoDecoderException("Failed to initialize the $codecName decoder")
     }
 
@@ -206,15 +207,7 @@ internal class FfmpegVideoDecoder(
             released = true
             stateChanged.signalAll()
         }
-        var interrupted = false
-        while (thread.isAlive) {
-            try {
-                thread.join()
-            } catch (_: InterruptedException) {
-                interrupted = true
-            }
-        }
-        if (interrupted) Thread.currentThread().interrupt()
+        Uninterruptibles.joinUninterruptibly(thread)
         lock.withLock {
             availableOutputs.forEach { it.free() }
             queuedOutputs.forEach { it.free() }
@@ -572,30 +565,8 @@ internal class FfmpegVideoDecoder(
         @JvmStatic
         private external fun nativeHasDecoder(codecName: String): Boolean
 
-        private fun awaitUninterruptibly(latch: CountDownLatch) {
-            var interrupted = false
-            while (true) {
-                try {
-                    latch.await()
-                    break
-                } catch (_: InterruptedException) {
-                    interrupted = true
-                }
-            }
-            if (interrupted) Thread.currentThread().interrupt()
-        }
-
         /** H.264 的 SPS、PPS 在 Media3 里已经带上了起始码，按顺序拼起来就是 FFmpeg 认的 Annex B 格式。 */
-        private fun extraDataOf(format: Format): ByteArray? {
-            if (format.initializationData.isEmpty()) return null
-            val size = format.initializationData.sumOf { it.size }
-            val out = ByteArray(size)
-            var offset = 0
-            for (data in format.initializationData) {
-                data.copyInto(out, offset)
-                offset += data.size
-            }
-            return out
-        }
+        private fun extraDataOf(format: Format): ByteArray? =
+            format.initializationData.reduceOrNull { all, next -> all + next }
     }
 }

@@ -16,18 +16,26 @@ import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
 import io.github.peerless2012.ass.media.type.AssRenderType
 import java.io.ByteArrayOutputStream
+import java.util.zip.DeflaterOutputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
 /**
  * 跳转以后，MKV 里的 PGS 字幕画得对不对：后面几组常常只换颜色，图片要接着前面的。
  *
  * 用的文件只有一条 PGS 字幕，每秒一组，各在一个 Cluster 里。0、1、2 秒是一段：一个点，先后是白、红、绿；
  * 3、4 秒是另一段：两个点，先后是白、蓝。
+ *
+ * 每组还可以各自用 zlib 压缩：mkvmerge 默认就这样，不写算法；也有写明的。
  */
+@RunWith(Parameterized::class)
 @androidx.annotation.OptIn(UnstableApi::class)
-class PgsAfterSeekDeviceTest {
+class PgsAfterSeekDeviceTest(private val compression: Compression) {
+
+    enum class Compression { NONE, ZLIB_BY_DEFAULT, ZLIB_STATED }
 
     private fun bytes(vararg values: Int) = values.map { it.toByte() }.toByteArray()
 
@@ -66,7 +74,7 @@ class PgsAfterSeekDeviceTest {
             set(32, 118, 240),
         )
         val track = element(TRACK_NUMBER, 1) + element(TRACK_UID, 1) + element(TRACK_TYPE, 17) +
-            element(CODEC_ID, "S_HDMV/PGS".toByteArray())
+            element(CODEC_ID, "S_HDMV/PGS".toByteArray()) + encodings()
         // 没写片长的文件不能跳转
         val info = element(MatroskaIds.TIMECODE_SCALE, 1_000_000) + element(DURATION, 5_000f.toRawBits())
         val head = element(INFO, info) + element(TRACKS, element(0xAE, track))
@@ -77,7 +85,10 @@ class PgsAfterSeekDeviceTest {
             val at = head.size + body.size()
             clusters += at.toLong()
             body.write(
-                element(MatroskaIds.CLUSTER, time + element(MatroskaIds.SIMPLE_BLOCK, bytes(0x81, 0, 0, 0x80) + set)),
+                element(
+                    MatroskaIds.CLUSTER,
+                    time + element(MatroskaIds.SIMPLE_BLOCK, bytes(0x81, 0, 0, 0x80) + compress(set)),
+                ),
             )
             val position = element(MatroskaIds.CUE_TRACK, 1) + element(MatroskaIds.CUE_CLUSTER_POSITION, at) +
                 element(MatroskaIds.CUE_RELATIVE_POSITION, time.size)
@@ -96,6 +107,25 @@ class PgsAfterSeekDeviceTest {
         file = ebml + element(MatroskaIds.SEGMENT, head + shifted + body.toByteArray())
         val segment = ebml.size + 8L
         clusters.replaceAll { segment + shifted.size + it }
+    }
+
+    private fun encodings(): ByteArray {
+        val algorithm = when (compression) {
+            Compression.NONE -> return ByteArray(0)
+            Compression.ZLIB_BY_DEFAULT -> ByteArray(0)
+            Compression.ZLIB_STATED -> element(CONTENT_COMPRESSION_ALGORITHM, 0)
+        }
+        return element(
+            CONTENT_ENCODINGS,
+            element(CONTENT_ENCODING, element(CONTENT_COMPRESSION, algorithm)),
+        )
+    }
+
+    private fun compress(set: ByteArray): ByteArray {
+        if (compression == Compression.NONE) return set
+        val out = ByteArrayOutputStream()
+        DeflaterOutputStream(out).use { it.write(set) }
+        return out.toByteArray()
     }
 
     /** 索引自己也占地方，里面写的位置都要往后挪这么多。 */
@@ -256,16 +286,24 @@ class PgsAfterSeekDeviceTest {
         )
     }
 
-    private companion object {
-        /** 开始读之前就读来了。 */
-        val NOW: () -> Unit = {}
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun compressions() = Compression.entries
 
-        const val INFO = 0x1549A966
-        const val DURATION = 0x4489
-        const val TRACKS = 0x1654AE6B
-        const val TRACK_NUMBER = 0xD7
-        const val TRACK_UID = 0x73C5
-        const val TRACK_TYPE = 0x83
-        const val CODEC_ID = 0x86
+        /** 开始读之前就读来了。 */
+        private val NOW: () -> Unit = {}
+
+        private const val INFO = 0x1549A966
+        private const val DURATION = 0x4489
+        private const val TRACKS = 0x1654AE6B
+        private const val TRACK_NUMBER = 0xD7
+        private const val TRACK_UID = 0x73C5
+        private const val TRACK_TYPE = 0x83
+        private const val CONTENT_ENCODINGS = 0x6D80
+        private const val CONTENT_ENCODING = 0x6240
+        private const val CONTENT_COMPRESSION = 0x5034
+        private const val CONTENT_COMPRESSION_ALGORITHM = 0x4254
+        private const val CODEC_ID = 0x86
     }
 }

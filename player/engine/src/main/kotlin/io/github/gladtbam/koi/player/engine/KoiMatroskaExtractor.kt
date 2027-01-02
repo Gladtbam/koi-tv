@@ -18,15 +18,14 @@ import io.github.peerless2012.ass.media.extractor.AssMatroskaExtractor
 import java.nio.ByteBuffer
 
 /**
- * libass-android 的 MKV 解析器（ASS 字幕和附件字体交给 libass），再加上 zlib 压缩的图形字幕。
+ * libass-android 的 MKV 解析器（ASS 字幕和附件字体交给 libass），再放行 zlib 压缩的图形字幕。
  *
  * Matroska 的 ContentCompression 不写算法时默认是 zlib。mkvmerge 默认这样压缩 PGS 字幕，测试服务器上
- * 每部剧抽一集，五分之一的 PGS 字幕是这样。Media3 只支持"头部剥离"：没写算法时把压缩数据原样交给
- * 字幕解析器，结果不显示；明确写了 zlib 时直接报错，整个文件都播不了。
+ * 每部剧抽一集，五分之一的 PGS 字幕是这样。Media3 没写算法时把压缩数据原样交给字幕解析器，
+ * 由 [GuardedSubtitleParser] 解压；明确写了 zlib 时却直接报错，整个文件都播不了，所以这里不告诉它。
  *
- * 这里只处理图形字幕（PGS、VobSub、DVB）：Media3 原样转发它们的样本，解压后再交给字幕解析器就行。
- * 文字字幕、音视频在读取时会被 Media3 改写（加时间头、转换 NAL 长度等），压缩了也没法在外面解，
- * 保持 Media3 原来的处理。
+ * 只放行图形字幕（PGS、VobSub、DVB）：文字字幕、音视频在读取时会被 Media3 改写（加时间头、转换 NAL 长度等），
+ * 压缩了也没法在外面解，保持 Media3 原来的处理。
  *
  * 也用来读外挂的 MKS 字幕，这时 [externalSubtitle] 是这条外挂字幕预先声明的轨道格式，见 [ExternalSubtitleOutput]。
  *
@@ -56,9 +55,6 @@ internal class KoiMatroskaExtractor(
 
     /** 正在读的 Cluster 的时间，还没读到时为 null。 */
     private var clusterTime: Long? = null
-
-    /** 要解压的轨道号。 */
-    private val zlibTracks = HashSet<Int>()
 
     /** 当前 TrackEntry 是否用 zlib 压缩。 */
     private var currentTrackZlib = false
@@ -182,12 +178,11 @@ internal class KoiMatroskaExtractor(
         }
         if (id == ID_TRACK_ENTRY && currentTrackZlib) {
             val track = getCurrentTrack(id)
-            if (track.codecId in BITMAP_SUBTITLE_CODECS) {
-                zlibTracks += track.number
-            } else if (currentTrackExplicitZlib) {
+            if (track.codecId !in BITMAP_SUBTITLE_CODECS) {
                 // 和 Media3 原来一样报错
-                throw ParserException.createForMalformedContainer("ContentCompAlgo 0 not supported", null)
-            } else {
+                if (currentTrackExplicitZlib) {
+                    throw ParserException.createForMalformedContainer("ContentCompAlgo 0 not supported", null)
+                }
                 Log.w(TAG, "Track ${track.number} (${track.codecId}) is zlib compressed, which is not supported")
             }
         }
@@ -275,19 +270,19 @@ internal class KoiMatroskaExtractor(
     private fun wrapOutput() {
         val field = AssMatroskaExtractor.extractorOutput
         var output = field.get(this) as ExtractorOutput
-        if (output is ZlibExtractorOutput) return
+        if (output is SeekMapOutput) return
         // 外挂字幕的轨道换成预先声明的那条，要包在 libass 那层外面：libass 按轨道 ID 认字幕轨，得看到换过的 ID
         externalSubtitle?.let { declared ->
             Log.i(TAG, "External subtitle ${declared.id} is Matroska")
             output = ExternalSubtitleOutput(output, SubtitleExtractor.TRACK_ID, declared)
         }
-        field.set(this, ZlibExtractorOutput(output, zlibTracks) { earlierLines?.onSeekMap(it) })
+        field.set(this, SeekMapOutput(output) { earlierLines?.onSeekMap(it) })
     }
 
     private fun unwrapOutput() {
         val field = AssMatroskaExtractor.extractorOutput
         var output = field.get(this)
-        if (output is ZlibExtractorOutput) output = output.delegate
+        if (output is SeekMapOutput) output = output.delegate
         if (output is ExternalSubtitleOutput) output = output.delegate
         field.set(this, output)
     }

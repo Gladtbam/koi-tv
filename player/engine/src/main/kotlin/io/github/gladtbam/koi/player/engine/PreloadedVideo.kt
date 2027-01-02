@@ -84,22 +84,7 @@ internal class VideoPreloader(private val open: (url: String, position: Long) ->
         }
     }
 
-    /** 读满 [count] 字节，文件先结束时少一些。 */
-    private fun DataReader.readUpTo(count: Int): ByteArray {
-        val bytes = ByteArray(count)
-        var filled = 0
-        while (filled < count) {
-            if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
-            val read = read(bytes, filled, minOf(count - filled, CHUNK_BYTES))
-            if (read == C.RESULT_END_OF_INPUT) return bytes.copyOf(filled)
-            filled += read
-        }
-        return bytes
-    }
-
     private companion object {
-        const val CHUNK_BYTES = 64 * 1024
-
         /** 两小时的电影索引一般不到 1 MB。 */
         const val MAX_INDEX_BYTES = 4L * 1024 * 1024
     }
@@ -267,3 +252,18 @@ internal class PreloadedDataSource(private val upstream: DataSource, private val
         override fun createDataSource(): DataSource = PreloadedDataSource(upstream.createDataSource(), video)
     }
 }
+
+/** 读满 [count] 字节，文件先结束时少一些。线程被中断时停下。 */
+internal fun DataReader.readUpTo(count: Int): ByteArray {
+    val bytes = ByteArray(count)
+    var filled = 0
+    while (filled < count) {
+        if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
+        val read = read(bytes, filled, minOf(count - filled, READ_CHUNK_BYTES))
+        if (read == C.RESULT_END_OF_INPUT) return bytes.copyOf(filled)
+        filled += read
+    }
+    return bytes
+}
+
+private const val READ_CHUNK_BYTES = 64 * 1024

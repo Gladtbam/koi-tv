@@ -16,7 +16,6 @@ import androidx.media3.common.C
 import androidx.media3.common.util.GlProgram
 import androidx.media3.common.util.GlUtil
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -198,22 +197,16 @@ internal class VideoGlPresenter(private val logStats: Boolean) :
         val ids = IntArray(1)
         GLES20.glGenBuffers(1, ids, 0)
         quadBuffer = ids[0]
-        val quad = ByteBuffer.allocateDirect(UNIT_QUAD.size * Float.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder())
-            .asFloatBuffer()
-            .put(UNIT_QUAD)
-            .position(0)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quadBuffer)
-        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, UNIT_QUAD.size * Float.SIZE_BYTES, quad, GLES20.GL_STATIC_DRAW)
+        GLES20.glBufferData(
+            GLES20.GL_ARRAY_BUFFER,
+            UNIT_QUAD.size * Float.SIZE_BYTES,
+            GlUtil.createBuffer(UNIT_QUAD),
+            GLES20.GL_STATIC_DRAW,
+        )
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
         GLES20.glGenTextures(3, textures, 0)
-        for (texture in textures) {
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        }
+        for (texture in textures) GlUtil.bindTexture(GLES20.GL_TEXTURE_2D, texture, GLES20.GL_LINEAR)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
         // 平面按画面宽度紧密排列，行与行之间没有对齐填充
         GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)

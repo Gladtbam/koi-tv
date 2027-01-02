@@ -16,8 +16,8 @@ import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.ForwardingExtractor
 import androidx.media3.extractor.PositionHolder
-import androidx.media3.extractor.SniffFailure
 import androidx.media3.extractor.text.SubtitleExtractor
 import androidx.media3.extractor.text.SubtitleParser
 import io.github.gladtbam.koi.player.engine.CueRecording.recordingCues
@@ -141,15 +141,10 @@ internal class KoiMediaSourceFactory(
     }
 
     /** 读到文件末尾时调用 [onRead]，这时字幕已经交给 libass 或者 Media3 了。 */
-    private class NotifyingExtractor(private val delegate: Extractor, private val onRead: () -> Unit) :
-        Extractor by delegate {
+    private class NotifyingExtractor(delegate: Extractor, private val onRead: () -> Unit) :
+        ForwardingExtractor(delegate) {
         override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int =
-            delegate.read(input, seekPosition).also { if (it == Extractor.RESULT_END_OF_INPUT) onRead() }
-
-        // Kotlin 的委托不包括 Java 接口的默认方法
-        override fun getSniffFailureDetails(): List<SniffFailure> = delegate.sniffFailureDetails
-
-        override fun getUnderlyingImplementation(): Extractor = delegate.underlyingImplementation
+            super.read(input, seekPosition).also { if (it == Extractor.RESULT_END_OF_INPUT) onRead() }
     }
 
     private companion object {

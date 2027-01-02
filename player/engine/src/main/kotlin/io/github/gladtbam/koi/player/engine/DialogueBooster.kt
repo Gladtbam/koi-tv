@@ -82,11 +82,7 @@ internal class DialogueBooster {
 internal class DialogueBoostAudioProcessor : Pcm16AudioProcessor() {
     private val booster = DialogueBooster()
 
-    var level: DialogueBoost
-        get() = booster.level
-        set(value) {
-            booster.level = value
-        }
+    var level: DialogueBoost by booster::level
 
     override fun supports(channelCount: Int): Boolean = DialogueBooster.hasCenter(channelCount)
 

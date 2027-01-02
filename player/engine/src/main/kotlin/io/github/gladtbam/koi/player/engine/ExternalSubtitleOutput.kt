@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.extractor.DiscardingTrackOutput
 import androidx.media3.extractor.ExtractorOutput
+import androidx.media3.extractor.ForwardingTrackOutput
 import androidx.media3.extractor.TrackOutput
 
 /**
@@ -29,8 +30,8 @@ internal class ExternalSubtitleOutput(
         return FormatOverride(delegate.track(trackId, type), format)
     }
 
-    private class FormatOverride(private val delegate: TrackOutput, private val declared: Format) :
-        TrackOutput by delegate {
+    private class FormatOverride(delegate: TrackOutput, private val declared: Format) :
+        ForwardingTrackOutput(delegate) {
         override fun format(format: Format) {
             val builder = format.buildUpon()
                 .setId(declared.id)
@@ -39,7 +40,7 @@ internal class ExternalSubtitleOutput(
                 .setRoleFlags(declared.roleFlags)
             // 名称和名称列表要一起换：Format 要求名称在列表里
             if (declared.label != null) builder.setLabel(declared.label).setLabels(declared.labels)
-            delegate.format(builder.build())
+            super.format(builder.build())
         }
     }
 }

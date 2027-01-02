@@ -35,7 +35,7 @@ internal class AssPrerenderer(
     private val bufferedPositionUs: () -> Long,
     private val stats: OverlayFrameStats,
     private val logLevels: Boolean,
-    private val debugLoadFile: File?,
+    debugLoadFile: File?,
     /** 按视频帧画字幕时，取这一帧的时间减去延迟，两条字幕各减各的。 */
     private val subtitleDelays: SubtitleDelays,
     /** 第二条字幕：是 ASS 时在这里一起画，两条的位置在这里摆好。 */
@@ -56,8 +56,6 @@ internal class AssPrerenderer(
     )
 
     private val config = renderConfig.prerender
-    private val primaryOversized = OversizedSubtitles()
-    private val secondaryOversized = OversizedSubtitles()
     private val lock = ReentrantLock()
     private val workAvailable = lock.newCondition()
 
@@ -93,11 +91,10 @@ internal class AssPrerenderer(
     private var hasGl = false
     private var texType = AssTexType.BITMAP_ALPHA
 
-    /** libass 上一次输出的那一帧，它说"没变"时就是这一帧。不确定时为 null。 */
-    private var libassLast: SubtitleFrame? = null
+    private val primaryOutput = LibassOutput()
+    private val secondaryOutput = LibassOutput()
 
-    /** 第二个 libass 渲染器上一次输出的那一帧，和它正在画的轨道。 */
-    private var secondaryLast: SubtitleFrame? = null
+    /** 第二个 libass 渲染器正在画的轨道。 */
     private var secondaryTrack: AssTrack? = null
 
     /** 上一次拼好的帧和拼它用的材料：材料没变时还给同一个对象，显示线程就不用重画。 */
@@ -105,8 +102,7 @@ internal class AssPrerenderer(
     private var composedKey: ComposeKey? = null
 
     private data class ComposeKey(val primary: SubtitleFrame, val secondary: SubtitleFrame, val shifts: SubtitleShifts)
-    private var debugExtraMs = 0
-    private var nextDebugCheckNs = 0L
+    private val debugLoad = debugLoadFile?.let(::DebugLoadFile)
 
     /** 每帧视频上屏前，由显示线程调用。 */
     fun onVideoFrame(ptsUs: Long) = lock.withLock {
@@ -177,8 +173,8 @@ internal class AssPrerenderer(
                 running = false
                 queue.clear()
             }
-            setLibassLast(null)
-            setSecondaryLast(null)
+            primaryOutput.forget()
+            secondaryOutput.forget()
             setComposed(null, null)
             releaseGl()
             // 显示线程可能还在等，让它拿到空帧
@@ -258,7 +254,7 @@ internal class AssPrerenderer(
         // 延迟改了会清空队列，画到一半的帧作废，所以这里直接读当前的延迟
         val primary = renderPrimary(subtitleMillis(ptsUs, subtitleDelays.primary), frameWidth, frameHeight)
         if (!secondary.isActive) {
-            setSecondaryLast(null)
+            secondaryOutput.forget()
             // 控制栏打开时，只有一条字幕也要移到控制栏上方
             if (secondary.bottomLimit >= SubtitlePlacement.NO_LIMIT) {
                 setComposed(null, null)
@@ -277,84 +273,79 @@ internal class AssPrerenderer(
     private fun renderPrimary(timeMs: Long, frameWidth: Int, frameHeight: Int): SubtitleFrame {
         val render = assHandler.render
         if (render == null) {
-            setLibassLast(null)
+            primaryOutput.forget()
             return SubtitleFrame.EMPTY
         }
-        // 换字幕轨、视频尺寸变化时 libass-android 会自己改帧尺寸，所以每次都设一遍；尺寸没变时 libass 什么也不做
-        setFrame(render, frameWidth, frameHeight)
-        var assFrame = renderChecked(render, primaryOversized, assHandler.track, timeMs)
-        if (assFrame != null && assFrame.changed == 0 && libassLast == null) {
-            // libass 说和上次一样，可上次的结果不在手上（中间关过字幕之类），让它整张重新出图
-            invalidate(render, frameWidth, frameHeight)
-            assFrame = renderChecked(render, primaryOversized, assHandler.track, timeMs)
-        }
-        return when {
-            assFrame == null -> {
-                // 没有字幕，或者没调用 libass（字幕关了），分不清它上一次输出的是什么
-                setLibassLast(null)
-                SubtitleFrame.EMPTY
-            }
-            // 和上次一样时 libass 不给图片
-            assFrame.changed == 0 -> libassLast?.also { it.retain() } ?: SubtitleFrame.EMPTY
-            else -> {
-                val frame = SubtitleFrame.from(assFrame, frameWidth, frameHeight, texType, uploadBitmaps = hasGl)
-                // 显示线程在另一个上下文里用这些纹理，要等上传真正完成
-                if (hasGl && frame !== SubtitleFrame.EMPTY) GLES20.glFinish()
-                setLibassLast(frame)
-                frame
-            }
-        }
+        return primaryOutput.draw(render, assHandler.track, timeMs, frameWidth, frameHeight)
     }
 
-    /** 去掉 [track] 里大得离谱的句子再画。拿着 libass 的锁做完这两步，中间不会又读进来新的句子。 */
-    private fun renderChecked(
-        render: AssRender,
-        oversized: OversizedSubtitles,
-        track: AssTrack?,
-        timeMs: Long,
-    ): AssFrame? = assHandler.ass.lock.withLock {
-        oversized.clear(track)
-        render.renderFrame(timeMs, texType, secondary.videoColorSpace(track))
+    /** 一个 libass 渲染器画的一条字幕，和它上一次的结果。 */
+    private inner class LibassOutput {
+        private val oversized = OversizedSubtitles()
+
+        /** libass 上一次输出的那一帧，它说"没变"时就是这一帧。不确定时为 null。 */
+        private var last: SubtitleFrame? = null
+
+        fun forget() = keep(null)
+
+        /** 引用交给调用方。 */
+        fun draw(render: AssRender, track: AssTrack?, timeMs: Long, frameWidth: Int, frameHeight: Int): SubtitleFrame {
+            // 换字幕轨、视频尺寸变化时 libass-android 会自己改帧尺寸，所以每次都设一遍；尺寸没变时 libass 什么也不做
+            setFrame(render, frameWidth, frameHeight)
+            var assFrame = renderChecked(render, track, timeMs)
+            if (assFrame != null && assFrame.changed == 0 && last == null) {
+                // libass 说和上次一样，可上次的结果不在手上（中间关过字幕之类），让它整张重新出图
+                invalidate(render, frameWidth, frameHeight)
+                assFrame = renderChecked(render, track, timeMs)
+            }
+            // 没有字幕，或者没调用 libass（字幕关了），分不清它上一次输出的是什么
+            if (assFrame == null) {
+                forget()
+                return SubtitleFrame.EMPTY
+            }
+            // 和上次一样时 libass 不给图片
+            if (assFrame.changed == 0) return last?.also { it.retain() } ?: SubtitleFrame.EMPTY
+            val frame = SubtitleFrame.from(assFrame, frameWidth, frameHeight, texType, uploadBitmaps = hasGl)
+            // 显示线程在另一个上下文里用这些纹理，要等上传真正完成
+            if (hasGl && frame !== SubtitleFrame.EMPTY) GLES20.glFinish()
+            keep(frame)
+            return frame
+        }
+
+        /** 去掉 [track] 里大得离谱的句子再画。拿着 libass 的锁做完这两步，中间不会又读进来新的句子。 */
+        private fun renderChecked(render: AssRender, track: AssTrack?, timeMs: Long): AssFrame? =
+            assHandler.ass.lock.withLock {
+                oversized.clear(track)
+                render.renderFrame(timeMs, texType, secondary.videoColorSpace(track))
+            }
+
+        private fun keep(frame: SubtitleFrame?) {
+            if (frame === last) return
+            frame?.retain()
+            last?.release()
+            last = frame
+        }
     }
 
     /**
      * 第二条字幕是 ASS 时用第二个 libass 渲染器画，引用交给调用方。外挂字幕选中后才读，读到之前是空帧。
-     * 和 [renderPrimary] 一样，libass 说"没变"时沿用上一次的结果。
      */
     private fun renderSecondary(timeMs: Long, frameWidth: Int, frameHeight: Int): SubtitleFrame {
         val track = secondary.assTrack()
         if (track == null) {
-            setSecondaryLast(null)
+            secondaryOutput.forget()
             return SubtitleFrame.EMPTY
         }
         return secondary.withRender { render ->
             if (track !== secondaryTrack) {
                 render.setTrack(track)
                 secondaryTrack = track
-                setSecondaryLast(null)
+                secondaryOutput.forget()
             }
             // 第二条按第一条同样的视频尺寸和排版尺寸画，两条的字才一样大、位置对得上
             val videoSize = assHandler.videoSize
             if (videoSize.width > 0 && videoSize.height > 0) render.setStorageSize(videoSize.width, videoSize.height)
-            setFrame(render, frameWidth, frameHeight)
-            var assFrame = renderChecked(render, secondaryOversized, track, timeMs)
-            if (assFrame != null && assFrame.changed == 0 && secondaryLast == null) {
-                invalidate(render, frameWidth, frameHeight)
-                assFrame = renderChecked(render, secondaryOversized, track, timeMs)
-            }
-            when {
-                assFrame == null -> {
-                    setSecondaryLast(null)
-                    SubtitleFrame.EMPTY
-                }
-                assFrame.changed == 0 -> secondaryLast?.also { it.retain() } ?: SubtitleFrame.EMPTY
-                else -> {
-                    val frame = SubtitleFrame.from(assFrame, frameWidth, frameHeight, texType, uploadBitmaps = hasGl)
-                    if (hasGl && frame !== SubtitleFrame.EMPTY) GLES20.glFinish()
-                    setSecondaryLast(frame)
-                    frame
-                }
-            }
+            secondaryOutput.draw(render, track, timeMs, frameWidth, frameHeight)
         } ?: SubtitleFrame.EMPTY
     }
 
@@ -402,13 +393,6 @@ internal class AssPrerenderer(
 
     private fun pixels(fraction: Float, frameHeight: Int): Int = (fraction * frameHeight).roundToInt()
 
-    private fun setSecondaryLast(frame: SubtitleFrame?) {
-        if (frame === secondaryLast) return
-        frame?.retain()
-        secondaryLast?.release()
-        secondaryLast = frame
-    }
-
     private fun setComposed(frame: SubtitleFrame?, key: ComposeKey?) {
         if (frame !== composedLast) {
             frame?.retain()
@@ -436,13 +420,6 @@ internal class AssPrerenderer(
     private fun invalidate(render: AssRender, frameWidth: Int, frameHeight: Int) {
         render.setFrameSize(frameWidth, frameHeight + 2)
         render.setFrameSize(frameWidth, frameHeight)
-    }
-
-    private fun setLibassLast(frame: SubtitleFrame?) {
-        if (frame === libassLast) return
-        frame?.retain()
-        libassLast?.release()
-        libassLast = frame
     }
 
     private fun publish(task: Task, frame: SubtitleFrame, costNs: Long) {
@@ -508,15 +485,10 @@ internal class AssPrerenderer(
 
     /** 调试版模拟慢设备：文件里写一个毫秒数，每次渲染额外花这么久，按排版像素数折算。 */
     private fun applyDebugLoad(task: Task, frameWidth: Int, frameHeight: Int) {
-        val file = debugLoadFile ?: return
-        val nowNs = System.nanoTime()
-        if (nowNs >= nextDebugCheckNs) {
-            nextDebugCheckNs = nowNs + DEBUG_CHECK_INTERVAL_NS
-            debugExtraMs = if (file.exists()) file.readText().trim().toIntOrNull() ?: 0 else 0
-        }
+        val extraMs = debugLoad?.extraMs() ?: return
         val fullPixels = task.outputWidth.toLong() * task.outputHeight
-        if (debugExtraMs <= 0 || fullPixels <= 0) return
-        sleep(debugExtraMs * (frameWidth.toLong() * frameHeight) / fullPixels)
+        if (extraMs <= 0 || fullPixels <= 0) return
+        sleep(extraMs * (frameWidth.toLong() * frameHeight) / fullPixels)
     }
 
     private fun initGl() {
@@ -559,6 +531,5 @@ internal class AssPrerenderer(
         const val MISPREDICTIONS_TO_PAUSE = 3
         const val MISPREDICTION_WINDOW_NS = 2_000_000_000L
         const val PREDICTION_PAUSE_NS = 5_000_000_000L
-        const val DEBUG_CHECK_INTERVAL_NS = 1_000_000_000L
     }
 }

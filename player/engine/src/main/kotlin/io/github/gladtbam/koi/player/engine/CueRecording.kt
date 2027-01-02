@@ -9,6 +9,7 @@ import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.ForwardingTrackOutput
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.text.CueDecoder
 import androidx.media3.extractor.text.CuesWithTiming
@@ -56,8 +57,8 @@ internal object CueRecording {
 
 /** 记下解析好的字幕样本的时间。没有内容的（PGS 清屏的那组）不算一句。 */
 @OptIn(UnstableApi::class)
-internal class RecordingTrackOutput(private val delegate: TrackOutput, private val timeline: CueTimeline) :
-    TrackOutput by delegate {
+internal class RecordingTrackOutput(delegate: TrackOutput, private val timeline: CueTimeline) :
+    ForwardingTrackOutput(delegate) {
     private val decoder = CueDecoder()
     private var formatId: String? = null
     private var decoded = false
@@ -68,7 +69,7 @@ internal class RecordingTrackOutput(private val delegate: TrackOutput, private v
     override fun format(format: Format) {
         formatId = format.id
         decoded = format.sampleMimeType == MimeTypes.APPLICATION_MEDIA3_CUES
-        delegate.format(format)
+        super.format(format)
     }
 
     override fun sampleData(data: ParsableByteArray, length: Int, sampleDataPart: Int) {
@@ -79,13 +80,13 @@ internal class RecordingTrackOutput(private val delegate: TrackOutput, private v
                 null
             }
         }
-        delegate.sampleData(data, length, sampleDataPart)
+        super.sampleData(data, length, sampleDataPart)
     }
 
     override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, cryptoData: TrackOutput.CryptoData?) {
         if (decoded && !isEmpty(timeUs)) timeline.add(formatId, timeUs)
         small = null
-        delegate.sampleMetadata(timeUs, flags, size, offset, cryptoData)
+        super.sampleMetadata(timeUs, flags, size, offset, cryptoData)
     }
 
     /** 带图片或文字的样本都不小；小的才解开来看。 */

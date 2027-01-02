@@ -18,8 +18,6 @@ import androidx.media3.common.util.GlProgram
 import androidx.media3.common.util.GlUtil
 import io.github.peerless2012.ass.media.AssHandler
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -385,11 +383,7 @@ internal class AssOverlayRenderer(
     }
 
     private fun uploadStaticBuffer(buffer: Int, data: FloatArray) {
-        val floats = ByteBuffer.allocateDirect(data.size * Float.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder())
-            .asFloatBuffer()
-            .put(data)
-        floats.position(0)
+        val floats = GlUtil.createBuffer(data)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer)
         GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, data.size * Float.SIZE_BYTES, floats, GLES20.GL_STATIC_DRAW)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
