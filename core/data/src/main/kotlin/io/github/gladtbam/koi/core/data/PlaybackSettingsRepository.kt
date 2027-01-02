@@ -98,6 +98,8 @@ data class PlaybackSettings(
     val posterRatings: Boolean = false,
     /** 页面离屏幕四周多远，百分比，见 [ScreenMargin]。影片画面不变。 */
     val screenMarginPercent: Int = ScreenMargin.DEFAULT,
+    /** 浏览时用遥控器移动焦点、按确认键会轻响。电视系统里关掉了按键音时也不响。 */
+    val keySounds: Boolean = true,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
     /** 自动接着放下一集，或者按了上一集、下一集时，左上角写几秒第几集和片名。 */

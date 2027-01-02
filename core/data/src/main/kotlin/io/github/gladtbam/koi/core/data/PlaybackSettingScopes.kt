@@ -78,6 +78,7 @@ internal enum class SettingScope(val section: String?) {
             "volumeLeveling" to DEVICE,
             "nightMode" to DEVICE,
             "dialogueBoost" to DEVICE,
+            "keySounds" to DEVICE,
             // 多半用在专门看片的盒子上，别的电视不一定想这样
             "resumeOnOpen" to DEVICE,
             // 关不关看设备快慢

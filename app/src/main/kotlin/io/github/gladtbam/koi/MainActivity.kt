@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
                     it.posterColors,
                     it.posterRatings,
                     it.screenMarginPercent,
+                    it.keySounds,
                 )
             }
         setContent {

@@ -120,6 +120,9 @@
     <string name="settings_header_clock_detail">在首頁和媒體庫的右上角</string>
     <string name="settings_strong_focus">焦點更醒目</string>
     <string name="settings_strong_focus_detail">選取的卡片用更粗的邊框和主題的強調色，坐得遠也看得清楚</string>
+    <string name="settings_key_sounds">按鍵音</string>
+    <string name="settings_key_sounds_detail">移動焦點和按確定鍵時發出輕響，播放影片時不響</string>
+    <string name="settings_key_sounds_off_in_system">電視的系統設定裡關閉了按鍵音，請先在那裡開啟</string>
     <string name="settings_simple_interface">簡潔介面</string>
     <string name="settings_animations">動畫效果</string>
     <string name="settings_simple_interface_detail">適合長輩和孩子使用。側邊欄只保留搜尋、首頁和設定，詳細資料頁只保留播放和選集，控制列只保留播放、快轉/倒轉、上一集和下一集</string>

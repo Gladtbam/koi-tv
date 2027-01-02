@@ -121,6 +121,9 @@
     <string name="settings_header_clock_detail">At the top right of the home page and libraries</string>
     <string name="settings_strong_focus">Stronger focus highlight</string>
     <string name="settings_strong_focus_detail">The selected card gets a thicker border in the theme\'s accent color, easier to see from far away</string>
+    <string name="settings_key_sounds">Key sounds</string>
+    <string name="settings_key_sounds_detail">A soft sound when you move around or press OK. Silent during playback</string>
+    <string name="settings_key_sounds_off_in_system">Key sounds are turned off in the TV\'s system settings. Turn them on there first</string>
     <string name="settings_simple_interface">Simple interface</string>
     <string name="settings_animations">Animations</string>
     <string name="settings_simple_interface_detail">For children and older people. The sidebar keeps only Search, Home and Settings, detail pages keep only playback and episodes, and the control bar keeps only play, seek, previous and next</string>

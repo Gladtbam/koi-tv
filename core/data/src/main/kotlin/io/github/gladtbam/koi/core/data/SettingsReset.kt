@@ -60,6 +60,7 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "posterColors" to SettingsGroup.INTERFACE,
     "posterRatings" to SettingsGroup.INTERFACE,
     "screenMarginPercent" to SettingsGroup.INTERFACE,
+    "keySounds" to SettingsGroup.INTERFACE,
     "autoFrameRate" to SettingsGroup.PLAYBACK,
     "matchResolution" to SettingsGroup.PLAYBACK,
     "autoPlayNext" to SettingsGroup.PLAYBACK,

@@ -58,6 +58,12 @@ internal fun interfaceEntries(): List<SettingEntry> {
         ),
         SettingEntry(
             SettingsCategory.INTERFACE,
+            "keySounds",
+            R.string.settings_key_sounds,
+            R.string.settings_key_sounds_detail,
+        ),
+        SettingEntry(
+            SettingsCategory.INTERFACE,
             "simpleInterface",
             R.string.settings_simple_interface,
             R.string.settings_simple_interface_detail,

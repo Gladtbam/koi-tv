@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import io.github.gladtbam.koi.core.designsystem.KeySounds
+import io.github.gladtbam.koi.core.designsystem.LocalKeySounds
 import io.github.gladtbam.koi.core.designsystem.theme.LocalScreenMargins
 import io.github.gladtbam.koi.core.designsystem.theme.ScreenMargins
 import io.github.gladtbam.koi.core.model.ScreenMargin
@@ -34,6 +36,8 @@ data class InterfaceEffects(
     val posterRatings: Boolean = false,
     /** 页面离屏幕四周多远，见 [ScreenMargin]。 */
     val screenMargin: Int = ScreenMargin.DEFAULT,
+    /** 用遥控器移动焦点、按确认键时轻响。播放视频的页面不给。 */
+    val keySounds: Boolean = false,
 )
 
 val LocalInterfaceEffects = staticCompositionLocalOf { InterfaceEffects() }
@@ -45,6 +49,7 @@ fun ProvideInterfaceEffects(effects: Flow<InterfaceEffects>, content: @Composabl
     CompositionLocalProvider(
         LocalInterfaceEffects provides current,
         LocalScreenMargins provides screenMargins(current.screenMargin),
+        LocalKeySounds provides KeySounds.System.takeIf { current.keySounds },
         content = content,
     )
 }

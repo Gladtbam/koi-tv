@@ -134,6 +134,13 @@ internal fun InterfaceSettingsPage(
             )
         }
         item {
+            KeySoundsRow(
+                checked = state.playback.keySounds,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(keySounds = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "keySounds"),
+            )
+        }
+        item {
             SwitchSettingRow(
                 title = stringResource(R.string.settings_simple_interface),
                 checked = state.playback.simpleInterface,

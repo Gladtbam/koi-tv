@@ -74,6 +74,7 @@ internal fun PlayableContent(
     val simple = LocalInterfaceEffects.current.simple
     Box(modifier = Modifier.fillMaxSize()) {
         Backdrop(detail.backdrop)
+        val trackRow = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal).widthIn(max = TrackListWidth)
         DetailList(listState) {
             item(key = "info") {
                 InfoSection(
@@ -143,21 +144,18 @@ internal fun PlayableContent(
             }
             if (simple) return@DetailList
             if (version != null) {
-                trackRows(state, version, focusMemory, onSelectVersion, onSelectAudio, onSelectSubtitle)
+                trackRows(state, version, trackRow, focusMemory, onSelectVersion, onSelectAudio, onSelectSubtitle)
             }
             relatedSections(detail, related, focusMemory, onOpenItem, onOpenPerson, onOpenFacet, onPlayExtra)
         }
     }
 }
 
-@Composable
-private fun trackRow(): Modifier =
-    Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal).widthIn(max = TrackListWidth)
-
 /** 版本、音轨、字幕各一行，写着当前选的，按下从右侧弹出面板；最后一行是选中的版本的文件信息。 */
 private fun LazyListScope.trackRows(
     state: DetailUiState.Playable,
     version: MediaVersion,
+    rowModifier: Modifier,
     focusMemory: FocusMemory,
     onSelectVersion: (Int) -> Unit,
     onSelectAudio: (Int) -> Unit,
@@ -173,7 +171,7 @@ private fun LazyListScope.trackRows(
                 isSelected = { it.id == version.id },
                 label = { it.name },
                 onSelect = { chosen -> onSelectVersion(detail.versions.indexOf(chosen)) },
-                modifier = trackRow().restorableFocus(focusMemory, "versions"),
+                modifier = rowModifier.restorableFocus(focusMemory, "versions"),
             )
         }
     }
@@ -188,7 +186,7 @@ private fun LazyListScope.trackRows(
                 label = { audioTrackText(it).headline },
                 optionDetail = { audioTrackText(it).supporting },
                 onSelect = { onSelectAudio(it.index) },
-                modifier = trackRow().restorableFocus(focusMemory, "audio"),
+                modifier = rowModifier.restorableFocus(focusMemory, "audio"),
             )
         }
     }
@@ -207,11 +205,11 @@ private fun LazyListScope.trackRows(
             label = { track -> track?.let { subtitleTrackText(it).headline } ?: off },
             optionDetail = { track -> if (track == null) noSubtitles else subtitleTrackText(track).supporting },
             onSelect = { onSelectSubtitle(it?.index) },
-            modifier = trackRow().restorableFocus(focusMemory, "subtitles"),
+            modifier = rowModifier.restorableFocus(focusMemory, "subtitles"),
         )
     }
     item(key = "file") {
-        FileInfoRow(version, modifier = trackRow().restorableFocus(focusMemory, "file"))
+        FileInfoRow(version, modifier = rowModifier.restorableFocus(focusMemory, "file"))
     }
 }
 

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.Window
@@ -12,7 +13,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -61,7 +62,7 @@ fun Modifier.onPointerActivity(onActivity: () -> Unit): Modifier = pointerInput(
 }
 
 /**
- * 每个窗口的最外层：让鼠标（空中飞鼠）和触摸能用，手机上按的键也送到这里（[RemoteInput]）。
+ * 每个窗口的最外层：让鼠标（空中飞鼠）和触摸能用，手机上按的键也送到这里（[RemoteInput]），按键音也在这里响（[KeySounds]）。
  *
  * 电视上的控件（tv-material）只认按键，点了没有反应。这里找出点中的控件，执行它自己的“按下”和“长按”，
  * 和读屏软件双击时走同一条路，所以新加的按钮、卡片不用另外处理。滚动由列表自己处理：开始滚动以后就不算点击。
@@ -69,7 +70,15 @@ fun Modifier.onPointerActivity(onActivity: () -> Unit): Modifier = pointerInput(
 @Composable
 fun PointerRoot(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val view = LocalView.current
-    LaunchedEffect(view) { view.findWindow()?.dragWithMouse() }
+    val sounds = LocalKeySounds.current
+    DisposableEffect(view, sounds) {
+        // Compose 自己的按键音都从这个 View 上放出来
+        view.isSoundEffectsEnabled = false
+        val input = view.findWindow()?.input()
+        val player = sounds?.let { KeySoundPlayer(view, it) }
+        input?.keySounds = player
+        onDispose { if (input?.keySounds === player) input?.keySounds = null }
+    }
     ReceiveRemoteInput()
     // 类名里的 Test 指的是测试也用它；它就是 Compose 每个窗口的根，正式版里也有
     val root = view as? RootForTest
@@ -178,17 +187,24 @@ internal fun View.findActivity(): Activity? = generateSequence(context) {
     (it as? ContextWrapper)?.baseContext
 }.firstNotNullOfOrNull { context: Context -> context as? Activity }
 
-private fun Window.dragWithMouse() {
-    val current = callback ?: return
-    if (current !is MouseAsTouch) callback = MouseAsTouch(current)
+private fun Window.input(): WindowInput? {
+    val current = callback ?: return null
+    return current as? WindowInput ?: WindowInput(current).also { callback = it }
 }
 
 /**
+ * 窗口收到的按键和触摸先到这里。
+ *
  * 按住鼠标左键时当作手指：Compose 的列表不让鼠标拖着滚动，只认滚轮，而空中飞鼠大多没有滚轮。
  * 别的键用不到，不往下传：Compose 收到没有控件处理的鼠标按下会清掉焦点，之后遥控器要多按一下才有反应。
  */
-private class MouseAsTouch(private val callback: Window.Callback) : Window.Callback by callback {
+private class WindowInput(private val callback: Window.Callback) : Window.Callback by callback {
     private var otherButton = false
+
+    var keySounds: KeySoundPlayer? = null
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        keySounds?.around(event, callback::dispatchKeyEvent) ?: callback.dispatchKeyEvent(event)
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE) return callback.dispatchTouchEvent(event)

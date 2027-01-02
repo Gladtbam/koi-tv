@@ -120,6 +120,9 @@
     <string name="settings_header_clock_detail">在首页和媒体库的右上角</string>
     <string name="settings_strong_focus">焦点更醒目</string>
     <string name="settings_strong_focus_detail">选中的卡片用更粗的边框和主题的强调色，坐得远也看得清</string>
+    <string name="settings_key_sounds">按键音</string>
+    <string name="settings_key_sounds_detail">移动焦点和按确认键时发出轻响，播放视频时不响</string>
+    <string name="settings_key_sounds_off_in_system">电视的系统设置里关闭了按键音，请先在那里打开</string>
     <string name="settings_simple_interface">简洁界面</string>
     <string name="settings_animations">动画效果</string>
     <string name="settings_simple_interface_detail">适合老人和孩子使用。侧栏只保留搜索、首页和设置，详情页只保留播放和选集，控制栏只保留播放、快进快退、上一集和下一集</string>

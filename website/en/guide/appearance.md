@@ -47,6 +47,10 @@ The home page and libraries show the current time at the top right, in the 12- o
 
 By default, the selected card has a thin border and is slightly larger. If it's hard to see which card is selected, because you sit far away, your eyesight is poor or you use a light theme, turn on **Settings → Interface → Stronger focus highlight**. The border gets thicker and uses the accent color of the theme. Off by default, and only for this device.
 
+## Key sounds
+
+While you browse, moving around with the remote and pressing OK makes a soft sound. It is the TV system's own sound. Koi stays silent on the playback page, even when a panel is open. If key sounds (sometimes called touch sounds or system sounds) are turned off in the TV's system settings, Koi is silent too. To turn them off only in Koi, use **Settings → Interface → Key sounds**. This setting only applies to this device.
+
 ## Animations and background pictures
 
 If moving around feels slow on a weaker box, you can turn these off in **Settings → Interface**:
