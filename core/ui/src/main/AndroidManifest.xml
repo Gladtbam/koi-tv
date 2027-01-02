@@ -3,5 +3,9 @@
 
     <!-- 连不上服务器时，看电视有没有联网 -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 网速不够时看是不是 Wi-Fi 信号弱，见 WifiStatus.kt。Android 12 起不用这个权限也能看 -->
+    <uses-permission
+        android:name="android.permission.ACCESS_WIFI_STATE"
+        android:maxSdkVersion="30" />
 
 </manifest>

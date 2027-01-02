@@ -765,6 +765,8 @@
     <string name="connection_server">服务器</string>
     <string name="connection_address">地址</string>
     <string name="connection_network">网络</string>
+    <string name="connection_signal">信号</string>
+    <string name="connection_dbm">%1$d dBm</string>
     <string name="connection_wifi">Wi-Fi</string>
     <string name="connection_ethernet">有线网络</string>
     <string name="connection_other_network">其他</string>

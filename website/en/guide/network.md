@@ -14,7 +14,7 @@ After a single stop, playback continues as soon as 2 seconds are buffered. If it
 
 If it is still stuck after 10 seconds, or stops three times within two minutes, Koi measures the network once with the server's speed test and shows the reason below:
 
-- **The network is too slow**: the connection to the server is slower than the film's bitrate.
+- **The network is too slow**: the connection to the server is slower than the film's bitrate. If the TV uses Wi-Fi with a weak signal or on the 2.4 GHz band, that is shown too.
 - **The server is reading the file too slowly**: the network is fast enough, but the server delivers the file slowly, for example because its disk is busy or the media is on cloud storage. A lower quality doesn't help; look for the cause on the server.
 - **The server can't transcode fast enough**: the network is fast enough, but the server can't keep up. A lower quality can help.
 
@@ -59,6 +59,6 @@ When the server is on the internet, one connection often can't use the full band
 
 ## Connection and speed test
 
-**Settings → Accounts → Connection and speed test** shows the server address in use, the latency and the measured network speed. It also shows whether that speed is enough to play common 1080p and 4K originals directly.
+**Settings → Accounts → Connection and speed test** shows the server address in use, the latency and the measured network speed. It also shows whether that speed is enough to play common 1080p and 4K originals directly. On Wi-Fi it also shows the band, the signal strength and the speed between the TV and the router. The signal is updated every two seconds, so you can watch it while you move things around. If the network is too slow because of the Wi-Fi, Koi says what you can do about it. Koi never reads the name of your Wi-Fi network.
 
 The test downloads random data from the server's speed test endpoint for up to 2 seconds. It doesn't play or read any of your videos. The results allow a margin of 30%: **May stutter** means the speed is enough on average but the margin is too small. Bitrates vary from title to title, so take the results as a guide. The test measures the speed between the TV and the server. If the server itself is slow to read files (for example, because the media is on cloud storage), the test can't show that. If [Load with several connections](#loading-over-several-connections) is on for the server, the test downloads over several connections at once.

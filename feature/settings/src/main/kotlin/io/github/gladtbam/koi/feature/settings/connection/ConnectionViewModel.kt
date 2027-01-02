@@ -51,6 +51,12 @@ internal data class ConnectionUiState(
 ) {
     /** 测完了却没有网速：连不上，或者中途断了。 */
     val failed: Boolean get() = !testing && result.bitsPerSecond == null
+
+    /** 测完了，这个网速放不了所有的原画。 */
+    val slow: Boolean
+        get() = failed || result.bitsPerSecond?.let { speed ->
+            TypicalOriginal.entries.any { Playability.of(it, speed) != Playability.SMOOTH }
+        } == true
 }
 
 /** 打开页面就测一次，之后按“重新测试”再测。 */

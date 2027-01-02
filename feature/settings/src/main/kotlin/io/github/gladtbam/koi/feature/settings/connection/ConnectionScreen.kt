@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -33,14 +34,19 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.WifiLink
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.core.ui.wifiAdviceText
+import io.github.gladtbam.koi.core.ui.wifiLink
+import io.github.gladtbam.koi.core.ui.wifiSignalText
 import io.github.gladtbam.koi.feature.settings.InfoSection
 import io.github.gladtbam.koi.feature.settings.R
+import kotlinx.coroutines.delay
 
 /** 设置里的“连接和测速”：正在用的服务器地址、延迟和网速，以及这个网速够不够直接播放常见的原画。 */
 @Composable
@@ -59,6 +65,15 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
         withFrameNanos { }
         buttonFocus.tryRequestFocus()
     }
+    val context = LocalContext.current
+    // 边挪位置边看信号变没变
+    val wifi by produceState(wifiLink(context)) {
+        while (true) {
+            delay(WIFI_REFRESH_MS)
+            value = wifiLink(context)
+        }
+    }
+    val advice = wifi?.advice?.takeIf { uiState.slow }?.let { wifiAdviceText(it) }
     val latency = uiState.result.latencyMillis?.let { stringResource(R.string.connection_latency_value, it) }
     val speed = uiState.result.bitsPerSecond?.let { MediaNumbers.bitrate(it) }
     val originals = uiState.result.bitsPerSecond?.let { bandwidth ->
@@ -93,6 +108,7 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
                                 "${stringResource(R.string.connection_latency)} $latency",
                                 "${stringResource(R.string.connection_speed)} $speed",
                                 *originals.orEmpty().toTypedArray(),
+                                advice,
                             )
                         },
                     ),
@@ -109,7 +125,7 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
                     title = stringResource(R.string.connection_section),
                     labelWidth = ConnectionLabelWidth,
                     modifier = Modifier.weight(1f),
-                    rows = connectionRows(uiState, latency, speed),
+                    rows = connectionRows(uiState, wifi, latency, speed),
                 )
                 InfoSection(
                     title = stringResource(R.string.connection_originals),
@@ -118,6 +134,7 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
                     rows = TypicalOriginal.entries.map { originalName(it) to originalText(it, uiState) },
                 )
             }
+            if (advice != null) Text(advice, style = MaterialTheme.typography.bodyLarge)
             // 正在测时也能停在上面，按了没有反应
             Button(
                 onClick = {
@@ -132,11 +149,18 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
     }
 }
 
+private const val WIFI_REFRESH_MS = 2_000L
+
 private val ConnectionLabelWidth = 72.dp
 private val OriginalLabelWidth = 128.dp
 
 @Composable
-private fun connectionRows(uiState: ConnectionUiState, latency: String?, speed: String?): List<Pair<String, String>> {
+private fun connectionRows(
+    uiState: ConnectionUiState,
+    wifi: WifiLink?,
+    latency: String?,
+    speed: String?,
+): List<Pair<String, String>> {
     val context = LocalContext.current
     // 重新测时顺便看看换了网络没有
     val network = remember(uiState.testing) { networkName(context) }
@@ -148,7 +172,13 @@ private fun connectionRows(uiState: ConnectionUiState, latency: String?, speed: 
             )
         },
         uiState.server?.let { stringResource(R.string.connection_address) to it.baseUrl },
-        stringResource(R.string.connection_network) to stringResource(network),
+        stringResource(R.string.connection_network) to joinWithDot(
+            listOfNotNull(stringResource(network), wifi?.band?.label, wifi?.megabitsPerSecond?.let { "$it Mbps" }),
+        ),
+        wifi?.signal?.let {
+            stringResource(R.string.connection_signal) to
+                joinWithDot(listOf(wifiSignalText(it), stringResource(R.string.connection_dbm, wifi.signalDbm ?: 0)))
+        },
         stringResource(R.string.connection_latency) to (latency ?: pending),
         stringResource(R.string.connection_speed) to (speed ?: pending),
     )

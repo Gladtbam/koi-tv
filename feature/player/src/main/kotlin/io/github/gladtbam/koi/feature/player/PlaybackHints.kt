@@ -21,6 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -38,11 +40,14 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.ServerDown
+import io.github.gladtbam.koi.core.model.WifiAdvice
 import io.github.gladtbam.koi.core.ui.LocalServerDown
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.spokenNow
+import io.github.gladtbam.koi.core.ui.wifiAdviceText
+import io.github.gladtbam.koi.core.ui.wifiLink
 import io.github.gladtbam.koi.player.engine.BufferingState
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.delay
@@ -166,7 +171,9 @@ private fun Modifier.belowCenter(distance: Dp) = layout { measurable, constraint
 
 @Composable
 private fun BufferingDetail(progress: BufferingState, stall: Stall?, canLowerQuality: Boolean, modifier: Modifier) {
-    val reason = stall?.let { stallText(it, canLowerQuality) }
+    val context = LocalContext.current
+    val wifi = remember(stall) { if (stall?.maybeNetwork == true) wifiLink(context) else null }
+    val reason = stall?.let { stallText(it, canLowerQuality, wifi?.advice) }
     // 速度每半秒变一次，不让读屏软件一直念；原因念一次
     HintCard(if (reason == null) modifier else modifier.widthIn(max = 640.dp).spokenNow(reason)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -193,7 +200,7 @@ private fun BufferingDetail(progress: BufferingState, stall: Stall?, canLowerQua
 }
 
 @Composable
-private fun stallText(stall: Stall, canLowerQuality: Boolean): String {
+private fun stallText(stall: Stall, canLowerQuality: Boolean, wifi: WifiAdvice?): String {
     val network = stall.network?.let(MediaNumbers::bitrate).orEmpty()
     val reason = when (stall.cause) {
         StallCause.SERVER -> stringResource(R.string.player_stall_server, network)
@@ -207,7 +214,7 @@ private fun stallText(stall: Stall, canLowerQuality: Boolean): String {
     // 服务器读文件慢时，转码也要先读原文件，换低画质没有用
     val advice = stringResource(R.string.player_stall_lower_quality)
         .takeIf { canLowerQuality && (stall.cause == StallCause.NETWORK || stall.cause == StallCause.TRANSCODER) }
-    return listOfNotNull(reason, numbers, advice).joinToString("\n")
+    return listOfNotNull(reason, numbers, wifi?.let { wifiAdviceText(it) }, advice).joinToString("\n")
 }
 
 /**

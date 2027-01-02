@@ -778,6 +778,8 @@
     <string name="connection_server">Server</string>
     <string name="connection_address">Address</string>
     <string name="connection_network">Network</string>
+    <string name="connection_signal">Signal</string>
+    <string name="connection_dbm">%1$d dBm</string>
     <string name="connection_wifi">Wi-Fi</string>
     <string name="connection_ethernet">Ethernet</string>
     <string name="connection_other_network">Other</string>

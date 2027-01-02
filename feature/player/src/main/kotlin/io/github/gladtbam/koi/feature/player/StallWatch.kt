@@ -13,6 +13,9 @@ import kotlinx.coroutines.launch
 
 /** 播放为什么卡着：需要多快 [needed]，实际收到多快 [actual]，到服务器的网速 [network]。都是每秒比特，不知道时为 null。 */
 data class Stall(val cause: StallCause, val needed: Long?, val actual: Long, val network: Long?) {
+    /** 可能是电视这边网络的问题。 */
+    val maybeNetwork: Boolean get() = cause == StallCause.NETWORK || cause == StallCause.UNKNOWN
+
     companion object {
         /** 量网速时影片也在下，量到的仍然有影片收到的这么多倍，就说明线路没有占满。 */
         private const val SPARE_NETWORK = 2

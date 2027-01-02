@@ -289,4 +289,9 @@
     <string name="ui_volume_boost">音量增強</string>
     <string name="ui_volume_boost_value">+%1$d dB</string>
     <string name="ui_overview_open">查看全文</string>
+    <string name="ui_wifi_strong">強</string>
+    <string name="ui_wifi_fair">普通</string>
+    <string name="ui_wifi_weak">弱</string>
+    <string name="ui_wifi_get_closer">Wi-Fi 訊號弱，請把電視和路由器放得近一些，或者改用網路線。</string>
+    <string name="ui_wifi_use_5_ghz">正在使用 2.4 GHz 的 Wi-Fi，速度較慢；路由器支援 5 GHz 時請改連 5 GHz。</string>
 </resources>
