@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.gladtbam.koi.core.ui.R as UiR
 import java.util.ArrayDeque
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
@@ -29,6 +30,7 @@ class RandomKeysTest {
         ?.let { KoiUnderTest(TestAccount(it, "demo", "demo", checkNotNull(arguments.getString("randomFilm")))) }
         ?: KoiUnderTest()
     private val viewer = koi.viewer
+    private val scanHint by lazy { koi.string(UiR.string.ui_lan_open) }
     private val problems = linkedSetOf<String>()
     private val recent = ArrayDeque<String>()
 
@@ -74,8 +76,9 @@ class RandomKeysTest {
             }
             before = now
             if (pressed < STUCK_KEYS || keyboardShown() || unlock()) return@repeat
-            // 有的页面只有文字，本来就只能按返回键
-            if (viewer.canPressFocused() || unchanged >= HUNG_KEYS) {
+            // 有的页面只有文字或者二维码，本来就只能按返回键
+            val onlyBack = !viewer.canPressFocused() || viewer.focused().startsWith(scanHint)
+            if (!onlyBack || unchanged >= HUNG_KEYS) {
                 report(seed, index, "按了 $unchanged 下都没有变化，最后 $pressed 下是方向键和确认键")
                 return
             }
