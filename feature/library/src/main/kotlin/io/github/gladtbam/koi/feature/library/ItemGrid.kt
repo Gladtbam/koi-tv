@@ -72,6 +72,7 @@ internal fun ItemGrid(
     layout: LibraryLayout,
     /** 海报下面写排序用的那一样：按片长排时写片长，按年份排时连载中的剧也写年份。 */
     sort: BrowseSort,
+    endPadding: Dp,
     cellMinWidth: Dp,
     gridState: LazyGridState,
     gridFocus: FocusRequester,
@@ -206,7 +207,7 @@ internal fun ItemGrid(
             // 上方留出空间，卡片获得焦点放大时不会被裁掉
             contentPadding = PaddingValues(
                 start = KoiDimens.SafeAreaHorizontal,
-                end = KoiDimens.SafeAreaHorizontal,
+                end = endPadding,
                 top = 8.dp,
                 bottom = KoiDimens.SafeAreaVertical,
             ),

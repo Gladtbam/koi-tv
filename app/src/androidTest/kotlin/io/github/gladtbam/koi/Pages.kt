@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.feature.settings.keys.RemoteKeysScreen
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
+import io.github.gladtbam.koi.feature.settings.margins.ScreenMarginsScreen
 import io.github.gladtbam.koi.feature.settings.screensaver.ScreensaverSettingsScreen
 import io.github.gladtbam.koi.feature.settings.screenshots.ScreenshotsScreen
 import io.github.gladtbam.koi.feature.settings.search.SettingsSearchScreen
@@ -40,6 +41,7 @@ internal val PAGES: List<Pair<String, @Composable () -> Unit>> = listOf(
     "文字字幕样式" to { TextSubtitleStyleScreen() },
     "字体" to { FontsScreen() },
     "遥控器按键" to { RemoteKeysScreen() },
+    "界面边距" to { ScreenMarginsScreen() },
     "首页和侧栏" to { HomeLayoutScreen() },
     "控制栏" to { ControlBarScreen() },
     "服务器地址" to { ServerAddressesScreen() },

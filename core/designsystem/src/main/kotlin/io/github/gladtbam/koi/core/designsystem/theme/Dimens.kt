@@ -1,12 +1,41 @@
 package io.github.gladtbam.koi.core.designsystem.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/**
+ * 页面离屏幕四周多远。默认是电视的安全区，约 5%。
+ *
+ * [isLarger]：比默认的大，多半是电视裁掉得多。默认时边距里还能放一点次要的东西（媒体库右边的跳转栏），这时外面什么都不能放。
+ */
+@Immutable
+data class ScreenMargins(val horizontal: Dp = 48.dp, val vertical: Dp = 27.dp, val isLarger: Boolean = false)
+
+/** 设置里可以调，由 core:ui 的 ProvideInterfaceEffects 传进来。 */
+val LocalScreenMargins = staticCompositionLocalOf { ScreenMargins() }
 
 /** 页面边距和常用间距。 */
 object KoiDimens {
-    /** 电视安全区：四周约留 5%，避免内容被电视机过扫描裁掉。 */
-    val SafeAreaHorizontal = 48.dp
-    val SafeAreaVertical = 27.dp
+    /** 贴着屏幕边的内容都要让出这么多，不能写死：电视可能把画面四周裁掉一圈，裁多少各不相同。 */
+    val SafeAreaHorizontal: Dp
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalScreenMargins.current.horizontal
+
+    val SafeAreaVertical: Dp
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalScreenMargins.current.vertical
+
+    /** 贴着屏幕右边的面板要加宽、内容往左让出多少。里面的文字本来就离右边 32dp，边距调大了才要让。 */
+    val PanelInset: Dp
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalScreenMargins.current.run { if (isLarger) horizontal - 32.dp else 0.dp }
 
     /** 并排的两栏之间。 */
     val ColumnGap = 48.dp

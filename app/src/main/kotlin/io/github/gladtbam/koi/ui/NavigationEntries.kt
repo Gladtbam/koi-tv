@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.feature.settings.keys.RemoteKeysScreen
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
+import io.github.gladtbam.koi.feature.settings.margins.ScreenMarginsScreen
 import io.github.gladtbam.koi.feature.settings.screensaver.ScreensaverSettingsScreen
 import io.github.gladtbam.koi.feature.settings.screenshots.ScreenshotsScreen
 import io.github.gladtbam.koi.feature.settings.search.SettingsSearchScreen
@@ -52,6 +53,7 @@ import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.LoginProxyKey
 import io.github.gladtbam.koi.navigation.PhoneLoginKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
+import io.github.gladtbam.koi.navigation.ScreenMarginsKey
 import io.github.gladtbam.koi.navigation.ScreensaverSettingsKey
 import io.github.gladtbam.koi.navigation.ScreenshotsKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
@@ -126,6 +128,7 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
     entry<TextSubtitleStyleKey> { TextSubtitleStyleScreen() }
     entry<FontsKey> { FontsScreen() }
     entry<RemoteKeysKey> { RemoteKeysScreen() }
+    entry<ScreenMarginsKey> { ScreenMarginsScreen() }
     entry<HomeLayoutKey> { HomeLayoutScreen() }
     entry<ControlBarKey> { ControlBarScreen() }
     entry<ScreensaverSettingsKey> {

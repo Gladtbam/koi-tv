@@ -128,9 +128,10 @@ internal fun PlaybackInfoPanel(
                 true
             }
             .fillMaxHeight()
-            .width(PanelWidth)
+            .width(PanelWidth + KoiDimens.PanelInset)
             .blocksPointer()
             .background(KoiTheme.colors.playerSidePanel)
+            .padding(end = KoiDimens.PanelInset)
             .padding(horizontal = 24.dp, vertical = KoiDimens.SafeAreaVertical),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

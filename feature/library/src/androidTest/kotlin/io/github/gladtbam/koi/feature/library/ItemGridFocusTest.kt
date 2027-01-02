@@ -60,6 +60,7 @@ class ItemGridFocusTest {
         landscape = false,
         layout = LibraryLayout.entries.first(),
         sort = BrowseSort.NAME,
+        endPadding = 48.dp,
         cellMinWidth = cell,
         gridState = grid,
         gridFocus = requester,

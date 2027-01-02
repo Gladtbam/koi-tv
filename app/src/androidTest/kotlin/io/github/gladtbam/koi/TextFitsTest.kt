@@ -2,6 +2,7 @@ package io.github.gladtbam.koi
 
 import android.view.KeyEvent
 import io.github.gladtbam.koi.core.data.AppLanguage
+import io.github.gladtbam.koi.core.model.ScreenMargin
 import io.github.gladtbam.koi.core.model.UiScale
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.feature.detail.R as DetailR
@@ -29,6 +30,7 @@ class TextFitsTest(private val language: AppLanguage) {
     @Test
     fun 每一页的文字都放得下() {
         koi.open(language, UiScale.entries.last())
+        koi.change { it.copy(screenMarginPercent = ScreenMargin.RANGE.last) }
         for ((name, page) in PAGES) {
             koi.show(page)
             look(name)
@@ -51,6 +53,7 @@ class TextFitsTest(private val language: AppLanguage) {
     @Test
     fun 播放页的控制栏和面板里的文字都放得下() {
         koi.open(language, UiScale.entries.last())
+        koi.change { it.copy(screenMarginPercent = ScreenMargin.RANGE.last) }
         koi.playFilm()
         for ((button, insides) in PLAYER_PANELS) {
             for (inside in listOf(null) + insides) {

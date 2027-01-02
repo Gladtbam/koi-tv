@@ -55,11 +55,16 @@ internal fun PanelColumn(
         state = state,
         modifier = modifier
             .fillMaxHeight()
-            .width(SidePanelWidth)
+            .width(SidePanelWidth + KoiDimens.PanelInset)
             .announced(title)
             .blocksPointer()
             .background(KoiTheme.colors.playerSidePanel),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp + KoiDimens.PanelInset,
+            top = KoiDimens.SafeAreaVertical,
+            bottom = KoiDimens.SafeAreaVertical,
+        ),
         content = { FocusTrackingRows(this, focused).content() },
     )
 }

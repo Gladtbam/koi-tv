@@ -72,6 +72,10 @@ data object TextSubtitleStyleKey : NavKey
 @Serializable
 data object RemoteKeysKey : NavKey
 
+/** 设置里的“界面边距”：对着画面上的边框调。 */
+@Serializable
+data object ScreenMarginsKey : NavKey
+
 /** 首页和侧栏：首页各行的顺序和显示、侧栏里的媒体库，从设置页打开。 */
 @Serializable
 data object HomeLayoutKey : NavKey

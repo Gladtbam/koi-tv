@@ -9,14 +9,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.designsystem.ReceiveRemoteInput
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
+import io.github.gladtbam.koi.core.ui.InterfaceEffects
+import io.github.gladtbam.koi.core.ui.ProvideInterfaceEffects
 import io.github.gladtbam.koi.feature.screensaver.Screensaver
 import io.github.gladtbam.koi.feature.screensaver.ScreensaverSlides
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import javax.inject.Inject
+import kotlinx.coroutines.flow.map
 
 /** 设置里预览屏保：和系统屏保一样的画面，按任意键退出。 */
 @AndroidEntryPoint
@@ -28,6 +32,9 @@ class ScreensaverPreviewActivity : ComponentActivity() {
     @Inject
     lateinit var deviceTier: DeviceTier
 
+    @Inject
+    lateinit var settings: PlaybackSettingsRepository
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
         ActivityOverrides.applyTo(this, newBase)
@@ -36,10 +43,13 @@ class ScreensaverPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hideSystemBars()
+        val effects = settings.settings.map { InterfaceEffects(screenMargin = it.screenMarginPercent) }
         setContent {
             KoiTheme(style = savedPlayerThemeStyle()) {
                 ReceiveRemoteInput()
-                Screensaver(slides = slides, animate = deviceTier != DeviceTier.LOW)
+                ProvideInterfaceEffects(effects) {
+                    Screensaver(slides = slides, animate = deviceTier != DeviceTier.LOW)
+                }
             }
         }
     }

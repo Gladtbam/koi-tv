@@ -13,13 +13,17 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
+import io.github.gladtbam.koi.core.ui.InterfaceEffects
+import io.github.gladtbam.koi.core.ui.ProvideInterfaceEffects
 import io.github.gladtbam.koi.feature.screensaver.Screensaver
 import io.github.gladtbam.koi.feature.screensaver.ScreensaverSlides
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import javax.inject.Inject
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -41,6 +45,9 @@ class KoiDreamService :
     lateinit var deviceTier: DeviceTier
 
     @Inject
+    lateinit var settings: PlaybackSettingsRepository
+
+    @Inject
     lateinit var remoteControl: RemoteControl
 
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -59,13 +66,16 @@ class KoiDreamService :
         super.onAttachedToWindow()
         isInteractive = false
         isFullscreen = true
+        val effects = settings.settings.map { InterfaceEffects(screenMargin = it.screenMarginPercent) }
         // 设置里选了界面语言时，屏保的文字（类型、日期）也用它
         val view = ComposeView(AppLanguageSetting.localized(this)).apply {
             setViewTreeLifecycleOwner(this@KoiDreamService)
             setViewTreeSavedStateRegistryOwner(this@KoiDreamService)
             setContent {
                 KoiTheme(style = savedPlayerThemeStyle()) {
-                    Screensaver(slides = slides, animate = deviceTier != DeviceTier.LOW)
+                    ProvideInterfaceEffects(effects) {
+                        Screensaver(slides = slides, animate = deviceTier != DeviceTier.LOW)
+                    }
                 }
             }
         }

@@ -8,6 +8,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import io.github.gladtbam.koi.core.designsystem.theme.LocalScreenMargins
+import io.github.gladtbam.koi.core.designsystem.theme.ScreenMargins
+import io.github.gladtbam.koi.core.model.ScreenMargin
 import kotlinx.coroutines.flow.Flow
 
 /** 设置的“界面”里选的、每个页面都要照着做的几项。 */
@@ -27,6 +32,8 @@ data class InterfaceEffects(
     val posterColors: Boolean = true,
     /** 海报下面的年份旁边写评分。 */
     val posterRatings: Boolean = false,
+    /** 页面离屏幕四周多远，见 [ScreenMargin]。 */
+    val screenMargin: Int = ScreenMargin.DEFAULT,
 )
 
 val LocalInterfaceEffects = staticCompositionLocalOf { InterfaceEffects() }
@@ -35,7 +42,26 @@ val LocalInterfaceEffects = staticCompositionLocalOf { InterfaceEffects() }
 @Composable
 fun ProvideInterfaceEffects(effects: Flow<InterfaceEffects>, content: @Composable () -> Unit) {
     val current by effects.collectAsState(InterfaceEffects())
-    CompositionLocalProvider(LocalInterfaceEffects provides current, content = content)
+    CompositionLocalProvider(
+        LocalInterfaceEffects provides current,
+        LocalScreenMargins provides screenMargins(current.screenMargin),
+        content = content,
+    )
+}
+
+/** [percent] 按整个窗口算：不管界面大小调成多少，都是屏幕上同样的一圈。 */
+@Composable
+private fun screenMargins(percent: Int): ScreenMargins {
+    val size = LocalWindowInfo.current.containerSize
+    if (size.width == 0 || size.height == 0) return ScreenMargins()
+    val part = percent.coerceIn(ScreenMargin.RANGE) / 100f
+    return with(LocalDensity.current) {
+        ScreenMargins(
+            (size.width * part).toDp(),
+            (size.height * part).toDp(),
+            isLarger = percent > ScreenMargin.DEFAULT,
+        )
+    }
 }
 
 /** 关掉了动画时直接到终点，没关时用 [spec]。 */

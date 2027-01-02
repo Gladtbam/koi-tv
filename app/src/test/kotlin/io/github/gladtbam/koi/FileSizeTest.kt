@@ -81,7 +81,6 @@ class FileSizeTest {
             exceptions = mapOf(
                 "FontsScreen.kt" to 442,
                 "FontRulesSections.kt" to 327,
-                "TextSubtitleStyleScreen.kt" to 319,
             ),
         ),
         "server/emby" to Limits(

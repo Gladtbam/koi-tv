@@ -91,6 +91,8 @@ internal enum class SettingScope(val section: String?) {
             "castReceiver" to THIS_TV,
             // 盘插在哪台电视上就是哪台的
             "bufferVolume" to THIS_TV,
+            // 各台电视裁掉的不一样多，同型号的盒子也可能接着不同的电视
+            "screenMarginPercent" to THIS_TV,
         )
 
         /** 同步的几组和里面的字段。 */

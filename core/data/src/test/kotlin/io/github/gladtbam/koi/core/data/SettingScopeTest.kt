@@ -90,13 +90,21 @@ class SettingScopeTest {
     }
 
     @Test
-    fun `导入同型号的设置时，只有接收投屏和选的 U 盘留着自己的`() {
+    fun `导入同型号的设置时，只有接收投屏、选的 U 盘和界面边距留着自己的`() {
         assertEquals(
-            changed.copy(castReceiver = false, bufferVolume = null),
+            changed.copy(
+                castReceiver = false,
+                bufferVolume = null,
+                screenMarginPercent = PlaybackSettings().screenMarginPercent,
+            ),
             PlaybackSettings().importing(changed, sameModel = true, known = paths),
         )
         assertEquals(
-            PlaybackSettings(castReceiver = true, bufferVolume = changed.bufferVolume),
+            PlaybackSettings(
+                castReceiver = true,
+                bufferVolume = changed.bufferVolume,
+                screenMarginPercent = changed.screenMarginPercent,
+            ),
             changed.importing(PlaybackSettings(), sameModel = true, known = paths),
         )
     }

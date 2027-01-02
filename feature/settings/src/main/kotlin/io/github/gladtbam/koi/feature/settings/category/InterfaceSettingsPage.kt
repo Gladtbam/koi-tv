@@ -75,6 +75,14 @@ internal fun InterfaceSettingsPage(
             )
         }
         item {
+            LinkSettingRow(
+                title = stringResource(R.string.settings_screen_margins),
+                detail = stringResource(R.string.settings_screen_margins_detail),
+                onClick = { onOpen(SettingsDestination.SCREEN_MARGINS) },
+                modifier = Modifier.settingRow(focusMemory, "screenMargins"),
+            )
+        }
+        item {
             OptionSettingRow(
                 title = stringResource(R.string.settings_poster_size),
                 options = PosterSize.entries,

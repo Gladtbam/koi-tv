@@ -11,9 +11,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.theme.LocalScreenMargins
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.PosterSize
@@ -22,9 +24,22 @@ import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 
-/** 跳转栏离屏幕右边的距离：在网格右边的安全边距里，和最后一列卡片隔开一点。年份宽一些，更靠右。 */
-private val JumpBarEndPadding = 16.dp
-private val YearBarEndPadding = 8.dp
+/** 跳转栏离屏幕右边的距离：在网格右边的边距里，年份宽一些，更靠右。边距调大了就放在边距以内。 */
+@Composable
+private fun jumpBarEnd(years: Boolean): Dp = when {
+    LocalScreenMargins.current.isLarger -> KoiDimens.SafeAreaHorizontal
+    years -> 8.dp
+    else -> 16.dp
+}
+
+/** 网格右边留出的距离：按名称、年份排序时有跳转栏，要放得下它，和最后一列卡片隔开一点。 */
+@Composable
+private fun gridEnd(sort: BrowseSort): Dp {
+    val years = sort == BrowseSort.YEAR
+    if (!years && sort != BrowseSort.NAME) return KoiDimens.SafeAreaHorizontal
+    val bar = jumpBarEnd(years) + (if (years) YearBarWidth else JumpBarWidth) + 4.dp
+    return maxOf(KoiDimens.SafeAreaHorizontal, bar)
+}
 
 /** 标题栏下面的内容：卡片网格和跳转栏，或者正在读、没有内容、读取失败时的说明。 */
 @Composable
@@ -63,6 +78,7 @@ internal fun LibraryBody(
                 landscape = landscape,
                 layout = uiState.view.layout,
                 sort = uiState.sort,
+                endPadding = gridEnd(uiState.sort),
                 cellMinWidth = posterSize
                     .gridCellMinWidth(landscape || uiState.view.layout == LibraryLayout.LANDSCAPE),
                 gridState = gridState,
@@ -75,14 +91,13 @@ internal fun LibraryBody(
             val jumpIndex = uiState.jumpIndex
             if (jumpIndex != null) {
                 val years = uiState.sort == BrowseSort.YEAR
-                val end = if (years) YearBarEndPadding else JumpBarEndPadding
                 JumpBar(
                     index = jumpIndex,
                     current = jumpIndex.labelOf(focusedItemId),
                     onJump = actions.onJump,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(end = end, top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
+                        .padding(end = jumpBarEnd(years), top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
                     years = years,
                 )
             }

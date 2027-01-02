@@ -90,6 +90,14 @@
     <string name="settings_ui_scale_standard">標準</string>
     <string name="settings_ui_scale_large">大</string>
     <string name="settings_ui_scale_extra_large">特大</string>
+    <string name="settings_screen_margins">介面邊距</string>
+    <string name="settings_screen_margins_detail">電視裁掉了畫面四周時，在這裡調整</string>
+    <string name="screen_margins_intro">有些電視會裁掉畫面的四周。請調整到四周的邊框剛好都看得到。邊距越小，螢幕上顯示的內容越多。影片畫面不受影響。</string>
+    <string name="screen_margins_value">邊距 %1$d%%</string>
+    <string name="screen_margins_value_default">邊距 %1$d%%（預設）</string>
+    <string name="screen_margins_smaller">縮小</string>
+    <string name="screen_margins_larger">放大</string>
+    <string name="screen_margins_reset">恢復預設</string>
     <string name="settings_ui_scale_description">文字、按鈕和卡片一起縮放，播放時的字幕不受影響。</string>
     <string name="settings_poster_size">海報大小</string>
     <string name="settings_poster_size_small">小</string>

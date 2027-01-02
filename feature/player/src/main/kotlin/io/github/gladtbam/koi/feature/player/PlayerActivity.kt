@@ -97,7 +97,13 @@ class PlayerActivity : ComponentActivity() {
         KoiThemeSetting.applyPlayerWindowBackground(this)
         val effects =
             settings.settings.map {
-                InterfaceEffects(it.animations, it.backdropFollowsFocus, it.simpleInterface, it.strongFocus)
+                InterfaceEffects(
+                    it.animations,
+                    it.backdropFollowsFocus,
+                    it.simpleInterface,
+                    it.strongFocus,
+                    screenMargin = it.screenMarginPercent,
+                )
             }
         setContent {
             KoiTheme(style = savedPlayerThemeStyle()) {

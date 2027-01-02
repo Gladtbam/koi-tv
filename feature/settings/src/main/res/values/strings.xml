@@ -91,6 +91,14 @@
     <string name="settings_ui_scale_standard">Standard</string>
     <string name="settings_ui_scale_large">Large</string>
     <string name="settings_ui_scale_extra_large">Extra large</string>
+    <string name="settings_screen_margins">Screen margins</string>
+    <string name="settings_screen_margins_detail">Adjust this if your TV cuts off the edges of the picture</string>
+    <string name="screen_margins_intro">Some TVs cut off the edges of the picture. Adjust the margins until you can just see the whole frame. Smaller margins show more on the screen. Videos aren\'t affected.</string>
+    <string name="screen_margins_value">Margins: %1$d%%</string>
+    <string name="screen_margins_value_default">Margins: %1$d%% (default)</string>
+    <string name="screen_margins_smaller">Smaller</string>
+    <string name="screen_margins_larger">Larger</string>
+    <string name="screen_margins_reset">Reset</string>
     <string name="settings_ui_scale_description">Scales text, buttons and cards together. Subtitles keep their own size.</string>
     <string name="settings_poster_size">Poster size</string>
     <string name="settings_poster_size_small">Small</string>

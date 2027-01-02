@@ -30,6 +30,12 @@ internal fun interfaceEntries(): List<SettingEntry> {
         ),
         SettingEntry(SettingsCategory.INTERFACE, "dayEnd", R.string.settings_theme_day_end, null, byTime, "themeMode"),
         SettingEntry(SettingsCategory.INTERFACE, "uiScale", R.string.settings_ui_scale),
+        SettingEntry(
+            SettingsCategory.INTERFACE,
+            "screenMargins",
+            R.string.settings_screen_margins,
+            R.string.settings_screen_margins_detail,
+        ),
         SettingEntry(SettingsCategory.INTERFACE, "posterSize", R.string.settings_poster_size),
         SettingEntry(SettingsCategory.INTERFACE, "titleDisplay", R.string.settings_title_display),
         SettingEntry(

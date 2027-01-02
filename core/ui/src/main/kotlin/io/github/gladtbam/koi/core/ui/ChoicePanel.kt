@@ -52,7 +52,7 @@ import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 
-/** 从右侧弹出的面板的宽度。 */
+/** 从右侧弹出的面板的宽度，还要加上 [KoiDimens.PanelInset]。 */
 val SidePanelWidth = 420.dp
 
 /** 面板打开时后面页面变暗的程度。 */
@@ -279,10 +279,11 @@ fun SidePanelDialog(title: String, onDismiss: () -> Unit, dimBehind: Boolean = t
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(SidePanelWidth)
+                        .width(SidePanelWidth + KoiDimens.PanelInset)
                         .announced(title)
                         .blocksPointer()
-                        .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed),
+                        .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed)
+                        .padding(end = KoiDimens.PanelInset),
                 ) { content() }
             }
         }

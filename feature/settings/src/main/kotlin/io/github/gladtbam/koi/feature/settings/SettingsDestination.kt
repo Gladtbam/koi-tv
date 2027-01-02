@@ -16,6 +16,7 @@ enum class SettingsDestination {
     SERVER_PROXY,
     ENCRYPTED_DNS,
     CONNECTION,
+    SCREEN_MARGINS,
     HOME_LAYOUT,
     SCREENSAVER,
     CONTROL_BAR,

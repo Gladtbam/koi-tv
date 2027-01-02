@@ -16,6 +16,7 @@ import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.RemoteAction
+import io.github.gladtbam.koi.core.model.ScreenMargin
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SkipPreferences
@@ -95,6 +96,8 @@ data class PlaybackSettings(
     val posterColors: Boolean = true,
     /** 海报下面的年份旁边写评分。 */
     val posterRatings: Boolean = false,
+    /** 页面离屏幕四周多远，百分比，见 [ScreenMargin]。影片画面不变。 */
+    val screenMarginPercent: Int = ScreenMargin.DEFAULT,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
     /** 自动接着放下一集，或者按了上一集、下一集时，左上角写几秒第几集和片名。 */

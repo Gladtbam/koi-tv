@@ -229,7 +229,7 @@ internal fun BoxScope.Hints(overlays: PlayerOverlays, content: @Composable Colum
             overlays.panel != null ->
                 Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(
                     top = KoiDimens.SafeAreaVertical,
-                    end = SidePanelWidth,
+                    end = SidePanelWidth + KoiDimens.PanelInset,
                 )
             overlays.controls -> Modifier.align(Alignment.Center)
             else -> Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical)

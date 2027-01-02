@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
                     it.headerClock,
                     it.posterColors,
                     it.posterRatings,
+                    it.screenMarginPercent,
                 )
             }
         setContent {

@@ -25,9 +25,9 @@ class PointerRootTest {
     fun `每个页面最外层都有 PointerRoot 和 ProvideInterfaceEffects`() {
         // 屏保点哪里都是退出，没有按钮
         val screensaver = setOf("KoiDreamService.kt", "ScreensaverPreviewActivity.kt")
-        val pages = sources.filter { "setContent {" in it.readText() && it.name !in screensaver }
-        assertTrue(pages.size >= 3)
-        assertEquals(emptyList<String>(), pages.filter { "PointerRoot {" !in it.readText() }.map { it.name })
+        val pages = sources.filter { "setContent {" in it.readText() }
+        assertTrue(pages.size >= 5)
+        assertEquals(screensaver, pages.filter { "PointerRoot {" !in it.readText() }.map { it.name }.toSet())
         // 界面测试的那一页不读设置
         assertEquals(
             listOf("KoiScreen.kt"),

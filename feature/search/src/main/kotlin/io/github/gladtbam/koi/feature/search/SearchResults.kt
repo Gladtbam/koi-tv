@@ -52,7 +52,10 @@ internal fun LazyListScope.searchResults(
     when (val content = uiState.content) {
         SearchContent.Idle -> {
             item(key = STATUS_KEY) {
-                Column(modifier = Modifier.padding(ResultsPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(
+                    modifier = Modifier.padding(resultsPadding()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
                     SearchHint(libraryName)
                     if (phoneUrls.isNotEmpty()) PhoneInput(phoneUrls)
                 }
@@ -61,11 +64,11 @@ internal fun LazyListScope.searchResults(
         }
         SearchContent.Loading -> item(key = STATUS_KEY) {
             val text = stringResource(R.string.search_loading)
-            StatusText(text, Modifier.padding(ResultsPadding).spokenNow(text, LOADING_SPEECH_DELAY_MS))
+            StatusText(text, Modifier.padding(resultsPadding()).spokenNow(text, LOADING_SPEECH_DELAY_MS))
         }
         SearchContent.NoResults -> item(key = STATUS_KEY) {
             val text = stringResource(R.string.search_no_results, uiState.query)
-            StatusText(text, Modifier.padding(ResultsPadding).spokenNow(text))
+            StatusText(text, Modifier.padding(resultsPadding()).spokenNow(text))
         }
         is SearchContent.Error -> item(key = STATUS_KEY) { ErrorMessage(content.error, focusMemory, onRetry) }
         is SearchContent.Results -> {
@@ -137,7 +140,10 @@ private fun ResultRow(
 
 /** 结果离左边键盘的距离，卡片获得焦点放大时不会碰到键盘。 */
 internal val ResultsStartPadding = 32.dp
-internal val ResultsPadding = PaddingValues(start = ResultsStartPadding, end = KoiDimens.SafeAreaHorizontal)
+
+@Composable
+internal fun resultsPadding(): PaddingValues =
+    PaddingValues(start = ResultsStartPadding, end = KoiDimens.SafeAreaHorizontal)
 
 @Composable
 private fun StatusText(text: String, modifier: Modifier = Modifier) {
@@ -153,7 +159,7 @@ private fun StatusText(text: String, modifier: Modifier = Modifier) {
 private fun ErrorMessage(error: ServerError, focusMemory: FocusMemory, onRetry: (byUser: Boolean) -> Unit) {
     RetryWhenReconnected(error) { onRetry(false) }
     Column(
-        modifier = Modifier.padding(ResultsPadding),
+        modifier = Modifier.padding(resultsPadding()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val text = error.loadErrorText()

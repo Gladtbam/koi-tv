@@ -150,6 +150,10 @@ internal fun PlayableContent(
     }
 }
 
+@Composable
+private fun trackRow(): Modifier =
+    Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal).widthIn(max = TrackListWidth)
+
 /** 版本、音轨、字幕各一行，写着当前选的，按下从右侧弹出面板；最后一行是选中的版本的文件信息。 */
 private fun LazyListScope.trackRows(
     state: DetailUiState.Playable,
@@ -160,9 +164,6 @@ private fun LazyListScope.trackRows(
     onSelectSubtitle: (Int?) -> Unit,
 ) {
     val detail = state.detail
-    val rowModifier = Modifier
-        .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-        .widthIn(max = TrackListWidth)
     if (detail.versions.size > 1) {
         item(key = "versions") {
             ChoiceSettingRow(
@@ -172,7 +173,7 @@ private fun LazyListScope.trackRows(
                 isSelected = { it.id == version.id },
                 label = { it.name },
                 onSelect = { chosen -> onSelectVersion(detail.versions.indexOf(chosen)) },
-                modifier = rowModifier.restorableFocus(focusMemory, "versions"),
+                modifier = trackRow().restorableFocus(focusMemory, "versions"),
             )
         }
     }
@@ -187,7 +188,7 @@ private fun LazyListScope.trackRows(
                 label = { audioTrackText(it).headline },
                 optionDetail = { audioTrackText(it).supporting },
                 onSelect = { onSelectAudio(it.index) },
-                modifier = rowModifier.restorableFocus(focusMemory, "audio"),
+                modifier = trackRow().restorableFocus(focusMemory, "audio"),
             )
         }
     }
@@ -206,11 +207,11 @@ private fun LazyListScope.trackRows(
             label = { track -> track?.let { subtitleTrackText(it).headline } ?: off },
             optionDetail = { track -> if (track == null) noSubtitles else subtitleTrackText(track).supporting },
             onSelect = { onSelectSubtitle(it?.index) },
-            modifier = rowModifier.restorableFocus(focusMemory, "subtitles"),
+            modifier = trackRow().restorableFocus(focusMemory, "subtitles"),
         )
     }
     item(key = "file") {
-        FileInfoRow(version, modifier = rowModifier.restorableFocus(focusMemory, "file"))
+        FileInfoRow(version, modifier = trackRow().restorableFocus(focusMemory, "file"))
     }
 }
 

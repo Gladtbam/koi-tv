@@ -41,7 +41,7 @@ internal fun LazyListScope.historyItems(
     if (history.isEmpty()) return
     item(key = HISTORY_KEY) {
         // 各行放在同一项里，行距比搜索结果小
-        Column(modifier = Modifier.padding(ResultsPadding)) {
+        Column(modifier = Modifier.padding(resultsPadding())) {
             Text(
                 text = stringResource(R.string.search_history),
                 modifier = Modifier.padding(bottom = 4.dp),

@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -25,30 +28,21 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.DrawerValue
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.ModalNavigationDrawer
-import androidx.tv.material3.NavigationDrawerItem
-import androidx.tv.material3.NavigationDrawerScope
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
 import androidx.tv.material3.rememberDrawerState
 import io.github.gladtbam.koi.R
 import io.github.gladtbam.koi.core.data.SidebarKeys
 import io.github.gladtbam.koi.core.designsystem.blocksPointer
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
-import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
-import io.github.gladtbam.koi.core.model.LibraryType
-import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.HoldReconnections
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
-import io.github.gladtbam.koi.core.ui.notSpoken
-import io.github.gladtbam.koi.core.ui.spokenAs
-import io.github.gladtbam.koi.core.ui.spokenList
 
 /** 左侧导航能去的地方。 */
 sealed interface TopLevel {
@@ -95,6 +89,7 @@ fun KoiDrawerScaffold(
     val simple = LocalInterfaceEffects.current.simple
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val selectedItem = remember { FocusRequester() }
+    val selectedInView = remember { BringIntoViewRequester() }
     val focusManager = LocalFocusManager.current
     val select: (TopLevel) -> Unit = { target ->
         if (target == selected) focusManager.moveFocus(FocusDirection.Right) else onSelect(target)
@@ -107,6 +102,10 @@ fun KoiDrawerScaffold(
     )
     val shown = items.listed(simple, canSyncPlay = syncPlay.label != null, keepsSyncPlay = syncPlay.stays)
     val entrance = shown.entrance(selected)
+    // 收起时也要看得到选中的是哪一项：媒体库多时列表可能滚到了别处，比如刚从最下面的设置按返回键回到首页
+    LaunchedEffect(entrance?.key, drawerState.currentValue) {
+        if (drawerState.currentValue == DrawerValue.Closed) selectedInView.bringIntoView()
+    }
     // 收起时导航那一列露出的是这里的背景，和页面一样
     Surface(modifier = Modifier.fillMaxSize()) {
         ModalNavigationDrawer(
@@ -119,7 +118,7 @@ fun KoiDrawerScaffold(
                             if (value == DrawerValue.Open) MaterialTheme.colorScheme.surface else Color.Transparent,
                         )
                         .then(if (value == DrawerValue.Open) Modifier.blocksPointer() else Modifier)
-                        .padding(start = DrawerPaddingStart, end = 8.dp)
+                        .padding(start = KoiDimens.SafeAreaHorizontal - DrawerItemInset, end = 8.dp)
                         .padding(vertical = KoiDimens.SafeAreaVertical)
                         .onFocusChanged { if (it.hasFocus) onOpen() }
                         .focusRestorer(selectedItem)
@@ -137,7 +136,11 @@ fun KoiDrawerScaffold(
                                 label = if (target == null) syncPlay.label.orEmpty() else item.label(),
                                 selected = if (target == null) inSyncPlayGroup else target == selected,
                                 onClick = { if (target == null) onOpenSyncPlay() else select(target) },
-                                modifier = if (item == entrance) Modifier.focusRequester(selectedItem) else Modifier,
+                                modifier = if (item == entrance) {
+                                    Modifier.focusRequester(selectedItem).bringIntoViewRequester(selectedInView)
+                                } else {
+                                    Modifier
+                                },
                             )
                         }
                     }
@@ -146,7 +149,11 @@ fun KoiDrawerScaffold(
                         label = stringResource(R.string.nav_settings),
                         selected = selected == TopLevel.Settings,
                         onClick = { select(TopLevel.Settings) },
-                        modifier = if (entrance == null) Modifier.focusRequester(selectedItem) else Modifier,
+                        modifier = if (entrance == null) {
+                            Modifier.focusRequester(selectedItem).bringIntoViewRequester(selectedInView)
+                        } else {
+                            Modifier
+                        },
                     )
                 }
             },
@@ -156,7 +163,11 @@ fun KoiDrawerScaffold(
             Box(
                 modifier = Modifier
                     .padding(start = ContentInset)
-                    .fadeStartEdge(MaterialTheme.colorScheme.surface)
+                    .fadeStartEdge(
+                        MaterialTheme.colorScheme.surface,
+                        iconEnd = KoiDimens.SafeAreaHorizontal + DrawerIconSize - ContentInset,
+                        itemEnd = KoiDimens.SafeAreaHorizontal + DrawerIconSize + DrawerItemInset - ContentInset,
+                    )
                     .focusRestorer()
                     .focusGroup(),
             ) {
@@ -213,85 +224,31 @@ private val SideItem.target: TopLevel?
         else -> library?.let { TopLevel.Library(it.id) }
     }
 
-private val SideItem.icon: KoiIcons
-    get() = when (key) {
-        SidebarKeys.SEARCH -> KoiIcons.Search
-        SidebarKeys.HOME -> KoiIcons.Home
-        SidebarKeys.HISTORY -> KoiIcons.History
-        SidebarKeys.SYNC_PLAY -> KoiIcons.Group
-        else -> library?.type?.icon() ?: KoiIcons.Folder
-    }
-
-@Composable
-private fun SideItem.label(): String = when (key) {
-    SidebarKeys.SEARCH -> stringResource(R.string.nav_search)
-    SidebarKeys.HOME -> stringResource(R.string.nav_home)
-    SidebarKeys.HISTORY -> stringResource(R.string.nav_history)
-    else -> library?.name.orEmpty()
-}
-
-/** 最上面的账号：收起时只有头像，展开后是名字。读屏时说明按下是换账号。 */
-@Composable
-private fun NavigationDrawerScope.AccountItem(account: SwitchableAccount, onClick: () -> Unit) {
-    NavigationDrawerItem(
-        selected = false,
-        onClick = onClick,
-        modifier = Modifier.spokenAs(spokenList(account.name, stringResource(R.string.nav_switch_account))),
-        leadingContent = { AccountAvatar(userName = account.name, image = account.avatar, size = 24.dp) },
-    ) {
-        Text(text = account.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.notSpoken())
-    }
-}
-
-@Composable
-private fun NavigationDrawerScope.DrawerItem(
-    icon: KoiIcons,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    NavigationDrawerItem(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        leadingContent = {
-            // 收起时看不到文字，读屏要靠图标的说明
-            KoiIcon(icon = icon, contentDescription = if (hasFocus) null else label, filled = selected)
-        },
-    ) {
-        Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
+/** 收起时图标的左边缘对齐页面边距：导航项收起时宽 56dp，图标居中，左右各留这么多。 */
+private val DrawerItemInset = 16.dp
+private val DrawerIconSize = 24.dp
 
 /**
- * 收起时图标的左边缘对齐电视安全区：导航项收起时宽 56dp，图标居中，左右各留 16dp。
- */
-private val DrawerPaddingStart = KoiDimens.SafeAreaHorizontal - 16.dp
-
-/**
- * 页面整体右移的距离。页面自己还有安全区的边距，加起来内容从 112dp 开始，
- * 和收起时导航项的右边缘（88dp）隔开 24dp。
+ * 页面整体右移的距离。页面自己还有边距，加起来内容的左边和收起时导航项的右边缘隔开 24dp。
  */
 private val ContentInset = 64.dp
 
-/** 页面左边缘渐隐的宽度，到收起时导航项的右边缘为止。 */
-private val EdgeFadeWidth = 24.dp
-
-/** 一排卡片往左滚时会伸到导航图标下面，和图标叠在一起看不清：靠近图标的地方渐隐成背景 [color]。 */
-private fun Modifier.fadeStartEdge(color: Color): Modifier = drawWithCache {
-    val width = EdgeFadeWidth.toPx()
-    // 图标的右边缘以内（前三分之一）完全盖住
-    val brush = Brush.horizontalGradient(0f to color, 1f / 3 to color, 1f to color.copy(alpha = 0f), endX = width)
+/**
+ * 一排卡片往左滚时会伸到导航图标下面，和图标叠在一起看不清：靠近图标的地方渐隐成背景 [color]。
+ * [iconEnd] 和 [itemEnd] 是收起时图标和导航项的右边缘，从页面的左边量起；边距调小后导航项可能整个在页面外面，不用渐隐。
+ */
+private fun Modifier.fadeStartEdge(color: Color, iconEnd: Dp, itemEnd: Dp): Modifier = drawWithCache {
+    val width = itemEnd.toPx()
+    // 图标的右边缘以内完全盖住
+    val solid = if (width > 0) (iconEnd / itemEnd).coerceAtLeast(0f) else 0f
+    val brush = Brush.horizontalGradient(
+        0f to color,
+        solid to color,
+        1f to color.copy(alpha = 0f),
+        endX = width.coerceAtLeast(1f),
+    )
     onDrawWithContent {
         drawContent()
-        drawRect(brush, size = Size(width, size.height))
+        if (width > 0) drawRect(brush, size = Size(width, size.height))
     }
-}
-
-private fun LibraryType.icon(): KoiIcons = when (this) {
-    LibraryType.MOVIES -> KoiIcons.Movie
-    LibraryType.TV_SHOWS -> KoiIcons.Tv
-    LibraryType.COLLECTIONS -> KoiIcons.VideoLibrary
-    else -> KoiIcons.Folder
 }

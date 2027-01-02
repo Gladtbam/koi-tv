@@ -74,7 +74,7 @@ internal fun FilterPanel(
     LazyColumn(
         modifier = modifier
             .fillMaxHeight()
-            .width(FilterPanelWidth)
+            .width(FilterPanelWidth + KoiDimens.PanelInset)
             .background(KoiTheme.colors.sidePanelUndimmed)
             .blocksPointer()
             .onPreviewKeyEvent { event ->
@@ -85,7 +85,12 @@ internal fun FilterPanel(
             }
             .focusProperties { onExit = { cancelFocusChange() } }
             .focusGroup(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp + KoiDimens.PanelInset,
+            top = KoiDimens.SafeAreaVertical,
+            bottom = KoiDimens.SafeAreaVertical,
+        ),
     ) {
         item(key = "title") {
             Text(

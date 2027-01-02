@@ -289,31 +289,9 @@ fun textSubtitleStyleSummary(style: TextSubtitleStyle): String = joinWithDot(
     ),
 )
 
-private fun sizeLabel(size: TextSubtitleSize): Int = when (size) {
-    TextSubtitleSize.SMALL -> R.string.text_subtitle_size_small
-    TextSubtitleSize.STANDARD -> R.string.text_subtitle_size_standard
-    TextSubtitleSize.LARGE -> R.string.text_subtitle_size_large
-    TextSubtitleSize.EXTRA_LARGE -> R.string.text_subtitle_size_extra_large
-}
-
-private fun marginLabel(margin: TextSubtitleMargin): Int = when (margin) {
-    TextSubtitleMargin.LOW -> R.string.text_subtitle_margin_low
-    TextSubtitleMargin.STANDARD -> R.string.text_subtitle_margin_standard
-    TextSubtitleMargin.HIGH -> R.string.text_subtitle_margin_high
-}
-
-private fun edgeLabel(edge: TextSubtitleEdge): Int = when (edge) {
-    TextSubtitleEdge.OUTLINE -> R.string.text_subtitle_edge_outline
-    TextSubtitleEdge.SHADOW -> R.string.text_subtitle_edge_shadow
-    TextSubtitleEdge.BACKGROUND -> R.string.text_subtitle_edge_background
-    TextSubtitleEdge.NONE -> R.string.text_subtitle_edge_none
-}
-
-private fun colorLabel(color: TextSubtitleColor): Int = when (color) {
-    TextSubtitleColor.WHITE -> R.string.text_subtitle_color_white
-    TextSubtitleColor.YELLOW -> R.string.text_subtitle_color_yellow
-}
-
 /** 预览的宽度。界面调大时缩小一些，右边的选项面板弹出来也挡不住它。 */
 @Composable
-private fun previewWidth(): Dp = minOf(480.dp, screenWidth() - KoiDimens.SafeAreaHorizontal - SidePanelWidth - 12.dp)
+private fun previewWidth(): Dp = minOf(
+    480.dp,
+    screenWidth() - KoiDimens.SafeAreaHorizontal - SidePanelWidth - KoiDimens.PanelInset - 12.dp,
+)

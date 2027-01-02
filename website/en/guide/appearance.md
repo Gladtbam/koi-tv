@@ -27,6 +27,10 @@ The playback page, casting and the screen saver always use a dark theme. Subtitl
 
 In **Settings → Interface → Interface size** you can choose Small, Standard (default), Large or Extra large. Text, buttons and cards all change size, so choose a larger one if you sit far away or find the text hard to read. Subtitles during playback are not affected. All accounts share this setting.
 
+## Screen margins
+
+Some TVs cut off the edges of the picture, so text and buttons near the edges are partly hidden, and not every TV has a setting to stop it. **Settings → Interface → Screen margins** shows a frame on the screen. Use **Larger** and **Smaller** until you can just see the whole frame. The default is 5%, and you can choose from 2% to 10%. If your TV doesn't cut anything off, you can also make the margins smaller to show a bit more on the screen. Videos and subtitles are not affected. All accounts share this setting, and it only applies to this device.
+
 ## Poster size
 
 In **Settings → Interface → Poster size** you choose how large the posters in libraries are: Small, Medium (default) or Large. With the Standard interface size, that is about 8, 6 or 5 per row. Small shows more at once, and large is easy to see from far away. All accounts share this setting.

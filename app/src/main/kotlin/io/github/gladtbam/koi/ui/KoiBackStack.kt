@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.navigation.LoginProxyKey
 import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.PhoneLoginKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
+import io.github.gladtbam.koi.navigation.ScreenMarginsKey
 import io.github.gladtbam.koi.navigation.ScreensaverSettingsKey
 import io.github.gladtbam.koi.navigation.ScreenshotsKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
@@ -155,6 +156,7 @@ internal fun SettingsDestination.navKey(): NavKey = when (this) {
     SettingsDestination.CUSTOM_HEADERS -> CustomHeadersKey
     SettingsDestination.SERVER_PROXY -> ServerProxyKey
     SettingsDestination.CONNECTION -> ConnectionKey
+    SettingsDestination.SCREEN_MARGINS -> ScreenMarginsKey
     SettingsDestination.HOME_LAYOUT -> HomeLayoutKey
     SettingsDestination.SCREENSAVER -> ScreensaverSettingsKey
     SettingsDestination.CONTROL_BAR -> ControlBarKey
