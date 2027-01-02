@@ -18,6 +18,7 @@ import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.errorOrNull
 import io.github.gladtbam.koi.server.common.FACET_PAGE_SIZE
 import io.github.gladtbam.koi.server.common.countFacets
+import io.github.gladtbam.koi.server.common.toMediaType
 import java.time.LocalDate
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.get
@@ -65,7 +66,13 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
                 NAMES_QUERY + conditions(query) + ("fields" to listOf(ItemFields.SORT_NAME)),
             )
             val names = result.items.map {
-                BrowseName(it.id.toString(), it.type.toMediaType(), it.name.orEmpty(), it.sortName, it.productionYear)
+                BrowseName(
+                    it.id.toString(),
+                    it.type.serialName.toMediaType(),
+                    it.name.orEmpty(),
+                    it.sortName,
+                    it.productionYear,
+                )
             }
             ServerResult.Success(names)
         }

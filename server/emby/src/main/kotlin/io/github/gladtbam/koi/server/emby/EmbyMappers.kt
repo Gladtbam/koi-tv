@@ -8,18 +8,15 @@ import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemImage
-import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaAttachment
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaSegment
-import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PersonKind
-import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.SubtitleTrack
@@ -37,6 +34,9 @@ import io.github.gladtbam.koi.server.common.imageUrl
 import io.github.gladtbam.koi.server.common.isContinuing
 import io.github.gladtbam.koi.server.common.mediaItem
 import io.github.gladtbam.koi.server.common.normalizedChapters
+import io.github.gladtbam.koi.server.common.toLibraryType
+import io.github.gladtbam.koi.server.common.toMediaType
+import io.github.gladtbam.koi.server.common.toPersonKind
 import io.github.gladtbam.koi.server.common.trackLanguage
 import io.github.gladtbam.koi.server.common.trackTitle
 import java.time.Instant
@@ -183,7 +183,7 @@ internal val BaseItemDto.markerChapters: List<ChapterDto>
 /** 没有 ID 的人物打不开人物页，跳过。 */
 internal fun PersonDto.toCastMember(baseUrl: String): CastMember? {
     val personId = id?.takeIf { it.isNotEmpty() } ?: return null
-    val kind = personKind(type)
+    val kind = type.toPersonKind()
     return CastMember(
         personId = personId,
         name = name.orEmpty(),
@@ -192,17 +192,6 @@ internal fun PersonDto.toCastMember(baseUrl: String): CastMember? {
             ?.takeIf { kind == PersonKind.ACTOR || kind == PersonKind.GUEST_STAR },
         image = image(baseUrl, personId, IMAGE_PRIMARY, primaryImageTag),
     )
-}
-
-private fun personKind(type: String?): PersonKind = when (type) {
-    "Actor" -> PersonKind.ACTOR
-    "GuestStar" -> PersonKind.GUEST_STAR
-    "Director" -> PersonKind.DIRECTOR
-    "Writer" -> PersonKind.WRITER
-    "Producer" -> PersonKind.PRODUCER
-    "Composer" -> PersonKind.COMPOSER
-    "Creator" -> PersonKind.CREATOR
-    else -> PersonKind.OTHER
 }
 
 /** 搜索到的人；没有名字的返回 null，卡片上没有可显示的。 */
@@ -417,42 +406,6 @@ internal fun BaseItemDto.toMediaLibrary(baseUrl: String): MediaLibrary = MediaLi
     type = collectionType.toLibraryType(),
     image = image(baseUrl, id, IMAGE_PRIMARY, imageTags?.get(IMAGE_PRIMARY)),
 )
-
-/** 这类条目在搜索页上归到哪一类；搜索页不列的类型为 null。 */
-internal fun String?.toSearchCategory(): SearchCategory? = when (this) {
-    TYPE_MOVIE -> SearchCategory.MOVIES
-    TYPE_SERIES -> SearchCategory.SERIES
-    TYPE_EPISODE -> SearchCategory.EPISODES
-    TYPE_VIDEO, "MusicVideo" -> SearchCategory.VIDEOS
-    "BoxSet" -> SearchCategory.COLLECTIONS
-    else -> null
-}
-
-internal fun String?.toMediaType(): MediaType = when (this) {
-    TYPE_MOVIE -> MediaType.MOVIE
-    TYPE_SERIES -> MediaType.SERIES
-    TYPE_SEASON -> MediaType.SEASON
-    TYPE_EPISODE -> MediaType.EPISODE
-    TYPE_VIDEO, "MusicVideo", "Trailer" -> MediaType.VIDEO
-    "Folder", "CollectionFolder", "BoxSet", "UserView" -> MediaType.FOLDER
-    else -> MediaType.OTHER
-}
-
-internal fun String?.toLibraryType(): LibraryType = when (this?.lowercase()) {
-    "movies" -> LibraryType.MOVIES
-    "tvshows" -> LibraryType.TV_SHOWS
-    "homevideos" -> LibraryType.HOME_VIDEOS
-    "musicvideos" -> LibraryType.MUSIC_VIDEOS
-    // 没有指定类型或者“混合内容”的库
-    null, "", "mixed", "folders" -> LibraryType.MIXED
-    "music" -> LibraryType.MUSIC
-    "books" -> LibraryType.BOOKS
-    "photos" -> LibraryType.PHOTOS
-    "livetv" -> LibraryType.LIVE_TV
-    "playlists" -> LibraryType.PLAYLISTS
-    "boxsets" -> LibraryType.COLLECTIONS
-    else -> LibraryType.OTHER
-}
 
 private const val IMAGE_PRIMARY = "Primary"
 private const val IMAGE_THUMB = "Thumb"

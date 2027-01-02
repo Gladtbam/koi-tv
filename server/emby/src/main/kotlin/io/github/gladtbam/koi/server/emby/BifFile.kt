@@ -1,5 +1,8 @@
 package io.github.gladtbam.koi.server.emby
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
 /**
  * BIF 文件：Roku 定的拖动预览缩略图格式，Emby 沿用。所有整数都是小端 32 位：
  *
@@ -26,26 +29,19 @@ internal class BifFile private constructor(private val data: ByteArray, private 
         /** 解析失败（不是 BIF、数据不完整、位置对不上）时为 null。 */
         fun parse(data: ByteArray): BifFile? {
             if (data.size < HEADER_SIZE || MAGIC.indices.any { data[it] != MAGIC[it] }) return null
-            val count = readInt(data, COUNT_OFFSET)
+            // 数值是无符号的，大得变成负数的都不对，下面的检查会挡住
+            val numbers = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+            val count = numbers.getInt(COUNT_OFFSET)
             if (count <= 0) return null
             val tableEnd = HEADER_SIZE.toLong() + (count.toLong() + 1) * ENTRY_SIZE
             if (tableEnd > data.size) return null
-            val offsets = IntArray(count + 1) { readInt(data, HEADER_SIZE + it * ENTRY_SIZE + 4) }
+            val offsets = IntArray(count + 1) { numbers.getInt(HEADER_SIZE + it * ENTRY_SIZE + 4) }
             // 每张图都在表之后、文件之内，而且一张接一张
             for (i in 0 until count) {
                 if (offsets[i] < tableEnd || offsets[i] >= offsets[i + 1]) return null
             }
             if (offsets[count] > data.size) return null
             return BifFile(data, offsets)
-        }
-
-        /** 小端 32 位无符号数；超过 Int 范围的当作无效（-1）。 */
-        private fun readInt(data: ByteArray, position: Int): Int {
-            val value = (data[position].toLong() and 0xFF) or
-                ((data[position + 1].toLong() and 0xFF) shl 8) or
-                ((data[position + 2].toLong() and 0xFF) shl 16) or
-                ((data[position + 3].toLong() and 0xFF) shl 24)
-            return if (value > Int.MAX_VALUE) -1 else value.toInt()
         }
     }
 }

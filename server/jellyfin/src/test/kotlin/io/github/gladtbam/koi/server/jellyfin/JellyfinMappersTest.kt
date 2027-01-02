@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.server.jellyfin
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.server.common.toLibraryType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -190,9 +191,9 @@ class JellyfinMappersTest {
 
     @Test
     fun `媒体库类型映射，没有指定类型的算混合库`() {
-        assertEquals(LibraryType.TV_SHOWS, CollectionType.TVSHOWS.toLibraryType())
+        assertEquals(LibraryType.TV_SHOWS, CollectionType.TVSHOWS.serialName.toLibraryType())
         assertEquals(LibraryType.MIXED, null.toLibraryType())
-        assertEquals(LibraryType.MIXED, CollectionType.FOLDERS.toLibraryType())
+        assertEquals(LibraryType.MIXED, CollectionType.FOLDERS.serialName.toLibraryType())
         assertTrue(LibraryType.MIXED.isVideo)
         assertFalse(LibraryType.MUSIC.isVideo)
 

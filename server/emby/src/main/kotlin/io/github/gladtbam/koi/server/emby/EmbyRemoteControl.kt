@@ -145,23 +145,22 @@ internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp,
     }
 
     override suspend fun playingElsewhere(session: Session): ServerResult<List<PlayingElsewhere>> = callEmby(TAG) {
-        val body = http.get(session.server.baseUrl, ActiveSessions.PATH, session.accessToken)
+        val body = http.get(session, ActiveSessions.PATH)
         ServerResult.Success(ActiveSessions.playingElsewhere(body, session.userId, http.info.deviceId))
     }
 
     override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere): ServerResult<Unit> =
         callEmby(TAG) {
             http.post(
-                session.server.baseUrl,
+                session,
                 ActiveSessions.stopPath(playing.sessionId),
-                session.accessToken,
                 body = null,
             )
             ServerResult.Success(Unit)
         }
 
     override suspend fun otherDevices(session: Session): ServerResult<List<OtherDevice>> = callEmby(TAG) {
-        val body = http.get(session.server.baseUrl, ActiveSessions.PATH, session.accessToken)
+        val body = http.get(session, ActiveSessions.PATH)
         ServerResult.Success(ActiveSessions.otherDevices(body, session.userId, http.info.deviceId))
     }
 
@@ -177,9 +176,8 @@ internal class EmbyRemoteControl @Inject constructor(private val http: EmbyHttp,
                 "SubtitleStreamIndex" to play.subtitleStreamIndex,
             )
             http.post(
-                session.server.baseUrl,
+                session,
                 ActiveSessions.playPath(device.sessionId),
-                session.accessToken,
                 body = null,
                 query = query,
             )

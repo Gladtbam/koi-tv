@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.server.common.toSearchCategory
 import java.util.UUID
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -88,7 +89,9 @@ internal class JellyfinSearchLibrary(clients: JellyfinClients) :
             )
             ServerResult.Success(
                 result.items.mapNotNull { item ->
-                    item.type.toSearchCategory()?.let { SearchName(item.id.toString(), item.name.orEmpty(), it) }
+                    item.type.serialName.toSearchCategory()?.let {
+                        SearchName(item.id.toString(), item.name.orEmpty(), it)
+                    }
                 },
             )
         }

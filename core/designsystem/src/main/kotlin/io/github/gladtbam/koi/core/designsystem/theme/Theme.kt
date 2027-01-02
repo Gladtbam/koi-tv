@@ -63,47 +63,32 @@ enum class KoiThemeStyle(val storedValue: String, internal val palette: ThemePal
     }
 }
 
-internal fun colorScheme(palette: ThemePalette): ColorScheme =
-    if (palette.isLight) lightScheme(palette) else darkScheme(palette)
-
-private fun darkScheme(palette: ThemePalette): ColorScheme = darkColorScheme(
-    primary = palette.primary,
-    onPrimary = palette.onPrimary,
-    inversePrimary = palette.primaryOnFocused,
-    background = palette.background,
-    onBackground = palette.text.primary,
-    surface = palette.surface,
-    onSurface = palette.text.primary,
-    surfaceVariant = palette.panel,
-    onSurfaceVariant = palette.text.secondary,
-    inverseSurface = palette.focused,
-    inverseOnSurface = palette.onFocused,
-    error = palette.text.error,
-    onError = palette.background,
-    border = palette.border,
-    borderVariant = palette.panel,
-)
-
-private fun lightScheme(palette: ThemePalette): ColorScheme = lightColorScheme(
-    primary = palette.primary,
-    onPrimary = palette.onPrimary,
-    inversePrimary = palette.primaryOnFocused,
-    // 选中的导航项、标签：强调色淡淡地染在面板上
-    secondaryContainer = palette.selected,
-    onSecondaryContainer = palette.text.primary,
-    background = palette.background,
-    onBackground = palette.text.primary,
-    surface = palette.surface,
-    onSurface = palette.text.primary,
-    surfaceVariant = palette.panel,
-    onSurfaceVariant = palette.text.secondary,
-    inverseSurface = palette.focused,
-    inverseOnSurface = palette.onFocused,
-    error = palette.text.error,
-    onError = palette.surface,
-    border = palette.border,
-    borderVariant = palette.panel,
-)
+/** [tinted] 是强调色换过了，见 [TintedTheme]。没写到的几种颜色 Koi 用不着，照 TV Material 的。 */
+internal fun colorScheme(palette: ThemePalette, tinted: Boolean = false): ColorScheme {
+    val base = if (palette.isLight) lightColorScheme() else darkColorScheme()
+    // 选中的导航项、标签：强调色淡淡地染在面板上。深色主题没换过强调色时，TV Material 自己的就合适
+    val selected = palette.isLight || tinted
+    return base.copy(
+        primary = palette.primary,
+        onPrimary = palette.onPrimary,
+        inversePrimary = palette.primaryOnFocused,
+        secondaryContainer = if (selected) palette.selected else base.secondaryContainer,
+        onSecondaryContainer = if (selected) palette.text.primary else base.onSecondaryContainer,
+        background = palette.background,
+        onBackground = palette.text.primary,
+        surface = palette.surface,
+        onSurface = palette.text.primary,
+        surfaceVariant = palette.panel,
+        onSurfaceVariant = palette.text.secondary,
+        surfaceTint = palette.primary,
+        inverseSurface = palette.focused,
+        inverseOnSurface = palette.onFocused,
+        error = palette.text.error,
+        onError = if (palette.isLight) palette.surface else palette.background,
+        border = palette.border,
+        borderVariant = palette.panel,
+    )
+}
 
 /**
  * [style] 不填是默认的蓝色，预览用；应用里的页面用 [savedKoiThemeStyle]，叠在视频上的用 [savedPlayerThemeStyle]。
@@ -138,16 +123,7 @@ fun KoiTheme(style: KoiThemeStyle = KoiThemeStyle.BLUE, content: @Composable () 
 fun TintedTheme(tint: ImageTint?, content: @Composable () -> Unit) {
     val base = LocalKoiThemeStyle.current.palette
     val palette = remember(base, tint) { if (tint == null) base else base.tinted(tint) }
-    val scheme = remember(palette) {
-        val scheme = colorScheme(palette)
-        if (tint ==
-            null
-        ) {
-            scheme
-        } else {
-            scheme.copy(secondaryContainer = palette.selected, onSecondaryContainer = palette.text.primary)
-        }
-    }
+    val scheme = remember(palette) { colorScheme(palette, tinted = tint != null) }
     val colors = remember(palette) { koiColors(palette) }
     CompositionLocalProvider(LocalKoiColors provides colors) {
         MaterialTheme(colorScheme = scheme, typography = KoiTypography, content = content)

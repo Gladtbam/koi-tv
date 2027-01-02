@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 enum class SettingsCategory { ACCOUNTS, INTERFACE, PLAYBACK, AUDIO, SUBTITLES, REMOTE, ABOUT }
 
 /** 从各个分类里打开的页面。 */
+@Serializable
 enum class SettingsDestination {
     ADD_ACCOUNT,
     ACCOUNT_NAMES,

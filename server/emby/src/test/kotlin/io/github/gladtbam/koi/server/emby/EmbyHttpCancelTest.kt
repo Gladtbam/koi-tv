@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.emby
 
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.testing.testSession
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -58,7 +59,7 @@ class EmbyHttpCancelTest {
 
     @Test
     fun `离开页面时还在读内容，马上断开`() = runBlocking {
-        val job = launch(Dispatchers.Default) { http.get("https://nas/emby", "/Items", "t") }
+        val job = launch(Dispatchers.Default) { http.get(testSession, "/Items") }
         withTimeout(5_000) {
             reading.await()
             job.cancelAndJoin()
@@ -70,7 +71,7 @@ class EmbyHttpCancelTest {
     fun `取消了的不当作连不上服务器`() = runBlocking {
         val results = mutableListOf<ServerResult<String>>()
         val job = launch(Dispatchers.Default) {
-            results += callEmby("test") { ServerResult.Success(http.get("https://nas/emby", "/Items", "t")) }
+            results += callEmby("test") { ServerResult.Success(http.get(testSession, "/Items")) }
         }
         withTimeout(5_000) {
             reading.await()

@@ -1,8 +1,6 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.AccountInfo
-import io.github.gladtbam.koi.core.model.ExternalSubtitle
-import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod as KoiPlayMethod
@@ -23,12 +21,12 @@ import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.HTTP_NOT_FOUND
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
-import io.github.gladtbam.koi.server.common.externalSubtitleFormat
+import io.github.gladtbam.koi.server.common.fontsForAss
 import io.github.gladtbam.koi.server.common.onLocalClock
+import io.github.gladtbam.koi.server.common.subtitleFiles
+import io.github.gladtbam.koi.server.common.urlEncode
 import io.github.gladtbam.koi.server.common.withoutToken
-import java.net.URLEncoder
 import java.time.Instant
-import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -178,7 +176,7 @@ internal class JellyfinPlaybackService @Inject constructor(private val clients: 
 
     /** 多版本时每个版本是一个条目，字幕存到这个版本的文件旁边。 */
     private fun subtitleTarget(itemId: String, version: MediaVersion): UUID =
-        jellyfinIdOrNull(version.id) ?: UUID.fromString(itemId)
+        version.id.toUUIDOrNull() ?: UUID.fromString(itemId)
 
     /** 账号没有“允许管理字幕”时服务器返回 403。 */
     private inline fun <T> forbiddenAsNotAllowed(block: () -> ServerResult<T>): ServerResult<T> = try {
@@ -254,7 +252,7 @@ internal class JellyfinPlaybackService @Inject constructor(private val clients: 
                     itemId = UUID.fromString(itemId),
                     userId = UUID.fromString(session.userId),
                 )
-            val played = response.content.lastPlayedDate?.atZone(ZoneId.systemDefault())?.toInstant()
+            val played = response.content.lastPlayedDate?.toInstant()
             ServerResult.Success(played?.onLocalClock(response.getHeader("Date")))
         }
 
@@ -311,12 +309,12 @@ private fun KoiPlayMethod.toJellyfin(): PlayMethod = when (this) {
 /** SDK 已经把服务器给的 UTC 时间换成了本机时区的时间，按本机时区换回来；不然换时区后会以为字体都改过了。 */
 internal fun FontFile.toRemoteFont(): RemoteFont? {
     val name = name?.takeIf { it.isNotBlank() } ?: return null
-    return RemoteFont(name, size, dateModified.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+    return RemoteFont(name, size, dateModified.toInstant().toEpochMilli())
 }
 
 /** 令牌放在请求头里。文件名按路径的一段编码，空格是 %20。 */
 internal fun fallbackFontFile(baseUrl: String, name: String, authorization: String): RemoteFile = RemoteFile(
-    url = "${baseUrl.trimEnd('/')}/FallbackFont/Fonts/${URLEncoder.encode(name, "UTF-8").replace("+", "%20")}",
+    url = "${baseUrl.trimEnd('/')}/FallbackFont/Fonts/${urlEncode(name).replace("+", "%20")}",
     headers = mapOf("Authorization" to authorization),
 )
 
@@ -327,38 +325,15 @@ internal fun directPlaySource(
     authorization: String,
 ): PlaybackSource {
     val base = baseUrl.trimEnd('/')
-    val sourceId = URLEncoder.encode(version.id, "UTF-8")
+    val sourceId = urlEncode(version.id)
     return PlaybackSource(
         // static=true 让服务器原样返回文件，不转码也不转封装
         url = "$base/Videos/$itemId/stream?static=true&mediaSourceId=$sourceId",
         // 令牌放在请求头里，不放进地址，免得出现在服务器和代理的访问日志里
         headers = mapOf("Authorization" to authorization),
-        externalSubtitles = subtitleFiles(base, itemId, sourceId, version, includeEmbedded = false),
+        externalSubtitles = subtitleFiles(videoPath(base, itemId, version), version, includeEmbedded = false),
     )
 }
-
-/**
- * 字幕文件的地址。请求原格式，服务器原样返回文件，ASS 的样式和字体段都保留。
- * 片子里的字幕（[includeEmbedded]）服务器会先从文件里取出来，第一次请求要等它读完整个文件。
- */
-private fun subtitleFiles(
-    base: String,
-    itemId: String,
-    sourceId: String,
-    version: MediaVersion,
-    includeEmbedded: Boolean,
-): List<ExternalSubtitle> = version.subtitleTracks
-    .filter { includeEmbedded || it.isExternal }
-    .mapNotNull { track ->
-        val format = externalSubtitleFormat(track.codec) ?: return@mapNotNull null
-        ExternalSubtitle(
-            index = track.index,
-            url = "$base/Videos/$itemId/$sourceId/Subtitles/${track.index}/Stream.$format",
-            format = format,
-            language = track.language,
-            title = track.title,
-        )
-    }
 
 /** HLS 的一种分段格式，[container] 是 ts 或 mp4。视频两种一样，免得服务器因为视频挑分段格式。 */
 private fun hlsProfile(container: String, request: TranscodeRequest, audioCodecs: List<String>) = TranscodingProfile(
@@ -497,13 +472,11 @@ internal fun transcodeSource(
     val source = response.mediaSources.firstOrNull { it.id == version.id } ?: response.mediaSources.firstOrNull()
     val path = source?.transcodingUrl ?: return ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE)
     val base = baseUrl.trimEnd('/')
-    val sourceId = URLEncoder.encode(version.id, "UTF-8")
-    val hasAss = version.subtitleTracks.any { externalSubtitleFormat(it.codec) in ASS_FORMATS }
     return ServerResult.Success(
         PlaybackSource(
             url = base + withoutToken(path),
             headers = mapOf("Authorization" to authorization),
-            externalSubtitles = subtitleFiles(base, itemId, sourceId, version, includeEmbedded = true),
+            externalSubtitles = subtitleFiles(videoPath(base, itemId, version), version, includeEmbedded = true),
             // 视频和音频都原样转发、只换容器时，服务器标为转封装
             method = if (source.supportsDirectStream) KoiPlayMethod.DIRECT_STREAM else KoiPlayMethod.TRANSCODE,
             // HLS 流服务器总是标为转码，原样复制了什么要看地址里的原因
@@ -514,21 +487,14 @@ internal fun transcodeSource(
                     ),
             playSessionId = response.playSessionId,
             audioIndex = request.audioIndex ?: source.defaultAudioStreamIndex ?: version.defaultAudioIndex,
-            fonts = if (!hasAss) {
-                emptyList()
-            } else {
-                version.attachments.filter { it.isFont }.map {
-                    FontAttachment(
-                        url = "$base/Videos/$itemId/$sourceId/Attachments/${it.index}",
-                        fileName = it.fileName,
-                    )
-                }
-            },
+            fonts = fontsForAss(version) { "${videoPath(base, itemId, version)}/Attachments/$it" },
         ),
     )
 }
 
-private val ASS_FORMATS = setOf("ass", "ssa")
+/** 这个版本的字幕和附件的地址都在它下面。 */
+private fun videoPath(base: String, itemId: String, version: MediaVersion): String =
+    "$base/Videos/$itemId/${urlEncode(version.id)}"
 
 /** Koi 只认会跳过的片段；UNKNOWN 不显示跳过按钮。 */
 internal fun MediaSegmentType.toSegmentType(): SegmentType? = when (this) {

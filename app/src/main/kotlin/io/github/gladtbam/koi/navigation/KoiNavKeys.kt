@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.feature.settings.SettingsCategory
+import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import kotlinx.serialization.Serializable
 
@@ -64,88 +65,9 @@ data class SettingsCategoryKey(val category: SettingsCategory, val row: String? 
 @Serializable
 data object SettingsSearchKey : NavKey
 
-/** 文字字幕样式：SRT 等字幕的字号、位置、描边和颜色，从设置页打开。 */
+/** 从设置的各个分类里打开的一页；“加密 DNS”从登录页也能打开。另外有键的几页见 [navKey][io.github.gladtbam.koi.ui.navKey]。 */
 @Serializable
-data object TextSubtitleStyleKey : NavKey
-
-/** 遥控器按键：播放时各个键做什么，从设置页打开。 */
-@Serializable
-data object RemoteKeysKey : NavKey
-
-/** 设置里的“界面边距”：对着画面上的边框调。 */
-@Serializable
-data object ScreenMarginsKey : NavKey
-
-/** 首页和侧栏：首页各行的顺序和显示、侧栏里的媒体库，从设置页打开。 */
-@Serializable
-data object HomeLayoutKey : NavKey
-
-/** 屏保：预览，选用哪些媒体库的图、多久换一张。 */
-@Serializable
-data object ScreensaverSettingsKey : NavKey
-
-/** 控制栏：右侧放哪些按钮、按什么顺序，停留多久，从设置页打开。 */
-@Serializable
-data object ControlBarKey : NavKey
-
-/** 设置里的“账号名称和顺序”。 */
-@Serializable
-data object AccountNamesKey : NavKey
-
-/** 设置里的“服务器地址”：当前账号所在服务器的局域网、外网地址。 */
-@Serializable
-data object ServerAddressesKey : NavKey
-
-/** 设置里的“唤醒服务器”：当前账号所在服务器的 MAC 地址。 */
-@Serializable
-data object ServerWakeKey : NavKey
-
-/** 设置里的“下载镜像”。 */
-@Serializable
-data object DownloadMirrorKey : NavKey
-
-/** 从设置里和登录页都能打开。 */
-@Serializable
-data object EncryptedDnsKey : NavKey
-
-/** 设置里的“自定义请求头”：当前账号所在服务器的。 */
-@Serializable
-data object CustomHeadersKey : NavKey
-
-@Serializable
-data object ServerProxyKey : NavKey
-
-/** 连接和测速，从设置页打开。 */
-@Serializable
-data object ConnectionKey : NavKey
-
-/** 导出和导入设置，从设置页打开。 */
-@Serializable
-data object SettingsTransferKey : NavKey
-
-/** 字幕字体：导入字体和服务器后备字体，从设置页打开。 */
-@Serializable
-data object FontsKey : NavKey
-
-/** 设备能力，从设置页打开。 */
-@Serializable
-data object DeviceCapabilitiesKey : NavKey
-
-/** 声音测试：逐个测试音箱、校准音画同步，从设置页打开。 */
-@Serializable
-data object SoundTestKey : NavKey
-
-/** 播放时截的图，从设置页打开。 */
-@Serializable
-data object ScreenshotsKey : NavKey
-
-/** 存储占用，从设置页打开。 */
-@Serializable
-data object StorageKey : NavKey
-
-/** 开源许可列表，从设置页打开。 */
-@Serializable
-data object LicensesKey : NavKey
+data class SettingsPageKey(val page: SettingsDestination) : NavKey
 
 /** 隐私政策或使用条款，从设置页或第一次打开时的询问里打开。 */
 @Serializable

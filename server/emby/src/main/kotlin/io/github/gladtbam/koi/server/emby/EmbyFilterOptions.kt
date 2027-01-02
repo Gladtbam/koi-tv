@@ -77,9 +77,8 @@ internal class EmbyFilterOptions(http: EmbyHttp) : EmbyLibraryPart(http) {
         extra: Map<String, Any?> = emptyMap(),
     ): ServerResult<List<Pair<String, String>>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val body = http.get(
-            session.server.baseUrl,
+            session,
             path,
-            session.accessToken,
             mapOf(
                 "UserId" to session.userId,
                 "ParentId" to parentId,

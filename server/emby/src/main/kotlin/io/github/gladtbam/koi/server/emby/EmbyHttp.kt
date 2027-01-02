@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.server.common.answer
 import io.github.gladtbam.koi.server.common.httpStatusError
 import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
 import io.github.gladtbam.koi.server.common.toConnectionError
+import io.github.gladtbam.koi.server.common.urlEncode
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
@@ -60,18 +61,12 @@ internal class EmbyHttp(
         TOKEN to session.accessToken,
     )
 
-    suspend fun get(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): String =
-        execute(baseUrl, "GET", path, token, query, body = null)
+    suspend fun get(session: Session, path: String, query: Map<String, Any?> = emptyMap()): String =
+        send(session, "GET", path, query) { it.body.string() }
 
     /** 返回内容和服务器的时钟现在几点（Date 头）。 */
-    suspend fun getDated(baseUrl: String, path: String, token: String?): Pair<String, String?> =
-        withContext(Dispatchers.IO) {
-            client.newCall(request(baseUrl, "GET", path, token, query = emptyMap(), body = null))
-                .answer { response ->
-                    if (!response.isSuccessful) throw failure(response, baseUrl, "GET $path", token)
-                    response.body.string() to response.header("Date")
-                }
-        }
+    suspend fun getDated(session: Session, path: String): Pair<String, String?> =
+        send(session, "GET", path) { it.body.string() to it.header("Date") }
 
     /** 单独排队：同一台主机上默认只同时发 5 个，都在等换地址时，看哪个地址能用的请求就发不出去，见 AnotherAddress。 */
     private val checks = client.newBuilder().dispatcher(Dispatcher()).build()
@@ -87,15 +82,18 @@ internal class EmbyHttp(
     }
 
     suspend fun post(
-        baseUrl: String,
+        session: Session,
         path: String,
-        token: String?,
-        body: String?,
+        body: String? = null,
         query: Map<String, Any?> = emptyMap(),
-    ): String = execute(baseUrl, "POST", path, token, query, body ?: "")
+    ): String = send(session, "POST", path, query, body ?: "") { it.body.string() }
 
-    suspend fun delete(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): String =
-        execute(baseUrl, "DELETE", path, token, query, body = null)
+    /** 还没登录时，不带令牌。 */
+    suspend fun post(baseUrl: String, path: String, body: String): String =
+        send(baseUrl, "POST", path, token = null, body = body) { it.body.string() }
+
+    suspend fun delete(session: Session, path: String, query: Map<String, Any?> = emptyMap()): String =
+        send(session, "DELETE", path, query) { it.body.string() }
 
     /**
      * 打开一个 WebSocket，令牌同时放在请求头里。连接后没有读超时，靠 [pingIntervalSeconds] 发心跳发现断线。
@@ -121,26 +119,31 @@ internal class EmbyHttp(
             .newWebSocket(request, listener)
     }
 
-    /** 读回应时还要从网络收数据，在 IO 线程上读：调用方常在主线程。 */
-    suspend fun bytes(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): ByteArray =
-        withContext(Dispatchers.IO) {
-            client.newCall(request(baseUrl, "GET", path, token, query, body = null)).answer { response ->
-                if (!response.isSuccessful) throw failure(response, baseUrl, path, token)
-                response.body.bytes()
-            }
-        }
+    suspend fun bytes(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ByteArray =
+        send(session, "GET", path, query) { it.body.bytes() }
 
-    private suspend fun execute(
+    private suspend fun <T> send(
+        session: Session,
+        method: String,
+        path: String,
+        query: Map<String, Any?> = emptyMap(),
+        body: String? = null,
+        content: (Response) -> T,
+    ): T = send(session.server.baseUrl, method, path, session.accessToken, query, body, content)
+
+    /** [content] 读回应时还要从网络收数据，也在 IO 线程上：调用方常在主线程。 */
+    private suspend fun <T> send(
         baseUrl: String,
         method: String,
         path: String,
         token: String?,
-        query: Map<String, Any?>,
-        body: String?,
-    ): String = withContext(Dispatchers.IO) {
+        query: Map<String, Any?> = emptyMap(),
+        body: String? = null,
+        content: (Response) -> T,
+    ): T = withContext(Dispatchers.IO) {
         client.newCall(request(baseUrl, method, path, token, query, body)).answer { response ->
             if (!response.isSuccessful) throw failure(response, baseUrl, "$method $path", token)
-            response.body.string()
+            content(response)
         }
     }
 
@@ -271,3 +274,6 @@ internal suspend fun <T> callEmby(
     Log.w(tag, "连不上 Emby 服务器", e)
     ServerResult.Failure(e.toConnectionError())
 }
+
+/** 这个用户自己的接口都在这下面。 */
+internal val Session.userPath: String get() = "/Users/${urlEncode(userId)}"

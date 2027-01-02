@@ -12,37 +12,17 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
-import io.github.gladtbam.koi.navigation.AccountNamesKey
 import io.github.gladtbam.koi.navigation.AfterPlayKey
-import io.github.gladtbam.koi.navigation.ConnectionKey
-import io.github.gladtbam.koi.navigation.ControlBarKey
-import io.github.gladtbam.koi.navigation.CustomHeadersKey
-import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
-import io.github.gladtbam.koi.navigation.DownloadMirrorKey
-import io.github.gladtbam.koi.navigation.EncryptedDnsKey
-import io.github.gladtbam.koi.navigation.FontsKey
-import io.github.gladtbam.koi.navigation.HomeLayoutKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LegalDocumentKey
 import io.github.gladtbam.koi.navigation.LibraryKey
-import io.github.gladtbam.koi.navigation.LicensesKey
 import io.github.gladtbam.koi.navigation.LoginHeadersKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.LoginProxyKey
 import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.PhoneLoginKey
-import io.github.gladtbam.koi.navigation.RemoteKeysKey
-import io.github.gladtbam.koi.navigation.ScreenMarginsKey
-import io.github.gladtbam.koi.navigation.ScreensaverSettingsKey
-import io.github.gladtbam.koi.navigation.ScreenshotsKey
-import io.github.gladtbam.koi.navigation.ServerAddressesKey
-import io.github.gladtbam.koi.navigation.ServerProxyKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
-import io.github.gladtbam.koi.navigation.ServerWakeKey
-import io.github.gladtbam.koi.navigation.SettingsTransferKey
-import io.github.gladtbam.koi.navigation.SoundTestKey
-import io.github.gladtbam.koi.navigation.StorageKey
-import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
+import io.github.gladtbam.koi.navigation.SettingsPageKey
 
 /**
  * 打开条目详情、人物页或同类列表。这一页已经在返回栈里时退回到那一页，而不是再开一页：
@@ -150,27 +130,7 @@ internal fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaIt
 /** 设置里的一项打开哪一页。 */
 internal fun SettingsDestination.navKey(): NavKey = when (this) {
     SettingsDestination.ADD_ACCOUNT -> ServerSelectKey
-    SettingsDestination.ACCOUNT_NAMES -> AccountNamesKey
-    SettingsDestination.SERVER_ADDRESSES -> ServerAddressesKey
-    SettingsDestination.SERVER_WAKE -> ServerWakeKey
-    SettingsDestination.CUSTOM_HEADERS -> CustomHeadersKey
-    SettingsDestination.SERVER_PROXY -> ServerProxyKey
-    SettingsDestination.CONNECTION -> ConnectionKey
-    SettingsDestination.SCREEN_MARGINS -> ScreenMarginsKey
-    SettingsDestination.HOME_LAYOUT -> HomeLayoutKey
-    SettingsDestination.SCREENSAVER -> ScreensaverSettingsKey
-    SettingsDestination.CONTROL_BAR -> ControlBarKey
-    SettingsDestination.SOUND_TEST -> SoundTestKey
-    SettingsDestination.TEXT_SUBTITLE_STYLE -> TextSubtitleStyleKey
-    SettingsDestination.FONTS -> FontsKey
-    SettingsDestination.REMOTE_KEYS -> RemoteKeysKey
-    SettingsDestination.DEVICE -> DeviceCapabilitiesKey
-    SettingsDestination.DOWNLOAD_MIRROR -> DownloadMirrorKey
-    SettingsDestination.ENCRYPTED_DNS -> EncryptedDnsKey
-    SettingsDestination.SCREENSHOTS -> ScreenshotsKey
-    SettingsDestination.STORAGE -> StorageKey
-    SettingsDestination.TRANSFER -> SettingsTransferKey
     SettingsDestination.PRIVACY_POLICY -> LegalDocumentKey(LegalDocument.PRIVACY)
     SettingsDestination.TERMS -> LegalDocumentKey(LegalDocument.TERMS)
-    SettingsDestination.LICENSES -> LicensesKey
+    else -> SettingsPageKey(this)
 }

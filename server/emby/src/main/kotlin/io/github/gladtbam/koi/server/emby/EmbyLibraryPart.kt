@@ -8,7 +8,7 @@ import io.github.gladtbam.koi.core.model.Session
 internal abstract class EmbyLibraryPart(protected val http: EmbyHttp) {
 
     protected suspend fun items(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ItemsResultDto =
-        EmbyJson.decodeFromString(http.get(session.server.baseUrl, path, session.accessToken, query))
+        EmbyJson.decodeFromString(http.get(session, path, query))
 
     protected suspend fun <T> call(
         session: Session,
@@ -37,3 +37,6 @@ internal val CARD_QUERY: Map<String, Any?> = mapOf(
 
 /** 列合集：不写里面有几集，服务器要逐个数，不用要。 */
 internal val COLLECTIONS_QUERY = CARD_QUERY + ("Fields" to CARD_FIELDS)
+
+/** 只要名称或者 ID，不要图片和观看记录。 */
+internal val NAMES_QUERY = mapOf("EnableImages" to false, "EnableUserData" to false, "EnableTotalRecordCount" to false)

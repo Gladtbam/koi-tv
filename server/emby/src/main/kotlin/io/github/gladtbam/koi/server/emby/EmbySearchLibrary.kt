@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.server.common.toSearchCategory
 import io.github.gladtbam.koi.server.common.urlEncode
 
 /** 搜索、按 ID 读取和人物。 */
@@ -37,7 +38,7 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
         // 不指定排序：带搜索词时服务器按匹配程度排
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items",
+            "${session.userPath}/Items",
             CARD_QUERY + mapOf(
                 "SearchTerm" to query,
                 "ParentId" to libraryId,
@@ -71,7 +72,7 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
         call(session) {
             val result = items(
                 session,
-                "/Users/${urlEncode(session.userId)}/Items",
+                "${session.userPath}/Items",
                 mapOf(
                     "ParentId" to libraryId,
                     "IncludeItemTypes" to "Movie,Series,Video,MusicVideo,BoxSet",
@@ -79,10 +80,7 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
                     // 服务器设了把电影归进合集时，也要列出电影本身
                     "GroupItemsIntoCollections" to false,
                     "SortBy" to "SortName",
-                    "EnableImages" to false,
-                    "EnableUserData" to false,
-                    "EnableTotalRecordCount" to false,
-                ),
+                ) + NAMES_QUERY,
             )
             ServerResult.Success(
                 result.items.mapNotNull { item ->
@@ -103,7 +101,7 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
         return call(session) {
             val result = items(
                 session,
-                "/Users/${urlEncode(session.userId)}/Items",
+                "${session.userPath}/Items",
                 CARD_QUERY + mapOf("Ids" to ids.joinToString(","), "EnableTotalRecordCount" to false),
             )
             val byId = result.items.associateBy { it.id }
@@ -115,9 +113,8 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             val body =
                 http.get(
-                    session.server.baseUrl,
-                    "/Users/${urlEncode(session.userId)}/Items/${urlEncode(personId)}",
-                    session.accessToken,
+                    session,
+                    "${session.userPath}/Items/${urlEncode(personId)}",
                 )
             ServerResult.Success(EmbyJson.decodeFromString<BaseItemDto>(body).toPersonDetail(session.server.baseUrl))
         }
@@ -126,7 +123,7 @@ internal class EmbySearchLibrary(http: EmbyHttp) :
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             val result = items(
                 session,
-                "/Users/${urlEncode(session.userId)}/Items",
+                "${session.userPath}/Items",
                 CARD_QUERY + mapOf(
                     "PersonIds" to personId,
                     "Recursive" to true,

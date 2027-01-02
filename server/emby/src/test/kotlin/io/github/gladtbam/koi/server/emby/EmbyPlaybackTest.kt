@@ -75,7 +75,7 @@ class EmbyPlaybackTest {
 
     @Test
     fun `字幕按原格式下载，PGS 用 pgssub 取回 sup`() {
-        val files = subtitleFiles(base, "417", "mediasource_417", version, includeEmbedded = true)
+        val files = embySubtitles(base, "417", version, includeEmbedded = true)
         assertEquals(listOf(2, 3, 5), files.map { it.index })
         assertEquals(listOf("ass", "srt", "sup"), files.map { it.format })
         assertEquals("https://nas/emby/Videos/417/mediasource_417/Subtitles/2/Stream.ass", files[0].url)

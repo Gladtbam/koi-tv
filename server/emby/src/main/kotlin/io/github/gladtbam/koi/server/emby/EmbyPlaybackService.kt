@@ -1,8 +1,6 @@
 package io.github.gladtbam.koi.server.emby
 
 import io.github.gladtbam.koi.core.model.AccountInfo
-import io.github.gladtbam.koi.core.model.ExternalSubtitle
-import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
@@ -21,8 +19,9 @@ import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
-import io.github.gladtbam.koi.server.common.externalSubtitleFormat
+import io.github.gladtbam.koi.server.common.fontsForAss
 import io.github.gladtbam.koi.server.common.onLocalClock
+import io.github.gladtbam.koi.server.common.subtitleFiles
 import io.github.gladtbam.koi.server.common.urlEncode
 import io.github.gladtbam.koi.server.common.withoutToken
 import java.time.Instant
@@ -53,7 +52,7 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
             url = "$base/Videos/${urlEncode(itemId)}/stream?Static=true&MediaSourceId=$sourceId",
             // 令牌放在请求头里，不放进地址，免得出现在服务器和代理的访问日志里
             headers = http.playbackHeaders(session),
-            externalSubtitles = subtitleFiles(base, itemId, sourceId, version, includeEmbedded = false),
+            externalSubtitles = embySubtitles(base, itemId, version, includeEmbedded = false),
         )
     }
 
@@ -68,9 +67,8 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
             transcodePlaybackInfo(session.userId, version, request),
         )
         val response = http.post(
-            session.server.baseUrl,
+            session,
             "/Items/${urlEncode(itemId)}/PlaybackInfo",
-            session.accessToken,
             body,
             query = mapOf("UserId" to session.userId),
         )
@@ -86,9 +84,8 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
 
     override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> = callEmby(TAG) {
         http.delete(
-            session.server.baseUrl,
+            session,
             "/Videos/ActiveEncodings",
-            session.accessToken,
             mapOf("DeviceId" to http.info.deviceId, "PlaySessionId" to playSessionId),
         )
         ServerResult.Success(Unit)
@@ -115,8 +112,8 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
 
     override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> =
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
-            val path = "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}"
-            val (body, serverDate) = http.getDated(session.server.baseUrl, path, session.accessToken)
+            val path = "${session.userPath}/Items/${urlEncode(itemId)}"
+            val (body, serverDate) = http.getDated(session, path)
             val played = instant(EmbyJson.decodeFromString(BaseItemDto.serializer(), body).userData?.lastPlayedDate)
             ServerResult.Success(played?.onLocalClock(serverDate))
         }
@@ -124,9 +121,8 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
     private suspend fun report(session: Session, path: String, dto: PlaybackProgressDto): ServerResult<Unit> =
         callEmby(TAG) {
             http.post(
-                session.server.baseUrl,
+                session,
                 path,
-                session.accessToken,
                 EmbyJson.encodeToString(PlaybackProgressDto.serializer(), dto),
             )
             ServerResult.Success(Unit)
@@ -144,9 +140,8 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
     ): ServerResult<List<RemoteSubtitle>> = callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
         forbiddenAsNotAllowed {
             val body = http.get(
-                session.server.baseUrl,
+                session,
                 "/Items/${urlEncode(itemId)}/RemoteSearch/Subtitles/${urlEncode(language)}",
-                session.accessToken,
                 query = mapOf("MediaSourceId" to version.id),
             )
             val results = EmbyJson.decodeFromString(ListSerializer(RemoteSubtitleInfoDto.serializer()), body)
@@ -162,9 +157,8 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
     ): ServerResult<Int?> = callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
         forbiddenAsNotAllowed {
             val body = http.post(
-                session.server.baseUrl,
+                session,
                 "/Items/${urlEncode(itemId)}/RemoteSearch/Subtitles/${urlEncode(subtitleId)}",
-                session.accessToken,
                 body = null,
                 query = mapOf("MediaSourceId" to version.id),
             )
@@ -183,8 +177,8 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
     }
 
     override suspend fun account(session: Session): ServerResult<AccountInfo> = callEmby(TAG) {
-        val path = "/Users/${urlEncode(session.userId)}"
-        val user = EmbyJson.decodeFromString<UserDto>(http.get(session.server.baseUrl, path, session.accessToken))
+        val path = session.userPath
+        val user = EmbyJson.decodeFromString<UserDto>(http.get(session, path))
         ServerResult.Success(
             AccountInfo(
                 permissions = user.policy.toPlaybackPermissions(),
@@ -212,9 +206,8 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
             val body =
                 http.get(
-                    session.server.baseUrl,
-                    "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}",
-                    session.accessToken,
+                    session,
+                    "${session.userPath}/Items/${urlEncode(itemId)}",
                 )
             val item = EmbyJson.decodeFromString<BaseItemDto>(body)
             ServerResult.Success(markerSegments(item.markerChapters, item.runTimeTicks))
@@ -223,9 +216,8 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
     override suspend fun trickplay(session: Session, itemId: String): ServerResult<List<TrickplayInfo>> =
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
             val body = http.get(
-                session.server.baseUrl,
+                session,
                 "/Items/${urlEncode(itemId)}/ThumbnailSet",
-                session.accessToken,
                 mapOf("Width" to THUMBNAIL_WIDTH),
             )
             ServerResult.Success(
@@ -251,9 +243,8 @@ internal class EmbyPlaybackService @Inject constructor(private val http: EmbyHtt
                 cached.second
             } else {
                 val bytes = http.bytes(
-                    session.server.baseUrl,
+                    session,
                     "/Videos/${urlEncode(itemId)}/index.bif",
-                    session.accessToken,
                     mapOf("Width" to width, "MediaSourceId" to mediaSourceId),
                 )
                 BifFile.parse(bytes).also { cachedBif = key to it }
@@ -287,33 +278,6 @@ private fun PlaybackReport.toDto(eventName: String?) = PlaybackProgressDto(
     canSeek = true,
     eventName = eventName,
 )
-
-/**
- * 字幕文件的地址。请求原格式，服务器原样返回，ASS 的样式和字体段都保留。
- * 片子里的字幕（[includeEmbedded]）服务器要先从文件里取出来，第一次请求要等它读完整个文件。
- * PGS 在 Emby 里的格式名是 pgssub，取回来的就是 .sup 文件。
- */
-internal fun subtitleFiles(
-    base: String,
-    itemId: String,
-    sourceId: String,
-    version: MediaVersion,
-    includeEmbedded: Boolean,
-): List<ExternalSubtitle> = version.subtitleTracks
-    .filter { includeEmbedded || it.isExternal }
-    .mapNotNull { track ->
-        val format = externalSubtitleFormat(track.codec) ?: return@mapNotNull null
-        val requested = if (format == FORMAT_SUP) "pgssub" else format
-        ExternalSubtitle(
-            index = track.index,
-            url = "$base/Videos/${urlEncode(itemId)}/$sourceId/Subtitles/${track.index}/Stream.$requested",
-            format = format,
-            language = track.language,
-            title = track.title,
-        )
-    }
-
-private const val FORMAT_SUP = "sup"
 
 /**
  * 转码请求：不直接播放（Koi 自己判断过了，能直接播放时不会来问），也不要 Emby 的“直接串流”
@@ -397,33 +361,28 @@ internal fun transcodeSource(
         it.isNotBlank()
     } ?: return ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE)
     val base = baseUrl.trimEnd('/')
-    val sourceId = urlEncode(version.id)
-    val hasAss = version.subtitleTracks.any { externalSubtitleFormat(it.codec) in ASS_FORMATS }
     return ServerResult.Success(
         PlaybackSource(
             url = base + withoutToken(path.withLeadingSlash()),
             headers = headers,
-            externalSubtitles = subtitleFiles(base, itemId, sourceId, version, includeEmbedded = true),
+            externalSubtitles = embySubtitles(base, itemId, version, includeEmbedded = true),
             method = PlayMethod.TRANSCODE,
             // 原样复制了什么要看地址里的原因；地址里没有原因时按转码显示
             remux = request.allowVideoCopy && request.allowAudioCopy &&
                 ServerTranscodeReasons.copiesBoth(ServerTranscodeReasons.fromUrl(path)),
             playSessionId = response.playSessionId,
             audioIndex = request.audioIndex ?: source.defaultAudioStreamIndex ?: version.defaultAudioIndex,
-            fonts = if (!hasAss) {
-                emptyList()
-            } else {
-                version.attachments.filter { it.isFont }.map {
-                    FontAttachment(
-                        url = "$base/Videos/${urlEncode(itemId)}/$sourceId/Attachments/${it.index}/Stream",
-                        fileName = it.fileName,
-                    )
-                }
-            },
+            fonts = fontsForAss(version) { "${videoPath(base, itemId, version)}/Attachments/$it/Stream" },
         ),
     )
 }
 
-private val ASS_FORMATS = setOf("ass", "ssa")
-
 private fun String.withLeadingSlash() = if (startsWith('/')) this else "/$this"
+
+/** 这个版本的字幕和附件的地址都在它下面。 */
+private fun videoPath(base: String, itemId: String, version: MediaVersion): String =
+    "$base/Videos/${urlEncode(itemId)}/${urlEncode(version.id)}"
+
+/** [version] 的字幕文件。PGS 在 Emby 里的格式名是 pgssub，取回来的就是 .sup 文件。 */
+internal fun embySubtitles(base: String, itemId: String, version: MediaVersion, includeEmbedded: Boolean) =
+    subtitleFiles(videoPath(base, itemId, version), version, includeEmbedded) { if (it == "sup") "pgssub" else it }

@@ -11,6 +11,8 @@ import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import io.github.gladtbam.koi.server.common.toLibraryType
+import io.github.gladtbam.koi.server.common.toMediaType
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals

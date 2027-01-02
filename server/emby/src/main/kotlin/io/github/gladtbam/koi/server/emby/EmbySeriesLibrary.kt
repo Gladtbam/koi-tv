@@ -92,7 +92,7 @@ internal class EmbySeriesLibrary(http: EmbyHttp) :
         val previousId = playableBefore(all.items, episodeId)?.id ?: return@call ServerResult.Success(null)
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items",
+            "${session.userPath}/Items",
             CARD_QUERY + mapOf("Ids" to previousId, "EnableTotalRecordCount" to false),
         )
         ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
@@ -102,7 +102,7 @@ internal class EmbySeriesLibrary(http: EmbyHttp) :
         // “接下来”只按看完的集往后推，刚看了一半的那集不算。先看最近一次看的是哪一集，没看完就接着看它
         val lastPlayed = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items",
+            "${session.userPath}/Items",
             CARD_QUERY + mapOf(
                 "ParentId" to seriesId,
                 "Recursive" to true,

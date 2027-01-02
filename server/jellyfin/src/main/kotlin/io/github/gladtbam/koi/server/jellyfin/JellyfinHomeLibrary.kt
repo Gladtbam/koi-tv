@@ -176,7 +176,7 @@ internal class JellyfinHomeLibrary(clients: JellyfinClients) :
                     item.dateCreated?.takeIf { it.year > 0 }?.let {
                         AddedItem(
                             item.toMediaItem(session.server.baseUrl),
-                            it.atZone(ZoneId.systemDefault()).toInstant(),
+                            it.toInstant(),
                         )
                     }
                 },

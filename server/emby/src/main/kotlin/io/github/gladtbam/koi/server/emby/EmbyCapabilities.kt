@@ -22,7 +22,7 @@ internal class EmbyCapabilities(private val http: EmbyHttp) {
     /** 告诉服务器 Koi 能被遥控；没成时返回原因。 */
     suspend fun declare(session: Session): ServerError? = (
         callEmby(TAG) {
-            http.post(session.server.baseUrl, "/Sessions/Capabilities/Full", session.accessToken, capabilitiesJson())
+            http.post(session, "/Sessions/Capabilities/Full", capabilitiesJson())
             ServerResult.Success(Unit)
         } as? ServerResult.Failure
         )?.error

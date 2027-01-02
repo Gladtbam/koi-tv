@@ -84,16 +84,16 @@ class FileSizeTest {
         "server/emby" to Limits(
             limit = 280,
             exceptions = mapOf(
-                "EmbyMappers.kt" to 467,
-                "EmbyPlaybackService.kt" to 429,
+                "EmbyMappers.kt" to 420,
+                "EmbyPlaybackService.kt" to 388,
                 "EmbyDtos.kt" to 365,
-                "EmbyRemoteControl.kt" to 287,
+                "EmbyRemoteControl.kt" to 285,
             ),
         ),
         "server/jellyfin" to Limits(
             exceptions = mapOf(
-                "JellyfinPlaybackService.kt" to 541,
-                "JellyfinMappers.kt" to 436,
+                "JellyfinPlaybackService.kt" to 507,
+                "JellyfinMappers.kt" to 377,
             ),
         ),
         "player/engine" to Limits(

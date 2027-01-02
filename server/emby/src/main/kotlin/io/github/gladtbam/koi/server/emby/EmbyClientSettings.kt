@@ -17,9 +17,8 @@ internal class EmbyClientSettings @Inject constructor(private val http: EmbyHttp
     override suspend fun read(session: Session): ServerResult<ClientSettings> = callEmby(TAG) {
         val body =
             http.get(
-                session.server.baseUrl,
+                session,
                 DisplayPreferences.PATH,
-                session.accessToken,
                 DisplayPreferences.query(session.userId),
             )
         DisplayPreferences.parse(body)?.let { ServerResult.Success(it) } ?: ServerResult.Failure(ServerError.UNKNOWN)
@@ -33,9 +32,8 @@ internal class EmbyClientSettings @Inject constructor(private val http: EmbyHttp
         val body = DisplayPreferences.edit(read.raw, changes) ?: return ServerResult.Failure(ServerError.UNKNOWN)
         return callEmby(TAG) {
             http.post(
-                session.server.baseUrl,
+                session,
                 DisplayPreferences.PATH,
-                session.accessToken,
                 body,
                 DisplayPreferences.query(session.userId),
             )

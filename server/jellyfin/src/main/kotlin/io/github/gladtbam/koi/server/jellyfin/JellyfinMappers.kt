@@ -9,18 +9,15 @@ import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemImage
-import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaAttachment
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
-import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
-import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TitleFacet
@@ -37,17 +34,20 @@ import io.github.gladtbam.koi.server.common.imageUrl
 import io.github.gladtbam.koi.server.common.isContinuing
 import io.github.gladtbam.koi.server.common.mediaItem
 import io.github.gladtbam.koi.server.common.normalizedChapters
+import io.github.gladtbam.koi.server.common.toLibraryType
+import io.github.gladtbam.koi.server.common.toMediaType
+import io.github.gladtbam.koi.server.common.toPersonKind
 import io.github.gladtbam.koi.server.common.trackLanguage
 import io.github.gladtbam.koi.server.common.trackTitle
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.BaseItemPerson
 import org.jellyfin.sdk.model.api.ChapterInfo
-import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.MediaSourceInfo
@@ -70,7 +70,7 @@ internal fun List<CardItemDto>.toMediaItems(baseUrl: String): List<MediaItem> =
 
 internal fun CardItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
     id = id.toString(),
-    type = type.toMediaType(),
+    type = type.serialName.toMediaType(),
     name = name,
     originalTitle = originalTitle,
     seriesId = seriesId?.toString(),
@@ -120,8 +120,7 @@ internal fun CardItemDto.toUpcomingEpisode(baseUrl: String): UpcomingEpisode? {
 internal fun CardItemDto.toMissingEpisode(baseUrl: String): MissingEpisode =
     MissingEpisode(toMediaItem(baseUrl), seasonName = seasonName?.takeIf { it.isNotBlank() }, airDate = airDate())
 
-private fun CardItemDto.airDate(): LocalDate? =
-    premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate()
+private fun CardItemDto.airDate(): LocalDate? = premiereDate?.toInstant()?.toCalendarDate()
 
 internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCard()): ItemDetail = ItemDetail(
     item = card.toMediaItem(baseUrl),
@@ -132,8 +131,8 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCar
     communityRating = communityRating,
     criticRating = criticRating,
     // 和人物的生卒日期一样按日历日期取，不受本机时区影响
-    premiereDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
-    endYear = endDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate()?.year,
+    premiereDate = premiereDate?.toInstant()?.toCalendarDate(),
+    endYear = endDate?.toInstant()?.toCalendarDate()?.year,
     continuing = isContinuing(status),
     backdrop = backdropOf { card.cardImage(baseUrl, it) },
     // 没有文件的单集也给一个空壳版本，放不了
@@ -163,7 +162,7 @@ internal fun CardItemDto.toFilmPart(baseUrl: String): FilmPart {
 internal fun BaseItemPerson.toCastMember(baseUrl: String): CastMember = CastMember(
     personId = id.toString(),
     name = name.orEmpty(),
-    kinds = listOf(type.toPersonKind()),
+    kinds = listOf(type.serialName.toPersonKind()),
     character = role?.trim()?.ifEmpty { null }?.takeIf { type == PersonKind.ACTOR || type == PersonKind.GUEST_STAR },
     image = primaryImageTag?.let { tag ->
         ItemImage(
@@ -172,17 +171,6 @@ internal fun BaseItemPerson.toCastMember(baseUrl: String): CastMember = CastMemb
         )
     },
 )
-
-internal fun PersonKind.toPersonKind(): io.github.gladtbam.koi.core.model.PersonKind = when (this) {
-    PersonKind.ACTOR -> io.github.gladtbam.koi.core.model.PersonKind.ACTOR
-    PersonKind.GUEST_STAR -> io.github.gladtbam.koi.core.model.PersonKind.GUEST_STAR
-    PersonKind.DIRECTOR -> io.github.gladtbam.koi.core.model.PersonKind.DIRECTOR
-    PersonKind.WRITER -> io.github.gladtbam.koi.core.model.PersonKind.WRITER
-    PersonKind.PRODUCER -> io.github.gladtbam.koi.core.model.PersonKind.PRODUCER
-    PersonKind.COMPOSER -> io.github.gladtbam.koi.core.model.PersonKind.COMPOSER
-    PersonKind.CREATOR -> io.github.gladtbam.koi.core.model.PersonKind.CREATOR
-    else -> io.github.gladtbam.koi.core.model.PersonKind.OTHER
-}
 
 /** 搜索到的人；没有名字的返回 null，卡片上没有可显示的。 */
 internal fun CardItemDto.toPerson(baseUrl: String): Person? {
@@ -195,8 +183,8 @@ internal fun BaseItemDto.toPersonDetail(baseUrl: String): PersonDetail = PersonD
     id = id.toString(),
     name = name.orEmpty(),
     overview = overview?.trim()?.ifEmpty { null },
-    birthDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
-    deathDate = endDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
+    birthDate = premiereDate?.toInstant()?.toCalendarDate(),
+    deathDate = endDate?.toInstant()?.toCalendarDate(),
     birthPlace = productionLocations?.firstOrNull { it.isNotBlank() }?.trim(),
     image = toCard().image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY)),
 )
@@ -323,7 +311,7 @@ internal fun VideoRangeType?.toDynamicRange(): DynamicRange = when (this) {
 internal fun BaseItemDto.toMediaLibrary(baseUrl: String): MediaLibrary = MediaLibrary(
     id = id.toString(),
     name = name.orEmpty(),
-    type = collectionType.toLibraryType(),
+    type = collectionType?.serialName.toLibraryType(),
     image = toCard().image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY)),
 )
 
@@ -331,43 +319,6 @@ internal fun BaseItemDto.toMediaLibrary(baseUrl: String): MediaLibrary = MediaLi
 internal fun <T> itemBefore(ids: List<T>, current: T): T? {
     val index = ids.indexOf(current)
     return if (index > 0) ids[index - 1] else null
-}
-
-/** 这类条目在搜索页上归到哪一类；搜索页不列的类型为 null。 */
-internal fun BaseItemKind.toSearchCategory(): SearchCategory? = when (this) {
-    BaseItemKind.MOVIE -> SearchCategory.MOVIES
-    BaseItemKind.SERIES -> SearchCategory.SERIES
-    BaseItemKind.EPISODE -> SearchCategory.EPISODES
-    BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO -> SearchCategory.VIDEOS
-    BaseItemKind.BOX_SET -> SearchCategory.COLLECTIONS
-    else -> null
-}
-
-internal fun BaseItemKind.toMediaType(): MediaType = when (this) {
-    BaseItemKind.MOVIE -> MediaType.MOVIE
-    BaseItemKind.SERIES -> MediaType.SERIES
-    BaseItemKind.SEASON -> MediaType.SEASON
-    BaseItemKind.EPISODE -> MediaType.EPISODE
-    BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO, BaseItemKind.TRAILER -> MediaType.VIDEO
-    BaseItemKind.FOLDER, BaseItemKind.COLLECTION_FOLDER, BaseItemKind.BOX_SET, BaseItemKind.USER_VIEW ->
-        MediaType.FOLDER
-    else -> MediaType.OTHER
-}
-
-internal fun CollectionType?.toLibraryType(): LibraryType = when (this) {
-    CollectionType.MOVIES -> LibraryType.MOVIES
-    CollectionType.TVSHOWS -> LibraryType.TV_SHOWS
-    CollectionType.HOMEVIDEOS -> LibraryType.HOME_VIDEOS
-    CollectionType.MUSICVIDEOS -> LibraryType.MUSIC_VIDEOS
-    // 没有指定类型或者“混合内容”的库
-    null, CollectionType.UNKNOWN, CollectionType.FOLDERS -> LibraryType.MIXED
-    CollectionType.MUSIC -> LibraryType.MUSIC
-    CollectionType.BOOKS -> LibraryType.BOOKS
-    CollectionType.PHOTOS -> LibraryType.PHOTOS
-    CollectionType.LIVETV -> LibraryType.LIVE_TV
-    CollectionType.PLAYLISTS -> LibraryType.PLAYLISTS
-    CollectionType.BOXSETS -> LibraryType.COLLECTIONS
-    CollectionType.TRAILERS -> LibraryType.OTHER
 }
 
 /** 条目的模糊预览按图片类型和标签查找，上级的图片也在同一张表里。 */
@@ -422,15 +373,5 @@ internal fun RemoteSubtitleInfo.toRemoteSubtitle(): RemoteSubtitle? {
     )
 }
 
-/**
- * 版本的编号是 32 位十六进制、不带连字符的 Jellyfin 条目编号（多版本时每个版本是一个条目），
- * 换成 UUID；不是这种格式时返回 null。
- */
-internal fun jellyfinIdOrNull(id: String): UUID? {
-    val hex = id.replace("-", "")
-    if (hex.length != 32 || !hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
-    return UUID.fromString(
-        "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-" +
-            "${hex.substring(16, 20)}-${hex.substring(20)}",
-    )
-}
+/** SDK 把服务器给的时刻换算成了设备时区的本地时间，换回来。 */
+internal fun LocalDateTime.toInstant(): Instant = atZone(ZoneId.systemDefault()).toInstant()

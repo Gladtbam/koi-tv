@@ -17,7 +17,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.server.common.FACET_PAGE_SIZE
 import io.github.gladtbam.koi.server.common.countFacets
-import io.github.gladtbam.koi.server.common.urlEncode
+import io.github.gladtbam.koi.server.common.toMediaType
 import java.time.LocalDate
 
 /** 媒体库页：内容、筛选、分类、播出日历和合集。 */
@@ -36,7 +36,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
     ): ServerResult<ItemPage> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items",
+            "${session.userPath}/Items",
             CARD_QUERY + conditions(query) + mapOf(
                 "StartIndex" to startIndex,
                 "Limit" to limit,
@@ -55,13 +55,10 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             val result = items(
                 session,
-                "/Users/${urlEncode(session.userId)}/Items",
+                "${session.userPath}/Items",
                 conditions(query) + mapOf(
                     "Fields" to if (query.sort == BrowseSort.YEAR) "SortName,ProductionYear" else "SortName",
-                    "EnableImages" to false,
-                    "EnableUserData" to false,
-                    "EnableTotalRecordCount" to false,
-                ),
+                ) + NAMES_QUERY,
             )
             ServerResult.Success(
                 result.items.map {
@@ -87,16 +84,13 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
             "IncludeItemTypes" to kind.itemTypes(),
             "Fields" to "Genres,Studios",
             "SortBy" to "SortName",
-            "EnableImages" to false,
-            "EnableUserData" to false,
-            "EnableTotalRecordCount" to false,
             "Limit" to FACET_PAGE_SIZE,
-        )
-        val path = "/Users/${urlEncode(session.userId)}/Items"
+        ) + NAMES_QUERY
+        val path = "${session.userPath}/Items"
         ServerResult.Success(
             countFacets { start ->
                 val body =
-                    http.get(session.server.baseUrl, path, session.accessToken, query + ("StartIndex" to start))
+                    http.get(session, path, query + ("StartIndex" to start))
                 EmbyJson.decodeFromString<FacetedPageDto>(body).items.map { it.facets() }
             },
         )
@@ -194,7 +188,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
     ): ServerResult<List<UpcomingEpisode>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items",
+            "${session.userPath}/Items",
             mapOf(
                 "ParentId" to libraryId,
                 "Recursive" to true,
@@ -206,10 +200,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
                 "SortOrder" to "Descending",
                 "Limit" to limit,
                 "Fields" to "PremiereDate",
-                "EnableImages" to false,
-                "EnableUserData" to false,
-                "EnableTotalRecordCount" to false,
-            ),
+            ) + NAMES_QUERY,
         )
         ServerResult.Success(
             result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.filter { it.available },
@@ -219,7 +210,7 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
     override suspend fun collections(session: Session): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items",
+            "${session.userPath}/Items",
             COLLECTIONS_QUERY + mapOf(
                 "Recursive" to true,
                 "IncludeItemTypes" to "BoxSet",
@@ -235,15 +226,12 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             val result = items(
                 session,
-                "/Users/${urlEncode(session.userId)}/Items",
+                "${session.userPath}/Items",
                 mapOf(
                     "ParentId" to collectionId,
                     "SortBy" to "ProductionYear,PremiereDate,SortName",
                     "SortOrder" to "Ascending",
-                    "EnableImages" to false,
-                    "EnableUserData" to false,
-                    "EnableTotalRecordCount" to false,
-                ),
+                ) + NAMES_QUERY,
             )
             ServerResult.Success(result.items.map { it.id })
         }

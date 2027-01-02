@@ -32,9 +32,8 @@ internal class EmbyItemLibrary(http: EmbyHttp) :
     override suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             http.post(
-                session.server.baseUrl,
-                "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}/HideFromResume",
-                session.accessToken,
+                session,
+                "${session.userPath}/Items/${urlEncode(itemId)}/HideFromResume",
                 body = null,
                 query = mapOf("Hide" to true),
             )
@@ -43,11 +42,11 @@ internal class EmbyItemLibrary(http: EmbyHttp) :
 
     /** 收藏和看过的标记：POST 加上，DELETE 去掉。 */
     private suspend fun userItemState(session: Session, kind: String, itemId: String, add: Boolean) {
-        val path = "/Users/${urlEncode(session.userId)}/$kind/${urlEncode(itemId)}"
+        val path = "${session.userPath}/$kind/${urlEncode(itemId)}"
         if (add) {
-            http.post(session.server.baseUrl, path, session.accessToken, body = null)
+            http.post(session, path, body = null)
         } else {
-            http.delete(session.server.baseUrl, path, session.accessToken)
+            http.delete(session, path)
         }
     }
 
@@ -56,9 +55,8 @@ internal class EmbyItemLibrary(http: EmbyHttp) :
             // 单个条目的接口返回全部字段，包括版本、音轨、字幕和章节
             val body =
                 http.get(
-                    session.server.baseUrl,
-                    "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}",
-                    session.accessToken,
+                    session,
+                    "${session.userPath}/Items/${urlEncode(itemId)}",
                 )
             ServerResult.Success(EmbyJson.decodeFromString<BaseItemDto>(body).toItemDetail(session.server.baseUrl))
         }
@@ -75,10 +73,10 @@ internal class EmbyItemLibrary(http: EmbyHttp) :
 
     override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            val base = "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}"
+            val base = "${session.userPath}/Items/${urlEncode(itemId)}"
             val (trailers, features) = coroutineScope {
-                val trailers = async { http.get(session.server.baseUrl, "$base/LocalTrailers", session.accessToken) }
-                val features = async { http.get(session.server.baseUrl, "$base/SpecialFeatures", session.accessToken) }
+                val trailers = async { http.get(session, "$base/LocalTrailers") }
+                val features = async { http.get(session, "$base/SpecialFeatures") }
                 trailers.await() to features.await()
             }
             val items = EmbyJson.decodeFromString<List<BaseItemDto>>(trailers) +
@@ -95,27 +93,26 @@ internal class EmbyItemLibrary(http: EmbyHttp) :
 
     override suspend fun deleteItem(session: Session, itemId: String): ServerResult<Unit> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            http.delete(session.server.baseUrl, "/Items/${urlEncode(itemId)}", session.accessToken)
+            http.delete(session, "/Items/${urlEncode(itemId)}")
             ServerResult.Success(Unit)
         }
 
     override suspend fun deletePaths(session: Session, itemId: String): ServerResult<List<String>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            val body = http.get(session.server.baseUrl, "/Items/${urlEncode(itemId)}/DeleteInfo", session.accessToken)
+            val body = http.get(session, "/Items/${urlEncode(itemId)}/DeleteInfo")
             ServerResult.Success(EmbyJson.decodeFromString<DeleteInfoDto>(body).paths.orEmpty())
         }
 
     override suspend fun refreshLibraries(session: Session): ServerResult<Unit> = call(session) {
-        http.post(session.server.baseUrl, "/Library/Refresh", session.accessToken, body = null)
+        http.post(session, "/Library/Refresh", body = null)
         ServerResult.Success(Unit)
     }
 
     override suspend fun refreshMetadata(session: Session, item: MediaItem, replaceAll: Boolean): ServerResult<Unit> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             http.post(
-                session.server.baseUrl,
+                session,
                 "/Items/${urlEncode(item.id)}/Refresh",
-                session.accessToken,
                 body = null,
                 query = mapOf(
                     "MetadataRefreshMode" to "FullRefresh",

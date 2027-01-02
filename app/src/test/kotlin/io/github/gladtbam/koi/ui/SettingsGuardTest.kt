@@ -1,12 +1,13 @@
 package io.github.gladtbam.koi.ui
 
 import androidx.navigation3.runtime.NavKey
+import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.navigation.AccountChooserKey
-import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.LoginHeadersKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.SettingsKey
+import io.github.gladtbam.koi.navigation.SettingsPageKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -54,7 +55,7 @@ class SettingsGuardTest {
     @Test
     fun `锁上时从设置和添加账号的页面退出来，别的页面留着`() {
         fun left(vararg keys: NavKey) = keys.toMutableList().apply { leaveLocked() }
-        assertEquals(listOf(home), left(home, SettingsKey, FontsKey))
+        assertEquals(listOf(home), left(home, SettingsKey, SettingsPageKey(SettingsDestination.FONTS)))
         assertEquals(listOf<NavKey>(AccountChooserKey), left(AccountChooserKey, ServerSelectKey, LoginHeadersKey))
         assertEquals(listOf(home), left(home))
     }

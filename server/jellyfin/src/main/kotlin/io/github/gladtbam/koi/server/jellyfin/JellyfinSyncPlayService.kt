@@ -215,8 +215,6 @@ private fun OutboundWebSocketMessage.toSyncPlayEvent(): SyncPlayEvent? = when (t
 
 private val Session.userUuid: UUID get() = UUID.fromString(userId)
 
-private fun LocalDateTime.toInstant(): Instant = atZone(ZoneId.systemDefault()).toInstant()
-
 private fun Instant.toLocal(): LocalDateTime = LocalDateTime.ofInstant(this, ZoneId.systemDefault())
 
 internal fun SyncPlayUserAccessType?.toAccess(): SyncPlayAccess = when (this) {

@@ -8,7 +8,6 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
-import io.github.gladtbam.koi.server.common.urlEncode
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.Deferred
@@ -22,14 +21,14 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
     HomeLibrary {
 
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = call(session) {
-        val result = items(session, "/Users/${urlEncode(session.userId)}/Views")
+        val result = items(session, "${session.userPath}/Views")
         ServerResult.Success(result.items.map { it.toMediaLibrary(session.server.baseUrl) }.distinctBy { it.id })
     }
 
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items/Resume",
+            "${session.userPath}/Items/Resume",
             CARD_QUERY + mapOf("Limit" to limit, "MediaTypes" to "Video", "Recursive" to true),
         )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
@@ -84,7 +83,7 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
     private suspend fun watchedPage(session: Session, since: Instant, page: Int): WatchedPage? = try {
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items",
+            "${session.userPath}/Items",
             mapOf(
                 "Recursive" to true,
                 "IncludeItemTypes" to "Episode",
@@ -108,7 +107,7 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items",
+            "${session.userPath}/Items",
             CARD_QUERY + mapOf(
                 "Recursive" to true,
                 "IncludeItemTypes" to FAVORITE_TYPES,
@@ -125,7 +124,7 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
     override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Suggestions",
+            "${session.userPath}/Suggestions",
             // 不限类型时大多是单集
             CARD_QUERY + mapOf("IncludeItemTypes" to "Movie,Series", "Limit" to limit),
         )
@@ -139,7 +138,7 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
     ): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items",
+            "${session.userPath}/Items",
             mapOf(
                 "ParentId" to libraryId,
                 "Recursive" to true,
@@ -163,7 +162,7 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
         call(session) {
             val result = items(
                 session,
-                "/Users/${urlEncode(session.userId)}/Items",
+                "${session.userPath}/Items",
                 CARD_QUERY + mapOf(
                     "Recursive" to true,
                     "IncludeItemTypes" to "Movie,Episode,Video,MusicVideo",
@@ -182,7 +181,7 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
     override suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${urlEncode(session.userId)}/Items",
+            "${session.userPath}/Items",
             mapOf(
                 "Recursive" to true,
                 "IncludeItemTypes" to "Movie,Episode,Video",
@@ -210,9 +209,8 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
         limit: Int,
     ): ServerResult<List<MediaItem>> = call(session) {
         val body = http.get(
-            session.server.baseUrl,
-            "/Users/${urlEncode(session.userId)}/Items/Latest",
-            session.accessToken,
+            session,
+            "${session.userPath}/Items/Latest",
             CARD_QUERY + mapOf("ParentId" to library.id, "Limit" to limit, "GroupItems" to true),
         )
         // 这个接口直接返回数组，不是 { Items: [...] }

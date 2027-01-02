@@ -1,12 +1,10 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
-import java.util.UUID
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.jellyfin.sdk.model.api.RemoteSubtitleInfo
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class JellyfinRemoteSubtitlesTest {
@@ -48,16 +46,5 @@ class JellyfinRemoteSubtitlesTest {
             ),
             results.mapNotNull { it.toRemoteSubtitle() },
         )
-    }
-
-    @Test
-    fun `版本编号换成条目的 UUID`() {
-        val id = UUID.fromString("6f4464e7-4b06-e2d3-d152-ec58451ca24a")
-        assertEquals(id, jellyfinIdOrNull("6f4464e74b06e2d3d152ec58451ca24a"))
-        assertEquals(id, jellyfinIdOrNull("6f4464e7-4b06-e2d3-d152-ec58451ca24a"))
-        assertEquals(id, jellyfinIdOrNull("6F4464E74B06E2D3D152EC58451CA24A"))
-        assertNull(jellyfinIdOrNull("mediasource_417"))
-        assertNull(jellyfinIdOrNull("6f4464e74b06e2d3d152ec58451ca24"))
-        assertNull(jellyfinIdOrNull("6f4464e74b06e2d3d152ec58451ca24g"))
     }
 }

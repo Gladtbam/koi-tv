@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.ui
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import io.github.gladtbam.koi.feature.login.AccountChooserScreen
@@ -11,6 +12,7 @@ import io.github.gladtbam.koi.feature.login.PhoneLoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.soundtest.SoundTestScreen
 import io.github.gladtbam.koi.feature.settings.SettingsCategoryScreen
+import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.feature.settings.account.AccountNamesScreen
 import io.github.gladtbam.koi.feature.settings.connection.ConnectionScreen
@@ -36,37 +38,17 @@ import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.feature.settings.transfer.SettingsTransferScreen
 import io.github.gladtbam.koi.feature.settings.update.MirrorScreen
 import io.github.gladtbam.koi.navigation.AccountChooserKey
-import io.github.gladtbam.koi.navigation.AccountNamesKey
-import io.github.gladtbam.koi.navigation.ConnectionKey
-import io.github.gladtbam.koi.navigation.ControlBarKey
-import io.github.gladtbam.koi.navigation.CustomHeadersKey
-import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
-import io.github.gladtbam.koi.navigation.DownloadMirrorKey
-import io.github.gladtbam.koi.navigation.EncryptedDnsKey
-import io.github.gladtbam.koi.navigation.FontsKey
-import io.github.gladtbam.koi.navigation.HomeLayoutKey
 import io.github.gladtbam.koi.navigation.LegalDocumentKey
 import io.github.gladtbam.koi.navigation.LicenseKey
-import io.github.gladtbam.koi.navigation.LicensesKey
 import io.github.gladtbam.koi.navigation.LoginHeadersKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.LoginProxyKey
 import io.github.gladtbam.koi.navigation.PhoneLoginKey
-import io.github.gladtbam.koi.navigation.RemoteKeysKey
-import io.github.gladtbam.koi.navigation.ScreenMarginsKey
-import io.github.gladtbam.koi.navigation.ScreensaverSettingsKey
-import io.github.gladtbam.koi.navigation.ScreenshotsKey
-import io.github.gladtbam.koi.navigation.ServerAddressesKey
-import io.github.gladtbam.koi.navigation.ServerProxyKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
-import io.github.gladtbam.koi.navigation.ServerWakeKey
 import io.github.gladtbam.koi.navigation.SettingsCategoryKey
 import io.github.gladtbam.koi.navigation.SettingsKey
+import io.github.gladtbam.koi.navigation.SettingsPageKey
 import io.github.gladtbam.koi.navigation.SettingsSearchKey
-import io.github.gladtbam.koi.navigation.SettingsTransferKey
-import io.github.gladtbam.koi.navigation.SoundTestKey
-import io.github.gladtbam.koi.navigation.StorageKey
-import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
 import io.github.gladtbam.koi.screensaver.ScreensaverPreviewActivity
 
 /** 登录流程的几页。[onSignedIn] 给出登录的账号。 */
@@ -84,7 +66,7 @@ internal fun EntryProviderScope<NavKey>.loginEntries(
             onPhoneLogin = { address -> backStack.openOnce(PhoneLoginKey(address)) },
             onEditHeaders = { backStack.openOnce(LoginHeadersKey) },
             onEditProxy = { backStack.openOnce(LoginProxyKey) },
-            onEditDns = { backStack.openOnce(EncryptedDnsKey) },
+            onEditDns = { backStack.openOnce(SettingsDestination.ENCRYPTED_DNS.navKey()) },
         )
     }
     entry<LoginHeadersKey> { LoginHeadersScreen() }
@@ -125,35 +107,50 @@ internal fun EntryProviderScope<NavKey>.settingsEntries(
     entry<SettingsSearchKey> {
         SettingsSearchScreen(onOpen = { category, row -> backStack.openOnce(SettingsCategoryKey(category, row)) })
     }
-    entry<TextSubtitleStyleKey> { TextSubtitleStyleScreen() }
-    entry<FontsKey> { FontsScreen() }
-    entry<RemoteKeysKey> { RemoteKeysScreen() }
-    entry<ScreenMarginsKey> { ScreenMarginsScreen() }
-    entry<HomeLayoutKey> { HomeLayoutScreen() }
-    entry<ControlBarKey> { ControlBarScreen() }
-    entry<ScreensaverSettingsKey> {
-        ScreensaverSettingsScreen(onPreview = { context.startActivity(ScreensaverPreviewActivity.intent(context)) })
-    }
-    entry<ServerAddressesKey> { ServerAddressesScreen() }
-    entry<ServerWakeKey> { ServerWakeScreen() }
-    entry<DownloadMirrorKey> { MirrorScreen() }
-    entry<EncryptedDnsKey> { EncryptedDnsScreen() }
-    entry<CustomHeadersKey> { CustomHeadersScreen() }
-    entry<AccountNamesKey> { AccountNamesScreen() }
-    entry<ServerProxyKey> { ServerProxyScreen() }
-    entry<ConnectionKey> { ConnectionScreen() }
-    entry<SettingsTransferKey> { SettingsTransferScreen() }
-    entry<DeviceCapabilitiesKey> { DeviceCapabilitiesScreen() }
-    entry<SoundTestKey> { SoundTestScreen() }
-    entry<ScreenshotsKey> { ScreenshotsScreen() }
-    entry<StorageKey> { StorageScreen() }
-    entry<LicensesKey> {
-        LicensesScreen(onOpen = { backStack.openOnce(LicenseKey(it)) })
+    entry<SettingsPageKey> { key ->
+        SettingsPage(
+            key.page,
+            onPreviewScreensaver = { context.startActivity(ScreensaverPreviewActivity.intent(context)) },
+            onOpenLicense = { backStack.openOnce(LicenseKey(it)) },
+        )
     }
     entry<LicenseKey> { key ->
         LicenseTextScreen(id = key.id)
     }
     entry<LegalDocumentKey> { key ->
         LegalDocumentScreen(document = key.document)
+    }
+}
+
+@Composable
+private fun SettingsPage(
+    page: SettingsDestination,
+    onPreviewScreensaver: () -> Unit,
+    onOpenLicense: (id: String) -> Unit,
+) {
+    when (page) {
+        SettingsDestination.TEXT_SUBTITLE_STYLE -> TextSubtitleStyleScreen()
+        SettingsDestination.FONTS -> FontsScreen()
+        SettingsDestination.REMOTE_KEYS -> RemoteKeysScreen()
+        SettingsDestination.SCREEN_MARGINS -> ScreenMarginsScreen()
+        SettingsDestination.HOME_LAYOUT -> HomeLayoutScreen()
+        SettingsDestination.CONTROL_BAR -> ControlBarScreen()
+        SettingsDestination.SCREENSAVER -> ScreensaverSettingsScreen(onPreview = onPreviewScreensaver)
+        SettingsDestination.SERVER_ADDRESSES -> ServerAddressesScreen()
+        SettingsDestination.SERVER_WAKE -> ServerWakeScreen()
+        SettingsDestination.DOWNLOAD_MIRROR -> MirrorScreen()
+        SettingsDestination.ENCRYPTED_DNS -> EncryptedDnsScreen()
+        SettingsDestination.CUSTOM_HEADERS -> CustomHeadersScreen()
+        SettingsDestination.ACCOUNT_NAMES -> AccountNamesScreen()
+        SettingsDestination.SERVER_PROXY -> ServerProxyScreen()
+        SettingsDestination.CONNECTION -> ConnectionScreen()
+        SettingsDestination.TRANSFER -> SettingsTransferScreen()
+        SettingsDestination.DEVICE -> DeviceCapabilitiesScreen()
+        SettingsDestination.SOUND_TEST -> SoundTestScreen()
+        SettingsDestination.SCREENSHOTS -> ScreenshotsScreen()
+        SettingsDestination.STORAGE -> StorageScreen()
+        SettingsDestination.LICENSES -> LicensesScreen(onOpen = onOpenLicense)
+        // 有另外的键，见 [navKey]
+        SettingsDestination.ADD_ACCOUNT, SettingsDestination.PRIVACY_POLICY, SettingsDestination.TERMS -> Unit
     }
 }

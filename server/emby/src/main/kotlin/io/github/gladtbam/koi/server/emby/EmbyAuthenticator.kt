@@ -17,10 +17,10 @@ import io.github.gladtbam.koi.server.common.broadcastAddresses
 import io.github.gladtbam.koi.server.common.checkCandidates
 import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
 import io.github.gladtbam.koi.server.common.redirectedBase
+import io.github.gladtbam.koi.server.common.withDefaultPort
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
-import java.net.InetAddress
 import java.net.SocketTimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -136,7 +136,7 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
     ): ServerResult<Session> = callEmby(TAG, unauthorized = ServerError.INVALID_CREDENTIALS) {
         val body =
             EmbyJson.encodeToString(AuthenticateByNameDto.serializer(), AuthenticateByNameDto(username, password))
-        val response = http.post(server.baseUrl, "/Users/AuthenticateByName", token = null, body = body)
+        val response = http.post(server.baseUrl, "/Users/AuthenticateByName", body)
         val result = EmbyJson.decodeFromString<AuthenticationResultDto>(response)
         val token = result.accessToken
         val userId = result.user?.id
@@ -155,7 +155,7 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
     override suspend fun logout(session: Session) {
         withTimeoutOrNull(LOGOUT_TIMEOUT) {
             val result = callEmby(TAG) {
-                http.post(session.server.baseUrl, "/Sessions/Logout", session.accessToken, body = null)
+                http.post(session, "/Sessions/Logout", body = null)
                 ServerResult.Success(Unit)
             }
             // 服务器连不上也照样退出，本地会话照常删除
@@ -217,29 +217,17 @@ internal fun embyCandidates(input: String): List<String> {
     val trimmed = input.trim().trimEnd('/')
     if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() }) return emptyList()
     val hasScheme = trimmed.contains("://")
-    val authority = trimmed.substringAfter("://").substringBefore('/')
-    val hasPort = Regex(":\\d+$").containsMatchIn(authority)
-    val schemes = if (hasScheme) listOf(trimmed.substringBefore("://").lowercase()) else listOf("https", "http")
     val rest = trimmed.substringAfter("://")
+    val schemes = if (hasScheme) listOf(trimmed.substringBefore("://").lowercase()) else listOf("https", "http")
     return schemes.flatMap { scheme ->
         if (scheme != "http" && scheme != "https") return@flatMap emptyList()
-        val withPorts = if (hasPort) {
-            listOf("$scheme://$rest")
-        } else {
-            val path = rest.removePrefix(authority)
-            val port = if (scheme == "https") HTTPS_PORT else HTTP_PORT
-            listOf("$scheme://$rest", "$scheme://$authority:$port$path")
-        }
-        withPorts.mapNotNull { url ->
+        withDefaultPort("$scheme://$rest").mapNotNull { url ->
             val parsed = url.toHttpUrlOrNull() ?: return@mapNotNull null
             val base = parsed.toString().trimEnd('/')
             if (parsed.encodedPath.trimEnd('/').endsWith("/emby", ignoreCase = true)) base else "$base/emby"
         }
     }.distinct()
 }
-
-private const val HTTPS_PORT = 8920
-private const val HTTP_PORT = 8096
 
 /** 局域网发现的回复。缺少 ID 或地址的回复没用。 */
 internal fun parseDiscoveryReply(text: String): DiscoveredServer? {
