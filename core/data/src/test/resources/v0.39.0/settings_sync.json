@@ -1,0 +1,24 @@
+{
+    "accounts": {
+        "x": {
+            "progress": {
+                "tv": "x",
+                "writes": 7,
+                "synced": {
+                    "x": "x"
+                },
+                "unconfirmed": {
+                    "x": "x"
+                }
+            },
+            "shared": {
+                "x": "x"
+            }
+        }
+    },
+    "loaded": "x",
+    "own": {
+        "x": "x"
+    },
+    "switching": true
+}

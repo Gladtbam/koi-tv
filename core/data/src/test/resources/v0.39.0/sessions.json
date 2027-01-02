@@ -1,0 +1,101 @@
+{
+    "sessions": [
+        {
+            "server": {
+                "id": "x",
+                "name": "x",
+                "version": "x",
+                "type": "EMBY",
+                "baseUrl": "x",
+                "addresses": [
+                    "x"
+                ],
+                "macAddress": "x",
+                "parallelLoading": true,
+                "fastestAddress": true
+            },
+            "userId": "x",
+            "userName": "x",
+            "accessToken": "x",
+            "permissions": {
+                "remux": true,
+                "videoTranscoding": true,
+                "audioTranscoding": true,
+                "remoteSubtitles": true
+            },
+            "avatarPath": "x",
+            "syncPlay": "CREATE_AND_JOIN",
+            "administrator": true,
+            "nickname": "x"
+        }
+    ],
+    "activeKey": "x",
+    "pins": {
+        "x": {
+            "salt": "x",
+            "hash": "x"
+        }
+    },
+    "askOnStart": true,
+    "settingsPin": {
+        "salt": "x",
+        "hash": "x"
+    },
+    "requestHeaders": {
+        "x": {
+            "headers": [
+                {
+                    "name": "x",
+                    "value": "x"
+                }
+            ],
+            "addresses": [
+                "x"
+            ],
+            "proxy": {
+                "type": "SOCKS5",
+                "host": "x",
+                "port": 7,
+                "user": "x",
+                "password": "x"
+            }
+        }
+    },
+    "expiredNames": {
+        "x": "x"
+    },
+    "expiredServers": {
+        "x": {
+            "id": "x",
+            "name": "x",
+            "version": "x",
+            "type": "EMBY",
+            "baseUrl": "x",
+            "addresses": [
+                "x"
+            ],
+            "macAddress": "x",
+            "parallelLoading": true,
+            "fastestAddress": true
+        }
+    },
+    "addressSpeeds": {
+        "x": {
+            "atMillis": 7,
+            "bitsPerSecond": {
+                "x": 7
+            }
+        }
+    },
+    "lanDeclined": [
+        "x"
+    ],
+    "lanAsked": {
+        "x": {
+            "addresses": [
+                "x"
+            ],
+            "atMillis": 7
+        }
+    }
+}

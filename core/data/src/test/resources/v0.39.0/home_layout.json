@@ -1,0 +1,69 @@
+{
+    "accounts": {
+        "x": {
+            "rowOrder": [
+                "x"
+            ],
+            "hiddenRows": [
+                "x"
+            ],
+            "hiddenLibraries": [
+                "x"
+            ],
+            "customRows": [
+                {
+                    "parentId": "x",
+                    "name": "x",
+                    "kind": "FAVORITES",
+                    "landscape": true,
+                    "facet": {
+                        "kind": "TAG",
+                        "id": "x",
+                        "name": "x"
+                    },
+                    "view": {
+                        "sort": "RUNTIME",
+                        "filter": {
+                            "played": "PLAYED",
+                            "genreId": "x",
+                            "favoritesOnly": true,
+                            "year": 7,
+                            "tag": "x",
+                            "studioId": "x",
+                            "only4k": true,
+                            "status": "ENDED",
+                            "officialRating": "x",
+                            "hasSubtitles": true,
+                            "quarter": "AUTUMN",
+                            "lastYear": 7,
+                            "audioLanguages": "x"
+                        },
+                        "reversed": true
+                    },
+                    "listName": "x",
+                    "inFolders": true
+                }
+            ],
+            "mergeNextUp": true,
+            "screensaverExcluded": [
+                "x"
+            ],
+            "startLibrary": {
+                "id": "x",
+                "name": "x",
+                "kind": "FAVORITES",
+                "landscape": true
+            },
+            "sidebarOrder": [
+                "x"
+            ],
+            "hiddenSidebar": [
+                "x"
+            ],
+            "landscapeRows": [
+                "x"
+            ],
+            "nextUpMonths": 7
+        }
+    }
+}

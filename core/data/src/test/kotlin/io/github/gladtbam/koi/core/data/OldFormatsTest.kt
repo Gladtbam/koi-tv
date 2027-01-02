@@ -146,6 +146,7 @@ class OldFormatsTest {
         val VERSIONS: Map<String, Set<String>> = mapOf(
             "v0.22.0" to FILES.keys - setOf("dropped_series", "library_visits"),
             "v0.31.0" to FILES.keys,
+            "v0.39.0" to FILES.keys,
         )
 
         /** 当作普通文字存着的名字，从格式里看不出来。 */

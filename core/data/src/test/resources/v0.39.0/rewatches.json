@@ -1,0 +1,14 @@
+{
+    "accounts": {
+        "x": [
+            {
+                "seriesId": "x",
+                "episodeId": "x",
+                "seasonNumber": 7,
+                "episodeNumber": 7,
+                "finished": true,
+                "watchedAtMillis": 7
+            }
+        ]
+    }
+}
