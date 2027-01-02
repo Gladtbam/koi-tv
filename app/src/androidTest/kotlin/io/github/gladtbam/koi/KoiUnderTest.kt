@@ -98,11 +98,11 @@ internal class KoiUnderTest(
         viewer.waitUntil("首页", condition = signedIn)
     }
 
-    /** 服务器用这几个地址，要先 [open]。 */
+    /** 服务器用这几个地址，要先 [open]。和登录时存下的一样，都以 `/emby` 结尾。 */
     fun useAddresses(vararg addresses: String) = runBlocking {
         val app = context.applicationContext as KoiApplication
         val server = app.readySession.get().session.filterNotNull().first().server
-        app.serverAddresses.get().update(server) { addresses.toList() }
+        app.serverAddresses.get().update(server) { addresses.map { "$it/emby" } }
     }
 
     /** 改设置，要先 [open]；下次 [open] 时恢复默认。 */

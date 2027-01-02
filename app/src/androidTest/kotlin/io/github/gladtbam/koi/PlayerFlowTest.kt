@@ -156,7 +156,8 @@ class PlayerFlowTest {
             server.slowFiles = true
             koi.play(EPISODE_1)
             koi.waitForHint(koi.string(PlayerR.string.player_stall_server, "").substringBefore('('))
-            assertEquals(emptyList<String>(), server.secondRequests)
+            // 选地址时两个都问过，问第二个的那次可能清空以后才到
+            assertEquals(emptyList<String>(), server.secondRequests.filter { it != "GET /System/Info/Public" })
 
             server.slowFiles = false
             server.streamStarts.clear()

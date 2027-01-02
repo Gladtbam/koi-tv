@@ -23,7 +23,8 @@ class WholeFlowTest {
 
         koi.playFilm()
         koi.waitForPicture()
-        assertTrue("没有报告开始播放", "开始 ${FakeEmbyServer.FILM}" in koi.server.reports)
+        // 画面出来时，报告可能还在路上
+        viewer.waitUntil("开始播放的报告") { "开始 ${FakeEmbyServer.FILM}" in koi.server.reports }
 
         viewer.leavePlayer(koi.string(DetailR.string.detail_play))
         viewer.waitUntil("停止播放的报告") { "停止 ${FakeEmbyServer.FILM}" in koi.server.reports }

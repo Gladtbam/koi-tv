@@ -26,6 +26,7 @@ class CastFlowTest {
         phone.cast()
         waitForState("PLAYING")
         koi.waitForPicture()
+        viewer.waitUntil("停止播放的报告") { "停止 $EPISODE_1" in server.reports }
         assertEquals(listOf("开始 $EPISODE_1", "停止 $EPISODE_1"), server.reports)
 
         // 指令一收到，电视说的状态就先改了；播放器真的照做了没有，要过一会儿再看

@@ -138,7 +138,8 @@ internal class FakeEmbyServer(private val assets: (name: String) -> ByteArray) {
         val headers = generateSequence { input.line().takeIf { it.isNotEmpty() } }
             .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
         val body = input.readNBytesCompat(headers["content-length"]?.toInt() ?: 0).decodeToString()
-        val path = target.substringBefore('?').removePrefix("/emby")
+        // 只去掉整个一段：地址里没写 /emby 时，/embywebsocket 不能只剩后一半
+        val path = target.substringBefore('?').let { if (it.startsWith("/emby/")) it.removePrefix("/emby") else it }
         requests += "$method $path"
         if (connection.localPort == SECOND_PORT) secondRequests += "$method $path"
 
