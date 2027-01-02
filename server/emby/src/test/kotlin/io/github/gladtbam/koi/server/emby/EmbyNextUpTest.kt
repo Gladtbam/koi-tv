@@ -31,7 +31,9 @@ class EmbyNextUpTest {
                 val items = if (url.encodedPath.endsWith("/NextUp")) {
                     nextUp
                 } else {
-                    watched.take(url.queryParameter("Limit")!!.toInt()).withIndex().joinToString(",") { (index, one) ->
+                    val start = url.queryParameter("StartIndex")!!.toInt()
+                    val page = watched.drop(start).take(url.queryParameter("Limit")!!.toInt())
+                    page.withIndex().joinToString(",") { (index, one) ->
                         val date = one.second?.let { ""","UserData":{"LastPlayedDate":"$it"}""" }.orEmpty()
                         """{"Id":"e$index","Type":"Episode","SeriesId":"${one.first}"$date}"""
                     }
@@ -57,8 +59,15 @@ class EmbyNextUpTest {
     }
 
     @Test
+    fun `看得多时往前多读几页`() {
+        val recent = "2026-12-20T00:00:00.0000000Z"
+        watched = List(500) { "a" to recent } + ("b" to recent) + ("c" to "2026-11-01T00:00:00.0000000Z")
+        assertEquals(listOf("a-next", "b-next"), listed(since))
+    }
+
+    @Test
     fun `看得太多、没读到那么早时，没找到的剧也列着`() {
-        watched = List(500) { "a" to "2026-12-20T00:00:00.0000000Z" }
+        watched = List(3_000) { "a" to "2026-12-20T00:00:00.0000000Z" }
         assertEquals(listOf("a-next", "b-next", "c-next"), listed(since))
     }
 }

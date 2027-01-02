@@ -299,6 +299,6 @@
     <string name="ui_wifi_strong">Strong</string>
     <string name="ui_wifi_fair">Fair</string>
     <string name="ui_wifi_weak">Weak</string>
-    <string name="ui_wifi_get_closer">The Wi-Fi signal is weak. Move the TV or the router closer together, or use a network cable.</string>
+    <string name="ui_wifi_get_closer">The Wi-Fi signal is weak. Move the TV and the router closer together, or use a network cable.</string>
     <string name="ui_wifi_use_5_ghz">The TV is on 2.4 GHz Wi-Fi, which is slow. If your router has 5 GHz, connect to that instead.</string>
 </resources>

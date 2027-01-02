@@ -24,10 +24,10 @@ import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 
-/** 跳转栏离屏幕右边的距离：在网格右边的边距里，年份宽一些，更靠右。边距调大了就放在边距以内。 */
+/** 跳转栏离屏幕右边的距离：在网格右边的边距里，年份宽一些，更靠右。边距调过就放在边距以内。 */
 @Composable
 private fun jumpBarEnd(years: Boolean): Dp = when {
-    LocalScreenMargins.current.isLarger -> KoiDimens.SafeAreaHorizontal
+    LocalScreenMargins.current.isAdjusted -> KoiDimens.SafeAreaHorizontal
     years -> 8.dp
     else -> 16.dp
 }

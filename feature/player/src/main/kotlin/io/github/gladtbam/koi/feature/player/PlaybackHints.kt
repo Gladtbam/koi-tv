@@ -173,7 +173,7 @@ private fun Modifier.belowCenter(distance: Dp) = layout { measurable, constraint
 private fun BufferingDetail(progress: BufferingState, stall: Stall?, canLowerQuality: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     val wifi = remember(stall) { if (stall?.maybeNetwork == true) wifiLink(context) else null }
-    val reason = stall?.let { stallText(it, canLowerQuality, wifi?.advice) }
+    val reason = stall?.let { stallText(it, canLowerQuality, wifi?.advice(it.network ?: it.actual)) }
     // 速度每半秒变一次，不让读屏软件一直念；原因念一次
     HintCard(if (reason == null) modifier else modifier.widthIn(max = 640.dp).spokenNow(reason)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -219,20 +219,27 @@ private fun stallText(stall: Stall, canLowerQuality: Boolean, wifi: WifiAdvice?)
 
 /**
  * 几句提示排在一起。平时放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示放到画面中间
- * （控制栏上的上一集、下一集按钮也会出提示，比如“已经是第一集了”）。
+ * （控制栏上的上一集、下一集按钮也会出提示，比如“已经是第一集了”）。[belowTitle]：左上角写着刚换到的是哪一集，提示放到它下面。
  */
 @Composable
-internal fun BoxScope.Hints(overlays: PlayerOverlays, content: @Composable ColumnScope.() -> Unit) {
+internal fun BoxScope.Hints(
+    overlays: PlayerOverlays,
+    belowTitle: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         modifier = when {
             // 面板占着右边，提示放在左边剩下的地方
             overlays.panel != null ->
                 Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(
+                    start = KoiDimens.SafeAreaHorizontal,
                     top = KoiDimens.SafeAreaVertical,
                     end = SidePanelWidth + KoiDimens.PanelInset,
                 )
             overlays.controls -> Modifier.align(Alignment.Center)
-            else -> Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical)
+            else ->
+                Modifier.align(Alignment.TopCenter)
+                    .padding(top = KoiDimens.SafeAreaVertical + if (belowTitle) NewItemTitleRoom else 0.dp)
         },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),

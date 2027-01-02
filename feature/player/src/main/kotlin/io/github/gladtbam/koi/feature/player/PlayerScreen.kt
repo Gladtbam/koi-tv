@@ -41,6 +41,7 @@ import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.designsystem.onPointerActivity
 import io.github.gladtbam.koi.core.designsystem.pointerTap
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.LoadingDisplay
 import io.github.gladtbam.koi.core.model.PictureBrightness
@@ -148,7 +149,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, onExit: () -> Unit) {
             remoteMessage?.let { message ->
                 RemoteMessageCard(
                     message,
-                    Modifier.align(Alignment.TopCenter).padding(top = 48.dp),
+                    Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical + 20.dp),
                 )
             }
             PictureDim(lastReady.state?.pictureBrightnessPercent ?: PictureBrightness.DEFAULT_PERCENT)
@@ -325,7 +326,7 @@ private fun PlaybackContent(
                     keyFeedback != null || state.playingFast
                 )
         ) {
-            Hints(overlays) {
+            Hints(overlays, belowTitle = state.showsNewTitle) {
                 if (overlays.frameStep) {
                     val shown by playback.frames.shownMillis.collectAsStateWithLifecycle(initialValue = null)
                     FrameStepHint(shown)

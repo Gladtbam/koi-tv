@@ -97,7 +97,10 @@ class RewatchesTest {
     private suspend fun next(series: String = "a") =
         (rewatches.next(testSession, series) as ServerResult.Success).value?.id
 
-    private suspend fun nextUp() = (rewatches.nextUp(testSession, 12) as ServerResult.Success).value.map { it.id }
+    private suspend fun nextUp(since: Long? = null) =
+        (rewatches.nextUp(testSession, 12, since?.let(Instant::ofEpochMilli)) as ServerResult.Success).value.map {
+            it.id
+        }
 
     @Test
     fun `从第一集正片开始，看完一集接着是下一集，跨到下一季`() = runTest {
@@ -196,6 +199,21 @@ class RewatchesTest {
         rewatches.played(testSession, second, finished = true)
         assertEquals("a-1-2", stored().single().episodeId)
         assertEquals("a-2-1", next())
+    }
+
+    @Test
+    fun `很久没在这里重看的不列，在手机上接着看了的列服务器给的`() = runTest {
+        rewatches.start("a")
+        val started = now
+        now += TimeUnit.DAYS.toMillis(100)
+        val since = now - TimeUnit.DAYS.toMillis(90)
+        assertEquals(emptyList<String>(), nextUp(since))
+        // 服务器说最近看过
+        library.nextUp = listOf(episode(2, 1))
+        assertEquals(listOf("a-2-1"), nextUp(since))
+        // 不限时间时只列重看的那一集
+        assertEquals(listOf("a-1-1"), nextUp())
+        assertEquals(listOf("a-1-1"), nextUp(since = started))
     }
 
     @Test

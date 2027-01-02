@@ -62,9 +62,9 @@ private fun screenMargins(percent: Int): ScreenMargins {
     val part = percent.coerceIn(ScreenMargin.RANGE) / 100f
     return with(LocalDensity.current) {
         ScreenMargins(
-            (size.width * part).toDp(),
+            (size.width * part).toDp().coerceAtLeast(ScreenMargins.MinHorizontal),
             (size.height * part).toDp(),
-            isLarger = percent > ScreenMargin.DEFAULT,
+            isAdjusted = percent != ScreenMargin.DEFAULT,
         )
     }
 }

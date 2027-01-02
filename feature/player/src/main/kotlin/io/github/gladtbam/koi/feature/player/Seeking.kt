@@ -41,9 +41,11 @@ internal class Seeking(
     private val position: Long? get() = heading ?: player()?.currentPosition
 
     /** 用户自己跳到 [positionMillis]。 */
-    fun seekTo(positionMillis: Long) {
+    fun seekTo(positionMillis: Long) = seek(positionMillis.coerceAtLeast(0), target = positionMillis.coerceAtLeast(0))
+
+    /** 用户要去 [asked]，实际跳到附近的 [target]。算不算跳得远看用户要去哪。 */
+    private fun seek(asked: Long, target: Long) {
         val from = position
-        val target = positionMillis.coerceAtLeast(0)
         jump(target)
         if (from == null) return
         val offered = stage.ready?.jumpedFrom?.takeIf { it.offered }
@@ -51,13 +53,15 @@ internal class Seeking(
             // 自己找回去了，不用再提示；键仍然能回到刚才的地方
             offered != null && abs(target - offered.positionMillis) <= NEAR_MS -> remember(from, offer = false)
             // 上一次的提示还在：连着跳了几次，要回的是最开始的地方
-            abs(target - from) > FAR_MS -> remember(offered?.positionMillis ?: from, offer = true)
+            abs(asked - from) > FAR_MS -> remember(offered?.positionMillis ?: from, offer = true)
         }
     }
 
     /** 快进快退、拖动进度条到 [positionMillis]，停在附近就行。跟着组时照原样：大家要跳到同一个地方。 */
-    fun seekNear(positionMillis: Long) =
-        seekTo(if (group.following) positionMillis else nearby(positionMillis.coerceAtLeast(0)))
+    fun seekNear(positionMillis: Long) {
+        val asked = positionMillis.coerceAtLeast(0)
+        seek(asked, target = if (group.following) asked else nearby(asked))
+    }
 
     /** 播放页替用户跳到 [positionMillis]，比如跳过片头：有自己的撤销，不记位置。 */
     fun jump(positionMillis: Long) {

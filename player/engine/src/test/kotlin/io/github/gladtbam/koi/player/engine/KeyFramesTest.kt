@@ -61,6 +61,14 @@ class KeyFramesTest {
     }
 
     @Test
+    fun `不停在最后一秒里，免得一跳就播完`() {
+        // 片长一小时
+        val last = keyFrames(0, 3_590_000_000, 3_599_500_000)
+        assertEquals(3_599_000, last.near(3_599_000, fromMillis = 3_590_000))
+        assertEquals(3_590_000, last.near(3_592_000, fromMillis = 3_580_000))
+    }
+
+    @Test
     fun `不在整毫秒上的关键帧取到它后面，不会落到前一个`() {
         assertEquals(10_011, keyFrames(0, 10_010_011, 20_020_022).near(9_500, fromMillis = 0))
     }

@@ -37,7 +37,9 @@ class CastKeysTest {
         override fun togglePlay() {
             log += "toggle"
         }
-        override fun seekNear(positionMillis: Long) = seekTo(positionMillis)
+        override fun seekNear(positionMillis: Long) {
+            log += "near $positionMillis"
+        }
 
         override fun seekTo(positionMillis: Long) {
             log += "seek $positionMillis"

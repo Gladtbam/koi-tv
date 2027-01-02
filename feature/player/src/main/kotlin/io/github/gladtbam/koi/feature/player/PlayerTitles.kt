@@ -42,6 +42,9 @@ internal fun PlayerTitles(state: PlayerUiState.Ready, logo: TitleLogo?) {
     state.serverStream?.let { TitleNote(serverStreamText(it)) }
 }
 
+/** [NewItemTitle] 占的高度，写成两行也够。 */
+internal val NewItemTitleRoom = 72.dp
+
 /** 自己换到了下一集时，在控制栏片名的位置写几秒是第几集、叫什么。读屏念画面本身的片名，这里不念。 */
 @Composable
 internal fun BoxScope.NewItemTitle(item: MediaItem) {

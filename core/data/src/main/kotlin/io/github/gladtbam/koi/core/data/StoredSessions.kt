@@ -33,6 +33,8 @@ internal data class StoredSessions(
     val addressSpeeds: Map<String, MeasuredAddresses> = emptyMap(),
     /** 不再问要不要添加局域网地址的服务器的 ID，见 [LanAddresses]。 */
     val lanDeclined: Set<String> = emptySet(),
+    /** 服务器 ID 对应上次问要不要添加局域网地址的时候，见 [LanAddresses]。 */
+    val lanAsked: Map<String, LanQuestionAsked> = emptyMap(),
 )
 
 /** [addresses] 是 v0.31 之前存的：令牌失效后还没重新登录时，靠它认出是哪台服务器。现在看 [StoredSessions.expiredServers]。 */

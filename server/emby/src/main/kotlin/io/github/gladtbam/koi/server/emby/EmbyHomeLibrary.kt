@@ -51,27 +51,33 @@ internal class EmbyHomeLibrary(http: EmbyHttp) :
         }
 
     /**
-     * [since] 以后看过的剧的 ID。Emby 不能按时间筛“接下来”，从最近看过的单集里找。
-     * 看得太多、读到的还没有到 [since] 那么早时返回 null：没找到的剧不一定是很久没看。
+     * [since] 以后看过的剧的 ID。Emby 不能按时间筛“接下来”，从最近看过的单集里找，一页页往前读到那个时候。
+     * 看得太多、读了 [WATCHED_PAGES] 页还没有到时返回 null：没找到的剧不一定是很久没看。
      */
     private suspend fun watchedSince(session: Session, since: Instant): Set<String>? {
-        val result = items(
-            session,
-            "/Users/${urlEncode(session.userId)}/Items",
-            mapOf(
-                "Recursive" to true,
-                "IncludeItemTypes" to "Episode",
-                "SortBy" to "DatePlayed",
-                "SortOrder" to "Descending",
-                "Limit" to WATCHED_ASKED,
-                "EnableUserData" to true,
-                "EnableImages" to false,
-                "Fields" to "UserDataLastPlayedDate",
-                "EnableTotalRecordCount" to false,
-            ),
-        )
-        val recent = result.items.takeWhile { instant(it.userData?.lastPlayedDate)?.isBefore(since) == false }
-        return recent.mapNotNullTo(mutableSetOf()) { it.seriesId }.takeUnless { recent.size >= WATCHED_ASKED }
+        val series = mutableSetOf<String>()
+        repeat(WATCHED_PAGES) { page ->
+            val result = items(
+                session,
+                "/Users/${urlEncode(session.userId)}/Items",
+                mapOf(
+                    "Recursive" to true,
+                    "IncludeItemTypes" to "Episode",
+                    "SortBy" to "DatePlayed",
+                    "SortOrder" to "Descending",
+                    "StartIndex" to page * WATCHED_PAGE_SIZE,
+                    "Limit" to WATCHED_PAGE_SIZE,
+                    "EnableUserData" to true,
+                    "EnableImages" to false,
+                    "Fields" to "UserDataLastPlayedDate",
+                    "EnableTotalRecordCount" to false,
+                ),
+            )
+            val recent = result.items.takeWhile { instant(it.userData?.lastPlayedDate)?.isBefore(since) == false }
+            recent.mapNotNullTo(series) { it.seriesId }
+            if (recent.size < WATCHED_PAGE_SIZE) return series
+        }
+        return null
     }
 
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
@@ -196,5 +202,6 @@ internal const val FAVORITE_TYPES = "Movie,Series,Episode,Video,MusicVideo,BoxSe
 /** 要去掉很久没看的剧时，“接下来”至少多取到这么多。 */
 private const val NEXT_UP_ASKED = 60
 
-/** 找最近看过哪些剧时看多少集。 */
-private const val WATCHED_ASKED = 200
+/** 找最近看过哪些剧时每次读多少集，最多读几次：大多数人一次就够。 */
+private const val WATCHED_PAGE_SIZE = 200
+private const val WATCHED_PAGES = 10

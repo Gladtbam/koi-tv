@@ -677,9 +677,18 @@ class LibraryViewModelTest {
         assertNull(overview("gone"))
         assertEquals(listOf("box", "blank", "gone"), service.detailRequests)
 
+        // 服务器刚才连不上，恢复后再读一遍；读到过的不再读
+        val later = viewModel(BrowseKind.FOLDER, parentId = "later")
+        service.details["later"] = about("后来读到的。")
+        later.retry()
+        assertEquals("后来读到的。", later.overview.value)
+        later.retry()
+        assertEquals(listOf("later", "later"), service.detailRequests.drop(3))
+        service.detailRequests.clear()
+
         viewModel(BrowseKind.MOVIES)
         viewModel(BrowseKind.ALL_TITLES, TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"), parentId = "")
-        assertEquals(3, service.detailRequests.size)
+        assertEquals(0, service.detailRequests.size)
     }
 
     @Test

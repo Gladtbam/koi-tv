@@ -180,6 +180,7 @@ class LibraryViewModel @AssistedInject constructor(
         _uiState.update { it.copy(content = LibraryContent.Loading, jumpIndex = null, jumpFocus = null) }
         // 大的媒体库名称有几千个，先让第一屏出来
         names.load(sessionRepository, after = pages.open())
+        about.load()
     }
 
     /** 打开筛选面板时调用，见 [LibraryFilterOptions.load]。 */

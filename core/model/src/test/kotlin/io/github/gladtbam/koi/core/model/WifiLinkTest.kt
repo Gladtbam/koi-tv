@@ -28,12 +28,23 @@ class WifiLinkTest {
 
     @Test
     fun `信号弱先说挪近，信号好时才说换频段`() {
-        assertEquals(WifiAdvice.GET_CLOSER, link(dbm = -71, mhz = 2_412).advice)
-        assertEquals(WifiAdvice.GET_CLOSER, link(dbm = -80).advice)
-        assertEquals(WifiAdvice.USE_5_GHZ, link(dbm = -55, mhz = 2_412).advice)
-        assertNull(link(dbm = -70).advice)
-        assertNull(link(dbm = -127, mhz = 0).advice)
+        assertEquals(WifiAdvice.GET_CLOSER, link(dbm = -71, mhz = 2_412).advice(20_000_000))
+        assertEquals(WifiAdvice.GET_CLOSER, link(dbm = -80).advice(null))
+        assertEquals(WifiAdvice.USE_5_GHZ, link(dbm = -55, mhz = 2_412, receive = 72).advice(20_000_000))
+        assertNull(link(dbm = -70).advice(20_000_000))
+        assertNull(link(dbm = -127, mhz = 0).advice(20_000_000))
         assertEquals(WifiSignal.FAIR, link(dbm = -61).signal)
         assertEquals(WifiSignal.STRONG, link(dbm = -60).signal)
+    }
+
+    @Test
+    fun `慢在别处时不说换频段`() {
+        val good = link(dbm = -50, mhz = 2_437, receive = 144)
+        // 外网的线路只有这么快，没连上
+        assertNull(good.advice(4_000_000))
+        assertNull(good.advice(null))
+        assertEquals(WifiAdvice.USE_5_GHZ, good.advice(36_000_000))
+        // 不知道速率时照说
+        assertEquals(WifiAdvice.USE_5_GHZ, link(dbm = -50, mhz = 2_437, receive = -1, link = -1).advice(4_000_000))
     }
 }

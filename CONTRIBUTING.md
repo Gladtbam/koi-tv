@@ -34,7 +34,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew :app:connectedE2eAndroidTest
 ```
 
-`RandomKeysTest` 用遥控器的键随机乱按，找固定步骤碰不到的崩溃、卡住和焦点丢失，平时跳过，给了分钟数才跑。每一轮用自己的种子，报告里写着，出了问题可以只重放那一轮：
+`RandomKeysTest` 用遥控器的键随机乱按，找固定步骤碰不到的崩溃、卡住和焦点丢失，平时跳过，给了分钟数才跑。每一轮用自己的种子，报告里写着，出了问题先只重放那一轮；首页布局、收藏这些会带到下一轮，重放不出来时从那次的第一个种子开始：
 
 ```bash
 ./gradlew :app:connectedE2eAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.gladtbam.koi.RandomKeysTest -Pandroid.testInstrumentationRunnerArguments.randomMinutes=30

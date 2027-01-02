@@ -49,7 +49,9 @@ class PlayerKeysTest {
         override fun togglePlay() {
             log += "toggle"
         }
-        override fun seekNear(positionMillis: Long) = seekTo(positionMillis)
+        override fun seekNear(positionMillis: Long) {
+            log += "near $positionMillis"
+        }
 
         override fun seekTo(positionMillis: Long) {
             log += "seek $positionMillis"
@@ -362,7 +364,7 @@ class PlayerKeysTest {
         // 拖到最右边也留一点，不然一松手就算看完了
         scrubber.moveTo(SeekSteps.positionAt(x = 1_200f, width = 1_000, durationMillis = 1_800_000))
         scrubber.commit()
-        assertEquals(listOf("seek 1799000"), actions.log)
+        assertEquals(listOf("near 1799000"), actions.log)
         assertEquals(0L, SeekSteps.positionAt(x = -5f, width = 1_000, durationMillis = 1_800_000))
         assertEquals(0L, SeekSteps.positionAt(x = 5f, width = 0, durationMillis = 1_800_000))
     }
@@ -491,7 +493,7 @@ class PlayerKeysTest {
         assertEquals(620_000L, scrubber.target)
         assertTrue(actions.log.isEmpty())
         scrubber.commit()
-        assertEquals(listOf("seek 620000"), actions.log)
+        assertEquals(listOf("near 620000"), actions.log)
         assertNull(scrubber.target)
     }
 
@@ -501,7 +503,7 @@ class PlayerKeysTest {
         scrubber.step(forward = false, repeatCount = 0, stepMillis = 10_000)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         assertNull(scrubber.target)
-        assertEquals(listOf("seek 630000"), actions.log)
+        assertEquals(listOf("near 630000"), actions.log)
     }
 
     @Test
@@ -511,7 +513,7 @@ class PlayerKeysTest {
         overlays.controls = false
         state = state.copy(chapters = listOf(Chapter(0, "一"), Chapter(900_000, "二")))
         press(KeyEvent.KEYCODE_DPAD_UP)
-        assertEquals(listOf("seek 780000", "seek 900000"), actions.log)
+        assertEquals(listOf("near 780000", "seek 900000"), actions.log)
     }
 
     @Test

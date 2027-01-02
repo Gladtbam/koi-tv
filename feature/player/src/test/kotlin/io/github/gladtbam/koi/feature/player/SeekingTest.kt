@@ -40,8 +40,8 @@ class SeekingTest {
     private var seeks = 0
 
     /** 整十秒上有关键帧。 */
-    private fun TestScope.seeking() =
-        Seeking(stage, backgroundScope, { player }, group, nearby = { it / 10_000 * 10_000 }) { seeks++ }
+    private fun TestScope.seeking(nearby: (Long) -> Long = { it / 10_000 * 10_000 }) =
+        Seeking(stage, backgroundScope, { player }, group, nearby) { seeks++ }
 
     private val origin get() = stage.ready?.jumpedFrom
 
@@ -72,6 +72,14 @@ class SeekingTest {
         group.following = true
         seeking.seekNear(615_000)
         assertEquals(listOf(615_000L), group.sought)
+    }
+
+    @Test
+    fun `一次快进 60 秒，停在更远一点的关键帧上也不算跳远`() = runTest {
+        val seeking = seeking(nearby = { it + 9_000 })
+        seeking.seekNear(660_000)
+        assertEquals(669_000, position)
+        assertNull(origin)
     }
 
     @Test

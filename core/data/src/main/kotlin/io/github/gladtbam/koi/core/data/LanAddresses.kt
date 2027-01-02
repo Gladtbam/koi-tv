@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.hasLocalHost
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filter
@@ -17,6 +18,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 
 /**
  * 只填了外网地址的服务器，可能和电视在同一个局域网里，看片却绕一圈外网。在局域网里找到它时问用户要不要添加那个地址。
@@ -43,6 +46,7 @@ internal class DefaultLanAddresses(
     private val settingsLocked: Flow<Boolean>,
     private val isLocal: suspend (String) -> Boolean,
     private val elapsedMillis: () -> Long,
+    private val nowMillis: () -> Long,
 ) : LanAddresses {
 
     @Inject
@@ -60,6 +64,7 @@ internal class DefaultLanAddresses(
         settingsLock.enabled,
         isLocal = { isLocalAddress(it) },
         SystemClock::elapsedRealtime,
+        System::currentTimeMillis,
     )
 
     private val probe = AddressProbe(authenticator)
@@ -74,6 +79,7 @@ internal class DefaultLanAddresses(
         if (localNetwork.state.value != LocalNetworkState.ALLOWED) return null
         if (store.isLanDeclined(server.id) || settingsLocked.first()) return null
         if (addresses.any { isLocal(it) }) return null
+        if (askedLately(server)) return null
         searchAgainAt[addresses] = elapsedMillis() + SEARCH_AGAIN_MS
         val found = authenticator.discoverLocalServers()
             .catch { }
@@ -83,14 +89,21 @@ internal class DefaultLanAddresses(
             // 装在容器里的报的常常是容器内部的地址，连不上
             .mapNotNull { reachable(server, it.address) }
             .firstOrNull()
-        // 问过就先放着，不在一次观看里反复问
-        if (found != null) searchAgainAt[addresses] = elapsedMillis() + ASK_AGAIN_MS
+        // 要存下来：内存小的盒子上 Koi 在后台很快就被关掉，不然每次打开都问
+        if (found != null) store.rememberLanAsked(server.id, LanQuestionAsked(addresses, nowMillis()))
         return found
+    }
+
+    /** 一天之内问过。改过地址的重新问；盒子的时钟不准，问的时候比现在还晚就当作很久以前。 */
+    private suspend fun askedLately(server: ServerInfo): Boolean {
+        val asked = store.lanAsked(server.id) ?: return false
+        return asked.addresses == server.allAddresses && nowMillis() - asked.atMillis in 0 until ASK_AGAIN_MS
     }
 
     override suspend fun accept(server: ServerInfo, address: String): Boolean {
         val found = reachable(server, address) ?: return false
-        addresses.update(server) { listOf(found) + (it - found) }
+        // 用户在这之前反悔就什么也不改，开始改了就改完
+        withContext(NonCancellable) { addresses.update(server) { listOf(found) + (it - found) } }
         return true
     }
 
@@ -109,3 +122,7 @@ internal class DefaultLanAddresses(
         const val MAX_CANDIDATES = 8
     }
 }
+
+/** 什么时候问过要不要添加局域网地址，当时服务器填着哪些地址。 */
+@Serializable
+internal data class LanQuestionAsked(val addresses: List<String>, val atMillis: Long)

@@ -32,6 +32,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.designsystem.theme.LocalScreenMargins
 import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
@@ -54,12 +55,14 @@ import io.github.gladtbam.koi.core.ui.subtitleTrackText
 @Composable
 internal fun KeyHelpOverlay(rows: List<RemoteKeyHelp>, seekSeconds: SeekSeconds) {
     val hint = stringResource(R.string.player_key_help_hint)
+    // 卡片很高，没调过边距时多给它一点地方
+    val vertical = if (LocalScreenMargins.current.isAdjusted) KoiDimens.SafeAreaVertical else 8.dp
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(KoiTheme.colors.pauseScrim)
             .spokenNow(remoteKeyHelpSpeech(rows, seekSeconds, hint))
-            .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 8.dp),
+            .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = vertical),
         contentAlignment = Alignment.Center,
     ) {
         RemoteKeyHelpCard(rows, seekSeconds, hint)

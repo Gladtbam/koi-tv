@@ -681,7 +681,7 @@
     <string name="arrange_bottom">Move to bottom</string>
     <string name="home_layout_action_remove">Remove from home</string>
     <string name="home_layout_reset">Reset to default</string>
-    <string name="home_layout_reset_detail">Show every row and sidebar item in the default order, and open Koi on the home page</string>
+    <string name="home_layout_reset_detail">Show everything on the home page and in the sidebar, in the default order and style, and open Koi on the home page</string>
     <string name="home_layout_loading">Loading libraries…</string>
     <string name="home_layout_failed">Couldn\'t load the libraries from the server</string>
     <string name="home_layout_retry">Press OK to try again</string>
@@ -740,6 +740,7 @@
     <string name="lan_address_body">\"%1$s\" is on the same local network as this TV. If you add the address below, Koi uses it first, which is usually faster. Away from home it still uses the other address.</string>
     <string name="lan_address_value">Local address: %1$s</string>
     <string name="lan_address_warning">If you aren\'t sure this is your server, don\'t add it. Once added, this server\'s request headers and the sign-in details of its accounts will be sent to this address.</string>
+    <string name="lan_address_warning_unencrypted">If you aren\'t sure this is your server, don\'t add it. Once added, the sign-in details of this server\'s accounts will be sent to this address. It isn\'t encrypted, so other devices on the network may be able to see what is sent.</string>
     <string name="lan_address_later">Not now</string>
     <string name="lan_address_add">Add</string>
     <string name="lan_address_never">Don\'t ask again</string>

@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
@@ -25,17 +26,22 @@ internal class KeyFrames {
      * 连按几下也一直往前走；跳得再远，也不超过 [MAX_OFF_MS]。附近没有，或者文件没有索引时就是 [targetMillis]。
      */
     fun near(targetMillis: Long, fromMillis: Long): Long {
-        val points = index?.takeIf { it.isSeekable }?.getSeekPoints(targetMillis * 1_000) ?: return targetMillis
+        val seekMap = index?.takeIf { it.isSeekable } ?: return targetMillis
+        val points = seekMap.getSeekPoints(targetMillis * 1_000)
+        // 太靠近结尾的不要，一跳过去就播完了
+        val duration = seekMap.durationUs
+        val last = if (duration == C.TIME_UNSET) Long.MAX_VALUE else duration / 1_000 - END_MARGIN_MS
         val furthest = minOf(abs(targetMillis - fromMillis) / 2, MAX_OFF_MS)
         return sequenceOf(points.first, points.second)
             // 播放器的位置只到毫秒，要取整到关键帧之后：差一点没到的话，又要从前一个关键帧开始解码
             .map { (it.timeUs + 999) / 1_000 }
-            .filter { abs(it - targetMillis) <= furthest }
+            .filter { abs(it - targetMillis) <= furthest && it <= maxOf(last, targetMillis) }
             .minByOrNull { abs(it - targetMillis) } ?: targetMillis
     }
 
     private companion object {
         const val MAX_OFF_MS = 10_000L
+        const val END_MARGIN_MS = 1_000L
     }
 }
 

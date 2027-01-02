@@ -114,4 +114,9 @@ internal interface ServerAddressStore {
     suspend fun isLanDeclined(serverId: String): Boolean
 
     suspend fun declineLan(serverId: String)
+
+    /** 上次问要不要添加局域网地址的时候，没问过时为 null。 */
+    suspend fun lanAsked(serverId: String): LanQuestionAsked?
+
+    suspend fun rememberLanAsked(serverId: String, asked: LanQuestionAsked)
 }

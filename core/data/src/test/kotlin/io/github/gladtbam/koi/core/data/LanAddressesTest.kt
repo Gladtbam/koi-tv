@@ -52,18 +52,28 @@ class LanAddressesTest {
         }
     }
     private val declined = mutableSetOf<String>()
+    private val asked = mutableMapOf<String, LanQuestionAsked>()
     private val store = object : ServerAddressStore by unused() {
         override suspend fun isLanDeclined(serverId: String) = serverId in declined
 
         override suspend fun declineLan(serverId: String) {
             declined += serverId
         }
+
+        override suspend fun lanAsked(serverId: String) = asked[serverId]
+
+        override suspend fun rememberLanAsked(serverId: String, asked: LanQuestionAsked) {
+            this@LanAddressesTest.asked[serverId] = asked
+        }
     }
     private val localNetwork = FakeLocalNetworkAccess()
     private val locked = MutableStateFlow(false)
     private var now = 0L
 
-    private val lan = DefaultLanAddresses(
+    /** 打开这台电视时的日期。 */
+    private var clock = 1_800_000_000_000L
+
+    private fun lan() = DefaultLanAddresses(
         addresses,
         store,
         authenticator,
@@ -71,7 +81,9 @@ class LanAddressesTest {
         locked,
         isLocal = { "192.168." in it },
         elapsedMillis = { now },
+        nowMillis = { clock + now },
     )
+    private val lan = lan()
 
     private suspend fun findLater(hours: Int = 1): String? {
         now += hours * 60 * 60_000L
@@ -131,6 +143,18 @@ class LanAddressesTest {
         assertNull(findLater())
         assertEquals(inside, findLater(hours = 24))
         assertEquals(inside, lan.find(server.copy(baseUrl = "https://tv.example.com")))
+    }
+
+    @Test
+    fun `问过的关掉 Koi 再打开也记得，时钟往回拨了就当作没问过`() = runTest {
+        assertEquals(inside, lan.find(server))
+        assertNull(lan().find(server))
+        now += 23 * 60 * 60_000L
+        assertNull(lan().find(server))
+        now += 60 * 60_000L
+        assertEquals(inside, lan().find(server))
+        clock = 0
+        assertEquals(inside, lan().find(server))
     }
 
     @Test

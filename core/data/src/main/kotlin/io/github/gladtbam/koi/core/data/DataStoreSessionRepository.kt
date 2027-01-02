@@ -108,6 +108,7 @@ internal class DataStoreSessionRepository(private val file: SessionFile) : Sessi
             expiredServers = stored.expiredServers.forServers(remaining),
             addressSpeeds = stored.addressSpeeds.forServers(remaining),
             lanDeclined = stored.lanDeclined.intersect(remaining.map { it.server.id }.toSet()),
+            lanAsked = stored.lanAsked.forServers(remaining),
         )
     }
 }

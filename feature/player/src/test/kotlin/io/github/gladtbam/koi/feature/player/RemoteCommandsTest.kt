@@ -32,7 +32,7 @@ class RemoteCommandsTest {
         override fun play() = log("播放")
         override fun pause() = log("暂停")
         override fun togglePlay() = log("播放或暂停")
-        override fun seekNear(positionMillis: Long) = seekTo(positionMillis)
+        override fun seekNear(positionMillis: Long) = log("跳到 $positionMillis 附近")
 
         override fun seekTo(positionMillis: Long) = log("跳到 $positionMillis")
         override fun selectAudio(index: Int) = log("音轨 $index")
@@ -74,7 +74,7 @@ class RemoteCommandsTest {
     @Test
     fun `暂停、跳转、快进快退、换集`() = runTest {
         assertEquals(
-            listOf("暂停", "播放", "播放或暂停", "跳到 5000", "跳到 97000", "跳到 90000", "跳到 130000", "下一集", "上一集"),
+            listOf("暂停", "播放", "播放或暂停", "跳到 5000", "跳到 97000 附近", "跳到 90000 附近", "跳到 130000 附近", "下一集", "上一集"),
             after(
                 playstate(PlaystateAction.PAUSE),
                 playstate(PlaystateAction.UNPAUSE),

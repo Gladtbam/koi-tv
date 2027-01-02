@@ -119,17 +119,16 @@ class Rewatches internal constructor(
     suspend fun nextUp(session: Session, limit: Int, since: Instant? = null): ServerResult<List<MediaItem>> =
         coroutineScope {
             val fromServer = async { library.nextUp(session, limit, since) }
+            // 很久没在 Koi 里重看的当作没在重看：在手机上接着看了的话，服务器会列出来
             val all = store.rewatches(session.key).first().asReversed()
+                .filter { since == null || it.watchedAtMillis >= since.toEpochMilli() }
             if (all.isEmpty()) return@coroutineScope fromServer.await()
             val episodes = nextEpisodes(session, all)
             when (val result = fromServer.await()) {
                 is ServerResult.Failure -> result
                 is ServerResult.Success -> {
                     val shown = all.mapNotNull { rewatch -> episodes[rewatch.seriesId]?.let { rewatch to it } }
-                        .filter { (rewatch, episode) ->
-                            episode.resumePositionMillis == null &&
-                                (since == null || rewatch.watchedAtMillis >= since.toEpochMilli())
-                        }
+                        .filter { (_, episode) -> episode.resumePositionMillis == null }
                     val oldest = nowMillis() - RECENT_MS
                     val (recent, old) = shown.partition { (rewatch, _) -> rewatch.watchedAtMillis >= oldest }
                     val others = result.value.filter { it.seriesId !in episodes.keys }

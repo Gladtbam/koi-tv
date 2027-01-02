@@ -669,7 +669,7 @@
     <string name="arrange_bottom">移到最下面</string>
     <string name="home_layout_action_remove">从首页移除</string>
     <string name="home_layout_reset">恢复默认</string>
-    <string name="home_layout_reset_detail">显示首页和侧栏的全部内容，按默认顺序排列；打开 Koi 时进入首页</string>
+    <string name="home_layout_reset_detail">显示首页和侧栏的全部内容，恢复默认的顺序和样式；打开 Koi 时进入首页</string>
     <string name="home_layout_loading">正在读取媒体库…</string>
     <string name="home_layout_failed">无法从服务器读取媒体库</string>
     <string name="home_layout_retry">按确认键重试</string>
@@ -727,6 +727,7 @@
     <string name="lan_address_body">“%1$s”和这台电视在同一个局域网里。添加下面的地址后优先使用它，一般更快；不在家时仍使用原来的地址。</string>
     <string name="lan_address_value">局域网地址：%1$s</string>
     <string name="lan_address_warning">如果不确定这是你的服务器，请不要添加。添加后，这台服务器的请求头和各账号的登录信息会发送到这个地址。</string>
+    <string name="lan_address_warning_unencrypted">如果不确定这是你的服务器，请不要添加。添加后，这台服务器上各账号的登录信息会发送到这个地址。这个地址没有加密，同一网络里的其他设备可能看到传输的内容。</string>
     <string name="lan_address_later">以后再说</string>
     <string name="lan_address_add">添加</string>
     <string name="lan_address_never">不再询问</string>

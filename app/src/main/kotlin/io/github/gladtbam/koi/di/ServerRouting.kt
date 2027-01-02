@@ -33,11 +33,13 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SyncPlayService
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import io.github.gladtbam.koi.core.model.serverUrl
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
 
@@ -84,10 +86,14 @@ internal fun <T> Map<String, Provider<T>>.of(type: ServerType): T =
 internal class RoutingServerAuthenticator @Inject constructor(
     private val servers: Map<String, @JvmSuppressWildcards Provider<ServerAuthenticator>>,
 ) : ServerAuthenticator {
-    /** 同时在局域网里找 Jellyfin 和 Emby；同一台服务器可能两种广播都回应，只列一次。地址不同的都列出来，由登录页分辨。 */
+    /**
+     * 同时在局域网里找 Jellyfin 和 Emby；同一台服务器可能两种广播都回应，只列一次。地址不同的都列出来，由登录页分辨。
+     * 地址里带着用户名的不要：`http://192.168.1.5@192.168.1.66` 连的是 .66，给用户看时会认错。
+     */
     override fun discoverLocalServers(): Flow<DiscoveredServer> = flow {
         val seen = mutableSetOf<Pair<String, String>>()
         merge(*ServerType.entries.map { servers.of(it).discoverLocalServers() }.toTypedArray())
+            .filter { serverUrl(it.address)?.userInfo == null }
             .collect { if (seen.add(it.id to it.address)) emit(it) }
     }
 

@@ -14,8 +14,9 @@ import org.junit.Test
 /**
  * 用遥控器的键随机乱按，看会不会崩溃、卡住，或者焦点丢了、按什么都没反应。别的测试按固定的步骤走，碰不到奇怪的顺序。
  *
- * 平时跳过，给了测试参数 `randomMinutes` 才跑。每一轮从首页开始，用自己的种子，出了问题只重放那一轮：
- * `-e randomMinutes 1 -e randomSeed <报告里的种子>`。默认用测试自己开的假服务器；
+ * 平时跳过，给了测试参数 `randomMinutes` 才跑。每一轮从首页开始，用自己的种子，出了问题先只重放那一轮：
+ * `-e randomMinutes 1 -e randomSeed <报告里的种子>`。设置每一轮都恢复默认的，首页布局、收藏这些会带到下一轮，
+ * 重放不出来时从那次的第一个种子开始。默认用测试自己开的假服务器；
  * 给 `randomServer`（地址，账号和密码都是 demo）、`randomFilm`（首页上的一部片）可以换成片子多的，只能是本机的假服务器：会乱点收藏、删除。
  * 崩溃时测试跟着一起没了，最后按了什么看 logcat 里的 RandomKeys。
  */
@@ -39,9 +40,11 @@ class RandomKeysTest {
         val deadline = SystemClock.uptimeMillis() + checkNotNull(minutes) * 60_000
         var seed = arguments.getString("randomSeed")?.toInt() ?: 1
         do {
-            round(seed++)
-        } while (SystemClock.uptimeMillis() < deadline)
-        assertEquals("$seed 轮之前发现的问题", emptySet<String>(), problems)
+            // 前面乱按的可能弄得首页打不开：也算问题，连同已经发现的一起报告
+            val opened = runCatching { round(seed) }.onFailure { report(seed, 0, "这一轮没能跑下去：$it") }.isSuccess
+            seed++
+        } while (opened && SystemClock.uptimeMillis() < deadline)
+        assertEquals("种子 $seed 之前发现的问题", emptySet<String>(), problems)
     }
 
     private fun round(seed: Int) {
@@ -51,9 +54,10 @@ class RandomKeysTest {
         val random = Random(seed)
         if (random.nextInt(4) != 0) startFromDrawer(random)
         var before = emptyList<String>()
-        var unchanged = 0
+        var pressed = 0
         repeat(KEYS_IN_ROUND) { index ->
             val key = KEYS.pick(random)
+            if (key in MOVING_KEYS) pressed++ else pressed = 0
             val held = random.nextInt(100) < HELD_PERCENT
             press(key, held)
             // 有时按得很快，不等画面反应过来
@@ -62,10 +66,11 @@ class RandomKeysTest {
             if (!checkOnScreen(seed, index)) return
             val now = viewer.labels() + viewer.focused()
             Log.d(TAG, "在 ${now.first()}，焦点“${viewer.focused()}”")
-            unchanged = if (now == before) unchanged + 1 else 0
+            if (now != before) pressed = 0
             before = now
-            if (unchanged == STUCK_CHECKS) {
-                report(seed, index, "按了很多下都没有变化")
+            // 有的页面只有文字，本来就只能按返回键
+            if (pressed >= STUCK_KEYS && viewer.canPressFocused() && !unlock()) {
+                report(seed, index, "按了 $pressed 下方向键和确认键都没有变化")
                 return
             }
         }
@@ -91,6 +96,19 @@ class RandomKeysTest {
         // 在首页按返回键会退出，设置里有几项会打开系统设置
         if (EXPECTED_OUTSIDE.none { it in outside }) report(seed, index, "不在 Koi 里：$outside")
         return false
+    }
+
+    /** 打开了童锁时按解锁的几个键。别的情况下这几个键也该有反应。 */
+    private fun unlock(): Boolean {
+        val locked = viewer.labels()
+        listOf(
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_CENTER,
+        ).forEach { press(it, held = false) }
+        return waitUntil(FOCUS_MILLIS) { viewer.labels() != locked }
     }
 
     private fun press(keyCode: Int, held: Boolean) {
@@ -141,13 +159,21 @@ class RandomKeysTest {
         const val CHECK_EVERY = 5
         const val DRAWER_ITEMS = 8
 
-        /** 连着这么多次检查（每次隔 [CHECK_EVERY] 下）都一样，就算卡住了。 */
-        const val STUCK_CHECKS = 14
+        /** 上次变化、上次按返回键以后，按了这么多下方向键和确认键都没有反应，就算卡住了。 */
+        const val STUCK_KEYS = 20
         const val WINDOW_MILLIS = 6_000L
         const val FOCUS_MILLIS = 4_000L
         const val POLL_MILLIS = 50L
         const val KEPT_KEYS = 40
         const val SHOWN_LABELS = 12
+
+        val MOVING_KEYS = setOf(
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_CENTER,
+        )
 
         /** 各个键和它们出现得多频繁。 */
         val KEYS = listOf(

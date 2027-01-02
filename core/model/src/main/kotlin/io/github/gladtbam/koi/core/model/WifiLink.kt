@@ -10,15 +10,21 @@ data class WifiLink(
 ) {
     val signal: WifiSignal? = signalDbm?.let(WifiSignal::of)
 
-    /** 网速不够时可以怎么办；看不出是 Wi-Fi 的问题时为 null。 */
-    val advice: WifiAdvice?
-        get() = when {
-            signal == WifiSignal.WEAK -> WifiAdvice.GET_CLOSER
-            band == WifiBand.GHZ_2_4 -> WifiAdvice.USE_5_GHZ
-            else -> null
-        }
+    /** 网速只有每秒 [bitsPerSecond] 比特、不够用时可以怎么办，没量出来时传 null。看不出是 Wi-Fi 的问题时为 null。 */
+    fun advice(bitsPerSecond: Long?): WifiAdvice? = when {
+        signal == WifiSignal.WEAK -> WifiAdvice.GET_CLOSER
+        band == WifiBand.GHZ_2_4 && bitsPerSecond != null && isLimit(bitsPerSecond) -> WifiAdvice.USE_5_GHZ
+        else -> null
+    }
+
+    /** 实际网速离 Wi-Fi 能跑到的不远。差得远时慢在别处，比如外网的线路，换频段没有用。 */
+    private fun isLimit(bitsPerSecond: Long): Boolean =
+        megabitsPerSecond == null || bitsPerSecond * LIMIT_SHARE >= megabitsPerSecond * 1_000_000L
 
     companion object {
+        /** 实际网速最多大约是速率的一半，到了四分之一就算离得不远。 */
+        private const val LIMIT_SHARE = 4
+
         /** 系统给的几个数，不知道时系统各有各的写法。 */
         fun of(signalDbm: Int, frequencyMhz: Int, receiveMbps: Int, linkMbps: Int) = WifiLink(
             signalDbm = signalDbm.takeIf { it in -126..-1 },

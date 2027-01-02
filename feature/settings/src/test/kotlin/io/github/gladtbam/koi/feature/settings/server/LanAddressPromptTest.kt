@@ -12,7 +12,9 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -23,13 +25,13 @@ class LanAddressPromptTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private var found: String? = "http://192.168.1.5:8096"
-    private val searched = mutableListOf<String>()
+    private val searched = mutableListOf<ServerInfo>()
     private val declined = mutableListOf<String>()
     private var connecting = CompletableDeferred<Boolean>()
 
     private val addresses = object : LanAddresses {
         override suspend fun find(server: ServerInfo): String? {
-            searched += server.id
+            searched += server
             return found
         }
 
@@ -39,9 +41,8 @@ class LanAddressPromptTest {
             declined += server.id
         }
     }
-    private val viewModel by lazy {
-        LanAddressPromptViewModel(FakeSessionRepository(listOf(testSession), testSession), addresses)
-    }
+    private val sessions = FakeSessionRepository(listOf(testSession), testSession)
+    private val viewModel by lazy { LanAddressPromptViewModel(sessions, addresses) }
 
     private fun TestScope.openKoi() {
         viewModel.setVisible(true)
@@ -57,7 +58,7 @@ class LanAddressPromptTest {
         advanceTimeBy(1_000)
         viewModel.setVisible(false)
         advanceTimeBy(60_000)
-        assertEquals(emptyList<String>(), searched)
+        assertEquals(emptyList<ServerInfo>(), searched)
         openKoi()
         assertEquals(found, viewModel.question.value?.address)
         // 没回答就离开，回来时还问着
@@ -65,6 +66,29 @@ class LanAddressPromptTest {
         openKoi()
         assertEquals(1, searched.size)
         assertEquals(LanAddressQuestion.Step.ASKING, step)
+    }
+
+    @Test
+    fun `再找的时候用现在填的地址`() = runTest {
+        openKoi()
+        connecting.complete(true)
+        viewModel.add()
+        runCurrent()
+        val added = testSession.server.copy(addresses = listOf(found!!, testSession.server.baseUrl))
+        sessions.setActive(testSession.copy(server = added))
+        viewModel.setVisible(false)
+        openKoi()
+        assertEquals(added, searched.last())
+    }
+
+    @Test
+    fun `从加密的外网地址改到不加密的要说明`() {
+        val server = testSession.server.copy(baseUrl = "https://media.example.com")
+        assertTrue(LanAddressQuestion(server, "http://192.168.1.5:8096").losesEncryption)
+        assertFalse(LanAddressQuestion(server, "https://192.168.1.5:8920").losesEncryption)
+        assertFalse(
+            LanAddressQuestion(server.copy(baseUrl = "http://media.example.com"), "http://nas:8096").losesEncryption,
+        )
     }
 
     @Test

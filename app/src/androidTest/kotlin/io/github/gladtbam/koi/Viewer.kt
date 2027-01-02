@@ -71,6 +71,12 @@ internal class Viewer {
     fun hasFocus(): Boolean =
         nodes(merged = false) { it.config.getOrNull(SemanticsProperties.Focused) == true }.any { it }
 
+    /** 拿着焦点的控件按确认键有没有用。只是能滚动、给读屏停一下的文字没有。 */
+    fun canPressFocused(): Boolean = nodes(merged = true) {
+        it.config.getOrNull(SemanticsProperties.Focused) == true &&
+            it.config.getOrNull(SemanticsActions.OnClick) != null
+    }.any { it }
+
     /** 显示不全的文字。 */
     fun cutOff(): List<String> = nodes(merged = false) { node ->
         val layouts = mutableListOf<TextLayoutResult>()

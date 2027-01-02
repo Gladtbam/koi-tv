@@ -58,7 +58,10 @@ internal class DataStoreServerAddressStore(private val file: SessionFile) : Serv
 
     override suspend fun isLanDeclined(serverId: String): Boolean = serverId in file.read().lanDeclined
 
-    override suspend fun declineLan(serverId: String) {
-        file.update { it.copy(lanDeclined = it.lanDeclined + serverId) }
-    }
+    override suspend fun declineLan(serverId: String) = file.update { it.copy(lanDeclined = it.lanDeclined + serverId) }
+
+    override suspend fun lanAsked(serverId: String): LanQuestionAsked? = file.read().lanAsked[serverId]
+
+    override suspend fun rememberLanAsked(serverId: String, asked: LanQuestionAsked) =
+        file.update { it.copy(lanAsked = it.lanAsked + (serverId to asked)) }
 }

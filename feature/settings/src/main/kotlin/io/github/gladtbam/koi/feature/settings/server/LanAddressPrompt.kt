@@ -6,8 +6,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,6 +31,7 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerRoute
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -41,6 +46,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -53,10 +59,14 @@ fun LanAddressPrompt(suppressed: Boolean, viewModel: LanAddressPromptViewModel =
         viewModel.setVisible(!suppressed)
         onStopOrDispose { viewModel.setVisible(false) }
     }
-    if (suppressed) return
-    question?.let {
+    val asked = question.takeUnless { suppressed }
+    // 已经有别的窗口开着（更新、崩溃报告、面板）时等它关掉，不盖在上面。自己打开以后页面也没有窗口焦点，不能因此关掉
+    val inFront = LocalWindowInfo.current.isWindowFocused
+    var opened by remember { mutableStateOf(false) }
+    opened = asked != null && (opened || inFront)
+    if (asked != null && opened) {
         LanAddressDialog(
-            it,
+            asked,
             onAdd = viewModel::add,
             onLater = viewModel::later,
             onNever = viewModel::never,
@@ -67,6 +77,11 @@ fun LanAddressPrompt(suppressed: Boolean, viewModel: LanAddressPromptViewModel =
 /** 问的是 [server] 要不要添加 [address]。 */
 data class LanAddressQuestion(val server: ServerInfo, val address: String, val step: Step = Step.ASKING) {
     enum class Step { ASKING, CONNECTING, FAILED }
+
+    /** 服务器有 HTTPS 地址，这个却不是：以后不加密了，请求头也不发给它（[ServerRoute.httpsOnly]）。 */
+    val losesEncryption: Boolean get() = !address.isHttps && server.allAddresses.any { it.isHttps }
+
+    private val String.isHttps get() = startsWith("https:", ignoreCase = true)
 }
 
 @HiltViewModel
@@ -91,7 +106,10 @@ class LanAddressPromptViewModel @Inject constructor(
                     close()
                     // 刚打开时先让首页读内容
                     delay(SEARCH_DELAY)
-                    _question.value = addresses.find(server)?.let { LanAddressQuestion(server, it) }
+                    // 这时的地址可能和进来时不同了：上次问过之后添加了，或者自己填了
+                    val now = sessions.activeSession.first()?.server?.takeIf { it.id == server.id }
+                        ?: return@collectLatest
+                    _question.value = addresses.find(now)?.let { LanAddressQuestion(now, it) }
                 }
         }
     }
@@ -141,7 +159,9 @@ private fun LanAddressDialog(
     val title = stringResource(R.string.lan_address_title)
     val body = stringResource(R.string.lan_address_body, question.server.name)
     val address = stringResource(R.string.lan_address_value, question.address)
-    val warning = stringResource(R.string.lan_address_warning)
+    val warning = stringResource(
+        if (question.losesEncryption) R.string.lan_address_warning_unencrypted else R.string.lan_address_warning,
+    )
     PromptDialog(spoken = spokenList(title, body, address, warning), onDismiss = onLater, maxWidth = 760.dp) { focus ->
         Text(title, style = MaterialTheme.typography.titleLarge)
         // 名称和地址都是对方报的，再长也不能把说明挤出屏幕

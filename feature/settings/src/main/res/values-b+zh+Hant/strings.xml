@@ -669,7 +669,7 @@
     <string name="arrange_bottom">移到最下面</string>
     <string name="home_layout_action_remove">從首頁移除</string>
     <string name="home_layout_reset">還原預設值</string>
-    <string name="home_layout_reset_detail">顯示首頁和側邊欄的全部內容，按預設順序排列；開啟 Koi 時進入首頁</string>
+    <string name="home_layout_reset_detail">顯示首頁和側邊欄的全部內容，恢復預設的順序和樣式；開啟 Koi 時進入首頁</string>
     <string name="home_layout_loading">正在讀取媒體庫…</string>
     <string name="home_layout_failed">無法從伺服器讀取媒體庫</string>
     <string name="home_layout_retry">按確定鍵重試</string>
@@ -727,6 +727,7 @@
     <string name="lan_address_body">「%1$s」和這台電視在同一個區域網路裡。新增下面的位址後優先使用它，一般更快；不在家時仍使用原來的位址。</string>
     <string name="lan_address_value">區域網路位址：%1$s</string>
     <string name="lan_address_warning">如果不確定這是你的伺服器，請不要新增。新增後，這台伺服器的請求標頭和各帳號的登入資訊會傳送到這個位址。</string>
+    <string name="lan_address_warning_unencrypted">如果不確定這是你的伺服器，請不要新增。新增後，這台伺服器上各帳號的登入資訊會傳送到這個位址。這個位址沒有加密，同一網路裡的其他裝置可能看到傳輸的內容。</string>
     <string name="lan_address_later">以後再說</string>
     <string name="lan_address_add">新增</string>
     <string name="lan_address_never">不再詢問</string>
