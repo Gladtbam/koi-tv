@@ -97,6 +97,9 @@ GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&
 browseNames 反过来
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&includeItemTypes=Movie&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Descending&userId=00000000-0000-0000-0000-000000000099
 
+browseNames 按年份
+GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=ProductionYear&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
+
 browseNames 文件夹在前
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=IsFolder&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 

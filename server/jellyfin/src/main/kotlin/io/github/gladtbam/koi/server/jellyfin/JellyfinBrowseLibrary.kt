@@ -64,7 +64,7 @@ internal class JellyfinBrowseLibrary(clients: JellyfinClients) :
                 NAMES_QUERY + conditions(query) + ("fields" to listOf(ItemFields.SORT_NAME)),
             )
             val names = result.items.map {
-                BrowseName(it.id.toString(), it.type.toMediaType(), it.name.orEmpty(), it.sortName)
+                BrowseName(it.id.toString(), it.type.toMediaType(), it.name.orEmpty(), it.sortName, it.productionYear)
             }
             ServerResult.Success(names)
         }

@@ -27,6 +27,8 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.ui.Overview
+import io.github.gladtbam.koi.core.ui.OverviewPart
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TitleLogoImage
 import io.github.gladtbam.koi.core.ui.durationText

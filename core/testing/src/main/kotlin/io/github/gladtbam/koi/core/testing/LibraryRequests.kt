@@ -126,6 +126,11 @@ class LibraryRequests(private val session: Session, private val id: (Int) -> Str
             },
         )
         add(
+            "browseNames 按年份" to {
+                browseNames(session, BrowseQuery(id(1), BrowseKind.TV_SHOWS, BrowseSort.YEAR))
+            },
+        )
+        add(
             "browseNames 文件夹在前" to {
                 browseNames(session, BrowseQuery(id(1), BrowseKind.FOLDER, foldersFirst = true))
             },

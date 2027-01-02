@@ -72,27 +72,7 @@ class PageLoadingFocusTest {
     private var sidebarFocused = 0
 
     /** 按了重试，页面开始重新读。 */
-    private val actions = LibraryActions(
-        onItemClick = {},
-        onItemMenu = {},
-        onOpenUpcoming = {},
-        onSearch = null,
-        onOpenFacets = {},
-        onToggleHomeRow = {},
-        onSelectSort = {},
-        onChangeView = {},
-        onSelectFolders = {},
-        onChangeFilter = {},
-        onLoadFilterOptions = {},
-        onRetry = { library = library.copy(content = LibraryContent.Loading) },
-        onLoadMore = {},
-        onRetryLoadMore = {},
-        onLoadEarlier = {},
-        onRetryLoadEarlier = {},
-        onJump = {},
-        onJumpFocused = {},
-        onColumns = {},
-    )
+    private val actions = libraryActions(onRetry = { library = library.copy(content = LibraryContent.Loading) })
 
     private fun showWithSidebar(page: @Composable () -> Unit) = screen.show {
         Row {

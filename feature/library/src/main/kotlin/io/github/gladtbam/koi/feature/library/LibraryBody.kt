@@ -22,10 +22,11 @@ import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 
-/** 跳转栏离屏幕右边的距离：在网格右边的安全边距里，和最后一列卡片隔开一点。 */
+/** 跳转栏离屏幕右边的距离：在网格右边的安全边距里，和最后一列卡片隔开一点。年份宽一些，更靠右。 */
 private val JumpBarEndPadding = 16.dp
+private val YearBarEndPadding = 8.dp
 
-/** 标题栏下面的内容：卡片网格和字母跳转栏，或者正在读、没有内容、读取失败时的说明。 */
+/** 标题栏下面的内容：卡片网格和跳转栏，或者正在读、没有内容、读取失败时的说明。 */
 @Composable
 internal fun LibraryBody(
     uiState: LibraryUiState,
@@ -72,14 +73,17 @@ internal fun LibraryBody(
                 actions = actions,
             )
             val jumpIndex = uiState.jumpIndex
-            if (jumpIndex != null && uiState.sort == BrowseSort.NAME) {
+            if (jumpIndex != null) {
+                val years = uiState.sort == BrowseSort.YEAR
+                val end = if (years) YearBarEndPadding else JumpBarEndPadding
                 JumpBar(
                     index = jumpIndex,
-                    currentLetter = jumpIndex.letterOf(focusedItemId),
+                    current = jumpIndex.labelOf(focusedItemId),
                     onJump = actions.onJump,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(end = JumpBarEndPadding, top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
+                        .padding(end = end, top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
+                    years = years,
                 )
             }
         }

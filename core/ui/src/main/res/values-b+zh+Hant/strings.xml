@@ -288,4 +288,5 @@
     <string name="ui_stereo_side_right">只聽右聲道</string>
     <string name="ui_volume_boost">音量增強</string>
     <string name="ui_volume_boost_value">+%1$d dB</string>
+    <string name="ui_overview_open">查看全文</string>
 </resources>

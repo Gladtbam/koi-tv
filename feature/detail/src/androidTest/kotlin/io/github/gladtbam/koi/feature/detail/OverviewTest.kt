@@ -17,6 +17,8 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.ui.InterfaceEffects
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
+import io.github.gladtbam.koi.core.ui.Overview
+import io.github.gladtbam.koi.core.ui.OverviewPart
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import org.junit.Rule
 import org.junit.Test

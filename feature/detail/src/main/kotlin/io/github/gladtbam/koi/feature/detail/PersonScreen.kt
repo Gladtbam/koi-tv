@@ -43,6 +43,8 @@ import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.LoadErrorMessage
 import io.github.gladtbam.koi.core.ui.NetworkImage
+import io.github.gladtbam.koi.core.ui.Overview
+import io.github.gladtbam.koi.core.ui.OverviewPart
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.PosterHeight
 import io.github.gladtbam.koi.core.ui.PosterWidth

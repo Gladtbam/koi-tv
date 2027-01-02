@@ -1,4 +1,4 @@
-package io.github.gladtbam.koi.feature.detail
+package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,19 +23,16 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
-import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
-import io.github.gladtbam.koi.core.ui.ScrollingPanel
-import io.github.gladtbam.koi.core.ui.SidePanelDialog
 
 /** 完整简介里的一段，[title] 为 null 时不写小标题。 */
-internal data class OverviewPart(val title: String?, val text: String)
+data class OverviewPart(val title: String?, val text: String)
 
 /**
- * 详情页和人物页上的简介，最多 [maxLines] 行。放不下时可以移上去，按下从右侧看完整的 [parts]；
+ * 详情页、人物页和合集页上的简介，最多 [maxLines] 行。放不下时可以移上去，按下从右侧看完整的 [parts]；
  * 只有一段、又放得下时就是普通的文字，焦点不经过它。
  */
 @Composable
-internal fun Overview(
+fun Overview(
     text: String,
     /** 右侧面板的标题，写是谁的简介。 */
     title: String,
@@ -59,7 +56,7 @@ internal fun Overview(
                 .clickable(
                     interactionSource = null,
                     indication = null,
-                    onClickLabel = stringResource(R.string.detail_overview_open),
+                    onClickLabel = stringResource(R.string.ui_overview_open),
                 ) { open = true }
         } else {
             Modifier
@@ -101,7 +98,7 @@ private fun OverviewPanel(title: String, parts: List<OverviewPart>, onDismiss: (
 
 /** 从右侧打开、只看不选的面板，长的用上下键翻。 */
 @Composable
-internal fun ReadingPanel(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+fun ReadingPanel(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     SidePanelDialog(title = title, onDismiss = onDismiss) {
         Column(modifier = Modifier.fillMaxSize().padding(top = KoiDimens.SafeAreaVertical, start = 8.dp, end = 8.dp)) {
             Text(

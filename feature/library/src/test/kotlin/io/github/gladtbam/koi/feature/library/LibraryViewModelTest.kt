@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.ServerError
@@ -364,7 +365,8 @@ class LibraryViewModelTest {
         service.items = movies(3)
         viewModel(BrowseKind.FOLDER).selectSort(BrowseSort.YEAR)
         assertEquals(listOf(false, false), service.requests.map { it.foldersFirst })
-        assertEquals(NameRequest(BrowseSort.NAME, BrowseFilter()), service.nameRequests.single())
+        val sorts = listOf(BrowseSort.NAME, BrowseSort.YEAR)
+        assertEquals(sorts.map { NameRequest(it, BrowseFilter()) }, service.nameRequests)
 
         viewModel(BrowseKind.FOLDER, parentId = "folder", inFolders = true).selectSort(BrowseSort.NAME)
         assertEquals(listOf(true, true), service.requests.drop(2).map { it.foldersFirst })
@@ -635,16 +637,49 @@ class LibraryViewModelTest {
 
         val index = viewModel.uiState.value.jumpIndex
         assertNotNull(index)
-        assertEquals(listOf('A', 'B', 'C'), index!!.targets.keys.toList())
-        assertEquals(JumpTarget("B1", 50), index.targets['B'])
+        assertEquals(listOf("A", "B", "C"), index!!.targets.keys.toList())
+        assertEquals(JumpTarget("B1", 50), index.targets["B"])
         assertEquals(listOf(NameRequest(BrowseSort.NAME, BrowseFilter())), service.nameRequests)
 
-        viewModel.selectSort(BrowseSort.YEAR)
+        viewModel.selectSort(BrowseSort.RATING)
         assertNull(viewModel.uiState.value.jumpIndex)
         assertEquals(1, service.nameRequests.size)
 
         viewModel.selectSort(BrowseSort.NAME)
         assertNotNull(viewModel.uiState.value.jumpIndex)
+    }
+
+    @Test
+    fun `按年份排序时跳转栏上是年份，只有一年的没有`() = runTest {
+        service.items = (2026 downTo 2000).flatMap { year ->
+            (1..4).map { item("$year-$it").copy(productionYear = year) }
+        }
+        val viewModel = viewModel()
+        viewModel.selectSort(BrowseSort.YEAR)
+        val index = viewModel.uiState.value.jumpIndex
+        assertEquals((2026 downTo 2000).map { "$it" }, index!!.targets.keys.toList())
+        viewModel.jumpTo(index.targets.getValue("2001"))
+        assertEquals("2001-1", viewModel.uiState.value.jumpFocus?.itemId)
+
+        service.items = service.items.map { it.copy(productionYear = 2026) }
+        viewModel.changeFilter { it.copy(year = 2026) }
+        assertNull(viewModel.uiState.value.jumpIndex)
+    }
+
+    @Test
+    fun `合集和文件夹读简介，媒体库和同类页不读，读不到不影响浏览`() = runTest {
+        service.items = listOf(item("m1"))
+        service.details["box"] = about("  一个系列。 ")
+        service.details["blank"] = about(" ")
+        fun overview(id: String) = viewModel(BrowseKind.FOLDER, parentId = id).overview.value
+        assertEquals("一个系列。", overview("box"))
+        assertNull(overview("blank"))
+        assertNull(overview("gone"))
+        assertEquals(listOf("box", "blank", "gone"), service.detailRequests)
+
+        viewModel(BrowseKind.MOVIES)
+        viewModel(BrowseKind.ALL_TITLES, TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"), parentId = "")
+        assertEquals(3, service.detailRequests.size)
     }
 
     @Test
@@ -831,6 +866,19 @@ class LibraryViewModelTest {
 
     /** 列表里没有的字母，跳转栏上也没有。 */
     private fun LibraryViewModel.jumpTo(letter: Char) {
-        uiState.value.jumpIndex?.targets?.get(letter)?.let(::jumpTo)
+        uiState.value.jumpIndex?.targets?.get("$letter")?.let(::jumpTo)
     }
+
+    private fun about(overview: String) = ItemDetail(
+        item = item("box", MediaType.FOLDER),
+        originalTitle = null,
+        overview = overview,
+        genres = emptyList(),
+        officialRating = null,
+        communityRating = null,
+        endYear = null,
+        continuing = false,
+        backdrop = null,
+        versions = emptyList(),
+    )
 }

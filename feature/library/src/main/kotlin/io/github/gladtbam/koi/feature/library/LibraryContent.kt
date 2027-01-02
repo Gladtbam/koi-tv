@@ -15,7 +15,7 @@ data class LibraryUiState(
     val filterOptions: FilterOptions? = null,
     /** 上一次没读到 [filterOptions]。 */
     val filterOptionsFailed: Boolean = false,
-    /** 字母跳转栏。只在按名称排序、内容够多时有。 */
+    /** 字母或年份的跳转栏。只在按名称、按年份排序，内容够多时有。 */
     val jumpIndex: JumpIndex? = null,
     /** 字母跳转后要把焦点放上去的条目，焦点放好后清掉。 */
     val jumpFocus: JumpFocus? = null,

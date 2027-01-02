@@ -42,7 +42,7 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
 
 /**
- * 媒体库页。顶部是标题、数量、排序和筛选（电影库和剧集库还有类型和制作公司总览，剧集库还有播出日历），下面是卡片网格，按名称排序时右边有字母跳转栏；
+ * 媒体库页。顶部是标题、数量、排序和筛选（电影库和剧集库还有类型和制作公司总览，剧集库还有播出日历），下面是卡片网格，按名称、按年份排序时右边有跳转栏；
  * 合集和文件夹点进去是下一层媒体库页。
  *
  * [landscape] 为 true 时用横版卡片，给一般没有海报的家庭视频、音乐视频用。[facet] 不为 null 时只列这一类。
@@ -75,6 +75,7 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val onHome by viewModel.onHome.collectAsStateWithLifecycle()
+    val overview by viewModel.overview.collectAsStateWithLifecycle()
     val homeRowButton =
         rememberToggleHomeRow(uiState, kind, title, listName, opened, onHome) {
             viewModel.toggleHomeRow(it, listName, landscape)
@@ -103,6 +104,7 @@ fun LibraryScreen(
         addingToHome = homeRowButton.adding,
         facet = facet?.kind,
         wholeLibrary = facet == null && opened == null,
+        overview = overview,
     )
 }
 
@@ -122,6 +124,8 @@ internal fun LibraryScreenContent(
     facet: TitleFacet.Kind? = null,
     /** 列的是整个媒体库，才有播出日历和类型总览；从首页的一行打开的不算。 */
     wholeLibrary: Boolean = facet == null,
+    /** 合集的简介。 */
+    overview: String? = null,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
@@ -239,6 +243,7 @@ internal fun LibraryScreenContent(
                         actions.onChangeFilter { BrowseFilter() }
                     },
                 )
+                if (overview != null) CollectionOverviewText(overview, title, focusMemory, !headerWaits || filterClosed)
                 LibraryBody(
                     uiState = uiState,
                     landscape = landscape,

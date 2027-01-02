@@ -108,6 +108,9 @@ class LibraryViewModel @AssistedInject constructor(
         onMissing = ::changeFilter,
     )
 
+    private val about = CollectionOverview(viewModelScope, sessionRepository, libraryService, parentId, kind, facet)
+    val overview: StateFlow<String?> get() = about.text
+
     /** 读出上次选的排序、筛选和布局，开始读内容。 */
     private val restoring: Job
 

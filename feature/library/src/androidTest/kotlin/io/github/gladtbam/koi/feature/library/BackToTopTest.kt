@@ -34,24 +34,7 @@ class BackToTopTest {
     /** 跳转要等服务器回应，还没读到。 */
     private var slowServer = false
 
-    private val actions = LibraryActions(
-        onItemClick = {},
-        onItemMenu = {},
-        onOpenUpcoming = {},
-        onSearch = null,
-        onOpenFacets = {},
-        onToggleHomeRow = {},
-        onSelectSort = {},
-        onChangeView = {},
-        onSelectFolders = {},
-        onChangeFilter = {},
-        onLoadFilterOptions = {},
-        onRetry = {},
-        onLoadMore = {},
-        onRetryLoadMore = {},
-        onLoadEarlier = {},
-        onRetryLoadEarlier = {},
-        onColumns = {},
+    private val actions = libraryActions(
         onJump = {
             // 只读开头的一段，焦点所在的那张卡片不在里面了
             if (!slowServer) uiState = uiState.copy(content = films(0, 120), jumpFocus = JumpFocus("0", 1))
@@ -87,8 +70,8 @@ class BackToTopTest {
     fun 按字母跳到了后面_前面的还没读时也回到第一部() {
         val index = JumpIndex(
             first = JumpTarget("0", 0),
-            linkedMapOf('A' to JumpTarget("0", 0), 'M' to JumpTarget("150", 150)),
-            mapOf("0" to 'A', "150" to 'M'),
+            linkedMapOf("A" to JumpTarget("0", 0), "M" to JumpTarget("150", 150)),
+            mapOf("0" to "A", "150" to "M"),
         )
         uiState = LibraryUiState(content = films(150), jumpIndex = index)
         show()

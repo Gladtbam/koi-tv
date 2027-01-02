@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.library
 
+import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -8,6 +9,7 @@ import io.github.gladtbam.koi.core.model.BrowseQuery
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.FilterOptions
+import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
@@ -59,8 +61,8 @@ fun testInitial(name: String): Char = name.firstOrNull()?.uppercaseChar()?.takeI
 
 /** 直接在当前线程建跳转栏。 */
 class DirectJumpIndexBuilder : JumpIndexBuilder() {
-    override suspend fun build(names: List<BrowseName>, reversed: Boolean, foldersFirst: Boolean): JumpIndex =
-        buildJumpIndex(names, ::testInitial, reversed, foldersFirst)
+    override suspend fun build(names: List<BrowseName>, view: LibraryView, foldersFirst: Boolean): JumpIndex =
+        buildJumpIndex(names, ::testInitial, view, foldersFirst)
 }
 
 /**
@@ -121,7 +123,10 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         nameRequests += query.run { NameRequest(sort, filter, reversed, foldersFirst, groupCollections) }
         namesFailure?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(
-            names ?: itemsFor(query.filter).map { BrowseName(it.id, it.type, it.name, sortName = null) },
+            names
+                ?: itemsFor(query.filter).map {
+                    BrowseName(it.id, it.type, it.name, sortName = null, it.productionYear)
+                },
         )
     }
 
@@ -133,6 +138,15 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         optionRequests++
         optionFailures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(options)
+    }
+
+    /** 合集的资料，按 ID；没有的读不到。 */
+    val details = mutableMapOf<String, ItemDetail>()
+    val detailRequests = mutableListOf<String>()
+
+    override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> {
+        detailRequests += itemId
+        return details[itemId]?.let { ServerResult.Success(it) } ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
     }
 
     var facets: ServerResult<List<FacetCount>> = ServerResult.Success(emptyList())

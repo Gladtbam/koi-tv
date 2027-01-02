@@ -26,7 +26,7 @@ The home page, libraries and the search page have a side bar on the left, so Lef
 
 ## Back to the top
 
-When you have scrolled more than one screen down on the home page or in a library, Back first returns to the top. Press it again to leave. The same goes for a library where you jumped to a later letter. If you haven't scrolled far, Back leaves right away.
+When you have scrolled more than one screen down on the home page or in a library, Back first returns to the top. Press it again to leave. The same goes for a library where you jumped to a later letter or year. If you haven't scrolled far, Back leaves right away.
 
 ## Hold Back to go to the home page
 
@@ -67,13 +67,15 @@ At the top right of a library you find **Sort by** and **Filter**:
 
 Each library, collection and folder remembers the sorting and filters you chose last and uses them the next time you open it, separately for each account. While a filter is on, there is also a **Clear filters** button next to it. Press it once to show everything again. Lists opened from a genre, studio or tag on a details page are not remembered and always start with the defaults.
 
+If the server has a description for a collection, it is shown below the title, two lines at most. When it is longer, move up to it and press OK to read all of it in a panel on the right.
+
 After you choose a year, an **Until year** row appears below it. You can stay with that single year or choose a span, for example 2010 to 2019, or **Since 2020**, which also includes titles released later.
 
 With a single year in a series library, you can also choose the premiere quarter (Jan–Mar, Apr–Jun, Jul–Sep or Oct–Dec), for example new anime from Oct–Dec 2025. Some series start a few days early, so each quarter begins around the 21st of the month before.
 
 After you choose filters or sorting, **Add to home** appears to the right of the title. Press it to turn this selection into a row on the home page, for example "anime from January 2026, not finished, by rating". Its content follows the server. You can add several rows with different filters for the same library, and rename the rows in **Settings → Interface → Home and sidebar**.
 
-When there are many options (studios, for example), press Left or Right to move 10 rows at a time. When a library is sorted by name, you can jump to a first letter on the right.
+When there are many options (studios, for example), press Left or Right to move 10 rows at a time. When a library is sorted by name, you can jump to a first letter on the right. When it is sorted by year, the years are listed there. Hold Up or Down to get to a year quickly, then press OK to jump to it.
 
 ## Folders
 

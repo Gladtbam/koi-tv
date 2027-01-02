@@ -57,14 +57,16 @@ internal class EmbyBrowseLibrary(http: EmbyHttp) :
                 session,
                 "/Users/${urlEncode(session.userId)}/Items",
                 conditions(query) + mapOf(
-                    "Fields" to "SortName",
+                    "Fields" to if (query.sort == BrowseSort.YEAR) "SortName,ProductionYear" else "SortName",
                     "EnableImages" to false,
                     "EnableUserData" to false,
                     "EnableTotalRecordCount" to false,
                 ),
             )
             ServerResult.Success(
-                result.items.map { BrowseName(it.id, it.type.toMediaType(), it.name.orEmpty(), it.sortName) },
+                result.items.map {
+                    BrowseName(it.id, it.type.toMediaType(), it.name.orEmpty(), it.sortName, it.productionYear)
+                },
             )
         }
 

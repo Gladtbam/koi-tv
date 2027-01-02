@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.feature.library
 
+import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.model.BrowseName
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,12 +25,12 @@ class JumpIndexTest {
             ),
             ::testInitial,
         )
-        assertEquals(listOf('#', 'A', 'B', 'C'), index.targets.keys.toList())
-        assertEquals(JumpTarget("b1", 0), index.targets['B'])
-        assertEquals(JumpTarget("n", 3), index.targets['#'])
-        assertEquals('B', index.letterOf("b2"))
-        assertNull(index.letterOf("missing"))
-        assertNull(index.letterOf(null))
+        assertEquals(listOf("#", "A", "B", "C"), index.targets.keys.toList())
+        assertEquals(JumpTarget("b1", 0), index.targets["B"])
+        assertEquals(JumpTarget("n", 3), index.targets["#"])
+        assertEquals("B", index.labelOf("b2"))
+        assertNull(index.labelOf("missing"))
+        assertNull(index.labelOf(null))
     }
 
     @Test
@@ -41,10 +43,10 @@ class JumpIndexTest {
             ),
             ::testInitial,
         )
-        assertEquals('M', index.letterOf("m"))
-        assertEquals('A', index.letterOf("s"))
+        assertEquals("M", index.labelOf("m"))
+        assertEquals("A", index.labelOf("s"))
         // 排序名是空白时用名称
-        assertEquals('X', index.letterOf("x"))
+        assertEquals("X", index.labelOf("x"))
     }
 
     @Test
@@ -53,8 +55,8 @@ class JumpIndexTest {
             listOf(name("song", "Ave Maria", type = MediaType.OTHER), name("movie", "Avatar")),
             ::testInitial,
         )
-        assertEquals(JumpTarget("movie", 1), index.targets['A'])
-        assertNull(index.letterOf("song"))
+        assertEquals(JumpTarget("movie", 1), index.targets["A"])
+        assertNull(index.labelOf("song"))
     }
 
     @Test
@@ -62,9 +64,9 @@ class JumpIndexTest {
         val names = listOf("Zoo", "Bee", "Bat", "Ant", "1984").mapIndexed { index, name ->
             BrowseName("$index", MediaType.MOVIE, name, sortName = null)
         }
-        val index = buildJumpIndex(names, ::testInitial, reversed = true)
-        assertEquals(listOf('Z', 'B', 'A', '#'), index.targets.keys.toList())
-        assertEquals(JumpTarget("1", 1), index.targets['B'])
+        val index = buildJumpIndex(names, ::testInitial, LibraryView(reversed = true))
+        assertEquals(listOf("Z", "B", "A", "#"), index.targets.keys.toList())
+        assertEquals(JumpTarget("1", 1), index.targets["B"])
         assertEquals(JumpTarget("0", 0), index.first)
     }
 
@@ -78,13 +80,33 @@ class JumpIndexTest {
             name("z", "Zoo"),
         )
         val index = buildJumpIndex(names, ::testInitial, foldersFirst = true)
-        assertEquals(JumpTarget("a", 2), index.targets['A'])
-        assertEquals(JumpTarget("fc", 1), index.targets['C'])
-        assertEquals('A', index.letterOf("fa"))
+        assertEquals(JumpTarget("a", 2), index.targets["A"])
+        assertEquals(JumpTarget("fc", 1), index.targets["C"])
+        assertEquals("A", index.labelOf("fa"))
         assertEquals(JumpTarget("fa", 0), index.first)
 
         // 大多是文件夹时反过来
         val folders = buildJumpIndex(names.take(3), ::testInitial, foldersFirst = true)
-        assertEquals(JumpTarget("fa", 0), folders.targets['A'])
+        assertEquals(JumpTarget("fa", 0), folders.targets["A"])
+    }
+
+    private fun year(id: String, year: Int?, type: MediaType = MediaType.SERIES) =
+        BrowseName(id, type, name = "片名", sortName = null, year = year)
+
+    @Test
+    fun `按年份排序时跳到这一年的第一项，新的在前，不知道年份的不在里面`() {
+        val shows = listOf(year("a", 2026), year("b", 2026), year("c", 2019), year("d", 1994), year("x", null))
+        val index = buildJumpIndex(shows, ::testInitial, LibraryView(BrowseSort.YEAR))
+        assertEquals(listOf("2026", "2019", "1994"), index.targets.keys.toList())
+        assertEquals(JumpTarget("c", 2), index.targets["2019"])
+        assertEquals("2026", index.labelOf("b"))
+        assertNull(index.labelOf("x"))
+        assertEquals(JumpTarget("a", 0), index.first)
+
+        // 反过来排时，不知道年份的在最前面
+        val reversed = buildJumpIndex(shows.reversed(), ::testInitial, LibraryView(BrowseSort.YEAR, reversed = true))
+        assertEquals(listOf("1994", "2019", "2026"), reversed.targets.keys.toList())
+        assertEquals(JumpTarget("x", 0), reversed.first)
+        assertEquals(JumpTarget("b", 3), reversed.targets["2026"])
     }
 }

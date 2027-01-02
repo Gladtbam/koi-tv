@@ -98,6 +98,9 @@ GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableU
 browseNames 反过来
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&IncludeItemTypes=Movie&ParentId=1&Recursive=true&SortBy=SortName&SortOrder=Descending
 
+browseNames 按年份
+GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName,ProductionYear&IncludeItemTypes=Series&ParentId=1&Recursive=true&SortBy=ProductionYear,SortName&SortOrder=Descending,Ascending
+
 browseNames 文件夹在前
 GET /emby/Users/99/Items EnableImages=false&EnableTotalRecordCount=false&EnableUserData=false&Fields=SortName&ParentId=1&Recursive=false&SortBy=IsFolder,SortName&SortOrder=Ascending,Ascending
 

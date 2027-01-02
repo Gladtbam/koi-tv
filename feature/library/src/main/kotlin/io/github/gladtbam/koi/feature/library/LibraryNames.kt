@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** 字母跳转栏用的全部名称，只在按名称排序时读。[browseNames] 按现在的排序和筛选读一遍。 */
+/** 跳转栏用的全部名称，只在按名称、按年份排序时读。[browseNames] 按现在的排序和筛选读一遍。 */
 internal class LibraryNames(
     private val inFolders: Boolean,
     private val scope: CoroutineScope,
@@ -27,14 +27,14 @@ internal class LibraryNames(
     fun load(sessions: SessionRepository, after: Job? = null) {
         job?.cancel()
         val view = uiState.value.view
-        if (view.sort != BrowseSort.NAME) return
+        if (view.sort != BrowseSort.NAME && view.sort != BrowseSort.YEAR) return
         job = scope.launch {
             after?.join()
             val session = sessions.activeSession.first() ?: return@launch
             val result = browseNames(session, view)
             if (result !is ServerResult.Success) return@launch
             val names = result.value
-            val index = builder.build(names, view.reversed, foldersFirst = view.foldersFirst(inFolders))
+            val index = builder.build(names, view, view.foldersFirst(inFolders))
                 .takeIf { names.size >= MIN_JUMP_ITEMS && it.targets.size >= 2 }
             uiState.update { state -> if (state.view == view) state.copy(jumpIndex = index) else state }
         }

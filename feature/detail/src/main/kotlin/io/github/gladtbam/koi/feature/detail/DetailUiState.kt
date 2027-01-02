@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.ui.OverviewPart
 
 sealed interface DetailUiState {
     data object Loading : DetailUiState
